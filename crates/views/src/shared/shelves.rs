@@ -1,15 +1,17 @@
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Context, Div, ElementId, Entity, EntityId, Pixels, Point, ScrollHandle,
-    ScrollWheelEvent, SharedString, WeakEntity, Window, div, point, px,
+    AnyElement, App, Context, Div, ElementId, Entity, EntityId, FontWeight, Hsla, Pixels, Point,
+    ScrollHandle, ScrollWheelEvent, SharedString, WeakEntity, Window, div, point, px,
 };
 use std::rc::Rc;
 
+use i18n::t;
 use music::{GenreItem, GenreSection};
+use router::{Destination, navigate};
 use state::Playback;
 use ui::{ActiveTheme as _, Button, Card, Deck, Glide, Mode, Skeleton, Text, heading, snapped};
 
-use crate::shared::album_grid::CardGrid;
+use crate::shared::album_grid::{CardGrid, CardLayout};
 use crate::shared::cards;
 
 const PLATE: Pixels = px(260.);
@@ -20,6 +22,8 @@ const PENDING: usize = 3;
 const RAIL_GAP: Pixels = px(16.);
 const STACK_GAP: Pixels = px(32.);
 const LANE_GAP: Pixels = px(8.);
+/// The tighter pitch of the explore genre rows.
+const GENRE_GAP: Pixels = px(4.);
 const HEADING_GAP: Pixels = px(12.);
 const LEADING: f32 = 1.4;
 const HEADING: Pixels = px(140.);
@@ -29,6 +33,9 @@ pub(crate) struct Shelves {
     host: EntityId,
     playback: Entity<Playback>,
     rails: Vec<(ScrollHandle, Glide)>,
+    roomy: bool,
+    pages: Vec<usize>,
+    expanded: Vec<bool>,
 }
 
 impl Shelves {
@@ -38,6 +45,22 @@ impl Shelves {
             host,
             playback,
             rails: Vec::new(),
+            roomy: false,
+            pages: Vec::new(),
+            expanded: Vec::new(),
+        }
+    }
+
+    /// Keeps the larger cards, for the home page.
+    pub(crate) fn roomy(mut self) -> Self {
+        self.roomy = true;
+        self
+    }
+
+    fn layout(&self, width: Pixels) -> CardLayout {
+        match self.roomy {
+            true => CardLayout::roomy(width),
+            false => CardGrid::layout(width),
         }
     }
 
@@ -47,7 +70,7 @@ impl Shelves {
 
     pub(crate) fn pending(&self, width: Pixels, cx: &App) -> Vec<AnyElement> {
         let theme = *cx.theme();
-        let layout = CardGrid::layout(width);
+        let layout = self.layout(width);
 
         (0..PENDING)
             .map(|shelf| {
@@ -88,6 +111,8 @@ impl Shelves {
             let mut glide = Glide::default();
             glide.watch(self.host);
             self.rails.push((ScrollHandle::new(), glide));
+            self.pages.push(0);
+            self.expanded.push(false);
         }
         for (scroll, glide) in &self.rails {
             glide.sync(scroll);
@@ -95,7 +120,8 @@ impl Shelves {
 
         let heights: Vec<Pixels> = sections
             .iter()
-            .map(|section| self.height(section, mode, width, window, cx))
+            .enumerate()
+            .map(|(place, section)| self.height(place, section, mode, width, window, cx))
             .collect();
         let me = cx.entity().downgrade();
 
@@ -123,6 +149,7 @@ impl Shelves {
 
     fn height(
         &self,
+        place: usize,
         section: &GenreSection,
         mode: Mode,
         width: Pixels,
@@ -132,7 +159,19 @@ impl Shelves {
         let theme = *cx.theme();
         let head = head(window, cx) + HEADING_GAP;
         let body = match mode {
-            Mode::Grid => Card::tile_height(CardGrid::layout(width).card, window, cx),
+            Mode::Grid => {
+                let layout = self.layout(width);
+                let tall = Card::tile_height(layout.card, window, cx);
+                match self.roomy && self.expanded.get(place).is_some_and(|open| *open) {
+                    // Every card unwrapped: as many rows as full columns take, the
+                    // last one short when the shelf does not fill it.
+                    true => {
+                        let rows = section.items.len().div_ceil(layout.columns.max(1)).max(1);
+                        tall * rows as f32 + layout.gap * rows.saturating_sub(1) as f32
+                    }
+                    false => tall,
+                }
+            }
             Mode::List => {
                 let lanes = lanes(width);
                 let rows = section.items.len().min(lanes * ROWS).div_ceil(lanes);
@@ -188,7 +227,10 @@ impl Shelves {
         let Some(section) = sections.get(place) else {
             return div().into_any_element();
         };
-        let layout = CardGrid::layout(width);
+        if self.roomy {
+            return self.paged_rail(place, sections, width, me, window, cx);
+        }
+        let layout = self.layout(width);
         let (handle, glide) = self.rails[place].clone();
         let crowded = section.items.len() > layout.columns;
         let feed = sections.clone();
@@ -253,6 +295,166 @@ impl Shelves {
             .into_any_element()
     }
 
+    /// A roomy rail pages by whole cards, quick-picks style, instead of gliding: with
+    /// one card size a page is always full cards, never a cut one. See all unwraps the
+    /// rail into every card at once.
+    fn paged_rail(
+        &self,
+        place: usize,
+        sections: &Rc<Vec<GenreSection>>,
+        width: Pixels,
+        me: &WeakEntity<Self>,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        let Some(section) = sections.get(place) else {
+            return div().into_any_element();
+        };
+        let layout = self.layout(width);
+        let size = layout.columns.max(1);
+        let pages = section.items.len().div_ceil(size).max(1);
+        let page = self.pages.get(place).copied().unwrap_or(0).min(pages - 1);
+        let expanded = self.expanded.get(place).is_some_and(|open| *open);
+        let card = layout.card;
+        let crowded = section.items.len() > size;
+
+        let head = div()
+            .flex()
+            .items_end()
+            .justify_between()
+            .gap_4()
+            .h(head(window, cx))
+            .child(heading(i18n::translate(&section.title), cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_1()
+                    .when(!expanded && crowded, |this| {
+                        this.child(self.page_button(place, pages, page, false, me))
+                            .child(self.page_button(place, pages, page, true, me))
+                    })
+                    .when(crowded, |this| {
+                        this.child(self.more_button(place, expanded, me))
+                    }),
+            );
+
+        if expanded {
+            return div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(head)
+                .child(
+                    div().flex().flex_wrap().w_full().gap(layout.gap).children(
+                        section.items.iter().enumerate().map(|(index, item)| {
+                            self.card(place * 100 + index, item, Some(card), cx)
+                        }),
+                    ),
+                )
+                .into_any_element();
+        }
+
+        let start = page * size;
+        let shown = (start..(start + size).min(section.items.len())).len();
+        let feed = sections.clone();
+        let drawn = me.clone();
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(head)
+            .child(
+                div().w_full().h(Card::tile_height(card, window, cx)).child(
+                    Deck::new(self.tag("rail", place))
+                        .across()
+                        .rows((0..shown).map(|_| card))
+                        .gap(layout.gap)
+                        .draw(move |index, _, cx| {
+                            let Some(view) = drawn.upgrade() else {
+                                return div().into_any_element();
+                            };
+                            let Some(item) = feed
+                                .get(place)
+                                .and_then(|section| section.items.get(start + index))
+                            else {
+                                return div().into_any_element();
+                            };
+
+                            view.read(cx)
+                                .card(place * 100 + start + index, item, Some(card), cx)
+                        }),
+                ),
+            )
+            .into_any_element()
+    }
+
+    fn page_button(
+        &self,
+        place: usize,
+        pages: usize,
+        page: usize,
+        forward: bool,
+        me: &WeakEntity<Self>,
+    ) -> Button {
+        let held = me.clone();
+
+        Button::new(self.tag(
+            match forward {
+                true => "shelf-next",
+                false => "shelf-previous",
+            },
+            place,
+        ))
+        .small()
+        .outline()
+        .icon(match forward {
+            true => "icons/chevron-right.svg",
+            false => "icons/chevron-left.svg",
+        })
+        .tooltip(match forward {
+            true => "common-next",
+            false => "common-previous",
+        })
+        .disabled(match forward {
+            true => page + 1 >= pages,
+            false => page == 0,
+        })
+        .on_click(move |_, _, cx| {
+            held.update(cx, |shelves, cx| {
+                let held = &mut shelves.pages[place];
+                *held = match forward {
+                    true => (*held + 1).min(pages.saturating_sub(1)),
+                    false => held.saturating_sub(1),
+                };
+                cx.notify();
+            })
+            .ok();
+        })
+    }
+
+    fn more_button(&self, place: usize, expanded: bool, me: &WeakEntity<Self>) -> Button {
+        let held = me.clone();
+
+        Button::new(self.tag("shelf-more", place))
+            .small()
+            .outline()
+            .label(match expanded {
+                true => t!("shelf-show-less"),
+                false => t!("shelf-see-all"),
+            })
+            .on_click(move |_, _, cx| {
+                held.update(cx, |shelves, cx| {
+                    if let Some(open) = shelves.expanded.get_mut(place) {
+                        *open = !*open;
+                    }
+                    cx.notify();
+                })
+                .ok();
+            })
+    }
+
     fn arrows(
         &self,
         place: usize,
@@ -315,15 +517,50 @@ impl Shelves {
     }
 }
 
-pub(crate) fn plate(
-    id: impl Into<ElementId>,
-    genre: &music::Genre,
-    tile: Option<Pixels>,
-    cx: &App,
-) -> AnyElement {
-    cards::genre_card(id, genre)
-        .map(|card| dressed(card, tile, cx))
+pub(crate) fn plate(id: impl Into<ElementId>, genre: &music::Genre, cx: &App) -> AnyElement {
+    let theme = *cx.theme();
+    let opened = SharedString::from(genre.id.clone());
+
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap_2()
+        .h_full()
+        .rounded(theme.radius)
+        .bg(theme.secondary)
+        .cursor_pointer()
+        .child(
+            div()
+                .w(px(4.))
+                .h_full()
+                .rounded_l(theme.radius)
+                .bg(color(&genre.id)),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .flex_1()
+                .truncate()
+                .child(genre.name.clone())
+                .font_weight(FontWeight::SEMIBOLD),
+        )
+        .on_click(move |_, _, cx| navigate(Destination::Genre(opened.clone()), cx))
         .into_any_element()
+}
+
+/// One fixed palette, only here: genre rows need distinct hues no theme holds, and the
+/// row bodies stay themed so text keeps its contrast.
+const GENRE_COLORS: [u32; 12] = [
+    0xe13300, 0xff8a00, 0xffc400, 0x148a08, 0x00a170, 0x00b3d7, 0x1e3264, 0x477d95, 0x8d67ab,
+    0xe8115b, 0xba5d07, 0x7d4bff,
+];
+
+fn color(id: &str) -> Hsla {
+    let hash = id.bytes().fold(0u32, |hash, byte| {
+        hash.wrapping_mul(31).wrapping_add(u32::from(byte))
+    });
+    gpui::rgb(GENRE_COLORS[hash as usize % GENRE_COLORS.len()]).into()
 }
 
 pub(crate) fn grid(
@@ -339,11 +576,11 @@ pub(crate) fn grid(
 
     Deck::new(id)
         .rows((0..rows).map(|_| row))
-        .gap(LANE_GAP)
+        .gap(GENRE_GAP)
         .draw(move |place, _, cx| {
             let first = place * lanes;
             let cells = (first..(first + lanes).min(genres.len()))
-                .map(|index| plate((id, index), &genres[index], None, cx));
+                .map(|index| plate((id, index), &genres[index], cx));
 
             div()
                 .flex()

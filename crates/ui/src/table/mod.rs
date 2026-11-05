@@ -6,10 +6,10 @@ use std::collections::HashSet;
 
 use gpui::prelude::*;
 use gpui::{
-    AbsoluteLength, AnyElement, App, Context, Corners, Div, DragMoveEvent, Empty, Entity,
-    EventEmitter, FocusHandle, Focusable, Global, Interactivity, MouseButton, MouseDownEvent,
-    MouseUpEvent, Pixels, Point, ScrollHandle, SharedString, Stateful, StyleRefinement, TextAlign,
-    Window, actions, div, point, px, svg,
+    AbsoluteLength, AnyElement, App, ClickEvent, Context, Corners, Div, DragMoveEvent, Empty,
+    Entity, EventEmitter, FocusHandle, Focusable, Global, Interactivity, MouseButton,
+    MouseDownEvent, MouseUpEvent, Pixels, Point, ScrollHandle, SharedString, Stateful,
+    StyleRefinement, TextAlign, Window, actions, div, point, px, svg,
 };
 
 use crate::filters::FilterChange;
@@ -173,7 +173,12 @@ pub struct TableDelegate<S: TableSource> {
     sort: Option<(S::Field, Sort)>,
     query: String,
     order: Vec<usize>,
+    /// Tall two-line rows with no header, for listings read like a playlist.
+    roomy: bool,
 }
+
+/// How much taller a roomy row is than a standard one: a title line and a meta line.
+const ROOMY_LINES: f32 = 1.75;
 
 impl<S: TableSource> TableDelegate<S> {
     pub fn new(source: S, width: Pixels, cx: &App) -> Self {
@@ -200,9 +205,32 @@ impl<S: TableSource> TableDelegate<S> {
             sort: None,
             query: String::new(),
             order: Vec::new(),
+            roomy: false,
         };
         delegate.reorder(cx);
         delegate
+    }
+
+    /// Tall two-line rows with no header, for listings read like a playlist.
+    pub fn roomy(mut self) -> Self {
+        self.roomy = true;
+        self
+    }
+
+    fn row_height(&self, window: &Window, cx: &App) -> Pixels {
+        let row = snapped(cx.theme().metrics.row, window);
+        match self.roomy {
+            true => snapped(row * ROOMY_LINES, window),
+            false => row,
+        }
+    }
+
+    fn head_height(&self, window: &Window, cx: &App) -> Pixels {
+        match self.roomy {
+            // No header to show, so nothing is held back for one.
+            true => Pixels::ZERO,
+            false => snapped(cx.theme().metrics.header, window),
+        }
     }
 
     fn measure(&mut self, window: &Window, cx: &App) {
@@ -672,6 +700,36 @@ impl<S: TableSource> TableState<S> {
         cx.emit(TableEvent::Removed);
     }
 
+    /// Opens the row's menu where its button was pressed, the way a right click opens
+    /// it where it landed.
+    pub fn open_menu(&mut self, row: usize, position: Point<Pixels>, cx: &mut Context<Self>) {
+        if !self.delegate.holds(row) {
+            self.delegate.pick(row, false, false);
+        }
+        let rows = self.delegate.picked();
+        let visible = self.delegate.visible();
+        if self
+            .delegate
+            .source
+            .context_menu(&rows, &visible, cx)
+            .is_some()
+        {
+            self.delegate.source.context_menu_will_open(&rows, cx);
+            self.context_menu = Some((rows, position));
+            cx.notify();
+        }
+    }
+
+    /// A press the row keeps: unmodified, and not reaching for another click.
+    fn plain(event: &MouseDownEvent) -> bool {
+        event.click_count == 1
+            && !event.modifiers.shift
+            && !event.modifiers.control
+            && !event.modifiers.alt
+            && !event.modifiers.platform
+            && !event.modifiers.secondary()
+    }
+
     fn step(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
         let count = self.delegate.row_count();
         if count == 0 {
@@ -699,9 +757,8 @@ impl<S: TableSource> TableState<S> {
             return;
         };
 
-        let metrics = cx.theme().metrics;
-        let row = snapped(metrics.row, window);
-        let head = snapped(metrics.header, window);
+        let row = self.delegate.row_height(window, cx);
+        let head = self.delegate.head_height(window, cx);
         let top = head + row * display as f32;
         let above = self.viewport.top + head;
         let below = self.viewport.top + self.viewport.height;
@@ -771,6 +828,9 @@ impl<S: TableSource> TableState<S> {
                                 let inner = self.delegate.inner_width(ix);
                                 let skeleton = match column.spec.width {
                                     Width::Thumb => Skeleton::new().size(theme.metrics.thumb),
+                                    Width::ThumbLarge => {
+                                        Skeleton::new().size(theme.metrics.thumb_large)
+                                    }
                                     _ => Skeleton::new()
                                         .w(inner
                                             * SKELETON_REACH[(display + ix) % SKELETON_REACH.len()])
@@ -1104,10 +1164,26 @@ impl<S: TableSource> TableState<S> {
                             );
                             if event.click_count >= 2 {
                                 cx.emit(TableEvent::DoubleClicked(display));
+                            } else if Self::plain(event) {
+                                // A plain press plays the row, the way a double click
+                                // always has. Buttons and links in the row stop the
+                                // press, so they never play twice; modified presses
+                                // keep selecting.
+                                cx.emit(TableEvent::Activated(display));
                             }
                             cx.notify();
                         }),
                     )
+                    // Touch has no press the row sees, so a single tap plays here.
+                    // Mouse clicks already played on the press above.
+                    .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| {
+                        let ClickEvent::Touch(tap) = event else {
+                            return;
+                        };
+                        if tap.tap_count == 1 && !tap.long_press {
+                            cx.emit(TableEvent::Activated(display));
+                        }
+                    }))
                     .on_mouse_down(
                         MouseButton::Right,
                         cx.listener(move |this, event: &MouseDownEvent, window, cx| {
@@ -1209,9 +1285,8 @@ impl<S: TableSource> Render for TableState<S> {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.delegate.measure(window, cx);
 
-        let metrics = cx.theme().metrics;
-        let row = snapped(metrics.row, window);
-        let head = snapped(metrics.header, window);
+        let row = self.delegate.row_height(window, cx);
+        let head = self.delegate.head_height(window, cx);
         let placeholders = self.placeholders(row, cx);
         let height = self.height(head, row, self.delegate.row_count().max(placeholders));
         let pinned = snapped(self.viewport.top.clamp(Pixels::ZERO, height - head), window);
@@ -1290,10 +1365,12 @@ impl<S: TableSource> Render for TableState<S> {
                     .top(pinned)
                     .left_0()
                     .w_full()
-                    .when_some(backdrop, |this, backdrop| this.bg(backdrop))
-                    .rounded_tl(top.top_left)
-                    .rounded_tr(top.top_right)
-                    .child(self.header(head, top, cx)),
+                    .when(head > Pixels::ZERO, |this| {
+                        this.when_some(backdrop, |this, backdrop| this.bg(backdrop))
+                            .rounded_tl(top.top_left)
+                            .rounded_tr(top.top_right)
+                            .child(self.header(head, top, cx))
+                    }),
             )
             .when_some(context_menu, |this, menu| this.child(menu))
     }

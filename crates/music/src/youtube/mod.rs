@@ -134,6 +134,7 @@ impl YouTubeProvider {
             authenticated: true,
             capabilities: Capabilities {
                 playcounts: false,
+                downloads: true,
                 ..Capabilities::ALL
             },
         }
@@ -152,6 +153,7 @@ impl YouTubeProvider {
             authenticated: false,
             capabilities: Capabilities {
                 playcounts: false,
+                downloads: true,
                 ..Capabilities::ALL
             },
         }
@@ -370,6 +372,12 @@ impl MusicProvider for YouTubeProvider {
     fn sign_out(&self) {
         credentials::remove(&self.credentials);
         credentials::remove(&self.cookies);
+    }
+
+    /// Liked songs are the `LM` playlist, paged whole, where the library's resolved
+    /// favorites may fall short.
+    fn likes_playlist(&self) -> Option<String> {
+        Some("LM".to_owned())
     }
 
     fn web_sign_in(&self) -> Option<WebSignIn> {

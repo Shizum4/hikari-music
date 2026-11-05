@@ -234,6 +234,10 @@ impl RenderOnce for TabBar {
                 row.overflow_x_scroll()
                     .track_scroll(&rails.scroll)
                     .on_scroll_wheel(move |event: &ScrollWheelEvent, window, cx| {
+                        // A zoom holds the wheel, so it passes through to the root.
+                        if event.modifiers.control {
+                            return;
+                        }
                         // gpui has already moved the row by the time this runs, so a row with
                         // nowhere to go is the one case where the page behind still gets the
                         // wheel. Anywhere else the bar keeps it.

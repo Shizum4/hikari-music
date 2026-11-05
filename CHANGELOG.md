@@ -7,6 +7,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Download tracks from YouTube Music or a Subsonic server from the track menu. They are kept
+  as tagged files under `~/Music/Sonora/`, in `Artist/Album` folders.
+- Playlist pages carry a download button next to the like button that keeps every track on
+  the playlist.
+- The sidebar now lists Home, Explore, Library, the playlists of each linked service with
+  its own section, and Settings at the end. Pins, local files and history moved out of it.
+- Search is one click away in the title bar, next to the back and forward buttons.
+- Ctrl+scroll zooms the whole interface in and out.
+- Every linked service lists its likes first in the sidebar, and a Downloading page shows
+  the download queue. Song rows carry their download state: nothing, a pulsing mark while
+  downloading, or the download mark once on the device.
+- The library page filters albums, playlists and artists with tabs of its own, and the
+  sidebar library button opens it directly.
+- Quick picks show two rows of three with arrows to page through, home cards are larger,
+  and Explore opens on new albums and singles above tinted genre rows.
+- A click plays the row it lands on; buttons and links in the row keep their own press.
+- Playlist listings read as tall two-line rows with no header or numbers: cover, name
+  with like, download and menu buttons over artists and album, and length at the end.
+  The track menu is wider and reordered around them.
+- The track menu is wider and ordered Save to playlist, Play next, Add to queue, Download,
+  Start mix, Share, Pin, Go to artist, Go to album, and Remove from playlist last. Unused
+  entries, the tag editor and local file deletion go with them.
+- Quick picks hold three rows of three tracks, without playlists.
+- Each service's Likes opens its real liked playlist, like YouTube Music's own.
+- Home shelf cards are one size with paged arrows and a See all toggle, and explore genre
+  rows carry fixed colors with tighter spacing.
+- Each service's Likes opens its real liked playlist, like YouTube Music's own.
+- Quick picks hold three rows of three tracks, without playlists.
+- Home shelf cards are one size with paged arrows and a See all toggle, and explore genre
+  rows carry fixed colors with tighter spacing.
+
 ## [0.42.2] - 2026-10-07
 
 ### Added

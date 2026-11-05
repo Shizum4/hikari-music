@@ -68,6 +68,7 @@ impl LocalProvider {
                 radio: false,
                 playcounts: false,
                 library: false,
+                downloads: false,
                 pins: false,
             },
         })

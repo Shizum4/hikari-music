@@ -4,6 +4,7 @@ mod audio;
 pub mod binimum;
 pub mod credentials;
 pub mod deezer;
+pub mod downloads;
 pub mod drm;
 pub mod engine;
 pub mod equalizer;
@@ -156,6 +157,13 @@ pub trait MusicApi: Send + Sync {
 
     async fn set_track_tags(&self, _track_id: &str, _tags: TrackTags) -> Result<()> {
         anyhow::bail!("this provider cannot edit tags")
+    }
+
+    /// Fetches a whole track to keep as a file. The bytes are the streamed file itself, in
+    /// whatever container the provider serves, so `downloads::store` can file them without
+    /// transcoding. Only a `Capabilities::downloads` provider answers.
+    async fn download(&self, _track_id: &str) -> Result<downloads::Download> {
+        anyhow::bail!("downloads are not supported")
     }
     async fn track(&self, track_id: &str) -> Result<Track>;
 
@@ -479,6 +487,11 @@ pub struct Capabilities {
     /// put into and taken out of through `set_in_library`. Off where the library is the
     /// favorites, as on Spotify, and where it is fixed, as on a self-hosted server.
     pub library: bool,
+    /// Whether a track can be kept as a file under the music folder, through
+    /// `MusicApi::download` and `downloads::store`. Off where the bytes are
+    /// encrypted for the session alone, as on Apple Music, or decoded inside
+    /// a player Sonora cannot read back from, as on Spotify.
+    pub downloads: bool,
     /// The provider keeps sidebar pins of its own, listed by `pin_targets` and changed
     /// through `set_pinned`. Off, a pin lives in Sonora's settings alone.
     pub pins: bool,
@@ -493,6 +506,7 @@ impl Capabilities {
         radio: true,
         playcounts: true,
         library: false,
+        downloads: false,
         pins: false,
     };
 
@@ -502,6 +516,7 @@ impl Capabilities {
         radio: false,
         playcounts: false,
         library: false,
+        downloads: false,
         pins: false,
     };
 }
@@ -646,6 +661,12 @@ pub trait MusicProvider: Send + Sync {
     /// Reads an arbitrary file on disk as a track, for a provider whose tracks are files. Used
     /// by file-association opens, which may point outside any scanned folder.
     fn track_from_path(&self, _path: &Path) -> Option<Track> {
+        None
+    }
+    /// The provider's own playlist of liked songs, when it keeps one apart from the
+    /// library's favorites. YouTube Music's is `LM`; most providers have none, and
+    /// their likes live only in `saved_tracks`.
+    fn likes_playlist(&self) -> Option<String> {
         None
     }
     fn sign_in_options(&self) -> Vec<SignIn>;

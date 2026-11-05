@@ -8,19 +8,20 @@ use gpui::{
 };
 use i18n::t;
 use input::SEARCH_CONTEXT;
-use music::{Album, Playlist, ReleaseType, SavedArtist, Track};
+use music::{Album, GenreItem, Playlist, ReleaseType, SavedArtist, Track};
 use router::{Destination, navigate};
 use ui::Input;
 
 use crate::chrome::Chrome;
+use crate::shared::album_grid::CardGrid;
 use crate::shared::menus::{ItemMenu, album_menu, artist_menu, playlist_menu};
 use state::{
-    AlbumHit, ArtistHit, Genres, Hit, Kind, Network, Playback, PlaylistHit, Search, Sonora,
+    AlbumHit, ArtistHit, Genres, Hit, Home, Kind, Network, Playback, PlaylistHit, Search, Sonora,
 };
 use ui::ActiveTheme as _;
 use ui::{
     Activate, Card, Deck, Deselect, Pinnable, Popup, Room, Scrollbar, Scroller, SelectLeft,
-    SelectNext, SelectPrevious, SelectRight, Separator, Text, Theme, VAST, clock, eyebrow,
+    SelectNext, SelectPrevious, SelectRight, Separator, Text, Theme, VAST, clock, eyebrow, heading,
     scrolled, snapped, tabular, vacant,
 };
 
@@ -70,6 +71,7 @@ pub(crate) struct SearchView {
     input: Entity<Input>,
     search: Entity<Search>,
     genres: Entity<Genres>,
+    home: Entity<Home>,
     playback: Entity<Playback>,
     playback_status: PlaybackStatus,
     songs: Entity<Scrollbar>,
@@ -89,11 +91,13 @@ impl SearchView {
     pub(crate) fn new(
         search: Entity<Search>,
         genres: Entity<Genres>,
+        home: Entity<Home>,
         playback: Entity<Playback>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&genres, |_, _, cx| cx.notify()).detach();
         genres.update(cx, |genres, cx| genres.load(cx));
+        cx.observe(&home, |_, _, cx| cx.notify()).detach();
         let input = cx.new(|cx| {
             Input::new("search-placeholder", cx)
                 .icon("icons/search.svg")
@@ -138,6 +142,7 @@ impl SearchView {
             input,
             search,
             genres,
+            home,
             playback,
             playback_status: current_playback,
             songs: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
@@ -655,14 +660,61 @@ impl SearchView {
             .flex_1()
             .min_h_0()
             .gap_3()
-            .child(div().px(gutter).child(eyebrow(t!("search-browse"), cx)))
             .child(
                 Scroller::new("search-browse", &self.browsing)
                     .px(gutter)
                     .pb(pad)
+                    .when_some(self.new_releases(width, cx), |this, rail| {
+                        this.child(div().pb_3().child(rail))
+                    })
+                    .child(div().child(eyebrow(t!("search-browse"), cx)))
                     .child(plates),
             )
             .into_any_element()
+    }
+
+    /// The home feed's albums and singles, newest shelf order kept, so the explore page
+    /// opens on releases instead of only genres.
+    fn new_releases(&self, width: Pixels, cx: &App) -> Option<AnyElement> {
+        const COUNT: usize = 10;
+        let albums: Vec<Album> = self
+            .home
+            .read(cx)
+            .sections()
+            .iter()
+            .flat_map(|section| section.items.iter())
+            .filter_map(|item| match item {
+                GenreItem::Album(album)
+                    if matches!(album.release_type, ReleaseType::Album | ReleaseType::Single) =>
+                {
+                    Some(album.clone())
+                }
+                _ => None,
+            })
+            .take(COUNT)
+            .collect();
+        if albums.is_empty() {
+            return None;
+        }
+        let tile = CardGrid::layout(width).card;
+        let playback = self.playback.clone();
+
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(heading(t!("search-new-releases"), cx))
+                .child(CardGrid::new(width).children(albums.iter().enumerate().map(
+                    |(index, album)| {
+                        cards::album_card(("search-new", index), album, &playback, cx)
+                            .tile(tile)
+                            .flat()
+                            .into_any_element()
+                    },
+                )))
+                .into_any_element(),
+        )
     }
 
     fn everything(&self, gutter: Pixels, window: &Window, cx: &Context<Self>) -> AnyElement {

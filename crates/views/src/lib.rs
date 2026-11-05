@@ -7,6 +7,7 @@ mod shells;
 pub use root::Root;
 use screens::artist::ArtistView;
 use screens::detail::DetailView;
+use screens::downloads::DownloadsView;
 use screens::genre::GenreView;
 use screens::history::HistoryView;
 use screens::home::HomeView;

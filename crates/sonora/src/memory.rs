@@ -233,21 +233,21 @@ fn release() {
 #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
 fn release() {}
 
-/// Drops the clean pages of every read-only file mapping from the resident set: code and data of
-/// the executable and its libraries that startup touched once. Whatever is still in use faults
-/// back in on its next access. A mapping holding any copied-on-write page is skipped.
+/// Pages out the clean pages of every read-only file mapping from the resident set: code
+/// and data of the executable and its libraries that startup touched once. Whatever is still
+/// in use faults back in on its next access. A mapping holding any copied-on-write page is
+/// skipped.
 ///
-/// The executable and the GPU drivers lose their page table entries outright, which leaves the
-/// pages in the page cache even when another process maps them too. A driver is held open while
-/// that happens, so it cannot be unloaded and its range handed to memory the call would wipe.
-/// Every other library is only paged out, which never discards anything.
+/// Everything uses `PAGEOUT`, which never discards anything: the pages go to swap instead of
+/// being dropped, so this stays safe even if the backing file was replaced while running.
+/// `DONTNEED` was tried here before and crashed the process in `dlopen` (see the `shed`
+/// coredumps), so the `dlopen` hold this used to take on GPU drivers is gone too.
 #[cfg(target_os = "linux")]
 fn shed() {
     let Ok(smaps) = std::fs::read_to_string("/proc/self/smaps") else {
         return;
     };
-    let executable = std::env::current_exe().ok();
-    let mut current: Option<(usize, usize, &str)> = None;
+    let mut current: Option<(usize, usize)> = None;
     for line in smaps.lines() {
         if let Some(path) = mapping(line) {
             current = None;
@@ -262,7 +262,6 @@ fn shed() {
                 Some((
                     usize::from_str_radix(start, 16).ok()?,
                     usize::from_str_radix(end, 16).ok()?,
-                    path,
                 ))
             });
             continue;
@@ -270,70 +269,15 @@ fn shed() {
         let Some(rest) = line.strip_prefix("Anonymous:") else {
             continue;
         };
-        let Some((start, end, path)) = current.take() else {
+        let Some((start, end)) = current.take() else {
             continue;
         };
         if rest.split_whitespace().next() != Some("0") {
             continue;
         }
         let (address, length) = (start as *mut libc::c_void, end - start);
-        let own = executable
-            .as_deref()
-            .is_some_and(|executable| executable == std::path::Path::new(path));
-        if own {
-            unsafe { libc::madvise(address, length, libc::MADV_DONTNEED) };
-            continue;
-        }
-        if driver(path)
-            && let Some(_held) = Held::open(path, start)
-        {
-            unsafe { libc::madvise(address, length, libc::MADV_DONTNEED) };
-            continue;
-        }
         unsafe { libc::madvise(address, length, libc::MADV_PAGEOUT) };
     }
-}
-
-/// A shared library held open with `dlopen`, so it stays mapped until this is dropped.
-#[cfg(target_os = "linux")]
-struct Held(*mut libc::c_void);
-
-#[cfg(target_os = "linux")]
-impl Held {
-    /// Holds the library at `path` open if it is still loaded and still mapped at `address`.
-    fn open(path: &str, address: usize) -> Option<Self> {
-        let name = std::ffi::CString::new(path).ok()?;
-        let handle = unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_NOLOAD | libc::RTLD_LAZY) };
-        if handle.is_null() {
-            return None;
-        }
-        let held = Self(handle);
-        let mut info: libc::Dl_info = unsafe { std::mem::zeroed() };
-        let found = unsafe { libc::dladdr(address as *const libc::c_void, &mut info) };
-        if found == 0 || info.dli_fname.is_null() {
-            return None;
-        }
-        let loaded = unsafe { std::ffi::CStr::from_ptr(info.dli_fname) };
-        let loaded = std::fs::canonicalize(loaded.to_str().ok()?).ok()?;
-        (loaded == std::path::Path::new(path)).then_some(held)
-    }
-}
-
-#[cfg(target_os = "linux")]
-impl Drop for Held {
-    fn drop(&mut self) {
-        unsafe { libc::dlclose(self.0) };
-    }
-}
-
-/// Whether a library is one of the GPU drivers the renderer opened at startup, or the LLVM they
-/// link, most of which a Vulkan renderer never calls.
-#[cfg(target_os = "linux")]
-fn driver(path: &str) -> bool {
-    let name = path.rsplit('/').next().unwrap_or(path);
-    ["libLLVM", "libvulkan_", "libgallium"]
-        .iter()
-        .any(|prefix| name.starts_with(prefix))
 }
 
 #[cfg(not(target_os = "linux"))]

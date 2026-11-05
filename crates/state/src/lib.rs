@@ -3,6 +3,7 @@ mod catalog;
 mod cover;
 mod detail;
 mod discord;
+mod downloads;
 mod drm;
 mod genre;
 mod history;
@@ -36,6 +37,7 @@ mod window_shape;
 pub use artist::{ArtistDetail, ArtistDetailEvent};
 pub use cover::Cover;
 pub use detail::{Collection, Detail, Header};
+pub use downloads::Downloads;
 pub use drm::{CdmState, Drm};
 pub use genre::{GenreDetails, Genres};
 pub use history::{History, HistoryState};
@@ -165,6 +167,7 @@ pub(crate) fn settled<T>(result: Result<T>, cx: &mut gpui::App) -> std::result::
 pub struct Sonora {
     pub session: Entity<Session>,
     pub cover: Entity<Cover>,
+    pub downloads: Entity<Downloads>,
     pub drm: Entity<Drm>,
     pub library: Entity<Library>,
     pub history: Entity<History>,
@@ -253,6 +256,7 @@ pub fn init(
         )
     });
     let cover = cx.new(|cx| Cover::new(session.clone(), playback.clone(), io.clone(), cx));
+    let downloads = cx.new(|cx| Downloads::new(session.clone(), cx));
     let drm = cx.new(|cx| Drm::new(session.clone(), io.clone(), cx));
     let updates = cx.new(|cx| Updates::new(settings.clone(), io.clone(), cx));
     let usage = cx.new(|cx| Usage::new(session.clone(), database, io.clone(), cx));
@@ -271,6 +275,7 @@ pub fn init(
     cx.set_global(Sonora {
         session,
         cover,
+        downloads,
         drm,
         library,
         history,

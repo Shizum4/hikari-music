@@ -19,42 +19,29 @@ pub enum LibraryTab {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NavEntry {
     Home,
-    Search,
+    Explore,
     Library,
-    History,
-    Local,
-    Pins,
+    Downloads,
 }
 
 impl NavEntry {
-    pub const ALL: [Self; 6] = [
-        Self::Home,
-        Self::Search,
-        Self::Library,
-        Self::History,
-        Self::Local,
-        Self::Pins,
-    ];
+    pub const ALL: [Self; 4] = [Self::Home, Self::Explore, Self::Library, Self::Downloads];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::Home => "home",
-            Self::Search => "search",
+            Self::Explore => "explore",
             Self::Library => "library",
-            Self::History => "history",
-            Self::Local => "local",
-            Self::Pins => "sidebar-pins",
+            Self::Downloads => "downloads",
         }
     }
 
     pub fn key(self) -> &'static str {
         match self {
             Self::Home => "nav-home",
-            Self::Search => "nav-search",
+            Self::Explore => "nav-explore",
             Self::Library => "nav-library",
-            Self::History => "nav-history",
-            Self::Local => "nav-local",
-            Self::Pins => "nav-pinned",
+            Self::Downloads => "nav-downloads",
         }
     }
 }
@@ -69,10 +56,11 @@ pub enum Screen {
     Playlists,
     Artists,
     Imported,
+    Downloading,
 }
 
 impl Screen {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Home,
         Self::Search,
         Self::Songs,
@@ -81,6 +69,7 @@ impl Screen {
         Self::Playlists,
         Self::Imported,
         Self::History,
+        Self::Downloading,
     ];
 
     pub fn id(self) -> &'static str {
@@ -93,6 +82,7 @@ impl Screen {
             Self::Playlists => "playlists",
             Self::Artists => "artists",
             Self::Imported => "imported",
+            Self::Downloading => "downloading",
         }
     }
 
@@ -106,6 +96,7 @@ impl Screen {
             Self::Playlists => "nav-playlists",
             Self::Artists => "nav-artists",
             Self::Imported => "nav-local",
+            Self::Downloading => "nav-downloads",
         }
     }
 
@@ -124,6 +115,7 @@ impl Screen {
             Self::Playlists => true,
             Self::Artists => true,
             Self::Imported => false,
+            Self::Downloading => false,
         }
     }
 
@@ -137,6 +129,7 @@ impl Screen {
             Self::Playlists => Destination::Library(LibraryTab::Playlists),
             Self::Artists => Destination::Library(LibraryTab::Artists),
             Self::Imported => Destination::Local(LibraryTab::Songs),
+            Self::Downloading => Destination::Downloading,
         }
     }
 }
@@ -211,6 +204,7 @@ pub enum Destination {
     User(SharedString),
     Genre(SharedString),
     Search,
+    Downloading,
     Settings(SettingsTab),
     Fullscreen,
 }

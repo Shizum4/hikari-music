@@ -66,6 +66,7 @@ pub struct Metrics {
     pub player_bar: Pixels,
     pub list_row: Pixels,
     pub thumb: Pixels,
+    pub thumb_large: Pixels,
     pub cover: Pixels,
 }
 
@@ -93,6 +94,7 @@ impl Metrics {
             player_bar: roomy(76., 5.),
             list_row: roomy(52., 3.2),
             thumb: px(34.),
+            thumb_large: px(((row / px(1.)) * 1.75 - 4.).round()),
             cover: px(140.),
         }
     }

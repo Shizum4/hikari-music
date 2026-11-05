@@ -327,6 +327,14 @@ impl Session {
         Some(provider.slug())
     }
 
+    /// The likes playlist of the provider behind `slug`, when it keeps one of its own.
+    pub fn likes_playlist(&self, slug: &str) -> Option<String> {
+        self.providers
+            .iter()
+            .find(|provider| provider.slug() == slug)
+            .and_then(|provider| provider.likes_playlist())
+    }
+
     /// The host to try when checking whether the network is back. It is the active provider's
     /// own, so the check never touches a service the app is not already using.
     pub fn reach(&self) -> Option<String> {

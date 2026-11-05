@@ -72,7 +72,7 @@ impl HomeView {
         let library = Sonora::global(cx).library.clone();
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
 
-        let shelves = cx.new(|_| Shelves::new("home-shelf", me, playback.clone()));
+        let shelves = cx.new(|_| Shelves::new("home-shelf", me, playback.clone()).roomy());
         cx.observe(&shelves, |_, _, cx| cx.notify()).detach();
 
         let current_playback = playback_status(&playback, cx);
@@ -107,10 +107,20 @@ impl HomeView {
 
     /// The Quick picks deck, headed by the name of the account it was drawn from. It is the
     /// one deck on the page: what the provider lists as played lately and its picks after
-    /// them, a skeleton while they are on their way.
+    /// them, a skeleton while they are on their way. Three rows of three, paged with the
+    /// arrows in its head, tracks only: playlists and likes have their own places.
     fn quick_picks(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
-        let items = self.home.read(cx).quick_picks();
-        let shape = Shape::new(width, items.len());
+        const ROWS: usize = 3;
+        let items: Rc<Vec<GenreItem>> = Rc::new(
+            self.home
+                .read(cx)
+                .quick_picks()
+                .iter()
+                .filter(|item| matches!(item, GenreItem::Track(_)))
+                .cloned()
+                .collect(),
+        );
+        let shape = Shape::rows(width, items.len(), ROWS);
         let pages = shape.pages;
         let page = self.quick_picks.fit(shape.columns, shape.pages);
         let name = match self.home.read(cx).is_local(cx) {
@@ -125,6 +135,7 @@ impl HomeView {
 
         Picks::mixed("quick-picks", items, self.playback.clone(), width, page)
             .title("home-quick-picks")
+            .rows(ROWS)
             .vacancy("home-quick-picks-empty")
             .loading(self.home.read(cx).is_loading(cx))
             .when_some(name.filter(|name| !name.is_empty()), |deck, name| {

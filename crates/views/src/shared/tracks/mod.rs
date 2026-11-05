@@ -6,19 +6,22 @@ use i18n::t;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
+use std::time::Duration;
 use ui::{ActiveTheme as _, Filter, FilterChange, FlagAxis, RangeAxis, Unit};
 
 use crate::shared::menus::{ItemMenu, TrackColumns};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    AnyElement, App, Entity, Hsla, InteractiveElement as _, IntoElement as _, SharedString,
-    Styled as _, WeakEntity,
+    Animation, AnimationExt as _, AnyElement, App, ClickEvent, Entity, Focusable as _, Hsla,
+    IntoElement as _, ParentElement as _, SharedString, Styled as _, WeakEntity, div, ease_in_out,
+    px, svg,
 };
 use music::{Shape, Track};
 use router::Destination;
-use state::{Detail, History, Library, Origin, Playback, Shelf, Sonora};
+use state::{Detail, Downloads, History, Library, Origin, Playback, Shelf, Sonora};
 use ui::{
-    Button, Cell, ColumnSpec, Menu, Pending, Pin, ROW_GROUP, Scrollbar, TableSource, TableState,
+    Button, Cell, ColumnSpec, ExplicitBadge, Menu, Pending, Pin, Scrollbar, TableSource,
+    TableState, Text,
 };
 
 use crate::shared::cells;
@@ -26,7 +29,8 @@ use crate::shared::confirm::{Confirm, Kind};
 use crate::shared::pins::Pinned as _;
 
 pub(crate) use columns::{
-    HISTORY_COLUMNS, LIBRARY_COLUMNS, TrackField, album_columns, artist_columns, playlist_columns,
+    DOWNLOAD_COLUMNS, HISTORY_COLUMNS, LIBRARY_COLUMNS, PLAYLIST_COLUMNS_TALL, TrackField,
+    album_columns, artist_columns,
 };
 pub(crate) use sieve::TrackSieve;
 pub(crate) use sort::initial;
@@ -152,7 +156,41 @@ fn forget(
     });
 }
 
+/// The download mark at the end of a row. While downloading it pulses, the way a
+/// skeleton does, since there is no progress to show.
+fn status_icon(downloading: bool, large: bool, cx: &App) -> AnyElement {
+    let icon = div().child(
+        svg()
+            .path(icons::path("icons/download.svg"))
+            .size(px(match large {
+                true => MARK_LARGE,
+                false => MARK,
+            }))
+            .flex_none()
+            .text_color(cx.theme().primary),
+    );
+    match downloading {
+        true => icon
+            .with_animation(
+                "download-pulse",
+                Animation::new(PULSE).repeat().with_easing(ease_in_out),
+                |this, delta| {
+                    let fade = 1. - (delta * std::f32::consts::TAU).cos().abs() * 0.5;
+                    this.opacity(0.4 + fade * 0.3)
+                },
+            )
+            .into_any_element(),
+        false => icon.into_any_element(),
+    }
+}
+
 type Whence = Rc<dyn Fn(&App) -> Option<Origin>>;
+
+/// How long one pulse of the downloading mark takes.
+const PULSE: Duration = Duration::from_millis(1400);
+/// The status mark beside a standard row, and beside a tall one.
+const MARK: f32 = 16.;
+const MARK_LARGE: f32 = 20.;
 
 pub(crate) struct TrackSource {
     columns: &'static [ColumnSpec<TrackField>],
@@ -160,6 +198,8 @@ pub(crate) struct TrackSource {
     provider: Rc<dyn Tracks>,
     playback: Entity<Playback>,
     is_liked: Option<Entity<Library>>,
+    downloads: Option<Entity<Downloads>>,
+    roomy: bool,
     starrable: Option<Shelf>,
     album: Option<Entity<Detail>>,
     playlist: Option<Entity<Detail>>,
@@ -206,6 +246,8 @@ impl TrackSource {
             provider: Rc::new(provider),
             playback,
             is_liked: None,
+            downloads: None,
+            roomy: false,
             starrable: None,
             album: None,
             playlist: None,
@@ -265,6 +307,19 @@ impl TrackSource {
 
     pub(crate) fn with_liked(mut self, library: Entity<Library>) -> Self {
         self.is_liked = Some(library);
+        self
+    }
+
+    /// Shows the download state at the end of each row: nothing, a pulsing mark, or
+    /// the download mark.
+    pub(crate) fn with_downloads(mut self, downloads: Entity<Downloads>) -> Self {
+        self.downloads = Some(downloads);
+        self
+    }
+
+    /// Tall two-line rows with no header, for listings read like a playlist.
+    pub(crate) fn roomy(mut self) -> Self {
+        self.roomy = true;
         self
     }
 
@@ -401,14 +456,156 @@ impl TrackSource {
         color: Option<Hsla>,
         cx: &App,
     ) -> AnyElement {
-        cells::title(
-            cell,
-            track.name.clone(),
-            color,
-            track.explicit,
-            None,
-            self.liked_button(cell, track, cx),
+        match self.roomy {
+            true => self.roomy_title(cell, track, color, cx),
+            false => cells::title(
+                cell,
+                track.name.clone(),
+                color,
+                track.explicit,
+                None,
+                self.liked_trailing(cell, track, cx),
+            ),
+        }
+    }
+
+    /// The liked heart with the download state beside it, the one slot a standard title
+    /// cell carries.
+    fn liked_trailing(
+        &self,
+        cell: &Cell<TrackField>,
+        track: &Track,
+        cx: &App,
+    ) -> Option<AnyElement> {
+        let liked = self.liked_button(cell, track, cx);
+        let status = self.download_status(track, cx);
+        match (liked, status) {
+            (None, None) => None,
+            (liked, status) => Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1p5()
+                    .when_some(liked, |this, liked| this.child(liked))
+                    .when_some(status, |this, status| this.child(status))
+                    .into_any_element(),
+            ),
+        }
+    }
+
+    /// A two-line title: the name with its buttons, then artists and album under it.
+    fn roomy_title(
+        &self,
+        cell: &Cell<TrackField>,
+        track: &Track,
+        color: Option<Hsla>,
+        cx: &App,
+    ) -> AnyElement {
+        let theme = *cx.theme();
+        let artists = track.artists.trim();
+        let album = track.album.trim();
+        let sub = match (artists.is_empty(), album.is_empty()) {
+            (true, true) => None,
+            (false, true) => Some(artists.to_owned()),
+            (true, false) => Some(album.to_owned()),
+            (false, false) => Some(format!("{artists} · {album}")),
+        };
+
+        div()
+            .flex()
+            .flex_1()
+            .h_full()
+            .min_w_0()
+            .flex_col()
+            .justify_center()
+            .gap_0p5()
+            .text_color(color.unwrap_or(theme.foreground))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1p5()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .flex_1()
+                            .truncate()
+                            .child(track.name.clone()),
+                    )
+                    .when(track.explicit, |this| {
+                        this.child(div().flex_none().child(ExplicitBadge::new()))
+                    })
+                    .when_some(self.liked_button(cell, track, cx), |this, liked| {
+                        this.child(liked)
+                    })
+                    .when_some(self.download_status(track, cx), |this, status| {
+                        this.child(status)
+                    })
+                    .when_some(self.menu_button(cell, cx), |this, menu| this.child(menu)),
+            )
+            .when_some(sub, |this, sub| {
+                this.child(
+                    div()
+                        .truncate()
+                        .text_size(theme.text(Text::Small))
+                        .text_color(theme.muted_foreground)
+                        .child(sub),
+                )
+            })
+            .into_any_element()
+    }
+
+    /// The row's menu, where its `⋯` button was pressed.
+    fn menu_button(&self, cell: &Cell<TrackField>, cx: &App) -> Option<AnyElement> {
+        let table = self.table.clone()?;
+        let at = cell.row;
+        let theme = *cx.theme();
+
+        Some(
+            Button::new(("track-menu", cell.row))
+                .ghost()
+                .backgroundless()
+                .small()
+                .when(self.roomy, |this| this.icon_large())
+                .icon("icons/ellipsis.svg")
+                .tooltip("common-more")
+                .tint(theme.muted_foreground)
+                .on_click(move |event, window, cx| {
+                    let position = match event {
+                        ClickEvent::Mouse(click) => click.up.position,
+                        _ => return,
+                    };
+                    let Some(table) = table.upgrade() else {
+                        return;
+                    };
+                    let focus = table.read(cx).focus_handle(cx);
+                    window.focus(&focus, cx);
+                    table.update(cx, |table, cx| table.open_menu(at, position, cx));
+                })
+                .into_any_element(),
         )
+    }
+
+    /// The download state at the end of a row: nothing when the track is neither kept
+    /// nor under way, a pulsing mark while it downloads, and the download mark once it
+    /// is on the device. A status is never interactive; downloads start from the menus.
+    fn download_status(&self, track: &Track, cx: &App) -> Option<AnyElement> {
+        let downloads = self.downloads.as_ref()?;
+        if !Sonora::global(cx).session.read(cx).capabilities().downloads {
+            return None;
+        }
+        let id = track.id.as_deref()?;
+        if music::is_local_id(id) {
+            return None;
+        }
+        let state = downloads.read(cx);
+        if state.is_downloading(id) {
+            return Some(status_icon(true, self.roomy, cx));
+        }
+        match state.is_downloaded(track) {
+            true => Some(status_icon(false, self.roomy, cx)),
+            false => None,
+        }
     }
 
     fn liked_button(&self, cell: &Cell<TrackField>, track: &Track, cx: &App) -> Option<AnyElement> {
@@ -431,6 +628,7 @@ impl TrackSource {
                 .ghost()
                 .backgroundless()
                 .small()
+                .when(self.roomy, |this| this.icon_large())
                 .icon(match saved {
                     true => "icons/heart-filled.svg",
                     false => "icons/heart.svg",
@@ -442,10 +640,6 @@ impl TrackSource {
                 .tint(match saved {
                     true => theme.primary,
                     false => theme.muted_foreground,
-                })
-                .when(!saved, |this| {
-                    this.invisible()
-                        .group_hover(ROW_GROUP, |style| style.visible())
                 })
                 .disabled(pending)
                 .on_click(move |_, _, cx| {
@@ -510,7 +704,6 @@ impl TableSource for TrackSource {
             TrackField::AddedAt | TrackField::PlayedAt => {
                 tracks.iter().any(|track| track.added_at.is_some())
             }
-            TrackField::AddedBy => tracks.iter().any(|track| track.added_by.is_some()),
             TrackField::Plays => tracks.iter().any(|track| track.playcount.is_some()),
             _ => true,
         }
@@ -629,7 +822,10 @@ impl TableSource for TrackSource {
         };
 
         match cell.field {
-            TrackField::Cover => cells::artwork(&cell, track.cover.clone()),
+            TrackField::Cover => match self.roomy {
+                true => cells::artwork_large(&cell, track.cover.clone()),
+                false => cells::artwork(&cell, track.cover.clone()),
+            },
             TrackField::Title => self.title_cell(&cell, track, title, cx),
             TrackField::Artists => self.artist_cell(&cell, track, detail),
             TrackField::Album => self.album_cell(&cell, track, detail),
@@ -639,10 +835,6 @@ impl TableSource for TrackSource {
                 cells::stamp(track.added_at),
                 detail,
             ),
-            TrackField::AddedBy => match track.added_by.as_deref() {
-                Some(added) => cells::added_by(&cell, added, detail),
-                None => cells::blank(&cell),
-            },
             TrackField::PlayedAt => {
                 cells::dim(&cell, cells::relative_stamp(track.added_at), detail)
             }

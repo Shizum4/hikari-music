@@ -11,6 +11,7 @@ use ui::WindowControls;
 use ui::{ActiveTheme as _, Button};
 
 use crate::chrome::SidebarRight;
+use input::OpenSearch;
 use router::Navigation;
 use state::{AppSettings, Sonora};
 
@@ -130,6 +131,19 @@ impl TitleBar {
                     })
                     .on_click(move |_, _, cx| {
                         forward.update(cx, |navigation, cx| navigation.forward(cx))
+                    }),
+            )
+            .child(
+                Button::new("history-search")
+                    .ghost()
+                    .icon("icons/search.svg")
+                    .tooltip("nav-search")
+                    .size_8()
+                    .px_0()
+                    .hover(move |style| style.bg(hover))
+                    .active(move |style| style.bg(hover))
+                    .on_click(move |_, window, cx| {
+                        window.dispatch_action(Box::new(OpenSearch), cx)
                     }),
             )
     }

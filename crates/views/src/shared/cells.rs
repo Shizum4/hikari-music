@@ -58,15 +58,28 @@ impl RenderOnce for Glyph {
 struct Thumb {
     row: usize,
     url: Option<String>,
+    large: bool,
+}
+
+impl Thumb {
+    fn large(row: usize, url: Option<String>) -> Self {
+        Self {
+            row,
+            url,
+            large: true,
+        }
+    }
 }
 
 impl RenderOnce for Thumb {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
+        let size = match self.large {
+            true => theme.metrics.thumb_large,
+            false => theme.metrics.thumb,
+        };
 
-        Artwork::new(self.url)
-            .id(("artwork", self.row))
-            .size(theme.metrics.thumb)
+        Artwork::new(self.url).id(("artwork", self.row)).size(size)
     }
 }
 
@@ -390,7 +403,18 @@ pub(crate) fn title<F>(
 
 pub(crate) fn artwork<F>(cell: &Cell<F>, url: Option<String>) -> AnyElement {
     cell.middle()
-        .child(Thumb { row: cell.row, url })
+        .child(Thumb {
+            row: cell.row,
+            url,
+            large: false,
+        })
+        .into_any_element()
+}
+
+/// The cover of a tall two-line row, sized to the taller row rather than a standard one.
+pub(crate) fn artwork_large<F>(cell: &Cell<F>, url: Option<String>) -> AnyElement {
+    cell.middle()
+        .child(Thumb::large(cell.row, url))
         .into_any_element()
 }
 
@@ -410,24 +434,6 @@ fn portrait(added: &Contributor, row: usize) -> Stateful<Div> {
                 .size(FACE)
                 .fallback(PERSON),
         )
-}
-
-pub(crate) fn added_by<F>(cell: &Cell<F>, added: &Contributor, color: Hsla) -> AnyElement {
-    line(cell, Some(color))
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(portrait(added, cell.row))
-        .child(
-            div()
-                .id(("added-name", cell.row))
-                .min_w_0()
-                .truncate()
-                .hover(|style| style.underline())
-                .link(Destination::User(added.id.clone().into()))
-                .child(SharedString::from(added.name.clone())),
-        )
-        .into_any_element()
 }
 
 pub(crate) fn credited<F>(

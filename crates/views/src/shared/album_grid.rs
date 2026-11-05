@@ -9,6 +9,10 @@ use crate::shared::cards;
 pub(crate) const CARD_MIN: Pixels = px(130.);
 pub(crate) const CARD_MAX: Pixels = px(190.);
 const CARD_GAP: Pixels = px(32.);
+/// The home shelves keep one card size, big enough that about six fill the room, so a
+/// row never ends on a cut card or on tiles of different sizes.
+pub(crate) const ROOMY_CARD: Pixels = px(210.);
+pub(crate) const ROOMY_GAP: Pixels = px(16.);
 
 #[derive(Clone, Copy)]
 pub(crate) struct CardLayout {
@@ -19,13 +23,27 @@ pub(crate) struct CardLayout {
 
 impl CardLayout {
     fn new(available: Pixels) -> Self {
-        let available = available.max(CARD_MIN);
-        let columns = (((available + CARD_GAP) / (CARD_MIN + CARD_GAP))
+        Self::packed(available, CARD_MIN, CARD_MAX)
+    }
+
+    pub(crate) fn roomy(available: Pixels) -> Self {
+        let columns = (((available + ROOMY_GAP) / (ROOMY_CARD + ROOMY_GAP))
             .floor()
             .max(1.)) as usize;
+
+        Self {
+            columns,
+            card: ROOMY_CARD,
+            gap: ROOMY_GAP,
+        }
+    }
+
+    fn packed(available: Pixels, min: Pixels, max: Pixels) -> Self {
+        let available = available.max(min);
+        let columns = (((available + CARD_GAP) / (min + CARD_GAP)).floor().max(1.)) as usize;
         let count = columns as f32;
         let spread = available - CARD_GAP * (count - 1.);
-        let card = (spread / count).min(CARD_MAX).floor();
+        let card = (spread / count).min(max).floor();
         let gap = match columns > 1 {
             true => ((available - card * count) / (count - 1.)).floor(),
             false => Pixels::ZERO,

@@ -10,6 +10,9 @@ use crate::theme::ActiveTheme as _;
 use crate::tooltip::{Perch, Tipped as _};
 
 const FADED: f32 = 0.55;
+const ICON: f32 = 16.;
+/// The icon of a taller row, where the standard one reads small.
+const LARGE_ICON: f32 = 20.;
 /// How much of a white tint a frosted ghost or outline button shows when hovered
 /// and when pressed, so the fill lightens the content under the glass blur rather than
 /// laying a themed slab over it.
@@ -34,6 +37,7 @@ pub struct Button {
     trailing: Option<SharedString>,
     variant: Variant,
     small: bool,
+    large_icon: bool,
     disabled: bool,
     selected: bool,
     backgroundless: bool,
@@ -57,6 +61,7 @@ impl Button {
             trailing: None,
             variant: Variant::Ghost,
             small: false,
+            large_icon: false,
             disabled: false,
             selected: false,
             backgroundless: false,
@@ -78,6 +83,12 @@ impl Button {
 
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
+        self
+    }
+
+    /// A 20px icon for a taller row, where the standard 16px reads small.
+    pub fn icon_large(mut self) -> Self {
+        self.large_icon = true;
         self
     }
 
@@ -222,6 +233,7 @@ impl RenderOnce for Button {
             trailing,
             variant,
             small,
+            large_icon,
             disabled,
             selected,
             backgroundless,
@@ -351,7 +363,10 @@ impl RenderOnce for Button {
                 this.child(
                     svg()
                         .path(icons::path(path))
-                        .size(px(16.))
+                        .size(px(match large_icon {
+                            true => LARGE_ICON,
+                            false => ICON,
+                        }))
                         .flex_none()
                         .text_color(foreground),
                 )

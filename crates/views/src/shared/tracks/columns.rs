@@ -12,15 +12,12 @@ pub(crate) enum TrackField {
     Artists,
     Album,
     AddedAt,
-    AddedBy,
     PlayedAt,
     Plays,
     Duration,
 }
 
 const LENGTH: Pixels = px(84.);
-const CREDITED: Pixels = px(144.);
-const CONTRIBUTOR: Pixels = px(168.);
 const ALBUM_LENGTH: Pixels = px(120.);
 const ALBUM_PLAYS: Pixels = px(108.);
 
@@ -29,6 +26,8 @@ const COLUMN: ColumnSpec<TrackField> = ColumnSpec::filling(TrackField::Index);
 const INDEX: ColumnSpec<TrackField> = ColumnSpec::numbering(TrackField::Index, NUMBER);
 
 const COVER: ColumnSpec<TrackField> = ColumnSpec::artwork(TrackField::Cover);
+
+const COVER_LARGE: ColumnSpec<TrackField> = ColumnSpec::artwork_large(TrackField::Cover);
 
 const TITLE: ColumnSpec<TrackField> = ColumnSpec {
     field: TrackField::Title,
@@ -64,20 +63,6 @@ const ADDED_AT: ColumnSpec<TrackField> = ColumnSpec {
     width: Width::Fixed(DATE),
     rank: NICE,
     ..COLUMN
-};
-
-const ADDED_BY: ColumnSpec<TrackField> = ColumnSpec {
-    field: TrackField::AddedBy,
-    key: "added-by",
-    header: "column-added-by",
-    width: Width::Fixed(CONTRIBUTOR),
-    rank: NICE,
-    ..COLUMN
-};
-
-const CREDITED_AT: ColumnSpec<TrackField> = ColumnSpec {
-    width: Width::Fixed(CREDITED),
-    ..ADDED_AT
 };
 
 const PLAYS: ColumnSpec<TrackField> = ColumnSpec {
@@ -131,14 +116,15 @@ const ALBUM_DURATION: ColumnSpec<TrackField> = ColumnSpec {
 pub(crate) const LIBRARY_COLUMNS: &[ColumnSpec<TrackField>] =
     &[INDEX, COVER, TITLE, ARTISTS, ALBUM, ADDED_AT, DURATION];
 
-pub(crate) const PLAYLIST_COLUMNS_SHARED: &[ColumnSpec<TrackField>] =
-    &[INDEX, COVER, TITLE, ARTISTS, ALBUM, CREDITED_AT, DURATION];
-
-pub(crate) const PLAYLIST_COLUMNS_BLEND: &[ColumnSpec<TrackField>] =
-    &[INDEX, COVER, TITLE, ARTISTS, ALBUM, ADDED_BY, DURATION];
+/// A playlist read as two-line rows: cover, a title of name over artists and album,
+/// and length. No index, no header.
+pub(crate) const PLAYLIST_COLUMNS_TALL: &[ColumnSpec<TrackField>] = &[COVER_LARGE, TITLE, DURATION];
 
 pub(crate) const HISTORY_COLUMNS: &[ColumnSpec<TrackField>] =
     &[INDEX, COVER, TITLE, ARTISTS, ALBUM, PLAYED_AT, DURATION];
+
+pub(crate) const DOWNLOAD_COLUMNS: &[ColumnSpec<TrackField>] =
+    &[INDEX, COVER, TITLE, ARTISTS, ALBUM, DURATION];
 
 pub(crate) const ARTIST_COLUMNS: &[ColumnSpec<TrackField>] = &[
     INDEX,
@@ -169,14 +155,6 @@ pub(crate) const ALBUM_COLUMNS: &[ColumnSpec<TrackField>] = &[
 
 pub(crate) const ALBUM_COLUMNS_LEAN: &[ColumnSpec<TrackField>] =
     &[INDEX, ALBUM_TITLE, ALBUM_ARTISTS, ALBUM_DURATION];
-
-pub(crate) fn playlist_columns(blend: bool, shared: bool) -> &'static [ColumnSpec<TrackField>] {
-    match (blend, shared) {
-        (true, _) => PLAYLIST_COLUMNS_BLEND,
-        (false, true) => PLAYLIST_COLUMNS_SHARED,
-        (false, false) => LIBRARY_COLUMNS,
-    }
-}
 
 pub(crate) fn artist_columns(playcounts: bool) -> &'static [ColumnSpec<TrackField>] {
     match playcounts {

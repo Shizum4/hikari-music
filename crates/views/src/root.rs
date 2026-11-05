@@ -1,4 +1,7 @@
-use gpui::{AnyView, Context, Entity, MouseButton, NavigationDirection, Render, Task};
+use gpui::{
+    AnyView, Context, DispatchPhase, Entity, MouseButton, NavigationDirection, Render,
+    ScrollWheelEvent, Task, canvas,
+};
 use gpui::{App, Font, FontFallbacks, SharedString, font, prelude::*};
 use gpui::{Window, div};
 use input::{
@@ -23,13 +26,14 @@ use crate::shared::tracks::{LIBRARY_COLUMNS, album_columns};
 use crate::shells::Shell;
 use crate::shells::workspace::Workspace;
 use crate::{
-    Adaptive, ArtistView, DetailView, FullscreenView, GenreView, HistoryView, HomeView,
-    LibraryView, LoginView, SettingsView, SongView, UserView,
+    Adaptive, ArtistView, DetailView, DownloadsView, FullscreenView, GenreView, HistoryView,
+    HomeView, LibraryView, LoginView, SettingsView, SongView, UserView,
 };
 
 struct Screens {
     home: Entity<HomeView>,
     history: Entity<HistoryView>,
+    downloads: Entity<DownloadsView>,
     library: Entity<LibraryView>,
     local: Entity<LibraryView>,
     artist: Option<Entity<ArtistView>>,
@@ -171,15 +175,25 @@ impl Root {
 
         let io = Io::global(cx);
         let home_state = cx.new(|cx| Home::new(library.clone(), session.clone(), io.clone(), cx));
-        let home = cx.new(|cx| HomeView::new(home_state, playback.clone(), cx));
+        let home = cx.new(|cx| HomeView::new(home_state.clone(), playback.clone(), cx));
         let history = Sonora::global(cx).history.clone();
         let history = cx.new(|cx| HistoryView::new(history, playback.clone(), window, cx));
+        let stored = Sonora::global(cx).downloads.clone();
+        let downloads = cx.new(|cx| DownloadsView::new(stored, playback.clone(), window, cx));
 
         let search_library = library.clone();
 
         let queries = cx.new(|cx| Search::new(session.clone(), search_library, io.clone(), cx));
         let genres = cx.new(|cx| Genres::new(session.clone(), io.clone(), cx));
-        let search = cx.new(|cx| SearchView::new(queries, genres.clone(), playback.clone(), cx));
+        let search = cx.new(|cx| {
+            SearchView::new(
+                queries,
+                genres.clone(),
+                home_state.clone(),
+                playback.clone(),
+                cx,
+            )
+        });
 
         let settings = cx.new(|cx| SettingsView::new(session.clone(), playback.clone(), cx));
         let settings_header = cx.new(|cx| SettingsHeader::new(settings.clone(), cx));
@@ -289,6 +303,7 @@ impl Root {
             screens: Screens {
                 home,
                 history,
+                downloads,
                 library: library_view,
                 local: local_view,
                 artist: None,
@@ -606,6 +621,7 @@ impl Root {
                 toolbar = Some(history.read(cx).toolbar());
                 history.into()
             }
+            Destination::Downloading => self.screens.downloads.clone().into(),
             Destination::Local(tab) => {
                 let local = self.screens.local.clone();
                 local.update(cx, |local, cx| local.select(tab.into(), cx));
@@ -729,6 +745,45 @@ fn update_focus_for_wake(window: &Window, cx: &mut App) {
     let focused = window.is_window_active();
     let wake = Sonora::global(cx).wake.clone();
     wake.update(cx, |wake, cx| wake.set_focused(focused, cx));
+}
+
+fn zoom_catch(cx: &mut App) -> impl IntoElement {
+    let settings = Sonora::global(cx).settings.clone();
+    canvas(
+        |_, _, _| {},
+        move |_, _, window, _| {
+            let settings = settings.clone();
+            window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture || !event.modifiers.control {
+                    return;
+                }
+                cx.stop_propagation();
+                let delta = event.delta.pixel_delta(window.line_height()).y;
+                if delta == gpui::Pixels::ZERO {
+                    return;
+                }
+                let look = settings.read(cx).look();
+                let overrides = settings.read(cx).theme_overrides();
+                let step = match delta > gpui::Pixels::ZERO {
+                    true => 1.,
+                    false => -1.,
+                };
+                let wanted = (look.font + step).clamp(ui::MIN_FONT, ui::MAX_FONT);
+                if wanted == look.font {
+                    return;
+                }
+                settings.update(cx, |settings, cx| settings.set_font_size(wanted, cx));
+                ui::Theme::set(
+                    ui::Look {
+                        font: wanted,
+                        ..look
+                    },
+                    &overrides,
+                    cx,
+                );
+            });
+        },
+    )
 }
 
 impl Render for Root {
@@ -920,6 +975,7 @@ impl Render for Root {
             )
             // The ambient background sits behind everything, title bar included.
             .when(ambient, |this| this.child(self.ambient.clone()))
+            .child(zoom_catch(cx))
             .child(self.title_bar.clone())
             .when_else(
                 show_sign_in,

@@ -437,6 +437,20 @@ impl MusicApi for SubsonicClient {
             .map(|count| count as u64))
     }
 
+    /// Saves the streamed file as it is, reading the container off the bytes since servers
+    /// label their content types unreliably.
+    async fn download(&self, track_id: &str) -> Result<crate::downloads::Download> {
+        let bytes = self
+            .open_stream(track_id)
+            .await?
+            .bytes()
+            .await
+            .context("cannot read the stream")?
+            .to_vec();
+        let extension = sniff(&bytes).context("the server streams an unknown audio container")?;
+        Ok(crate::downloads::Download { bytes, extension })
+    }
+
     /// Sends the position and state through `reportPlayback`, with scrobbling left to `played`.
     /// A server without the extension only hears that the track is playing, through the
     /// now-playing form of `scrobble`, since it has nowhere to put a position.
@@ -983,5 +997,25 @@ fn source_genre(source: SourceGenre) -> Genre {
         id: name.clone(),
         name,
         cover: None,
+    }
+}
+
+/// The file extension for audio starting with `bytes`, from its magic bytes. MP3 frames
+/// without an ID3 header start with eleven set bits; anything else is unknown.
+fn sniff(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"fLaC") {
+        Some("flac")
+    } else if bytes.starts_with(b"OggS") {
+        Some("ogg")
+    } else if bytes.starts_with(b"ID3")
+        || (bytes.len() >= 2 && bytes[0] == 0xFF && (bytes[1] & 0xE0) == 0xE0)
+    {
+        Some("mp3")
+    } else if bytes.starts_with(b"RIFF") {
+        Some("wav")
+    } else if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+        Some("m4a")
+    } else {
+        None
     }
 }

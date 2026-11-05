@@ -115,6 +115,18 @@ impl MusicApi for YouTubeClient {
         self.api.rate_track(track_id, saved).await
     }
 
+    /// Downloads the whole stream the player would play, preferring AAC the way a signed
+    /// session does, so the file is MP4 the local library reads.
+    async fn download(&self, track_id: &str) -> Result<crate::downloads::Download> {
+        let (format, bytes) = self.api.load_audio(track_id).await?;
+        let extension = match format.mime.split(';').next().unwrap_or_default() {
+            "audio/mp4" => "m4a",
+            "audio/webm" => "webm",
+            mime => anyhow::bail!("youtube serves no downloadable audio container: {mime}"),
+        };
+        Ok(crate::downloads::Download { bytes, extension })
+    }
+
     async fn track(&self, track_id: &str) -> Result<Track> {
         let response = self
             .api

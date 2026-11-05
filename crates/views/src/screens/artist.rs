@@ -134,7 +134,8 @@ impl ArtistView {
                     Some(Origin::artist(detail.id()?).named(name))
                 }
             })
-            .with_liked(Sonora::global(cx).library.clone());
+            .with_liked(Sonora::global(cx).library.clone())
+            .with_downloads(Sonora::global(cx).downloads.clone());
             let source = source.table(cx.weak_entity());
             let mut delegate = TableDelegate::new(source, width, cx);
             delegate.set_layout(saved, cx);
@@ -181,6 +182,12 @@ impl ArtistView {
 
         let library = Sonora::global(cx).library.clone();
         cx.observe(&library, |this, _, cx| {
+            this.table.update(cx, |table, cx| table.refresh(cx));
+            cx.notify();
+        })
+        .detach();
+        let stored = Sonora::global(cx).downloads.clone();
+        cx.observe(&stored, |this, _, cx| {
             this.table.update(cx, |table, cx| table.refresh(cx));
             cx.notify();
         })

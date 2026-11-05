@@ -19,7 +19,6 @@ pub(super) fn compare(tracks: &[Track], field: TrackField, a: usize, b: usize) -
             .get(a)
             .and_then(|track| track.added_at)
             .cmp(&tracks.get(b).and_then(|track| track.added_at)),
-        TrackField::AddedBy => folded(contributor),
         TrackField::Plays => tracks
             .get(a)
             .and_then(|track| track.playcount)
@@ -39,7 +38,6 @@ pub(super) fn group(tracks: &[Track], field: TrackField, row: usize) -> Option<S
         TrackField::Title => Some(initial(&track.name)),
         TrackField::Artists => Some(initial(&track.artists)),
         TrackField::Album => Some(initial(&track.album)),
-        TrackField::AddedBy => Some(initial(contributor(track))),
         _ => None,
     }
 }

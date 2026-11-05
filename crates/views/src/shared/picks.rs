@@ -9,7 +9,7 @@ use ui::{ActiveTheme as _, Button, Card, eyebrow, heading, snapped, vacant};
 use crate::shared::cards;
 use crate::shared::track_card::{ContextHandler, StartHandler, TrackCard};
 
-const ROWS: usize = 5;
+const DEFAULT_ROWS: usize = 5;
 const MAX_COLUMNS: usize = 3;
 const MIN_COLUMN_WIDTH: Pixels = gpui::px(280.);
 
@@ -22,21 +22,27 @@ pub(crate) fn column_count(width: Pixels) -> usize {
 #[derive(Clone, Copy)]
 pub(crate) struct Shape {
     pub(crate) columns: usize,
+    pub(crate) rows: usize,
     pub(crate) pages: usize,
 }
 
 impl Shape {
     pub(crate) fn new(width: Pixels, count: usize) -> Self {
+        Self::rows(width, count, DEFAULT_ROWS)
+    }
+
+    pub(crate) fn rows(width: Pixels, count: usize, rows: usize) -> Self {
         let columns = column_count(width);
 
         Self {
             columns,
-            pages: count.div_ceil(columns * ROWS).max(1),
+            rows,
+            pages: count.div_ceil(columns * rows).max(1),
         }
     }
 
     fn slots(self) -> usize {
-        self.columns * ROWS
+        self.columns * self.rows
     }
 }
 
@@ -64,6 +70,7 @@ pub(crate) struct Picks {
     eyebrow: Option<SharedString>,
     vacancy: &'static str,
     rows: Rows,
+    rows_per_column: usize,
     playback: Entity<Playback>,
     width: Pixels,
     page: usize,
@@ -89,6 +96,7 @@ impl Picks {
             eyebrow: None,
             vacancy: "",
             rows: Rows::Tracks(tracks),
+            rows_per_column: DEFAULT_ROWS,
             playback,
             width,
             page,
@@ -116,6 +124,7 @@ impl Picks {
             eyebrow: None,
             vacancy: "",
             rows: Rows::Mixed(items),
+            rows_per_column: DEFAULT_ROWS,
             playback,
             width,
             page,
@@ -141,6 +150,12 @@ impl Picks {
 
     pub(crate) fn vacancy(mut self, key: &'static str) -> Self {
         self.vacancy = key;
+        self
+    }
+
+    /// How many rows one page holds. Quick picks shows two; anything else keeps five.
+    pub(crate) fn rows(mut self, rows: usize) -> Self {
+        self.rows_per_column = rows.max(1);
         self
     }
 
@@ -187,7 +202,7 @@ impl Picks {
 impl RenderOnce for Picks {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
-        let shape = Shape::new(self.width, self.rows.len());
+        let shape = Shape::rows(self.width, self.rows.len(), self.rows_per_column);
         let page = self.page.min(shape.pages.saturating_sub(1));
         let start = page * shape.slots();
         let row = snapped(theme.metrics.list_row, window);
@@ -267,44 +282,50 @@ impl RenderOnce for Picks {
                     empty,
                     |this| {
                         this.children((0..shape.columns).map(|column| {
-                            column_shell(column, theme.border)
-                                .children((0..ROWS).map(|slot| skeleton(id, column * ROWS + slot)))
+                            column_shell(column, theme.border).children(
+                                (0..shape.rows)
+                                    .map(|slot| skeleton(id, column * shape.rows + slot)),
+                            )
                         }))
                     },
                     |this| {
                         this.children((0..shape.columns).map(|column| {
-                            column_shell(column, theme.border).children((0..ROWS).map(|slot| {
-                                let place = start + column * ROWS + slot;
-                                match &rows {
-                                    Rows::Tracks(tracks) if place < tracks.len() => TrackCard::new(
-                                        id,
-                                        place,
-                                        tracks.clone(),
-                                        self.playback.clone(),
-                                    )
-                                    .detailed(self.detailed)
-                                    .context(on_context_menu.clone())
-                                    .start(on_start.clone())
-                                    .render(cx)
-                                    .into_any_element(),
-                                    Rows::Mixed(items) if place < items.len() => {
-                                        let context = on_context_menu.clone();
-                                        cards::listed(
-                                            (id, place),
-                                            &items[place],
-                                            &self.playback,
-                                            cx,
-                                        )
-                                        .when_some(context, |card, handler| {
-                                            card.menu(move |event, window, cx| {
-                                                handler(place, event, window, cx)
+                            column_shell(column, theme.border).children((0..shape.rows).map(
+                                |slot| {
+                                    let place = start + column * shape.rows + slot;
+                                    match &rows {
+                                        Rows::Tracks(tracks) if place < tracks.len() => {
+                                            TrackCard::new(
+                                                id,
+                                                place,
+                                                tracks.clone(),
+                                                self.playback.clone(),
+                                            )
+                                            .detailed(self.detailed)
+                                            .context(on_context_menu.clone())
+                                            .start(on_start.clone())
+                                            .render(cx)
+                                            .into_any_element()
+                                        }
+                                        Rows::Mixed(items) if place < items.len() => {
+                                            let context = on_context_menu.clone();
+                                            cards::listed(
+                                                (id, place),
+                                                &items[place],
+                                                &self.playback,
+                                                cx,
+                                            )
+                                            .when_some(context, |card, handler| {
+                                                card.menu(move |event, window, cx| {
+                                                    handler(place, event, window, cx)
+                                                })
                                             })
-                                        })
-                                        .into_any_element()
+                                            .into_any_element()
+                                        }
+                                        _ => div().flex_none().h(row).into_any_element(),
                                     }
-                                    _ => div().flex_none().h(row).into_any_element(),
-                                }
-                            }))
+                                },
+                            ))
                         }))
                     },
                 ))
@@ -332,7 +353,7 @@ fn skeleton(id: &'static str, place: usize) -> impl IntoElement {
 mod tests {
     use gpui::px;
 
-    use super::{ROWS, Shape, column_count};
+    use super::{DEFAULT_ROWS, Shape, column_count};
 
     #[test]
     fn columns_follow_width_and_stop_at_three() {
@@ -348,16 +369,20 @@ mod tests {
         assert_eq!(Shape::new(px(560.), 30).pages, 3);
         assert_eq!(Shape::new(px(840.), 30).pages, 2);
         assert_eq!(Shape::new(px(840.), 0).pages, 1);
+        assert_eq!(Shape::rows(px(840.), 30, 2).pages, 5);
+        assert_eq!(Shape::rows(px(840.), 30, 2).slots(), 6);
     }
 
     #[test]
     fn the_deck_keeps_its_shape_whatever_it_holds() {
         for count in 0..80 {
             for width in [px(279.), px(560.), px(840.)] {
-                let shape = Shape::new(width, count);
-                assert_eq!(shape.slots(), shape.columns * ROWS);
-                assert!(shape.pages * shape.slots() >= count);
-                assert!((shape.pages - 1) * shape.slots() < count.max(1));
+                for rows in [1, 2, DEFAULT_ROWS] {
+                    let shape = Shape::rows(width, count, rows);
+                    assert_eq!(shape.slots(), shape.columns * rows);
+                    assert!(shape.pages * shape.slots() >= count);
+                    assert!((shape.pages - 1) * shape.slots() < count.max(1));
+                }
             }
         }
     }

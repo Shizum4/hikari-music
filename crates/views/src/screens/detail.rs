@@ -31,7 +31,8 @@ use crate::shared::hero::{
 };
 use crate::shared::shelves::{Rail, RailSpec};
 use crate::shared::tracks::{
-    PlaybackStatus, TrackField, TrackSource, Tracks, drop_picked, playback_status, playlist_columns,
+    PLAYLIST_COLUMNS_TALL, PlaybackStatus, TrackField, TrackSource, Tracks, drop_picked,
+    playback_status,
 };
 use crate::shared::{cells, page};
 
@@ -144,8 +145,9 @@ impl DetailView {
                 true => source.with_liked(Sonora::global(cx).library.clone()),
                 false => source,
             };
+            let source = source.with_downloads(Sonora::global(cx).downloads.clone());
             let source = match section == "playlist" {
-                true => source.with_playlist(detail.clone()),
+                true => source.with_playlist(detail.clone()).roomy(),
                 false => source,
             };
             let source = match section == "album" {
@@ -169,6 +171,9 @@ impl DetailView {
             });
             let source = source.table(cx.weak_entity());
             let mut delegate = TableDelegate::new(source, width, cx);
+            if section == "playlist" {
+                delegate = delegate.roomy();
+            }
             delegate.set_layout(saved, cx);
             TableState::new(delegate, cx).follow(scroll)
         });
@@ -199,6 +204,13 @@ impl DetailView {
             if show_liked {
                 this.table.update(cx, |table, cx| table.refresh(cx));
             }
+            cx.notify();
+        })
+        .detach();
+
+        let stored = Sonora::global(cx).downloads.clone();
+        cx.observe(&stored, move |this, _, cx| {
+            this.table.update(cx, |table, cx| table.refresh(cx));
             cx.notify();
         })
         .detach();
@@ -282,10 +294,7 @@ impl DetailView {
             return;
         }
 
-        let detail = self.detail.read(cx);
-        let blend = detail.playlist().is_some_and(|list| list.blend);
-        let shared = detail.tracks().iter().any(|track| track.added_by.is_some());
-        let columns = playlist_columns(blend, shared);
+        let columns = PLAYLIST_COLUMNS_TALL;
 
         self.table.update(cx, |table, cx| {
             if table.delegate_mut().source_mut().set_columns(columns) {
@@ -430,6 +439,7 @@ impl DetailView {
                 self.playback.clone(),
             ))
             .children(self.library_button(cx))
+            .children(self.download_button(cx))
             .children(overflow);
 
         let cover = header.and_then(|header| header.cover.clone());
@@ -512,6 +522,34 @@ impl DetailView {
                     });
                 }
             }),
+        )
+    }
+
+    fn download_button(&self, cx: &Context<Self>) -> Option<Button> {
+        let detail = self.detail.read(cx);
+        if detail.header()?.kind != Collection::Playlist {
+            return None;
+        }
+        if music::is_local_id(detail.id()?) {
+            return None;
+        }
+        if !Sonora::global(cx).session.read(cx).capabilities().downloads {
+            return None;
+        }
+        if detail.tracks().is_empty() {
+            return None;
+        }
+        let detail = self.detail.clone();
+        let downloads = Sonora::global(cx).downloads.clone();
+        Some(
+            Button::new("detail-download")
+                .outline()
+                .icon("icons/download.svg")
+                .tooltip("menu-download")
+                .on_click(move |_, _, cx| {
+                    let tracks = detail.read(cx).tracks().to_vec();
+                    downloads.update(cx, |downloads, cx| downloads.download(tracks, cx));
+                }),
         )
     }
 

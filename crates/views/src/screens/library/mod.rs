@@ -24,8 +24,9 @@ use state::{
 };
 use ui::{
     ActiveTheme as _, Button, Card, Deck, FilterChange, LEADING, Mode, Pinnable, Popovers, Popup,
-    Scrollbar, Scroller, Sort, SortAxis, TableDelegate, TableEvent, TableSource, TableState, Text,
-    Toggle, Vacancy, Viewport, heading, quantize, runtime, scrolled, snapped, table,
+    Scrollbar, Scroller, Sort, SortAxis, TabBar, TableDelegate, TableEvent, TableSource,
+    TableState, Text, Toggle, Vacancy, Viewport, heading, quantize, runtime, scrolled, snapped,
+    table,
 };
 
 use crate::shared::album_grid::{AlbumGrid, CardGrid};
@@ -251,6 +252,7 @@ impl LibraryView {
             )
             .from(move |_| Some(from.clone()))
             .with_liked(library.clone())
+            .with_downloads(Sonora::global(cx).downloads.clone())
             .starrable(shelf)
             .table(cx.weak_entity());
             let mut delegate =
@@ -304,6 +306,15 @@ impl LibraryView {
         cx.observe(&library, |this, _, cx| {
             this.rebuild(cx);
             this.restore(cx);
+            cx.notify();
+        })
+        .detach();
+
+        let stored = Sonora::global(cx).downloads.clone();
+        cx.observe(&stored, |this, _, cx| {
+            for table in this.tables() {
+                table.refresh(cx);
+            }
             cx.notify();
         })
         .detach();
@@ -644,6 +655,40 @@ impl LibraryView {
                         self.playback.clone(),
                     )),
             )
+            .into_any_element()
+    }
+
+    /// Albums, playlists and artists as a tab row of their own, so the page filters
+    /// without the sidebar. Songs stay out: they live under the service's Likes.
+    fn tabs(&self) -> AnyElement {
+        const TABS: [(Section, LibraryTab, &str, &str); 3] = [
+            (
+                Section::Albums,
+                LibraryTab::Albums,
+                "library-tab-albums",
+                "nav-albums",
+            ),
+            (
+                Section::Playlists,
+                LibraryTab::Playlists,
+                "library-tab-playlists",
+                "nav-playlists",
+            ),
+            (
+                Section::Artists,
+                LibraryTab::Artists,
+                "library-tab-artists",
+                "nav-artists",
+            ),
+        ];
+        TabBar::new("library-tabs")
+            .items(TABS.into_iter().map(|(section, tab, id, key)| {
+                Button::new(id)
+                    .ghost()
+                    .label(i18n::lookup(key, None))
+                    .selected(self.section == section)
+                    .on_click(move |_, _, cx| navigate(Destination::Library(tab), cx))
+            }))
             .into_any_element()
     }
 
@@ -1128,6 +1173,7 @@ impl Render for LibraryView {
                     cx.notify();
                 });
             })
+            .child(div().px(inset).pt(inset).child(self.tabs()))
             .child(content)
             .when_some(context_menu, |this, menu| this.child(menu))
     }

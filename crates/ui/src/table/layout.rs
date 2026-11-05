@@ -29,6 +29,7 @@ pub enum Width {
     Fixed(Pixels),
     Fill(f32),
     Thumb,
+    ThumbLarge,
 }
 
 impl Width {
@@ -107,6 +108,16 @@ impl<F: Copy + 'static> ColumnSpec<F> {
             ..Self::filling(field)
         }
     }
+
+    pub const fn artwork_large(field: F) -> Self {
+        Self {
+            key: "cover",
+            width: Width::ThumbLarge,
+            anchored: true,
+            sortable: false,
+            ..Self::filling(field)
+        }
+    }
 }
 
 impl<F: 'static> ColumnSpec<F> {
@@ -121,6 +132,7 @@ impl<F: 'static> ColumnSpec<F> {
         match self.width {
             Width::Fixed(width) => width,
             Width::Thumb => metrics.thumb + metrics.pad * 2.,
+            Width::ThumbLarge => metrics.thumb_large + metrics.pad * 2.,
             Width::Fill(_) => Pixels::ZERO,
         }
     }
@@ -136,7 +148,7 @@ impl<F: 'static> ColumnSpec<F> {
 
     fn floor(&self, metrics: Metrics, head: Pixels) -> Pixels {
         let bare = match (self.anchored, self.width) {
-            (true, _) | (_, Width::Thumb) => self.natural(metrics),
+            (true, _) | (_, Width::Thumb) | (_, Width::ThumbLarge) => self.natural(metrics),
             (false, Width::Fixed(width)) => width.min(MIN_RIGID),
             (false, Width::Fill(_)) => MIN_FLEX,
         };
@@ -150,7 +162,7 @@ impl<F: 'static> ColumnSpec<F> {
         let wish = match self.width {
             Width::Fill(_) => COMFORT,
             Width::Fixed(width) => width,
-            Width::Thumb => self.natural(metrics),
+            Width::Thumb | Width::ThumbLarge => self.natural(metrics),
         };
 
         wish.max(self.floor(metrics, head))
@@ -210,7 +222,7 @@ struct Track<F: 'static> {
 
 impl<F: 'static> Track<F> {
     fn elastic(&self) -> bool {
-        !self.spec.anchored && !matches!(self.spec.width, Width::Thumb)
+        !self.spec.anchored && !matches!(self.spec.width, Width::Thumb | Width::ThumbLarge)
     }
 
     fn slack(&self) -> Pixels {
@@ -471,7 +483,7 @@ pub fn stretch<F: 'static>(
     let floors: Vec<Pixels> = columns.iter().map(|column| column.floor).collect();
     let right: Vec<usize> = (at + 1..columns.len())
         .filter(|ix| !columns[*ix].spec.anchored)
-        .filter(|ix| !matches!(columns[*ix].spec.width, Width::Thumb))
+        .filter(|ix| !matches!(columns[*ix].spec.width, Width::Thumb | Width::ThumbLarge))
         .collect();
     if right.is_empty() || at >= columns.len() || columns[at].spec.anchored {
         return None;
@@ -513,7 +525,7 @@ pub fn stretch<F: 'static>(
             .iter()
             .zip(widths)
             .filter(|(column, _)| !column.spec.anchored)
-            .filter(|(column, _)| !matches!(column.spec.width, Width::Thumb))
+            .filter(|(column, _)| !matches!(column.spec.width, Width::Thumb | Width::ThumbLarge))
             .map(|(column, width)| (column.spec.key.to_owned(), width / px(1.)))
             .collect(),
     )

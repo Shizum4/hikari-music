@@ -23,6 +23,8 @@ nav-history = History
 nav-home = Home
 nav-search = Search
 nav-library = Your Library
+nav-downloads = Downloading
+service-likes = Likes
 nav-settings = Settings
 nav-songs = Songs
 nav-albums = Albums
@@ -97,10 +99,10 @@ column-year = Year
 column-tracks = Tracks
 
 # track menu
-menu-add-to-playlist = Add to playlist
+menu-add-to-playlist = Save to playlist
 menu-add-tracks-to-playlist = { $count ->
-    [one] Add { $count } track to playlist
-   *[other] Add { $count } tracks to playlist
+    [one] Save { $count } track to playlist
+   *[other] Save { $count } tracks to playlist
 }
 menu-new-playlist = New playlist
 menu-edit-tags = Edit tags
@@ -143,11 +145,18 @@ menu-play-tracks-last = { $count ->
     [one] Play { $count } track last
    *[other] Play { $count } tracks last
 }
-menu-song-radio = Go to song radio
+menu-song-radio = Start mix
 menu-go-to-album = Go to album
 menu-go-to-artist = Go to artist
 menu-view-details = View details
-menu-copy-link = Copy link
+menu-copy-link = Share
+menu-download = Download
+menu-download-tracks = { $count ->
+    [one] Download { $count } track
+   *[other] Download { $count } tracks
+}
+nav-explore = Explore
+search-new-releases = New albums and singles
 menu-cut = Cut
 menu-copy = Copy
 menu-paste = Paste
@@ -824,6 +833,13 @@ toast-library-add-failed = { $name } could not be added to your library
 toast-library-remove-failed = { $name } could not be removed from your library
 toast-library-added = Added to your library
 toast-library-removed = Removed from your library
+toast-downloaded = { $name } downloaded
+toast-download-failed = { $name } could not be downloaded
+toast-downloaded-many = Tracks downloaded
+toast-download-failed-many = Some tracks could not be downloaded
+downloading-empty = Nothing here yet. Downloads you start will queue here.
+shelf-see-all = See all
+shelf-show-less = Show less
 
 # lyrics
 lyrics-title = Lyrics

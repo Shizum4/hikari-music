@@ -321,6 +321,10 @@ impl FullscreenView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // A zoom holds the wheel, so it passes through to the root.
+        if event.modifiers.control {
+            return;
+        }
         let delta = event.delta.pixel_delta(window.line_height()).y;
         if delta == Pixels::ZERO {
             return;
