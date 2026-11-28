@@ -3,65 +3,193 @@
   "$id": "https://protocol.hikari-music.invalid/schema/profile-doc.json",
   "title": "One profile's library: the unit that is merged",
   "type": "object",
-  "required": ["v", "profile", "likes", "playlists", "history", "downloads", "settings"],
+  "required": [
+    "v",
+    "profile",
+    "likes",
+    "playlists",
+    "history",
+    "downloads",
+    "settings"
+  ],
   "additionalProperties": false,
   "properties": {
-    "v": {"const": 1},
-    "profile": {"$ref": "common.json#/$defs/profile"},
+    "v": {
+      "const": 1
+    },
+    "profile": {
+      "$ref": "common.json#/$defs/profile"
+    },
     "likes": {
       "type": "object",
-      "required": ["songs", "albums", "playlists", "artists"],
+      "required": [
+        "songs",
+        "albums",
+        "playlists",
+        "artists"
+      ],
       "additionalProperties": false,
       "properties": {
-        "songs": {"type": "object", "propertyNames": {"$ref": "common.json#/$defs/itemKey"}, "additionalProperties": {"$ref": "common.json#/$defs/trackEntry"}},
-        "albums": {"$ref": "#/$defs/refMap"},
-        "playlists": {"$ref": "#/$defs/refMap"},
-        "artists": {"$ref": "#/$defs/refMap"}
+        "songs": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "common.json#/$defs/itemKey"
+          },
+          "additionalProperties": {
+            "$ref": "common.json#/$defs/trackEntry"
+          }
+        },
+        "albums": {
+          "$ref": "#/$defs/refMap"
+        },
+        "playlists": {
+          "$ref": "#/$defs/refMap"
+        },
+        "artists": {
+          "$ref": "#/$defs/refMap"
+        }
       }
     },
     "playlists": {
       "description": "The profile's own playlists by id. Each one is a single last-writer-wins register.",
       "type": "object",
-      "propertyNames": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
-      "additionalProperties": {"oneOf": [
-        {"type": "object", "required": ["at", "name", "items", "keepInSync"], "additionalProperties": false,
-         "properties": {
-           "at": {"$ref": "common.json#/$defs/ms"},
-           "name": {"type": "string", "minLength": 1, "maxLength": 200},
-           "items": {"type": "array", "maxItems": 5000, "items": {"$ref": "common.json#/$defs/track"}},
-           "keepInSync": {"type": "boolean"},
-           "sourceId": {"description": "remote playlist this one was imported from and follows, e.g. yt:PL... or sc:123", "$ref": "common.json#/$defs/itemKey"}
-         }},
-        {"$ref": "common.json#/$defs/tombstone"}
-      ]}
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "at",
+              "name",
+              "items",
+              "keepInSync"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "$ref": "common.json#/$defs/ms"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "items": {
+                "type": "array",
+                "maxItems": 5000,
+                "items": {
+                  "$ref": "common.json#/$defs/track"
+                }
+              },
+              "keepInSync": {
+                "type": "boolean"
+              },
+              "sourceId": {
+                "description": "remote playlist this one was imported from and follows, e.g. yt:PL... or sc:123",
+                "$ref": "common.json#/$defs/itemKey"
+              }
+            }
+          },
+          {
+            "$ref": "common.json#/$defs/tombstone"
+          }
+        ]
+      }
     },
     "history": {
       "description": "Play events, newest first (at desc, then id desc), at most 5000",
       "type": "array",
       "maxItems": 5000,
-      "items": {"type": "object", "required": ["id", "at", "track"], "additionalProperties": false,
-                "properties": {
-                  "id": {"description": "random id made when the play starts, unique per event", "type": "string", "pattern": "^[A-Za-z0-9_-]{8,64}$"},
-                  "at": {"$ref": "common.json#/$defs/ms"},
-                  "track": {"$ref": "common.json#/$defs/track"}
-                }}
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "track"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "random id made when the play starts, unique per event",
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{8,64}$"
+          },
+          "at": {
+            "$ref": "common.json#/$defs/ms"
+          },
+          "track": {
+            "$ref": "common.json#/$defs/track"
+          }
+        }
+      }
     },
     "downloads": {
       "description": "Songs this profile wants on disk (not the files: each device downloads its own)",
-      "type": "object", "propertyNames": {"$ref": "common.json#/$defs/itemKey"}, "additionalProperties": {"$ref": "common.json#/$defs/trackEntry"}
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.json#/$defs/itemKey"
+      },
+      "additionalProperties": {
+        "$ref": "common.json#/$defs/trackEntry"
+      }
     },
     "settings": {
       "description": "Settings that follow the user. Unknown keys are kept and merged, so newer apps can add some.",
       "type": "object",
-      "propertyNames": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9.]{0,63}$"},
-      "additionalProperties": {"type": "object", "required": ["at", "value"], "additionalProperties": false,
-        "properties": {"at": {"$ref": "common.json#/$defs/ms"}, "value": {"type": ["string", "integer", "boolean"]}}},
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9.]{0,63}$"
+      },
       "properties": {
-        "unlikeAction": {"properties": {"value": {"enum": ["delete", "keep"]}}}
+        "unlikeAction": {
+          "$ref": "#/$defs/setting",
+          "properties": {
+            "value": {
+              "enum": [
+                "delete",
+                "keep"
+              ]
+            }
+          }
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/setting"
       }
     }
   },
   "$defs": {
-    "refMap": {"type": "object", "propertyNames": {"$ref": "common.json#/$defs/itemKey"}, "additionalProperties": {"$ref": "common.json#/$defs/refEntry"}}
+    "refMap": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "common.json#/$defs/itemKey"
+      },
+      "additionalProperties": {
+        "$ref": "common.json#/$defs/refEntry"
+      }
+    },
+    "setting": {
+      "type": "object",
+      "required": [
+        "at",
+        "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "$ref": "common.json#/$defs/ms"
+        },
+        "value": {
+          "type": [
+            "string",
+            "integer",
+            "boolean"
+          ]
+        }
+      }
+    }
   }
 }
