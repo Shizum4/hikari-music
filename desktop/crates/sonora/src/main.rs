@@ -86,9 +86,8 @@ fn main() {
         }
 
         let database = storage::Database::standard();
-        let providers: Vec<Arc<dyn music::MusicProvider>> = vec![
-            Arc::new(music::youtube::YouTubeProvider::new()),
-        ];
+        let providers: Vec<Arc<dyn music::MusicProvider>> =
+            vec![Arc::new(music::youtube::YouTubeProvider::new())];
         let local_provider: Arc<dyn music::MusicProvider> =
             Arc::new(music::local::LocalProvider::new(
                 dirs::cache_dir()

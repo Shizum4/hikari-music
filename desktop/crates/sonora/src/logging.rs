@@ -36,7 +36,10 @@ pub fn init() {
     }
     catch_panics();
 
-    log::debug!("logging: hikari-music {} started", env!("CARGO_PKG_VERSION"));
+    log::debug!(
+        "logging: hikari-music {} started",
+        env!("CARGO_PKG_VERSION")
+    );
 }
 
 /// Writes a panic to the log before the default hook prints it. A Sonora started from a

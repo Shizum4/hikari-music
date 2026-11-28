@@ -129,5 +129,4 @@ impl MusicProvider for YouTubeProvider {
     }
 
     fn sign_out(&self) {}
-
 }

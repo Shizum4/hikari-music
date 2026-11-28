@@ -4,25 +4,24 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-
 use crate::shared::effects;
 use crate::shared::local;
 use crate::shared::popups::{SearchPopup, matches_query};
 use crate::shared::text;
 use crate::shared::veil::{Edge, veil};
 use gpui::{
-    AnyElement, App, Context, Entity, FocusHandle, FontWeight,
-    MouseUpEvent, Pixels, Render, SharedString, Task, Window, div, px, relative,
+    AnyElement, App, Context, Entity, FocusHandle, FontWeight, MouseUpEvent, Pixels, Render,
+    SharedString, Task, Window, div, px, relative,
 };
 use gpui::{ScrollHandle, prelude::*, svg};
 use i18n::{Language, t};
+use music::WritingSystem;
 use music::equalizer::{self, Preset};
 use music::scrobble::{Link, Secret};
-use music::WritingSystem;
 use router::{Destination, NavEntry, Screen, SettingsTab, navigate};
 use state::{
-    AppSettings, DiscordName, FullscreenControlsAutohide, Io, Playback,
-    SYSTEM_FONT, Scan, ScrobbleState, Scrobbling, Session, SessionState, Sleep, Sonora,
+    AppSettings, DiscordName, FullscreenControlsAutohide, Io, Playback, SYSTEM_FONT, Scan,
+    ScrobbleState, Scrobbling, Session, SessionState, Sleep, Sonora,
 };
 use ui::{ActiveTheme as _, Deck, LEADING, Scrollbar, Scroller, eyebrow, snapped};
 use ui::{
@@ -3350,7 +3349,6 @@ impl SettingsView {
             element,
         }
     }
-
 }
 
 fn romanization_script_copy(writing_system: WritingSystem) -> (&'static str, &'static str) {

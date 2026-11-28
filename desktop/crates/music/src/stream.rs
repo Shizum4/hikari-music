@@ -254,7 +254,6 @@ impl<B> Clone for Stream<B> {
 }
 
 impl<B: Body> Stream<B> {
-
     /// Starts pulling `source` into a spool and returns at once, like [`new`](Self::new).
     /// `total` is the body length when it is known up front.
     pub fn pulling(source: impl Source, total: Option<u64>, body: B) -> Self {
@@ -361,7 +360,6 @@ impl<B: Body> Stream<B> {
     pub fn failed(&self) -> Option<String> {
         self.shared.state.lock().ok()?.failed.clone()
     }
-
 }
 
 /// Pulls the body into the spool, one chunk at a time, and stops as soon as nothing is left
