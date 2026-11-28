@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/merge-case.json",
+  "title": "A merge test case: merge(local, remote) and merge(remote, local) must both equal expected",
+  "type": "object",
+  "required": ["name", "local", "remote", "expected"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {"type": "string"},
+    "note": {"type": "string"},
+    "local": {"$ref": "profile-doc.json"},
+    "remote": {"$ref": "profile-doc.json"},
+    "expected": {"$ref": "profile-doc.json"}
+  }
+}

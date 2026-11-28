@@ -1,0 +1,149 @@
+{
+  "name": "history-union-dedupe",
+  "note": "union by event id, the shared event once, newest first; the same song played twice stays twice",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [
+      {
+        "id": "e-0003-phone",
+        "at": 300,
+        "track": {
+          "source": "yt",
+          "id": "dQw4w9WgXcQ",
+          "title": "Kataomoi",
+          "artist": "Aimer",
+          "duration": 240,
+          "album": "Daydream",
+          "cover": "https://lh3.googleusercontent.com/a"
+        }
+      },
+      {
+        "id": "e-0001-pc0",
+        "at": 100,
+        "track": {
+          "source": "yt",
+          "id": "kJQP7kiw5Fk",
+          "title": "Zankyosanka",
+          "artist": "Aimer",
+          "duration": 240
+        }
+      }
+    ],
+    "downloads": {},
+    "settings": {}
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [
+      {
+        "id": "e-0002-pc0",
+        "at": 300,
+        "track": {
+          "source": "yt",
+          "id": "dQw4w9WgXcQ",
+          "title": "Kataomoi",
+          "artist": "Aimer",
+          "duration": 240,
+          "album": "Daydream",
+          "cover": "https://lh3.googleusercontent.com/a"
+        }
+      },
+      {
+        "id": "e-0001-pc0",
+        "at": 100,
+        "track": {
+          "source": "yt",
+          "id": "kJQP7kiw5Fk",
+          "title": "Zankyosanka",
+          "artist": "Aimer",
+          "duration": 240
+        }
+      }
+    ],
+    "downloads": {},
+    "settings": {}
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [
+      {
+        "id": "e-0003-phone",
+        "at": 300,
+        "track": {
+          "source": "yt",
+          "id": "dQw4w9WgXcQ",
+          "title": "Kataomoi",
+          "artist": "Aimer",
+          "duration": 240,
+          "album": "Daydream",
+          "cover": "https://lh3.googleusercontent.com/a"
+        }
+      },
+      {
+        "id": "e-0002-pc0",
+        "at": 300,
+        "track": {
+          "source": "yt",
+          "id": "dQw4w9WgXcQ",
+          "title": "Kataomoi",
+          "artist": "Aimer",
+          "duration": 240,
+          "album": "Daydream",
+          "cover": "https://lh3.googleusercontent.com/a"
+        }
+      },
+      {
+        "id": "e-0001-pc0",
+        "at": 100,
+        "track": {
+          "source": "yt",
+          "id": "kJQP7kiw5Fk",
+          "title": "Zankyosanka",
+          "artist": "Aimer",
+          "duration": 240
+        }
+      }
+    ],
+    "downloads": {},
+    "settings": {}
+  }
+}

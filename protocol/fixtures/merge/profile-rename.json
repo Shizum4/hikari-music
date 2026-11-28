@@ -1,0 +1,61 @@
+{
+  "name": "profile-rename",
+  "note": "renamed with a new photo on the PC later than the phone's rename",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu phone",
+      "photo": "",
+      "at": 2000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizunagi",
+      "photo": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==",
+      "at": 3000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizunagi",
+      "photo": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==",
+      "at": 3000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  }
+}

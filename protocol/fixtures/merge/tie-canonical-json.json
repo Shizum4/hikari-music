@@ -1,0 +1,82 @@
+{
+  "name": "tie-canonical-json",
+  "note": "both live with the same at: the larger canonical JSON wins ({\"at\":500,\"items\":[],\"keepInSync\":false,\"name\":\"Beta\"} > ...\"Alpha\"})",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 500,
+        "name": "Alpha",
+        "items": [],
+        "keepInSync": false
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 500,
+        "name": "Beta",
+        "items": [],
+        "keepInSync": false
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 500,
+        "name": "Beta",
+        "items": [],
+        "keepInSync": false
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  }
+}

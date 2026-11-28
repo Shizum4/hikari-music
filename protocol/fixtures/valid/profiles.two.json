@@ -1,0 +1,18 @@
+{
+  "profiles": [
+    {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000,
+      "rev": "7f3a9c"
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "name": "Guest",
+      "photo": "",
+      "at": 1200,
+      "rev": "01d2e3"
+    }
+  ]
+}

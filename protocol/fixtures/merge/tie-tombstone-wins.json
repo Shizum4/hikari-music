@@ -1,0 +1,84 @@
+{
+  "name": "tie-tombstone-wins",
+  "note": "same at on both sides: the tombstone wins",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {
+        "yt:dQw4w9WgXcQ": {
+          "at": 500,
+          "item": {
+            "source": "yt",
+            "id": "dQw4w9WgXcQ",
+            "title": "Kataomoi",
+            "artist": "Aimer",
+            "duration": 240,
+            "album": "Daydream",
+            "cover": "https://lh3.googleusercontent.com/a"
+          }
+        }
+      },
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {
+        "yt:dQw4w9WgXcQ": {
+          "at": 500,
+          "deleted": true
+        }
+      },
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {
+        "yt:dQw4w9WgXcQ": {
+          "at": 500,
+          "deleted": true
+        }
+      },
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/health.json",
+  "title": "GET /api/health",
+  "type": "object",
+  "required": ["ok", "app", "v"],
+  "properties": {"ok": {"const": true}, "app": {"const": "hikari-music"}, "v": {"const": 1}, "version": {"type": "string"}}
+}

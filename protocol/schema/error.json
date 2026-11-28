@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/error.json",
+  "title": "Any 4xx/5xx answer",
+  "type": "object",
+  "required": ["error"],
+  "additionalProperties": false,
+  "properties": {"error": {"type": "string", "maxLength": 300}}
+}

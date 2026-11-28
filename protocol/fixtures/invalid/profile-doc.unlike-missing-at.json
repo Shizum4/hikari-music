@@ -1,0 +1,162 @@
+{
+  "v": 1,
+  "profile": {
+    "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+    "name": "Shizu",
+    "photo": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==",
+    "at": 1000
+  },
+  "likes": {
+    "songs": {
+      "yt:dQw4w9WgXcQ": {
+        "at": 2000,
+        "item": {
+          "source": "yt",
+          "id": "dQw4w9WgXcQ",
+          "title": "Kataomoi",
+          "artist": "Aimer",
+          "duration": 240,
+          "album": "Daydream",
+          "cover": "https://lh3.googleusercontent.com/a"
+        }
+      },
+      "sc:1234567890": {
+        "at": 2100,
+        "item": {
+          "source": "sc",
+          "id": "1234567890",
+          "title": "Lofi Night",
+          "artist": "sc artist",
+          "duration": 180
+        }
+      },
+      "yt:kJQP7kiw5Fk": {
+        "at": 2200,
+        "deleted": true
+      }
+    },
+    "albums": {
+      "yt:MPREb_abc123XYZ": {
+        "at": 2300,
+        "item": {
+          "source": "yt",
+          "id": "MPREb_abc123XYZ",
+          "title": "Daydream",
+          "subtitle": "Aimer"
+        }
+      }
+    },
+    "playlists": {
+      "yt:VLPL1234567890": {
+        "at": 2400,
+        "item": {
+          "source": "yt",
+          "id": "VLPL1234567890",
+          "title": "Anime hits"
+        }
+      }
+    },
+    "artists": {
+      "yt:UCabc123def456ghi789jklm": {
+        "at": 2500,
+        "item": {
+          "source": "yt",
+          "id": "UCabc123def456ghi789jklm",
+          "title": "Aimer"
+        }
+      }
+    }
+  },
+  "playlists": {
+    "p1": {
+      "at": 3000,
+      "name": "Night drive",
+      "items": [
+        {
+          "source": "yt",
+          "id": "dQw4w9WgXcQ",
+          "title": "Kataomoi",
+          "artist": "Aimer",
+          "duration": 240,
+          "album": "Daydream",
+          "cover": "https://lh3.googleusercontent.com/a"
+        },
+        {
+          "source": "sc",
+          "id": "1234567890",
+          "title": "Lofi Night",
+          "artist": "sc artist",
+          "duration": 180
+        },
+        {
+          "source": "yt",
+          "id": "9bZkp7q19f0",
+          "title": "Brave Shine",
+          "artist": "Aimer",
+          "duration": 240
+        }
+      ],
+      "keepInSync": true,
+      "sourceId": "yt:PL1234567890"
+    },
+    "p2": {
+      "at": 3100,
+      "deleted": true
+    }
+  },
+  "history": [
+    {
+      "id": "e-0002-phone",
+      "at": 4100,
+      "track": {
+        "source": "yt",
+        "id": "kJQP7kiw5Fk",
+        "title": "Zankyosanka",
+        "artist": "Aimer",
+        "duration": 240
+      }
+    },
+    {
+      "id": "e-0001-phone",
+      "at": 4000,
+      "track": {
+        "source": "yt",
+        "id": "dQw4w9WgXcQ",
+        "title": "Kataomoi",
+        "artist": "Aimer",
+        "duration": 240,
+        "album": "Daydream",
+        "cover": "https://lh3.googleusercontent.com/a"
+      }
+    }
+  ],
+  "downloads": {
+    "yt:dQw4w9WgXcQ": {
+      "at": 2000,
+      "item": {
+        "source": "yt",
+        "id": "dQw4w9WgXcQ",
+        "title": "Kataomoi",
+        "artist": "Aimer",
+        "duration": 240,
+        "album": "Daydream",
+        "cover": "https://lh3.googleusercontent.com/a"
+      }
+    },
+    "sc:1234567890": {
+      "at": 2100,
+      "item": {
+        "source": "sc",
+        "id": "1234567890",
+        "title": "Lofi Night",
+        "artist": "sc artist",
+        "duration": 180
+      }
+    }
+  },
+  "settings": {
+    "unlikeAction": {
+      "value": "keep"
+    }
+  }
+}

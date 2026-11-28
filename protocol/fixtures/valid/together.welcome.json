@@ -1,0 +1,63 @@
+{
+  "type": "welcome",
+  "room": "K7QX2M",
+  "member": "a1b2c3d4e5f60718",
+  "now": 1764370000500,
+  "members": [
+    "Shizu",
+    "Phone"
+  ],
+  "state": {
+    "type": "state",
+    "track": {
+      "source": "yt",
+      "id": "dQw4w9WgXcQ",
+      "title": "Kataomoi",
+      "artist": "Aimer",
+      "duration": 240,
+      "album": "Daydream",
+      "cover": "https://lh3.googleusercontent.com/a"
+    },
+    "position": 61250,
+    "playing": true,
+    "at": 1764370000000,
+    "by": "Shizu"
+  },
+  "queue": {
+    "type": "queue",
+    "tracks": [
+      {
+        "source": "yt",
+        "id": "dQw4w9WgXcQ",
+        "title": "Kataomoi",
+        "artist": "Aimer",
+        "duration": 240,
+        "album": "Daydream",
+        "cover": "https://lh3.googleusercontent.com/a"
+      },
+      {
+        "source": "yt",
+        "id": "kJQP7kiw5Fk",
+        "title": "Zankyosanka",
+        "artist": "Aimer",
+        "duration": 240
+      },
+      {
+        "source": "sc",
+        "id": "1234567890",
+        "title": "Lofi Night",
+        "artist": "sc artist",
+        "duration": 180
+      }
+    ],
+    "index": 0,
+    "by": "Shizu"
+  },
+  "chat": [
+    {
+      "name": "Shizu",
+      "text": "hi",
+      "at": 1764369990000
+    }
+  ]
+}
