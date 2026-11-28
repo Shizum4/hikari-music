@@ -1064,7 +1064,11 @@ impl Render for SearchView {
             }))
         });
 
-        let gutter = pad + inset;
+        // The browse page lays its grid out over the full width, so only results are centred.
+        let gutter = match asked {
+            true => pad + inset,
+            false => pad,
+        };
         let results = match self.failure(asked, gutter, cx) {
             Some(failure) => failure,
             None => match (asked, stacked) {
