@@ -27,7 +27,7 @@ use crate::shells::Shell;
 use crate::shells::workspace::Workspace;
 use crate::{
     Adaptive, ArtistView, DetailView, DownloadsView, FullscreenView, GenreView, HistoryView,
-    HomeView, LibraryView, LoginView, SettingsView, SongView, UserView,
+    HomeView, LibraryView, SettingsView, SongView, UserView,
 };
 
 struct Screens {
@@ -74,12 +74,10 @@ pub struct Root {
     session: Entity<Session>,
     playback: Entity<Playback>,
     io: Io,
-    login: Entity<LoginView>,
     title_bar: Entity<TitleBar>,
     ambient: Entity<Ambient>,
     shells: Shells,
     view: RootView,
-    signing_in: bool,
     toolbar: Option<Entity<Toolbar>>,
     pending: Option<Focus>,
     navigation_transition: Option<Task<()>>,
@@ -144,8 +142,6 @@ impl Root {
             }
         })
         .detach();
-
-        let login = cx.new(|cx| LoginView::new(session.clone(), cx));
 
         let navigation = router::trail(cx);
 
@@ -286,14 +282,12 @@ impl Root {
             session,
             playback,
             io,
-            login,
             title_bar,
             shells: Shells {
                 workspace: workspace.clone(),
                 fullscreen,
             },
             view: RootView::Workspace,
-            signing_in: false,
             toolbar: None,
             pending: None,
             navigation_transition: None,
@@ -788,16 +782,6 @@ fn zoom_catch(cx: &mut App) -> impl IntoElement {
 
 impl Render for Root {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // An account that could not be reached is still an account, so nothing about a lost
-        // network puts the sign-in page up: the workspace stays, on what the library kept and
-        // on the local files.
-        let show_sign_in = match self.session.read(cx).state() {
-            SessionState::SignedOut | SessionState::Failed(_) => true,
-            SessionState::Restoring | SessionState::SignedIn(_) | SessionState::Offline(_) => false,
-            SessionState::Authorizing(_) => self.signing_in,
-        };
-        self.signing_in = show_sign_in;
-
         match self.pending.take() {
             Some(Focus::Search) => self
                 .screens
@@ -815,13 +799,7 @@ impl Render for Root {
         }
         self.follow_os_fullscreen(window, cx);
 
-        let options = match show_sign_in {
-            true => TitleBarOptions {
-                border: false,
-                ..TitleBarOptions::default()
-            },
-            false => self.options(cx),
-        };
+        let options = self.options(cx);
         self.title_bar
             .update(cx, |bar, cx| bar.set_options(options, cx));
 
@@ -977,11 +955,7 @@ impl Render for Root {
             .when(ambient, |this| this.child(self.ambient.clone()))
             .child(zoom_catch(cx))
             .child(self.title_bar.clone())
-            .when_else(
-                show_sign_in,
-                |this| this.child(div().flex().flex_1().min_h_0().child(self.login.clone())),
-                |this| this.child(shell),
-            );
+            .child(shell);
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         let root = root.child(WindowFrame::new());
         root

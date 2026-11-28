@@ -6,17 +6,10 @@ use env_logger::{Env, Logger, Target};
 use log::{Log, Metadata, Record};
 
 const CONSOLE: &str = "warn,symphonia=error,lofty=error,discord_rich_presence=error";
-const DISK: &str = "warn,symphonia=error,lofty=error,discord_rich_presence=error,sonora=debug,ui=debug,music=debug,ytmusic=debug";
-const FILTER: &str = "SONORA_LOG";
-const PREVIOUS: &str = "sonora.log.1";
+const DISK: &str = "warn,symphonia=error,lofty=error,discord_rich_presence=error,hikari_music=debug,ui=debug,music=debug,ytmusic=debug";
+const FILTER: &str = "HIKARI_MUSIC_LOG";
+const PREVIOUS: &str = "hikari-music.log.1";
 const LIMIT: u64 = 16 * 1024 * 1024;
-
-/// Logs to stderr only, for a process that is not the app, such as the Widevine host.
-pub fn console() {
-    env_logger::Builder::from_env(Env::default().default_filter_or(CONSOLE))
-        .format_timestamp(None)
-        .init();
-}
 
 pub fn init() {
     let console = env_logger::Builder::from_env(Env::default().default_filter_or(CONSOLE))
@@ -43,7 +36,10 @@ pub fn init() {
     }
     catch_panics();
 
-    log::debug!("logging: sonora {} started", env!("CARGO_PKG_VERSION"));
+    log::debug!(
+        "logging: hikari-music {} started",
+        env!("CARGO_PKG_VERSION")
+    );
 }
 
 /// Writes a panic to the log before the default hook prints it. A Sonora started from a

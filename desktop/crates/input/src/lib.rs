@@ -11,7 +11,6 @@ actions!(
     sonora,
     [
         Quit,
-        SignOut,
         RefreshLibrary,
         TogglePlayback,
         SongPrevious,

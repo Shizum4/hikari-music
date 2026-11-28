@@ -28,7 +28,7 @@ const EXTENSIONS: &[&str] = &["m4a", "webm", "mp3", "flac", "ogg", "opus", "wav"
 /// encrypted homes less; this leaves room for the extension and a track prefix.
 const NAME_BUDGET: usize = 200;
 
-/// The download folder: `~/Music/Sonora/`.
+/// The download folder: `~/Music/Hikari/`.
 pub fn music_dir() -> PathBuf {
     dirs::audio_dir()
         .unwrap_or_else(|| {
@@ -36,7 +36,7 @@ pub fn music_dir() -> PathBuf {
                 .unwrap_or_else(std::env::temp_dir)
                 .join("Music")
         })
-        .join("Sonora")
+        .join("Hikari")
 }
 
 /// Removes what a file name cannot hold and caps the length, falling back to `Unknown`.
@@ -236,6 +236,6 @@ mod tests {
             credits: Vec::new(),
         };
         let path = path_for(&track, "m4a");
-        assert!(path.ends_with("Sonora/Artist/Album/03 - Title.m4a"));
+        assert!(path.ends_with("Hikari/Artist/Album/03 - Title.m4a"));
     }
 }

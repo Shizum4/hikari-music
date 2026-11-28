@@ -37,19 +37,6 @@ const OPEN_COALESCE: Duration = Duration::from_millis(250);
 
 fn main() {
     memory::tune();
-    if let Some(code) = webview::probed() {
-        exit(code);
-    }
-    // The Widevine host is this executable started again by the app. It must not claim the
-    // instance socket, write the app's log file or start a runtime or a window.
-    if let Some(module) = music::drm::hosted() {
-        logging::console();
-        if let Err(error) = music::drm::host(&module) {
-            log::error!("widevine: the cdm host failed: {error:#}");
-            exit(1);
-        }
-        return;
-    }
     logging::init();
 
     let args: Vec<String> = std::env::args()
@@ -79,7 +66,7 @@ fn main() {
     let io = match state::Io::new() {
         Ok(io) => io,
         Err(error) => {
-            eprintln!("sonora: cannot start runtime: {error:#}");
+            eprintln!("hikari-music: cannot start runtime: {error:#}");
             return;
         }
     };
@@ -95,30 +82,23 @@ fn main() {
 
     app.run(move |cx: &mut App| {
         if let Err(error) = assets::Assets.load_fonts(cx) {
-            log::error!("sonora: cannot load bundled fonts: {error:#}");
+            log::error!("hikari-music: cannot load bundled fonts: {error:#}");
         }
 
         let database = storage::Database::standard();
-        let providers: Vec<Arc<dyn music::MusicProvider>> = vec![
-            Arc::new(music::spotify::SpotifyProvider::from_env()),
-            Arc::new(music::apple::AppleProvider::new()),
-            Arc::new(music::youtube::YouTubeProvider::new()),
-            Arc::new(music::subsonic::SubsonicProvider::new()),
-            Arc::new(music::deezer::DeezerProvider::new()),
-        ];
+        let providers: Vec<Arc<dyn music::MusicProvider>> =
+            vec![Arc::new(music::youtube::YouTubeProvider::new())];
         let local_provider: Arc<dyn music::MusicProvider> =
             Arc::new(music::local::LocalProvider::new(
                 dirs::cache_dir()
                     .unwrap_or_else(std::env::temp_dir)
-                    .join("sonora"),
+                    .join("hikari-music"),
                 database.clone(),
                 storage::Cache::standard(),
             ));
         let lyrics: Vec<Arc<dyn LyricsProvider>> = vec![
             Arc::new(music::local::LocalLyrics),
-            Arc::new(music::spotify::SpotifyLyrics::from_env()),
             Arc::new(music::youtube::YouTubeLyrics::new()),
-            Arc::new(music::binimum::Binimum::new()),
             Arc::new(music::musixmatch::Musixmatch::new()),
             Arc::new(music::lrclib::LrcLib::new()),
             Arc::new(music::kugou::Kugou::new()),
@@ -301,20 +281,17 @@ fn open_window(cx: &mut App) {
         session,
         cover: _,
         downloads: _,
-        drm: _,
         library,
         history: _,
         lyrics: _,
         network: _,
         pins: _,
         playback,
-        potoken: _,
         queue,
         scan: _,
         scrobbling: _,
         settings: _,
         updates: _,
-        usage: _,
         wake: _,
     } = Sonora::global(cx);
     let (session, library, playback, queue) = (
@@ -345,7 +322,7 @@ fn open_window(cx: &mut App) {
             display_id,
             window_background: background,
             titlebar: Some(TitlebarOptions {
-                title: Some("Sonora".into()),
+                title: Some("Hikari Music".into()),
                 appears_transparent: true,
                 traffic_light_position: Some(point(px(9.), px(9.))),
             }),
@@ -353,7 +330,7 @@ fn open_window(cx: &mut App) {
             is_movable: true,
             is_resizable: true,
             app_owns_titlebar_drag: true,
-            app_id: Some("sonora".into()),
+            app_id: Some("hikari-music".into()),
             window_min_size: Some(LEAST_SIZE),
             #[cfg(any(target_os = "linux", target_os = "freebsd"))]
             window_decorations: Some(decorations),

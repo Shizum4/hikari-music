@@ -2,7 +2,7 @@ use gpui::{App, Menu, MenuItem, OsAction};
 use i18n::t;
 use input::{
     CloseWindow, Hide, HideOthers, MinimizeWindow, OpenSettings, Quit, RefreshLibrary, ShowAll,
-    SignOut, SongNext, SongPrevious, TogglePlayback, ToggleRepeat, ToggleShuffle, ZoomWindow,
+    SongNext, SongPrevious, TogglePlayback, ToggleRepeat, ToggleShuffle, ZoomWindow,
 };
 use router::Destination;
 use state::{Shelf, Sonora};
@@ -27,11 +27,6 @@ pub fn register(lingers: bool, cx: &mut App) {
         }
     })
     .detach();
-
-    cx.on_action(|_: &SignOut, cx: &mut App| {
-        let session = Sonora::global(cx).session.clone();
-        session.update(cx, |session, cx| session.sign_out(cx));
-    });
 
     cx.on_action(
         |_: &RefreshLibrary, cx: &mut App| match router::trail(cx).read(cx).current() {
@@ -86,7 +81,6 @@ fn menus() -> Vec<Menu> {
             MenuItem::action(t!("app-settings"), OpenSettings),
             MenuItem::separator(),
             MenuItem::action(t!("app-refresh-library"), RefreshLibrary),
-            MenuItem::action(t!("app-sign-out"), SignOut),
             MenuItem::separator(),
             MenuItem::action(t!("app-hide"), Hide),
             MenuItem::action(t!("app-hide-others"), HideOthers),
@@ -96,13 +90,12 @@ fn menus() -> Vec<Menu> {
         ],
         false => vec![
             MenuItem::action(t!("app-refresh-library"), RefreshLibrary),
-            MenuItem::action(t!("app-sign-out"), SignOut),
             MenuItem::separator(),
             MenuItem::action(t!("app-quit"), Quit),
         ],
     };
     let mut menus = vec![Menu {
-        name: "Sonora".into(),
+        name: "Hikari Music".into(),
         disabled: false,
         items: app,
     }];

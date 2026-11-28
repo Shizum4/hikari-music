@@ -258,7 +258,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         workdir = Path(tmp)
 
-        scalable = assets / "linux" / "sonora.svg"
+        scalable = assets / "linux" / "hikari-music.svg"
         scalable.parent.mkdir(parents=True, exist_ok=True)
         scalable.write_text(round_svg(master, 512), encoding="utf-8")
 
@@ -275,7 +275,7 @@ def main():
                 / "hicolor"
                 / f"{pixels}x{pixels}"
                 / "apps"
-                / "sonora.png"
+                / "hikari-music.png"
             )
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(blob)
@@ -306,7 +306,7 @@ def main():
         for pixels in TRAY_SIZES:
             blob = rasterize(template_svg(master), pixels, workdir, f"t{pixels}")
             (tray / f"template-{pixels}.png").write_bytes(blob)
-        (tray / "sonora.png").write_bytes(
+        (tray / "hikari-music.png").write_bytes(
             rasterize(round_svg(master, 32), 32, workdir, "tray")
         )
 

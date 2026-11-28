@@ -431,7 +431,8 @@ impl Default for Values {
             discord_show_paused: false,
             discord_badge: false,
             discord_without_details: false,
-            discord_sonora_button: true,
+            // off: the button still points at Sonora's site until Hikari Music has one
+            discord_sonora_button: false,
             discord_provider_button: true,
             artwork_for_local_files: true,
             lyrics_for_local_files: true,
@@ -2326,7 +2327,7 @@ fn absolute_path(path: &Path) -> PathBuf {
 fn settings_path() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("sonora")
+        .join("hikari-music")
         .join("settings.json")
 }
 

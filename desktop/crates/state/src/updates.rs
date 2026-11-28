@@ -16,12 +16,9 @@ const INSTALLER: &str = match cfg!(target_arch = "aarch64") {
 const SUMS: &str = "SHA256SUMS";
 const UNINSTALLER: &str = "unins000.exe";
 const RUNNING: &str = env!("CARGO_PKG_VERSION");
+const HIKARI_FEED: bool = false;
 const INSTALLABLE: bool = cfg!(target_os = "windows");
-const AGENT: &str = concat!(
-    "sonora/",
-    env!("CARGO_PKG_VERSION"),
-    " (https://github.com/sonorahq/sonora)"
-);
+const AGENT: &str = concat!("hikari-music/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
@@ -121,7 +118,9 @@ impl Updates {
     }
 
     fn look(&mut self, cx: &mut Context<Self>) {
-        if !self.settings.read(cx).check_updates() {
+        // shortcut: this polls Sonora's GitHub releases, so it stays off until the Hikari Music
+        // updater lands (PLAN phase 4) and replaces it.
+        if !HIKARI_FEED || !self.settings.read(cx).check_updates() {
             return;
         }
         let http = self.http.clone();
