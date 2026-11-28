@@ -37,6 +37,7 @@ const OPEN_COALESCE: Duration = Duration::from_millis(250);
 
 fn main() {
     memory::tune();
+    memory::only_gpu_driver();
     logging::init();
 
     let args: Vec<String> = std::env::args()

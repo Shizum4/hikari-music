@@ -6628,6 +6628,7 @@ dependencies = [
  "sha2",
  "state",
  "storage",
+ "tempfile",
  "tokio",
  "tray-icon",
  "ui",
