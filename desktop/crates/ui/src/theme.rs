@@ -35,26 +35,6 @@ const SYSTEM_FILLS: bool = cfg!(target_os = "windows");
 /// compositors ignore the request, so the setting is not offered there at all.
 pub const WINDOW_BLUR: bool = !cfg!(any(target_os = "linux", target_os = "freebsd"));
 
-/// What a fill keeps of itself once the window is fully see-through. The page
-/// background has no floor — a clear window is the point — but everything drawn
-/// on top of it does, or a hover and a field vanish at the end of the slider. A
-/// surface sits over the background and so reads denser than its own alpha; the
-/// table head replaces the background rather than stacking on it, which is why
-/// it holds the least and still lands in the same place.
-const SURFACE_FLOOR: f32 = 0.2;
-const HEADER_FLOOR: f32 = 0.15;
-
-/// How much of a fill's alpha survives on a see-through window before the
-/// slider takes its share. A surface reads denser than its own alpha because the
-/// page is still painted underneath it, which leaves the floor almost inert in
-/// the middle of the slider; a flat cut is the one lever that thins a fill
-/// across the whole of it. The same backing is what makes the cut safe at the top
-/// of the slider — a barely transparent page hides the step on its own. The head
-/// is cut harder: it replaces the page rather than sitting on it, and takes the
-/// page back only while it is pinned, so at rest it can be nearly glass.
-const SURFACE_WEIGHT: f32 = 0.68;
-const HEADER_WEIGHT: f32 = 0.5;
-
 /// The window background a look asks the platform for. Blur needs something to show through,
 /// so only a see-through window on a platform that can blur gets it, and only an opaque one
 /// can take the platform's own fill.
@@ -88,38 +68,18 @@ pub enum ThemeKind {
     System,
     Dark,
     Light,
-    Midnight,
-    Forest,
-    Ocean,
-    Rose,
-    Lavender,
-    Amber,
 }
 
 impl ThemeKind {
-    pub const ALL: [Self; 9] = [
-        Self::System,
-        Self::Dark,
-        Self::Light,
-        Self::Midnight,
-        Self::Forest,
-        Self::Ocean,
-        Self::Rose,
-        Self::Lavender,
-        Self::Amber,
-    ];
+    /// Hikari Music has one look, pure black. System and Light remain only to read what the
+    /// platform reports.
+    pub const ALL: [Self; 1] = [Self::Dark];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::System => "system",
             Self::Dark => "dark",
             Self::Light => "light",
-            Self::Midnight => "midnight",
-            Self::Forest => "forest",
-            Self::Ocean => "ocean",
-            Self::Rose => "rose",
-            Self::Lavender => "lavender",
-            Self::Amber => "amber",
         }
     }
 
@@ -128,25 +88,11 @@ impl ThemeKind {
             Self::System => t!("theme-system"),
             Self::Dark => t!("theme-dark"),
             Self::Light => t!("theme-light"),
-            Self::Midnight => t!("theme-midnight"),
-            Self::Forest => t!("theme-forest"),
-            Self::Ocean => t!("theme-ocean"),
-            Self::Rose => t!("theme-rose"),
-            Self::Lavender => t!("theme-lavender"),
-            Self::Amber => t!("theme-amber"),
         }
     }
 
     pub fn from_id(id: &str) -> Self {
         match id {
-            "system" => Self::System,
-            "light" => Self::Light,
-            "midnight" => Self::Midnight,
-            "forest" => Self::Forest,
-            "ocean" => Self::Ocean,
-            "rose" => Self::Rose,
-            "lavender" => Self::Lavender,
-            "amber" => Self::Amber,
             _ => Self::Dark,
         }
     }
@@ -437,39 +383,54 @@ struct Transition {
 impl Global for Transition {}
 
 impl Theme {
+    /// Hikari's AMOLED "black" scheme (Hikari android/common/.../ui/Theme.kt `black` = `dark`
+    /// with black surfaces), accent "ember" dark, selected pill = accent at 18 %.
     pub fn dark() -> Self {
         Self {
-            background: rgb(0x0a0a0a).into(),
-            foreground: rgb(0xfafafa).into(),
-            border: rgba(0x50505066).into(),
-            muted: rgb(0x262626).into(),
-            overlay: rgba(0x0000008c).into(),
-            overlay_foreground: rgb(0xfafafa).into(),
-            muted_foreground: rgb(0x909090).into(),
-            secondary: rgb(0x171717).into(),
-            secondary_hover: rgba(0x36363666).into(),
-            secondary_active: rgba(0x4d4d4d66).into(),
-            primary: rgb(0xfafafa).into(),
-            primary_foreground: rgb(0x171717).into(),
-            primary_hover: rgba(0xe5e5e5b3).into(),
-            danger: rgb(0x7f1d1d).into(),
-            danger_foreground: rgb(0xfef2f2).into(),
-            danger_hover: rgba(0x8b2020b3).into(),
-            popover: rgb(0x141414).into(),
-            popover_foreground: rgb(0xfafafa).into(),
-            progress_bar: rgb(0xf5f5f5).into(),
-            selection: rgb(0x1d4ed8).into(),
-            sidebar: rgb(0x0a0a0a).into(),
-            sidebar_accent: rgba(0x50505066).into(),
-            sidebar_border: rgb(0x262626).into(),
-            title_bar_border: rgb(0x262626).into(),
-            table_head: rgba(0x171717cc).into(),
-            table_head_foreground: rgb(0x8a8a8a).into(),
-            table_row_border: rgba(0x262626b3).into(),
-            table_hover: rgba(0x3b3b3b66).into(),
-            table_active: rgba(0x1e40af33).into(),
-            table_active_border: rgb(0x1d4ed8).into(),
-            radius: px(6.),
+            // background, surface, surfaceContainerLowest
+            background: rgb(0x000000).into(),
+            // onSurface
+            foreground: rgb(0xf1f1f1).into(),
+            // outline
+            border: rgb(0x2a2c30).into(),
+            // surfaceVariant: chips, pills, picture placeholders
+            muted: rgb(0x1c1d20).into(),
+            overlay: rgba(0x000000b3).into(),
+            overlay_foreground: rgb(0xf1f1f1).into(),
+            // onSurfaceVariant
+            muted_foreground: rgb(0xa7abb2).into(),
+            // surfaceContainer: the boxes that hold rows
+            secondary: rgb(0x141517).into(),
+            // surfaceContainerHigh: what sits on a box
+            secondary_hover: rgb(0x232428).into(),
+            secondary_active: rgb(0x303237).into(),
+            // primary / onPrimary
+            primary: rgb(0xf1f1f1).into(),
+            primary_foreground: rgb(0x171413).into(),
+            primary_hover: rgba(0xf1f1f1d9).into(),
+            // error
+            danger: rgb(0xff4e45).into(),
+            danger_foreground: rgb(0x171413).into(),
+            danger_hover: rgba(0xff4e45d9).into(),
+            // menus and dialogs are drawn with surfaceContainer
+            popover: rgb(0x141517).into(),
+            popover_foreground: rgb(0xf1f1f1).into(),
+            // secondary = accent "ember" dark
+            progress_bar: rgb(0xffbb80).into(),
+            selection: rgb(0xffbb80).into(),
+            sidebar: rgb(0x000000).into(),
+            // secondaryContainer: ember at 18 %
+            sidebar_accent: rgba(0xffbb802e).into(),
+            sidebar_border: rgb(0x2a2c30).into(),
+            title_bar_border: rgb(0x000000).into(),
+            table_head: rgb(0x000000).into(),
+            table_head_foreground: rgb(0xa7abb2).into(),
+            table_row_border: rgba(0x2a2c3000).into(),
+            table_hover: rgb(0x141517).into(),
+            table_active: rgba(0xffbb802e).into(),
+            table_active_border: rgb(0xffbb80).into(),
+            // shapes.extraSmall
+            radius: px(12.),
             font_size: px(14.),
             metrics: Metrics::default(),
             transparent: false,
@@ -480,258 +441,10 @@ impl Theme {
         }
     }
 
-    pub fn light() -> Self {
-        Self {
-            background: rgb(0xfafafa).into(),
-            foreground: rgb(0x171717).into(),
-            border: rgba(0x9b9b9b66).into(),
-            muted: rgb(0xe5e5e5).into(),
-            overlay: rgba(0x0000008c).into(),
-            overlay_foreground: rgb(0xfafafa).into(),
-            muted_foreground: rgb(0x606060).into(),
-            secondary: rgb(0xf5f5f5).into(),
-            secondary_hover: rgba(0xd5d5d566).into(),
-            secondary_active: rgba(0xb7b7b766).into(),
-            primary: rgb(0x171717).into(),
-            primary_foreground: rgb(0xfafafa).into(),
-            primary_hover: rgba(0x262626b3).into(),
-            danger: rgb(0xb91c1c).into(),
-            danger_foreground: rgb(0xfef2f2).into(),
-            danger_hover: rgba(0x991b1bb3).into(),
-            popover: rgb(0xffffff).into(),
-            popover_foreground: rgb(0x171717).into(),
-            progress_bar: rgb(0x262626).into(),
-            selection: rgb(0x2563eb).into(),
-            sidebar: rgb(0xf5f5f5).into(),
-            sidebar_accent: rgba(0xcdcdcd66).into(),
-            sidebar_border: rgb(0xd4d4d4).into(),
-            title_bar_border: rgb(0xd4d4d4).into(),
-            table_head: rgba(0xf5f5f5e6).into(),
-            table_head_foreground: rgb(0x666666).into(),
-            table_row_border: rgba(0xd4d4d4b3).into(),
-            table_hover: rgba(0xe8e8e866).into(),
-            table_active: rgba(0x2563eb1f).into(),
-            table_active_border: rgb(0x2563eb).into(),
-            radius: px(6.),
-            font_size: px(14.),
-            metrics: Metrics::default(),
-            transparent: false,
-            blur: false,
-            blur_window: false,
-            tint: None,
-            tint_secondary: None,
-        }
-    }
-
-    pub fn midnight() -> Self {
-        Self {
-            background: rgb(0x07111f).into(),
-            foreground: rgb(0xe6edf7).into(),
-            border: rgba(0x40689266).into(),
-            muted: rgb(0x15283d).into(),
-            overlay: rgba(0x0000008c).into(),
-            overlay_foreground: rgb(0xfafafa).into(),
-            muted_foreground: rgb(0x8296ad).into(),
-            secondary: rgb(0x102238).into(),
-            secondary_hover: rgba(0x23477066).into(),
-            secondary_active: rgba(0x2f5b8c66).into(),
-            primary: rgb(0x38bdf8).into(),
-            primary_foreground: rgb(0x07111f).into(),
-            primary_hover: rgba(0x7dd3fcb3).into(),
-            danger: rgb(0x991b1b).into(),
-            danger_foreground: rgb(0xfff1f2).into(),
-            danger_hover: rgba(0xb91c1cb3).into(),
-            popover: rgb(0x0b1a2c).into(),
-            popover_foreground: rgb(0xe6edf7).into(),
-            progress_bar: rgb(0x38bdf8).into(),
-            selection: rgb(0x0284c7).into(),
-            sidebar: rgb(0x091827).into(),
-            sidebar_accent: rgba(0x2c548666).into(),
-            sidebar_border: rgb(0x1e344d).into(),
-            title_bar_border: rgb(0x1e344d).into(),
-            table_head: rgba(0x102238e6).into(),
-            table_head_foreground: rgb(0x8296ad).into(),
-            table_row_border: rgba(0x1e344db3).into(),
-            table_hover: rgba(0x1c3f6266).into(),
-            table_active: rgba(0x0284c733).into(),
-            table_active_border: rgb(0x38bdf8).into(),
-            radius: px(6.),
-            font_size: px(14.),
-            metrics: Metrics::default(),
-            transparent: false,
-            blur: false,
-            blur_window: false,
-            tint: None,
-            tint_secondary: None,
-        }
-    }
-
-    pub fn forest() -> Self {
-        Self {
-            background: rgb(0x0b1410).into(),
-            foreground: rgb(0xecf7ef).into(),
-            border: rgba(0x4e7a6066).into(),
-            muted: rgb(0x203328).into(),
-            overlay: rgba(0x0000008c).into(),
-            overlay_foreground: rgb(0xfafafa).into(),
-            muted_foreground: rgb(0x86a58f).into(),
-            secondary: rgb(0x16261d).into(),
-            secondary_hover: rgba(0x304a3a66).into(),
-            secondary_active: rgba(0x41664f66).into(),
-            primary: rgb(0x86efac).into(),
-            primary_foreground: rgb(0x0b1410).into(),
-            primary_hover: rgba(0xbbf7d0b3).into(),
-            danger: rgb(0x991b1b).into(),
-            danger_foreground: rgb(0xfff1f2).into(),
-            danger_hover: rgba(0xb91c1cb3).into(),
-            popover: rgb(0x101d16).into(),
-            popover_foreground: rgb(0xecf7ef).into(),
-            progress_bar: rgb(0x4ade80).into(),
-            selection: rgb(0x16a34a).into(),
-            sidebar: rgb(0x0d1812).into(),
-            sidebar_accent: rgba(0x3c5c4966).into(),
-            sidebar_border: rgb(0x263d30).into(),
-            title_bar_border: rgb(0x263d30).into(),
-            table_head: rgba(0x16261de6).into(),
-            table_head_foreground: rgb(0x86a58f).into(),
-            table_row_border: rgba(0x263d30b3).into(),
-            table_hover: rgba(0x27423166).into(),
-            table_active: rgba(0x16a34a33).into(),
-            table_active_border: rgb(0x4ade80).into(),
-            radius: px(6.),
-            font_size: px(14.),
-            metrics: Metrics::default(),
-            transparent: false,
-            blur: false,
-            blur_window: false,
-            tint: None,
-            tint_secondary: None,
-        }
-    }
-
-    pub fn ocean() -> Self {
-        let mut theme = Self::midnight();
-        theme.background = rgb(0x06171a).into();
-        theme.border = rgba(0x3f808666).into();
-        theme.muted = rgb(0x17373b).into();
-        theme.muted_foreground = rgb(0x7fa9ad).into();
-        theme.secondary = rgb(0x0f292d).into();
-        theme.secondary_hover = rgba(0x244f5466).into();
-        theme.secondary_active = rgba(0x346b7266).into();
-        theme.primary = rgb(0x5eead4).into();
-        theme.primary_foreground = rgb(0x06171a).into();
-        theme.primary_hover = rgba(0x99f6e4b3).into();
-        theme.popover = rgb(0x0a2024).into();
-        theme.progress_bar = rgb(0x2dd4bf).into();
-        theme.selection = rgb(0x0d9488).into();
-        theme.sidebar = rgb(0x081c1f).into();
-        theme.sidebar_accent = rgba(0x2d606566).into();
-        theme.sidebar_border = rgb(0x1d4145).into();
-        theme.title_bar_border = rgb(0x1d4145).into();
-        theme.table_head = rgba(0x0f292de6).into();
-        theme.table_head_foreground = rgb(0x5a787b).into();
-        theme.table_row_border = rgba(0x1d4145b3).into();
-        theme.table_hover = rgba(0x1b454b66).into();
-        theme.table_active = rgba(0x0d948833).into();
-        theme.table_active_border = rgb(0x2dd4bf).into();
-        theme
-    }
-
-    pub fn rose() -> Self {
-        let mut theme = Self::dark();
-        theme.background = rgb(0x180b10).into();
-        theme.border = rgba(0x984e6766).into();
-        theme.muted = rgb(0x3b2029).into();
-        theme.muted_foreground = rgb(0xb58a98).into();
-        theme.secondary = rgb(0x2b161e).into();
-        theme.secondary_hover = rgba(0x55303c66).into();
-        theme.secondary_active = rgba(0x713a4d66).into();
-        theme.primary = rgb(0xfda4af).into();
-        theme.primary_foreground = rgb(0x180b10).into();
-        theme.primary_hover = rgba(0xfecdd3b3).into();
-        theme.popover = rgb(0x211018).into();
-        theme.progress_bar = rgb(0xfb7185).into();
-        theme.selection = rgb(0xe11d48).into();
-        theme.sidebar = rgb(0x1c0d13).into();
-        theme.sidebar_accent = rgba(0x6a3c4a66).into();
-        theme.sidebar_border = rgb(0x4b2633).into();
-        theme.title_bar_border = rgb(0x4b2633).into();
-        theme.table_head = rgba(0x2b161ee6).into();
-        theme.table_head_foreground = rgb(0x80626c).into();
-        theme.table_row_border = rgba(0x4b2633b3).into();
-        theme.table_hover = rgba(0x49273366).into();
-        theme.table_active = rgba(0xe11d4833).into();
-        theme.table_active_border = rgb(0xfb7185).into();
-        theme
-    }
-
-    pub fn lavender() -> Self {
-        let mut theme = Self::dark();
-        theme.background = rgb(0x120e1c).into();
-        theme.border = rgba(0x7e66b266).into();
-        theme.muted = rgb(0x302745).into();
-        theme.muted_foreground = rgb(0xa99bc2).into();
-        theme.secondary = rgb(0x241c35).into();
-        theme.secondary_hover = rgba(0x473a6466).into();
-        theme.secondary_active = rgba(0x5d4b8566).into();
-        theme.primary = rgb(0xc4b5fd).into();
-        theme.primary_foreground = rgb(0x120e1c).into();
-        theme.primary_hover = rgba(0xddd6feb3).into();
-        theme.popover = rgb(0x191326).into();
-        theme.progress_bar = rgb(0xa78bfa).into();
-        theme.selection = rgb(0x7c3aed).into();
-        theme.sidebar = rgb(0x161020).into();
-        theme.sidebar_accent = rgba(0x57497c66).into();
-        theme.sidebar_border = rgb(0x3d3158).into();
-        theme.title_bar_border = rgb(0x3d3158).into();
-        theme.table_head = rgba(0x241c35e6).into();
-        theme.table_head_foreground = rgb(0x786e8a).into();
-        theme.table_row_border = rgba(0x3d3158b3).into();
-        theme.table_hover = rgba(0x3c2f5666).into();
-        theme.table_active = rgba(0x7c3aed33).into();
-        theme.table_active_border = rgb(0xa78bfa).into();
-        theme
-    }
-
-    pub fn amber() -> Self {
-        let mut theme = Self::dark();
-        theme.background = rgb(0x171108).into();
-        theme.border = rgba(0x94703c66).into();
-        theme.muted = rgb(0x382b18).into();
-        theme.muted_foreground = rgb(0xad9878).into();
-        theme.secondary = rgb(0x291f11).into();
-        theme.secondary_hover = rgba(0x513f2466).into();
-        theme.secondary_active = rgba(0x6f542d66).into();
-        theme.primary = rgb(0xfcd34d).into();
-        theme.primary_foreground = rgb(0x171108).into();
-        theme.primary_hover = rgba(0xfde68ab3).into();
-        theme.popover = rgb(0x20170c).into();
-        theme.progress_bar = rgb(0xf59e0b).into();
-        theme.selection = rgb(0xd97706).into();
-        theme.sidebar = rgb(0x1b1409).into();
-        theme.sidebar_accent = rgba(0x634e2e66).into();
-        theme.sidebar_border = rgb(0x49371d).into();
-        theme.title_bar_border = rgb(0x49371d).into();
-        theme.table_head = rgba(0x291f11e6).into();
-        theme.table_head_foreground = rgb(0x7b6c55).into();
-        theme.table_row_border = rgba(0x49371db3).into();
-        theme.table_hover = rgba(0x45341d66).into();
-        theme.table_active = rgba(0xd9770633).into();
-        theme.table_active_border = rgb(0xf59e0b).into();
-        theme
-    }
-
-    pub fn for_kind(kind: ThemeKind) -> Self {
-        match kind {
-            ThemeKind::System | ThemeKind::Dark => Self::dark(),
-            ThemeKind::Light => Self::light(),
-            ThemeKind::Midnight => Self::midnight(),
-            ThemeKind::Forest => Self::forest(),
-            ThemeKind::Ocean => Self::ocean(),
-            ThemeKind::Rose => Self::rose(),
-            ThemeKind::Lavender => Self::lavender(),
-            ThemeKind::Amber => Self::amber(),
-        }
+    /// Every kind lands on Hikari's pure black, so an old settings file asking for another
+    /// theme still opens black.
+    pub fn for_kind(_kind: ThemeKind) -> Self {
+        Self::dark()
     }
 
     pub fn tinted(mut self, tint: Hsla) -> Self {
@@ -976,65 +689,13 @@ impl Theme {
         self
     }
 
-    /// Thins every fill the window draws, so a see-through window stays one
-    /// surface instead of a sheet of glass with opaque slabs floating on it.
-    ///
-    /// `opacity` is what the window itself keeps. The page background follows it
-    /// all the way down; anything painted *over* that background — a field, a
-    /// card, a hover — keeps a floor, because those read as layers above the
-    /// glass and have to stay legible once the glass is gone entirely. The
-    /// table head is flattened first: it is a tint meant to sit on an opaque
-    /// page, and veiling the two layers separately is what makes it read solid.
-    ///
-    /// `popover` is deliberately left out. A menu, a modal or a toast covers
-    /// content rather than wallpaper, so thinning it only lets the page bleed
-    /// through the thing that was raised to be read.
-    fn see_through(&mut self, opacity: f32) {
-        self.table_head = veil(
-            self.background.blend(self.table_head),
-            opacity,
-            HEADER_FLOOR,
-        )
-        .opacity(HEADER_WEIGHT);
-
-        self.background = veil(self.background, opacity, 0.);
-        self.sidebar = veil(self.sidebar, opacity, 0.);
-
-        for surface in [
-            &mut self.sidebar_accent,
-            &mut self.secondary,
-            &mut self.secondary_hover,
-            &mut self.secondary_active,
-            &mut self.muted,
-            &mut self.table_hover,
-            &mut self.table_active,
-        ] {
-            *surface = veil(*surface, opacity, SURFACE_FLOOR).opacity(SURFACE_WEIGHT);
-        }
-    }
-
-    pub fn for_look(look: Look, overrides: &ThemeOverrides) -> Self {
-        let base = px(overrides
-            .font_size
-            .unwrap_or(look.font)
-            .clamp(MIN_FONT, MAX_FONT));
+    pub fn for_look(look: Look, _overrides: &ThemeOverrides) -> Self {
+        let base = px(look.font.clamp(MIN_FONT, MAX_FONT));
+        // Pure black only: no cover tint, theme file, rounding pick or see-through window.
         let mut theme = Self::for_kind(look.kind);
-
-        if let Some(tint) = look.tint {
-            theme = theme.tinted(tint);
-        }
-        theme.radius = look.rounding.radius();
-        theme = theme.with_overrides(overrides);
-        if look.transparent {
-            theme.see_through(1. - look.transparency.clamp(0., MAX_TRANSPARENCY));
-        }
         theme.font_size = base;
         theme.metrics = Metrics::new(base);
-        theme.transparent = look.transparent;
         theme.blur = look.blur;
-        theme.blur_window = look.blur_window;
-        theme.tint = look.tint;
-        theme.tint_secondary = look.tint_secondary;
         theme
     }
 
@@ -1091,16 +752,6 @@ fn resolve(look: Look, cx: &App) -> Look {
     }
 }
 
-/// Thins one fill for a window that keeps `opacity` of itself, leaving `floor`
-/// of the fill behind when the window keeps nothing. The fill's own alpha is a
-/// factor, not a target, so a tint stays a tint.
-fn veil(color: Hsla, opacity: f32, floor: f32) -> Hsla {
-    Hsla {
-        a: color.a * (opacity + (1. - opacity) * floor),
-        ..color
-    }
-}
-
 fn mix(from: Hsla, to: Hsla, delta: f32) -> Hsla {
     let (from, to) = (Rgba::from(from), Rgba::from(to));
     let channel = |from: f32, to: f32| from + (to - from) * delta;
@@ -1150,73 +801,22 @@ impl ActiveTheme for App {
 mod tests {
     use super::*;
 
-    const TINT: Hsla = Hsla {
-        h: 0.55,
-        s: 0.7,
-        l: 0.5,
-        a: 1.,
-    };
-
     #[test]
-    fn tinting_keeps_surface_contrast() {
-        let base = Theme::dark();
-        let tinted = base.tinted(TINT);
-
-        assert_eq!(tinted.background.l, base.background.l);
-        assert_eq!(tinted.secondary.l, base.secondary.l);
-        assert_eq!(tinted.background.h, TINT.h);
-        assert!(tinted.background.s > base.background.s);
-    }
-
-    #[test]
-    fn tinting_recolours_accents_per_polarity() {
-        let dark = Theme::dark().tinted(TINT);
-        let light = Theme::light().tinted(TINT);
-
-        assert_eq!(dark.primary.h, TINT.h);
-        assert_eq!(dark.progress_bar, dark.primary);
-        assert!(dark.primary.l > dark.background.l);
-        assert!(light.primary.l < light.background.l);
-    }
-
-    #[test]
-    fn mixing_runs_from_one_palette_to_the_other() {
-        let from = Theme::dark();
-        let to = Theme::light();
-
-        let start = from.mixed(&to, 0.);
-        let middle = from.mixed(&to, 0.5);
-        let end = from.mixed(&to, 1.);
-
-        assert!((start.background.l - from.background.l).abs() < 0.01);
-        assert!((end.background.l - to.background.l).abs() < 0.01);
-        assert!(middle.background.l > from.background.l);
-        assert!(middle.background.l < to.background.l);
-    }
-
-    #[test]
-    fn mixing_adopts_the_target_metrics_immediately() {
-        let from = Theme::dark();
-        let to = Theme::light().tinted(TINT);
-
-        let start = from.mixed(&to, 0.);
-
-        assert_eq!(start.radius, to.radius);
-        assert_eq!(start.font_size, to.font_size);
-        assert_eq!(start.tint, to.tint);
-    }
-
-    #[test]
-    fn overrides_win_over_the_tint() {
+    fn every_look_is_hikari_pure_black() {
         let look = Look {
-            kind: ThemeKind::Dark,
-            rounding: Rounding::Subtle,
+            kind: ThemeKind::Light,
+            rounding: Rounding::Square,
             font: 14.,
-            transparent: false,
-            transparency: 0.,
+            transparent: true,
+            transparency: 0.5,
             blur: false,
             blur_window: false,
-            tint: Some(TINT),
+            tint: Some(Hsla {
+                h: 0.55,
+                s: 0.7,
+                l: 0.5,
+                a: 1.,
+            }),
             tint_secondary: None,
         };
         let overrides = ThemeOverrides {
@@ -1226,7 +826,10 @@ mod tests {
 
         let theme = Theme::for_look(look, &overrides);
 
-        assert_eq!(theme.background, rgb(0x101010).into());
-        assert_eq!(theme.tint, Some(TINT));
+        assert_eq!(theme.background, rgb(0x000000).into());
+        assert_eq!(theme.progress_bar, rgb(0xffbb80).into());
+        assert_eq!(theme.radius, px(12.));
+        assert!(!theme.transparent);
+        assert_eq!(theme.tint, None);
     }
 }

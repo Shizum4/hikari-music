@@ -47,7 +47,7 @@ impl Rounding {
         match self {
             Self::Square => px(0.),
             Self::Subtle => px(6.),
-            Self::Rounded => px(10.),
+            Self::Rounded => px(12.),
             Self::Round => px(20.),
         }
     }
@@ -112,15 +112,17 @@ pub enum Text {
 }
 
 impl Text {
+    /// Hikari's type scale over a 14 px body (Theme.kt `type`): labelSmall 11, bodySmall 12,
+    /// labelMedium 12, bodyMedium 14, titleLarge 20, headlineSmall 24, headlineMedium 28.
     pub(crate) fn ratio(self) -> f32 {
         match self {
-            Self::Tiny => 0.77,
-            Self::Small => 0.85,
-            Self::Label => 0.92,
+            Self::Tiny => 11. / 14.,
+            Self::Small => 12. / 14.,
+            Self::Label => 12. / 14.,
             Self::Body => 1.,
-            Self::Large => 1.38,
-            Self::Title => 1.69,
-            Self::Display => 2.15,
+            Self::Large => 20. / 14.,
+            Self::Title => 24. / 14.,
+            Self::Display => 28. / 14.,
         }
     }
 }

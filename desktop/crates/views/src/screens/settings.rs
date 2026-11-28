@@ -25,10 +25,10 @@ use state::{
 };
 use ui::{ActiveTheme as _, Deck, LEADING, Scrollbar, Scroller, eyebrow, snapped};
 use ui::{
-    Avatar, Button, Dismiss, InfoCard, Initials, Input, Look, MAX_FONT, MAX_LYRICS_SCALE,
-    MAX_TRANSPARENCY, MIN_FONT, MIN_LYRICS_SCALE, MenuItem, Modal, Pace, Picker, Popovers,
-    Rounding, Saver, Scrubber, ScrubberState, Separator, Skeleton, Stillness, Switch, TabBar, Text,
-    Theme, ThemeKind, Vacancy, VisualizerStyle,
+    Avatar, Button, Dismiss, InfoCard, Initials, Input, Look, MAX_FONT, MAX_LYRICS_SCALE, MIN_FONT,
+    MIN_LYRICS_SCALE, MenuItem, Modal, Pace, Picker, Popovers, Rounding, Saver, Scrubber,
+    ScrubberState, Separator, Skeleton, Stillness, Switch, TabBar, Text, Theme, Vacancy,
+    VisualizerStyle,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -46,9 +46,7 @@ const HEADER_FADE_TAIL: Pixels = px(48.);
 const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
 const SOURCE_URL: &str = "https://github.com/sonorahq/sonora";
 
-const THEMES: &str = "themes";
 const PACKS: &str = "packs";
-const CORNERS: &str = "corners";
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
 const WINDOW_ROUNDING: &str = "window-rounding";
 const FULLSCREEN_CONTROLS_AUTOHIDE: &str = "fullscreen-controls-autohide";
@@ -115,17 +113,9 @@ enum Slot {
     Tray,
     TrayIcon,
     LocalFolder,
-    Theme,
-    Adaptive,
-    Ambient,
-    AmbientMotion,
     Visualizer,
     VisualizerAbsolute,
     Icons,
-    Opacity,
-    WindowBlur,
-    Blur,
-    Corners,
     FullscreenControlsAutohide,
     OsFullscreen,
     PanelLyricsSize,
@@ -146,7 +136,6 @@ enum Slot {
     TrafficLights,
     #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
     WindowRounding,
-    AdaptiveMenu,
     Normalisation,
     Gapless,
     Sleep,
@@ -252,7 +241,6 @@ pub struct SettingsView {
     /// column can be.
     column: Option<Pixels>,
     scrollbar: Entity<Scrollbar>,
-    opacity: ScrubberState,
     sleep: ScrubberState,
     /// One slider per equalizer band, lowest first.
     bands: Vec<ScrubberState>,
@@ -335,7 +323,6 @@ impl SettingsView {
             header_measured: false,
             column: None,
             scrollbar: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
-            opacity: ScrubberState::new("opacity"),
             sleep: ScrubberState::new("sleep"),
             bands: (0..equalizer::BANDS)
                 .map(|band| ScrubberState::new(format!("equalizer-band-{band}")))
@@ -473,27 +460,13 @@ impl SettingsView {
                 Slot::Title("settings-group-library"),
                 Slot::LocalFolder,
             ],
+            // Hikari Music is pure black only: no theme, tint, opacity, corner or ambient picks.
             SettingsTab::Appearance => vec![
                 Slot::Title("settings-tab-general"),
-                Slot::Theme,
-                Slot::Adaptive,
                 Slot::Icons,
-                Slot::Opacity,
+                Slot::Title("settings-group-fullscreen"),
             ]
             .into_iter()
-            .chain(ui::WINDOW_BLUR.then_some(Slot::WindowBlur))
-            .chain([
-                Slot::Blur,
-                Slot::Corners,
-                Slot::Title("settings-group-fullscreen"),
-                Slot::Ambient,
-            ])
-            .chain(
-                self.settings
-                    .read(cx)
-                    .ambient()
-                    .then_some(Slot::AmbientMotion),
-            )
             .chain([Slot::Visualizer])
             .chain(
                 self.settings
@@ -518,7 +491,6 @@ impl SettingsView {
                 Slot::Saver,
             ])
             .chain(self.decoration_slots(cx))
-            .chain([Slot::Title("settings-advanced"), Slot::AdaptiveMenu])
             .collect(),
             SettingsTab::Playback => {
                 let mut slots = vec![
@@ -594,26 +566,12 @@ impl SettingsView {
                     false => SharedString::default(),
                 },
             ),
-            Slot::Theme => (t!("settings-theme"), t!("settings-theme-detail")),
-            Slot::Adaptive => (t!("settings-adaptive"), t!("settings-adaptive-detail")),
-            Slot::Ambient => (t!("settings-ambient"), t!("settings-ambient-detail")),
-            Slot::AmbientMotion => (
-                t!("settings-ambient-motion"),
-                t!("settings-ambient-motion-detail"),
-            ),
             Slot::Visualizer => (t!("settings-visualizer"), t!("settings-visualizer-detail")),
             Slot::VisualizerAbsolute => (
                 t!("settings-visualizer-absolute"),
                 t!("settings-visualizer-absolute-detail"),
             ),
             Slot::Icons => (t!("settings-icons"), t!("settings-icons-detail")),
-            Slot::Opacity => (t!("settings-opacity"), t!("settings-opacity-detail")),
-            Slot::WindowBlur => (
-                t!("settings-blur-window"),
-                t!("settings-blur-window-detail"),
-            ),
-            Slot::Blur => (t!("settings-blur"), t!("settings-blur-detail")),
-            Slot::Corners => (t!("settings-corners"), t!("settings-corners-detail")),
             Slot::FullscreenControlsAutohide => (
                 t!("settings-fullscreen-controls-autohide"),
                 t!("settings-fullscreen-controls-autohide-detail"),
@@ -663,10 +621,6 @@ impl SettingsView {
             Slot::WindowRounding => (
                 t!("settings-window-rounding"),
                 t!("settings-window-rounding-detail"),
-            ),
-            Slot::AdaptiveMenu => (
-                t!("settings-adaptive-menu"),
-                t!("settings-adaptive-menu-detail"),
             ),
             Slot::Normalisation => (
                 t!("settings-normalisation"),
@@ -812,17 +766,9 @@ impl SettingsView {
             Slot::Tray => self.tray_row(cx).element,
             Slot::TrayIcon => self.tray_icon_row(cx).element,
             Slot::LocalFolder => self.local_folder_row(cx).element,
-            Slot::Theme => self.theme_row(cx).element,
-            Slot::Adaptive => self.adaptive_row(cx).element,
-            Slot::Ambient => self.ambient_row(cx).element,
-            Slot::AmbientMotion => self.ambient_motion_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
             Slot::VisualizerAbsolute => self.visualizer_absolute_row(cx).element,
             Slot::Icons => self.icons_row(cx).element,
-            Slot::Opacity => self.opacity_row(cx).element,
-            Slot::WindowBlur => self.blur_window_row(cx).element,
-            Slot::Blur => self.blur_row(cx).element,
-            Slot::Corners => self.corners_row(cx).element,
             Slot::FullscreenControlsAutohide => self.fullscreen_controls_autohide_row(cx).element,
             Slot::OsFullscreen => self.os_fullscreen_row(cx).element,
             Slot::PanelLyricsSize => self.panel_lyrics_size_row(cx).element,
@@ -843,7 +789,6 @@ impl SettingsView {
             Slot::TrafficLights => self.traffic_light_controls_row(cx).element,
             #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
             Slot::WindowRounding => self.window_rounding_row(cx).element,
-            Slot::AdaptiveMenu => self.adaptive_menu_row(cx).element,
             Slot::Normalisation => self.playback_row(cx).element,
             Slot::Gapless => self.gapless_row(cx).element,
             Slot::Sleep => self.sleep_row(cx).element,
@@ -1211,99 +1156,6 @@ impl SettingsView {
         )
     }
 
-    fn corners_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let look = self.look(cx);
-        let overrides = self.settings.read(cx).theme_overrides();
-
-        let picker = Picker::new(CORNERS, &self.popovers, look.rounding.label())
-            .width(Picker::NARROW)
-            .items(Rounding::ALL.into_iter().map(|rounding| {
-                let overrides = overrides.clone();
-                MenuItem::new(rounding.id(), rounding.label())
-                    .selected(look.rounding == rounding)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.settings.update(cx, |settings, cx| {
-                            settings.set_rounding(rounding.id(), cx);
-                        });
-                        Theme::set(Look { rounding, ..look }, &overrides, cx);
-                        cx.notify();
-                    }))
-            }));
-
-        self.row(
-            t!("settings-corners"),
-            t!("settings-corners-detail"),
-            muted,
-            small,
-            picker.into_any_element(),
-        )
-    }
-
-    /// Turns every frosted treatment in the app on or off at once: the menus, the fields, the
-    /// floating panels and the bands the chrome lays over the page. A backdrop blur is the
-    /// priciest thing the renderer does per frame, which is the whole reason it is a choice.
-    fn blur_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let look = self.look(cx);
-        let overrides = self.settings.read(cx).theme_overrides();
-
-        self.row(
-            t!("settings-blur"),
-            t!("settings-blur-detail"),
-            muted,
-            small,
-            Switch::new("blur", look.blur)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let blur = !look.blur;
-                    this.settings
-                        .update(cx, |settings, cx| settings.set_blur(blur, cx));
-                    Theme::set(Look { blur, ..look }, &overrides, cx);
-                    cx.notify();
-                }))
-                .into_any_element(),
-        )
-    }
-
-    /// Asks the platform to blur the desktop behind a see-through window. It needs something to
-    /// show through, so the switch is off and disabled while the window is opaque.
-    fn blur_window_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let look = self.look(cx);
-        let overrides = self.settings.read(cx).theme_overrides();
-        let opaque = !look.transparent;
-
-        self.row(
-            t!("settings-blur-window"),
-            t!("settings-blur-window-detail"),
-            muted,
-            small,
-            Switch::new("blur-window", look.blur_window && !opaque)
-                .disabled(opaque)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let blur_window = !look.blur_window;
-                    this.settings
-                        .update(cx, |settings, cx| settings.set_blur_window(blur_window, cx));
-                    Theme::set(
-                        Look {
-                            blur_window,
-                            ..look
-                        },
-                        &overrides,
-                        cx,
-                    );
-                    cx.notify();
-                }))
-                .into_any_element(),
-        )
-    }
-
     fn font_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -1537,121 +1389,6 @@ impl SettingsView {
             )
     }
 
-    fn theme_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let look = self.look(cx);
-        let (selected, adaptive, custom) = {
-            let settings = self.settings.read(cx);
-            (
-                settings.theme().to_owned(),
-                settings.adaptive_theme(),
-                settings
-                    .custom_themes()
-                    .map(|(id, name)| (id.to_owned(), name.to_owned()))
-                    .collect::<Vec<_>>(),
-            )
-        };
-        let built_in = ThemeKind::ALL
-            .into_iter()
-            .find(|kind| kind.id() == selected);
-        let custom_selected = custom.iter().any(|(id, _)| id == &selected);
-        let current = custom
-            .iter()
-            .find(|(id, _)| id == &selected)
-            .map(|(_, name)| SharedString::from(name.clone()))
-            .or_else(|| built_in.map(ThemeKind::label))
-            .unwrap_or_else(|| t!("theme-unavailable", name = selected.clone()));
-
-        let mut items = ThemeKind::ALL
-            .into_iter()
-            .map(|kind| {
-                let item = MenuItem::new(kind.id(), kind.label()).selected(selected == kind.id());
-                match adaptive
-                    && !matches!(kind, ThemeKind::System | ThemeKind::Dark | ThemeKind::Light)
-                {
-                    true => item.disabled().tooltip("settings-theme-unavailable"),
-                    false => item.on_click(cx.listener(move |this, _, _, cx| {
-                        let overrides = this.settings.update(cx, |settings, cx| {
-                            settings.set_theme(kind.id(), cx);
-                            settings.theme_overrides()
-                        });
-                        Theme::fade(Look { kind, ..look }, &overrides, cx);
-                        cx.notify();
-                    })),
-                }
-            })
-            .collect::<Vec<_>>();
-
-        if !custom.is_empty() || built_in.is_none() {
-            items.push(MenuItem::separator(("custom-themes", 0usize)));
-        }
-        items.extend(custom.into_iter().map(|(id, name)| {
-            let item = MenuItem::new(format!("custom-theme:{id}"), name).selected(selected == id);
-            match adaptive {
-                true => item.disabled().tooltip("settings-theme-unavailable"),
-                false => item.on_click(cx.listener(move |this, _, _, cx| {
-                    let overrides = this.settings.update(cx, |settings, cx| {
-                        settings.set_theme(id.clone(), cx);
-                        settings.theme_overrides()
-                    });
-                    Theme::fade(
-                        Look {
-                            kind: ThemeKind::Dark,
-                            ..look
-                        },
-                        &overrides,
-                        cx,
-                    );
-                    cx.notify();
-                })),
-            }
-        }));
-        if built_in.is_none() && !custom_selected {
-            items.push(
-                MenuItem::new(
-                    "unavailable-theme",
-                    t!("theme-unavailable", name = selected.clone()),
-                )
-                .selected(true)
-                .disabled(),
-            );
-        }
-
-        let picker = Picker::new(THEMES, &self.popovers, current)
-            .width(Picker::REGULAR)
-            .items(items);
-
-        let settings = self.settings.clone();
-        let actions = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(
-                Button::new("open-theme-folder")
-                    .label(t!("settings-theme-folder"))
-                    .small()
-                    .outline()
-                    .on_click(move |_, _, cx| {
-                        let path =
-                            settings.update(cx, |settings, _| settings.ensure_themes_directory());
-                        if let Err(error) = open_path(&path) {
-                            log::warn!("settings: cannot open {}: {error}", path.display());
-                        }
-                    }),
-            )
-            .child(picker);
-
-        self.row(
-            t!("settings-theme"),
-            t!("settings-theme-detail"),
-            muted,
-            small,
-            actions.into_any_element(),
-        )
-    }
-
     fn icons_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -1678,150 +1415,6 @@ impl SettingsView {
             muted,
             small,
             picker.into_any_element(),
-        )
-    }
-
-    fn opacity_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let look = self.look(cx);
-        let overrides = self.settings.read(cx).theme_overrides();
-        let transparency = match look.transparent {
-            true => look.transparency,
-            false => 0.,
-        };
-        let value = 1. - transparency / MAX_TRANSPARENCY;
-        let percent = ((1. - transparency) * 100.).round() as i64;
-
-        let control = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(
-                div().w(theme.metrics.cover).child(
-                    Scrubber::new(&self.opacity, value)
-                        .colors(theme.progress_bar, theme.muted, theme.foreground)
-                        .on_move(cx.listener(move |this, fraction: &f32, _, cx| {
-                            let transparency = (1. - *fraction) * MAX_TRANSPARENCY;
-                            let transparent = transparency > 0.;
-                            this.settings.update(cx, |settings, cx| {
-                                settings.set_transparent(transparent, cx);
-                                settings.set_transparency(transparency, cx);
-                            });
-                            Theme::set(
-                                Look {
-                                    transparent,
-                                    transparency,
-                                    ..look
-                                },
-                                &overrides,
-                                cx,
-                            );
-                        })),
-                ),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .w(theme.metrics.control * 1.5)
-                    .whitespace_nowrap()
-                    .text_right()
-                    .child(t!("settings-opacity-value", percent = percent)),
-            );
-
-        self.row(
-            t!("settings-opacity"),
-            t!("settings-opacity-detail"),
-            muted,
-            small,
-            control.into_any_element(),
-        )
-    }
-
-    fn adaptive_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let (on, neutral) = {
-            let settings = self.settings.read(cx);
-            let theme = settings.theme();
-            (
-                settings.adaptive_theme(),
-                [ThemeKind::System, ThemeKind::Dark, ThemeKind::Light]
-                    .into_iter()
-                    .any(|kind| kind.id() == theme),
-            )
-        };
-        let look = self.look(cx);
-
-        self.row(
-            t!("settings-adaptive"),
-            t!("settings-adaptive-detail"),
-            muted,
-            small,
-            Switch::new("adaptive-theme", on)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    let adaptive = !on;
-                    let reset = adaptive && !neutral;
-                    let kind = match reset {
-                        true => ThemeKind::Dark,
-                        false => look.kind,
-                    };
-                    let overrides = this.settings.update(cx, |settings, cx| {
-                        settings.set_adaptive_theme(adaptive, cx);
-                        if reset {
-                            settings.set_theme(kind.id(), cx);
-                        }
-                        settings.theme_overrides()
-                    });
-                    if reset {
-                        Theme::fade(Look { kind, ..look }, &overrides, cx);
-                    }
-                }))
-                .into_any_element(),
-        )
-    }
-
-    /// The fullscreen background sampled from the cover. It carries the cover's hues itself,
-    /// so fullscreen tints from the artwork with the adaptive theme off as well.
-    fn ambient_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let on = self.settings.read(cx).ambient();
-
-        self.row(
-            t!("settings-ambient"),
-            t!("settings-ambient-detail"),
-            muted,
-            small,
-            Switch::new("ambient", on)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.settings
-                        .update(cx, |settings, cx| settings.set_ambient(!on, cx));
-                }))
-                .into_any_element(),
-        )
-    }
-
-    fn ambient_motion_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let on = self.settings.read(cx).ambient_motion();
-
-        self.row(
-            t!("settings-ambient-motion"),
-            t!("settings-ambient-motion-detail"),
-            muted,
-            small,
-            Switch::new("ambient-motion", on)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.settings
-                        .update(cx, |settings, cx| settings.set_ambient_motion(!on, cx));
-                }))
-                .into_any_element(),
         )
     }
 
@@ -2022,26 +1615,6 @@ impl SettingsView {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.playback
                         .update(cx, |playback, cx| playback.set_normalisation(!on, cx));
-                }))
-                .into_any_element(),
-        )
-    }
-
-    fn adaptive_menu_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let on = self.settings.read(cx).adaptive_menu();
-
-        self.row(
-            t!("settings-adaptive-menu"),
-            t!("settings-adaptive-menu-detail"),
-            muted,
-            small,
-            Switch::new("adaptive-menu", on)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.settings
-                        .update(cx, |settings, cx| settings.set_adaptive_menu(!on, cx));
                 }))
                 .into_any_element(),
         )

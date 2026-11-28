@@ -77,7 +77,10 @@ fn nvidia_only(drm: &std::path::Path) -> bool {
         .map(|entry| {
             std::fs::read_link(entry.path().join("device/driver"))
                 .ok()
-                .and_then(|link| link.file_name().map(|name| name.to_string_lossy().into_owned()))
+                .and_then(|link| {
+                    link.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                })
                 .unwrap_or_default()
         })
         .collect();
@@ -261,7 +264,11 @@ Rss:                 128 kB
         let card = |name: &str, driver: &str| {
             let device = root.path().join(name).join("device");
             std::fs::create_dir_all(&device).unwrap();
-            symlink(format!("/sys/bus/pci/drivers/{driver}"), device.join("driver")).unwrap();
+            symlink(
+                format!("/sys/bus/pci/drivers/{driver}"),
+                device.join("driver"),
+            )
+            .unwrap();
         };
         assert!(!super::nvidia_only(root.path()));
         card("card1", "nvidia");

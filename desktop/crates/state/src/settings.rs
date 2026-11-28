@@ -932,13 +932,14 @@ impl AppSettings {
             .map(|theme| (theme.id.as_str(), theme.name.as_str()))
     }
 
+    /// Always off: Hikari Music is pure black only, a cover never colours it.
     pub fn adaptive_theme(&self) -> bool {
-        self.values.appearance.adaptive_theme
+        false
     }
 
     /// Whether fullscreen paints the ambient background sampled from the cover.
     pub fn ambient(&self) -> bool {
-        self.values.appearance.ambient
+        false
     }
 
     /// Whether the ambient background drifts. Off leaves it a still gradient, which is what
@@ -1012,8 +1013,8 @@ impl AppSettings {
 
     pub fn look(&self) -> Look {
         Look {
-            kind: ThemeKind::from_id(self.theme()),
-            rounding: Rounding::from_id(self.rounding()),
+            kind: ThemeKind::Dark,
+            rounding: Rounding::Rounded,
             font: self.font_size(),
             transparent: self.transparent(),
             transparency: self.transparency(),
@@ -1063,7 +1064,7 @@ impl AppSettings {
     }
 
     pub fn transparent(&self) -> bool {
-        self.values.appearance.transparent
+        false
     }
 
     pub fn transparency(&self) -> f32 {
@@ -1074,13 +1075,9 @@ impl AppSettings {
     }
 
     /// Combines the selected theme file with legacy overrides from `settings.json`.
+    /// Theme files are ignored: the only look is Hikari on pure black.
     pub fn theme_overrides(&self) -> ThemeOverrides {
-        let inline = &self.values.appearance.theme_overrides;
-        self.themes
-            .iter()
-            .find(|theme| theme.id == self.theme())
-            .map(|theme| theme.theme.clone().merged(inline))
-            .unwrap_or_else(|| inline.clone())
+        ThemeOverrides::default()
     }
 
     /// Creates and returns the folder that holds custom themes.
