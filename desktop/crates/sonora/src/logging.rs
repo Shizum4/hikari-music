@@ -6,9 +6,9 @@ use env_logger::{Env, Logger, Target};
 use log::{Log, Metadata, Record};
 
 const CONSOLE: &str = "warn,symphonia=error,lofty=error,discord_rich_presence=error";
-const DISK: &str = "warn,symphonia=error,lofty=error,discord_rich_presence=error,sonora=debug,ui=debug,music=debug,ytmusic=debug";
-const FILTER: &str = "SONORA_LOG";
-const PREVIOUS: &str = "sonora.log.1";
+const DISK: &str = "warn,symphonia=error,lofty=error,discord_rich_presence=error,hikari_music=debug,ui=debug,music=debug,ytmusic=debug";
+const FILTER: &str = "HIKARI_MUSIC_LOG";
+const PREVIOUS: &str = "hikari-music.log.1";
 const LIMIT: u64 = 16 * 1024 * 1024;
 
 pub fn init() {
@@ -36,7 +36,7 @@ pub fn init() {
     }
     catch_panics();
 
-    log::debug!("logging: sonora {} started", env!("CARGO_PKG_VERSION"));
+    log::debug!("logging: hikari-music {} started", env!("CARGO_PKG_VERSION"));
 }
 
 /// Writes a panic to the log before the default hook prints it. A Sonora started from a

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Hikari Music
+GenericName=Music Player
+Comment=YouTube Music, signed out and download-first
+Icon=hikari-music
+Exec=hikari-music %U
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;youtube;audio;player;
+MimeType=audio/mpeg;audio/flac;audio/mp4;audio/aac;audio/ogg;audio/opus;audio/x-wav;audio/x-aiff;audio/webm;audio/x-matroska;audio/x-wavpack;audio/x-ape;
+StartupWMClass=hikari-music
+StartupNotify=true

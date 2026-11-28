@@ -66,7 +66,7 @@ fn main() {
     let io = match state::Io::new() {
         Ok(io) => io,
         Err(error) => {
-            eprintln!("sonora: cannot start runtime: {error:#}");
+            eprintln!("hikari-music: cannot start runtime: {error:#}");
             return;
         }
     };
@@ -82,7 +82,7 @@ fn main() {
 
     app.run(move |cx: &mut App| {
         if let Err(error) = assets::Assets.load_fonts(cx) {
-            log::error!("sonora: cannot load bundled fonts: {error:#}");
+            log::error!("hikari-music: cannot load bundled fonts: {error:#}");
         }
 
         let database = storage::Database::standard();
@@ -93,7 +93,7 @@ fn main() {
             Arc::new(music::local::LocalProvider::new(
                 dirs::cache_dir()
                     .unwrap_or_else(std::env::temp_dir)
-                    .join("sonora"),
+                    .join("hikari-music"),
                 database.clone(),
                 storage::Cache::standard(),
             ));
@@ -323,7 +323,7 @@ fn open_window(cx: &mut App) {
             display_id,
             window_background: background,
             titlebar: Some(TitlebarOptions {
-                title: Some("Sonora".into()),
+                title: Some("Hikari Music".into()),
                 appears_transparent: true,
                 traffic_light_position: Some(point(px(9.), px(9.))),
             }),
@@ -331,7 +331,7 @@ fn open_window(cx: &mut App) {
             is_movable: true,
             is_resizable: true,
             app_owns_titlebar_drag: true,
-            app_id: Some("sonora".into()),
+            app_id: Some("hikari-music".into()),
             window_min_size: Some(LEAST_SIZE),
             #[cfg(any(target_os = "linux", target_os = "freebsd"))]
             window_decorations: Some(decorations),

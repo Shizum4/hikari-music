@@ -7,8 +7,8 @@ use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Name, Strea
 use tokio::sync::mpsc::UnboundedSender;
 
 const SOCKET: &str = match cfg!(debug_assertions) {
-    true => "sonora-dev.sock",
-    false => "sonora.sock",
+    true => "hikari-music-dev.sock",
+    false => "hikari-music.sock",
 };
 
 pub enum Instance {
@@ -33,7 +33,7 @@ pub fn claim(args: &[String], sender: UnboundedSender<Vec<String>>) -> Instance 
 
         Err(error) => {
             // Windows reports an occupied pipe with an error other than
-            // AddrInUse, so any failure may mean another Sonora owns the socket.
+            // AddrInUse, so any failure may mean another Hikari Music owns the socket.
             if hand_over(name.clone(), args) {
                 return Instance::Running;
             }

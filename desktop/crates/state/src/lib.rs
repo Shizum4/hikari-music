@@ -97,7 +97,7 @@ impl Io {
             .worker_threads(WORKERS)
             .max_blocking_threads(BLOCKING)
             .thread_keep_alive(LINGER)
-            .thread_name("sonora-io")
+            .thread_name("hikari-music-io")
             .enable_all()
             .build()?;
 
