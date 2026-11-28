@@ -60,16 +60,6 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
         icon = MetrolistIcons.Outlined.Language,
         tone = SettingsTone.ROSE,
     ) {
-        host.onSwitchYouTubeChannel?.let { switchChannel ->
-            group("youtubeAccount", stringResource(Res.string.account)) {
-                action(
-                    id = "switchYouTubeChannel",
-                    title = stringResource(Res.string.switch_youtube_channel),
-                    description = settings.accountChannelHandle.ifBlank { settings.accountName },
-                    onClick = switchChannel,
-                )
-            }
-        }
         val contentLanguageChoices = host.hostChoices[SettingsHostChoice.CONTENT_LANGUAGE].orEmpty()
         val contentCountryChoices = host.hostChoices[SettingsHostChoice.CONTENT_COUNTRY].orEmpty()
         val appLanguageChoices = host.hostChoices[SettingsHostChoice.APP_LANGUAGE].orEmpty()

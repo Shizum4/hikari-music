@@ -65,7 +65,6 @@ internal fun OnboardingContent(
     content: OnboardingPageContent,
     preferences: @Composable (OnboardingPage) -> Unit,
     accounts: List<OnboardingAccount>,
-    onLogin: () -> Unit,
     onRestore: () -> Unit,
     previousContent: OnboardingPageContent? = null,
 ) {
@@ -95,7 +94,7 @@ internal fun OnboardingContent(
         },
         featureContent = { page ->
             if (page == OnboardingPage.LANGUAGE_LYRICS || page == OnboardingPage.PLAYBACK) preferences(page)
-            EditorialFeature(page, accounts, onLogin, onRestore)
+            EditorialFeature(page, accounts, onRestore)
             if (content.isWorking) {
                 ContainedLoadingIndicator(Modifier.padding(top = 28.dp).size(48.dp))
             }
@@ -107,7 +106,6 @@ internal fun OnboardingContent(
 private fun EditorialFeature(
     page: OnboardingPage,
     accounts: List<OnboardingAccount>,
-    onLogin: () -> Unit,
     onRestore: () -> Unit,
 ) {
     when (page) {
@@ -118,7 +116,7 @@ private fun EditorialFeature(
         }
 
         OnboardingPage.FINISH -> {
-            FinishActions(onLogin, onRestore)
+            FinishActions(onRestore)
         }
 
         OnboardingPage.LANGUAGE_LYRICS,
@@ -133,21 +131,12 @@ private fun EditorialFeature(
 
 @Composable
 private fun FinishActions(
-    onLogin: () -> Unit,
     onRestore: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilledTonalButton(
-            onClick = onLogin,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shapes = ButtonDefaults.shapes(),
-        ) {
-            Icon(MetrolistIcons.AutoMirrored.Filled.Login, contentDescription = null)
-            Text(stringResource(Res.string.action_login), modifier = Modifier.padding(start = 10.dp))
-        }
         OutlinedButton(
             onClick = onRestore,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -200,11 +189,6 @@ private fun OnboardingAccountAvatar(
 ) {
     val resolvedImage by
         produceState(account.imageUrl, account.service, account.displayName) {
-            if (value.isNullOrBlank() && account.fetchGoogleImage && Settings.shared.innerTubeCookie.isNotBlank()) {
-                GlobalYouTube.updateCookie(Settings.shared.innerTubeCookie)
-                value = GlobalYouTubeRepository.instance.getAccountInfo()?.thumbnailUrl
-                if (!value.isNullOrBlank()) Settings.shared.accountThumbnail = value.orEmpty()
-            }
             if (value.isNullOrBlank() && account.fetchLastFmImage && SharedBuildConfig.LASTFM_API_KEY.isNotBlank()) {
                 value =
                     LastFM

@@ -97,20 +97,11 @@ import androidx.compose.ui.window.Popup as PlatformPopup
 
 @Composable
 fun AccountMenu(
-    isSignedIn: Boolean,
-    accountName: String?,
-    accountSubtitle: String?,
-    accountImageUrl: String?,
     onDismiss: () -> Unit,
-    onSignIn: () -> Unit,
-    onTokenLogin: () -> Unit,
-    onSwitchChannel: () -> Unit,
     onNavigateToStatistics: (() -> Unit)? = null,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onLogout: (onSuccess: () -> Unit) -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
-    isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
     alignToAnchorEnd: Boolean = false,
@@ -175,20 +166,11 @@ fun AccountMenu(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
         ) {
             AccountMenuContent(
-                isSignedIn = isSignedIn,
-                accountName = accountName,
-                accountSubtitle = accountSubtitle,
-                accountImageUrl = accountImageUrl,
                 onDismiss = dismissal::dismiss,
-                onSignIn = onSignIn,
-                onTokenLogin = onTokenLogin,
-                onSwitchChannel = onSwitchChannel,
                 onNavigateToStatistics = onNavigateToStatistics,
                 onNavigateToIntegrations = onNavigateToIntegrations,
                 onNavigateToSettings = onNavigateToSettings,
                 onNavigateToHistory = onNavigateToHistory,
-                onLogout = { onLogout(animateDismiss) },
-                isLoggingOut = isLoggingOut,
                 showStatistics = showStatistics,
                 showIntegrations = showIntegrations,
                 modifier = Modifier.padding(14.dp),
@@ -200,7 +182,7 @@ fun AccountMenu(
     }
     PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }) {
         val interactive = checkNotNull(LocalPopupSession.current).state.acceptsInput
-        val dismissRequest = { if (interactive && !isLoggingOut) animateDismiss() }
+        val dismissRequest = { if (interactive) animateDismiss() }
         AccountMenuScrim(visible = dismissal.visible, onClick = dismissRequest)
         Popup(
             popupPositionProvider = popupPositionProvider,
@@ -213,20 +195,11 @@ fun AccountMenu(
 
 @Composable
 internal fun AccountMenuContent(
-    isSignedIn: Boolean,
-    accountName: String?,
-    accountSubtitle: String?,
-    accountImageUrl: String?,
     onDismiss: (() -> Unit) -> Unit,
-    onSignIn: () -> Unit,
-    onTokenLogin: () -> Unit,
-    onSwitchChannel: () -> Unit,
     onNavigateToStatistics: (() -> Unit)? = null,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onLogout: () -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
-    isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
     modifier: Modifier = Modifier,
@@ -235,7 +208,6 @@ internal fun AccountMenuContent(
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    var showLogoutDialog by remember { mutableStateOf(false) }
     val showHistory = onNavigateToHistory != null
     val statisticsVisible = showStatistics && onNavigateToStatistics != null
 
@@ -243,56 +215,6 @@ internal fun AccountMenuContent(
         modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).then(modifier),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AccountMenuGroup(Modifier.expressiveEntrance(0)) {
-            AccountMenuHero(
-                isSignedIn = isSignedIn,
-                accountName = accountName,
-                accountSubtitle = accountSubtitle,
-                accountImageUrl = accountImageUrl,
-                onClick = {
-                    onDismiss(if (isSignedIn) onNavigateToSettings else onSignIn)
-                },
-                onAvatarClick = {
-                    onDismiss(if (isSignedIn) onSwitchChannel else onSignIn)
-                },
-                onLogout = { showLogoutDialog = true },
-                isLoggingOut = isLoggingOut,
-                initialFocusRequester = initialFocusRequester,
-                focusModifier = focusModifier,
-            )
-            val tokenInteraction = remember { MutableInteractionSource() }
-            val tokenPressed by tokenInteraction.collectIsPressedAsState()
-            val tokenShape = segmentedGroupShape(isFirst = false, isLast = true, pressed = tokenPressed)
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .then(focusModifier(tokenShape))
-                        .clip(tokenShape)
-                        .background(colorScheme.surfaceContainer)
-                        .clickable(interactionSource = tokenInteraction, indication = ripple(), role = Role.Button) {
-                            onDismiss(onTokenLogin)
-                        }.padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    MetrolistIcons.Outlined.Token,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    stringResource(
-                        if (isSignedIn) Res.string.account_login_with_token_hint else Res.string.account_login_with_token,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
         if (showHistory || statisticsVisible) {
             AccountMenuGroup(Modifier.expressiveEntrance(2)) {
                 if (showHistory) {
@@ -380,30 +302,6 @@ internal fun AccountMenuContent(
             )
         }
     }
-
-    PopupVisibility(visible = showLogoutDialog) {
-        AlertDialog(
-            onDismissRequest = { showLogoutDialog = false },
-            title = { Text(stringResource(Res.string.action_logout)) },
-            text = { Text(stringResource(Res.string.account_logout_confirm)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showLogoutDialog = false
-                        onLogout()
-                    },
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(stringResource(Res.string.action_logout), color = colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLogoutDialog = false }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-        )
-    }
 }
 
 @Composable
@@ -445,123 +343,4 @@ private fun AccountMenuGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp), content = content)
-}
-
-@Composable
-private fun AccountMenuHero(
-    isSignedIn: Boolean,
-    accountName: String?,
-    accountSubtitle: String?,
-    accountImageUrl: String?,
-    onClick: () -> Unit,
-    onAvatarClick: () -> Unit,
-    onLogout: () -> Unit,
-    isLoggingOut: Boolean,
-    initialFocusRequester: FocusRequester?,
-    modifier: Modifier = Modifier,
-    focusModifier: @Composable (Shape) -> Modifier,
-) {
-    val colorScheme = MaterialTheme.colorScheme
-    val heroShape = segmentedGroupShape(isFirst = true, isLast = false, pressed = false)
-    val avatarShape = MaterialShapes.Cookie9Sided.toPolygonShape()
-    val reveal = remember { Animatable(0f) }
-    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    LaunchedEffect(Unit) { reveal.animateTo(1f, spatial) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        if (pressed) 0.94f else 1f,
-        MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "accountHeroPress",
-    )
-    val title =
-        if (isSignedIn) {
-            accountName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_user_icon)
-        } else {
-            stringResource(Res.string.account_sign_in)
-        }
-    val subtitle = accountSubtitle?.takeIf { isSignedIn && it.isNotBlank() }
-    val avatarAction = stringResource(if (isSignedIn) Res.string.switch_youtube_channel else Res.string.account_sign_in)
-    val avatarDescription = stringResource(Res.string.account_user_icon)
-
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .then(focusModifier(heroShape))
-                .clip(heroShape)
-                .background(colorScheme.surfaceContainer)
-                .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
-                .padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = if (isSignedIn) 4.dp else 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(64.dp)
-                    .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                    .then(focusModifier(avatarShape))
-                    .clip(avatarShape)
-                    .clickable(role = Role.Button, onClickLabel = avatarAction, onClick = onAvatarClick)
-                    .semantics { contentDescription = avatarDescription }
-                    .graphicsLayer {
-                        val value = reveal.value
-                        val scale = (0.6f + 0.4f * value) * pressScale
-                        scaleX = scale
-                        scaleY = scale
-                        rotationZ = (1f - value) * -45f
-                    },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.fillMaxSize().clip(avatarShape).background(colorScheme.primary))
-            if (isSignedIn && !accountImageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    url = accountImageUrl,
-                    modifier = Modifier.size(56.dp).clip(avatarShape),
-                    shape = avatarShape,
-                )
-            } else {
-                Icon(
-                    MetrolistIcons.Outlined.AccountCircle,
-                    contentDescription = null,
-                    tint = colorScheme.onPrimary,
-                    modifier = Modifier.size(32.dp),
-                )
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            subtitle?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (isSignedIn) {
-            IconButton(
-                onClick = onLogout,
-                enabled = !isLoggingOut,
-                modifier = Modifier.size(48.dp).then(focusModifier(CircleShape)).navigationPopupSource(),
-                colors = IconButtonDefaults.iconButtonColors(contentColor = colorScheme.error),
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(
-                    MetrolistIcons.AutoMirrored.Outlined.Logout,
-                    contentDescription = stringResource(Res.string.action_logout),
-                )
-            }
-        }
-    }
 }
