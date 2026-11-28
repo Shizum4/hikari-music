@@ -51,7 +51,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Metrolist"
+rootProject.name = "HikariMusic"
 if (useLocalInnerTubeX) {
     includeBuild("../innertubex") {
         dependencySubstitution {
@@ -63,4 +63,3 @@ include(":shared")
 include(":listenTogetherProto")
 include(":opusDecoder")
 include(":androidApp")
-include(":desktopApp")

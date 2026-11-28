@@ -29,19 +29,10 @@ private val AccountPopupMaxWidth = 480.dp
 @Composable
 fun AccountPopupDialog(
     onDismiss: () -> Unit,
-    isSignedIn: Boolean,
-    accountName: String?,
-    accountSubtitle: String?,
-    accountImageUrl: String?,
-    onSignIn: () -> Unit,
-    onTokenLogin: () -> Unit,
-    onSwitchChannel: () -> Unit,
     onNavigateToStatistics: () -> Unit,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onLogout: (onSuccess: () -> Unit) -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
-    isLoggingOut: Boolean = false,
     showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
     initialFocusRequester: FocusRequester? = null,
@@ -51,19 +42,10 @@ fun AccountPopupDialog(
     if (LocalUseDesktopUi.current) {
         AccountMenu(
             onDismiss = onDismiss,
-            isSignedIn = isSignedIn,
-            accountName = accountName,
-            accountSubtitle = accountSubtitle,
-            accountImageUrl = accountImageUrl,
-            onSignIn = onSignIn,
-            onTokenLogin = onTokenLogin,
-            onSwitchChannel = onSwitchChannel,
             onNavigateToStatistics = onNavigateToStatistics,
             onNavigateToIntegrations = onNavigateToIntegrations,
             onNavigateToSettings = onNavigateToSettings,
-            onLogout = onLogout,
             onNavigateToHistory = onNavigateToHistory,
-            isLoggingOut = isLoggingOut,
             showStatistics = showStatistics,
             showIntegrations = showIntegrations,
             initialFocusRequester = initialFocusRequester,
@@ -78,7 +60,7 @@ fun AccountPopupDialog(
     val density = LocalDensity.current
     PopupVisibility(dismissal.visible, onHidden = { dismissal.finish(onDismiss) }) {
         val interactive = checkNotNull(LocalPopupSession.current).state.acceptsInput
-        val dismissRequest = { if (interactive && !isLoggingOut) dismiss() }
+        val dismissRequest = { if (interactive) dismiss() }
         if (dismissal.visible) {
             Dialog(
                 onDismissRequest = dismissRequest,
@@ -109,20 +91,11 @@ fun AccountPopupDialog(
                             color = MaterialTheme.colorScheme.surface,
                         ) {
                             AccountMenuContent(
-                                isSignedIn = isSignedIn,
-                                accountName = accountName,
-                                accountSubtitle = accountSubtitle,
-                                accountImageUrl = accountImageUrl,
                                 onDismiss = dismissal::dismiss,
-                                onSignIn = onSignIn,
-                                onTokenLogin = onTokenLogin,
-                                onSwitchChannel = onSwitchChannel,
                                 onNavigateToHistory = onNavigateToHistory,
                                 onNavigateToStatistics = onNavigateToStatistics,
                                 onNavigateToIntegrations = onNavigateToIntegrations,
                                 onNavigateToSettings = onNavigateToSettings,
-                                onLogout = { onLogout(dismiss) },
-                                isLoggingOut = isLoggingOut,
                                 showStatistics = showStatistics,
                                 showIntegrations = showIntegrations,
                                 modifier = Modifier.padding(14.dp),

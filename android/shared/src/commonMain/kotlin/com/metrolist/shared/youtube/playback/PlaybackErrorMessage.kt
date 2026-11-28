@@ -5,7 +5,6 @@ import com.metrolist.innertubex.sabr.SabrFailureKind
 import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playback_error_age_restricted
-import com.metrolist.shared.generated.resources.playback_error_explicit_sign_in
 import com.metrolist.shared.generated.resources.playback_error_explicit_signed_in
 import com.metrolist.shared.generated.resources.playback_error_network
 import com.metrolist.shared.generated.resources.playback_error_no_music_video
@@ -24,7 +23,7 @@ fun Throwable.playbackErrorResource(signedIn: Boolean): StringResource {
             .firstOrNull()
     return when (failure?.reason) {
         StreamResolveException.Reason.EXPLICIT_UNSUPPORTED -> {
-            if (signedIn) Res.string.playback_error_explicit_signed_in else Res.string.playback_error_explicit_sign_in
+            Res.string.playback_error_explicit_signed_in
         }
 
         StreamResolveException.Reason.NO_PLAYABLE_STREAM -> {

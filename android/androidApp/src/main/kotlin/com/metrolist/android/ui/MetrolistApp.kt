@@ -207,7 +207,6 @@ import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
 import com.metrolist.android.ui.screens.LibraryScreen
-import com.metrolist.android.ui.screens.LoginScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
 import com.metrolist.android.ui.screens.PodcastScreen
 import com.metrolist.android.ui.screens.RecognitionHistoryScreen
@@ -283,6 +282,7 @@ import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_action
 import com.metrolist.shared.generated.resources.updates_available_message
@@ -311,7 +311,6 @@ import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
-import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
@@ -527,30 +526,7 @@ fun MetrolistApp(
                 else -> Unit
             }
         }
-        PopupVisibility(visible = YouTubeSessionState.showExpiredSessionNotice) {
-            AlertDialog(
-                onDismissRequest = YouTubeSessionState::dismissExpiredSessionNotice,
-                title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
-                text = { Text(stringResource(Res.string.youtube_session_expired_message)) },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            YouTubeSessionState.dismissExpiredSessionNotice()
-                            navigator.navigate(Screen.Login)
-                        },
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Text(stringResource(Res.string.action_login))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.action_not_now))
-                    }
-                },
-            )
-        }
-        PopupVisibility(visible = ScrobbleSessions.showLastFmExpiredNotice && !YouTubeSessionState.showExpiredSessionNotice) {
+        PopupVisibility(visible = ScrobbleSessions.showLastFmExpiredNotice) {
             AlertDialog(
                 onDismissRequest = ScrobbleSessions::dismissLastFmExpiredNotice,
                 title = { Text(stringResource(Res.string.lastfm_session_expired_title)) },
@@ -992,8 +968,6 @@ fun MetrolistApp(
             LocalPlaylistAdder provides addToPlaylist,
         ) {
             val appAccountButton: @Composable (Modifier) -> Unit = { buttonModifier ->
-                val accountName = authManager.accountName
-                val accountThumbnail = authManager.accountThumbnail
                 var showAccountMenu by remember { mutableStateOf(false) }
                 val updatePending = stringResource(Res.string.update_pending)
                 Box {
@@ -1013,20 +987,11 @@ fun MetrolistApp(
                             ).navigationPopupSource(),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
-                        TopBarProfileAvatar(
-                            accountName = accountName,
-                            accountThumbnail = accountThumbnail,
-                            hasPendingUpdate = hasPendingUpdate,
-                        )
+                        TopBarProfileAvatar(hasPendingUpdate = hasPendingUpdate)
                     }
                     if (showAccountMenu) {
                         AccountMenu(
                             onClose = { showAccountMenu = false },
-                            onNavigateToLogin = { navigator.navigate(Screen.Login) },
-                            onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                            onNavigateToSwitchChannel = {
-                                navigator.navigate(Screen.SwitchChannel)
-                            },
                             onNavigateToHistory =
                                 if (navigationState.topLevelRoute == Screen.Library) {
                                     { navigator.navigate(Screen.History) }
@@ -1036,19 +1001,6 @@ fun MetrolistApp(
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
-                            onLogout = {
-                                coroutineScope.launch {
-                                    authManager.clearAllCredentials()
-                                    context.packageManager
-                                        .getLaunchIntentForPackage(context.packageName)
-                                        ?.apply {
-                                            addFlags(
-                                                Intent.FLAG_ACTIVITY_NEW_TASK or
-                                                    Intent.FLAG_ACTIVITY_CLEAR_TASK,
-                                            )
-                                        }?.let(context::startActivitySafely)
-                                }
-                            },
                         )
                     }
                 }
@@ -1257,10 +1209,6 @@ fun MetrolistApp(
 
                             IncomingDestination.Settings -> {
                                 navigator.navigate(Screen.Settings)
-                            }
-
-                            IncomingDestination.Login -> {
-                                navigator.navigate(Screen.Login)
                             }
 
                             IncomingDestination.BackupRestore -> {
@@ -2143,62 +2091,15 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
 }
 
 @Composable
-private fun TopBarProfileAvatar(
-    accountName: String,
-    accountThumbnail: String,
-    hasPendingUpdate: Boolean,
-) {
+private fun TopBarProfileAvatar(hasPendingUpdate: Boolean) {
     Box(modifier = Modifier.size(30.dp)) {
-        Box(
-            modifier =
-                Modifier
-                    .align(Alignment.Center)
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (accountName.isNotEmpty() && accountThumbnail.isNotEmpty()) {
-                val context = LocalContext.current
-                val startupPresentation = LocalStartupPresentation.current
-                var avatarReady by remember(accountThumbnail) { mutableStateOf(false) }
-                var avatarLoaded by remember(accountThumbnail) { mutableStateOf(false) }
-                SideEffect { startupPresentation?.avatarReady = avatarReady }
-                val request =
-                    remember(context, accountThumbnail) {
-                        ImageRequest
-                            .Builder(context)
-                            .data(accountThumbnail)
-                            .crossfade(false)
-                            .build()
-                    }
-                if (!avatarLoaded) {
-                    Icon(
-                        MetrolistIcons.Outlined.AccountCircle,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                CoilAsyncImage(
-                    model = request,
-                    contentDescription = stringResource(Res.string.profile),
-                    onSuccess = {
-                        avatarLoaded = true
-                        avatarReady = true
-                    },
-                    onError = { avatarReady = true },
-                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                )
-            } else {
-                Icon(
-                    MetrolistIcons.Outlined.AccountCircle,
-                    contentDescription = stringResource(Res.string.profile),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
+        // Signed-out only: the menu button no longer shows a YouTube account picture.
+        Icon(
+            MetrolistIcons.Outlined.Settings,
+            contentDescription = stringResource(Res.string.settings),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.Center).size(24.dp),
+        )
         if (hasPendingUpdate) {
             Box(
                 modifier =
@@ -2292,8 +2193,6 @@ sealed class IncomingDestination {
 
     object Settings : IncomingDestination()
 
-    object Login : IncomingDestination()
-
     object BackupRestore : IncomingDestination()
 
     object Recognition : IncomingDestination()
@@ -2379,7 +2278,6 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
         MainActivity.ACTION_DOWNLOADS -> IncomingDestination.Downloads
         MainActivity.ACTION_LISTEN_TOGETHER -> IncomingDestination.ListenTogetherRoom
         MainActivity.ACTION_UPDATES -> IncomingDestination.Updates
-        MainActivity.ACTION_LOGIN -> IncomingDestination.Login
         Intent.ACTION_APPLICATION_PREFERENCES -> IncomingDestination.Settings
         MainActivity.ACTION_BACKUP_RESTORE -> IncomingDestination.BackupRestore
         MainActivity.ACTION_RECOGNITION -> IncomingDestination.Recognition
@@ -2601,29 +2499,6 @@ fun getEntryProvider(
         }
         entry<Screen.History>(metadata = navTabMetadata) {
             HistoryScreen(onNavigateBack = { navigator.goBack() })
-        }
-
-        entry<Screen.Login>(metadata = navTabMetadata) {
-            LoginScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-            )
-        }
-
-        entry<Screen.SwitchChannel>(metadata = navTabMetadata) {
-            LoginScreen(
-                onNavigateBack = { navigator.goBack() },
-                onNavigateToTokenLogin = { navigator.navigate(Screen.TokenLogin) },
-                isSwitchingChannel = true,
-            )
-        }
-
-        entry<Screen.TokenLogin>(metadata = navTabMetadata) {
-            val miniPlayerInset = LocalMiniPlayerBottomInset.current
-            TokenLoginScreen(
-                onNavigateBack = { navigator.goBack() },
-                bottomContentPadding = miniPlayerInset,
-            )
         }
 
         entry<Screen.Album>(metadata = navTabMetadata + detailViewModelMetadata) { album ->

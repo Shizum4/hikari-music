@@ -350,14 +350,40 @@ class Settings(
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
 
-    var materialYouEnabled by preference(true)
     var uiEnhancements by preference(true)
-    var dynamicTheme by preference(true)
-    var themeMode by preference(ThemeMode.AUTO)
-    var autoPureBlack by preference(AutoPureBlackKey, false)
-    var selectedThemeColor by preference(0L)
-    var themePaletteStyle by preference(ThemePaletteStyle.TONAL_SPOT)
-    var matugenTheme by preference(MatugenThemeKey, false)
+
+    // Hikari Music is AMOLED pure black only. The theme settings read as constants so every
+    // caller (theme, widgets, car lights, migration, backup restore) follows without its own branch.
+    // The stored preferences stay registered so Metrolist backups still validate and restore.
+    // shortcut: setters are no-ops and the old preferences are left in storage, drop them with Phase 1 skin tokens.
+    private var storedMaterialYouEnabled by preference("materialYouEnabled", true)
+    private var storedDynamicTheme by preference("dynamicTheme", true)
+    private var storedThemeMode by preference("themeMode", ThemeMode.AUTO)
+    private var storedAutoPureBlack by preference(AutoPureBlackKey, false)
+    private var storedSelectedThemeColor by preference("selectedThemeColor", 0L)
+    private var storedThemePaletteStyle by preference("themePaletteStyle", ThemePaletteStyle.TONAL_SPOT)
+    private var storedMatugenTheme by preference(MatugenThemeKey, false)
+    var materialYouEnabled: Boolean
+        get() = false
+        set(_) {}
+    var dynamicTheme: Boolean
+        get() = false
+        set(_) {}
+    var themeMode: ThemeMode
+        get() = ThemeMode.PURE_BLACK
+        set(_) {}
+    var autoPureBlack: Boolean
+        get() = true
+        set(_) {}
+    var selectedThemeColor: Long
+        get() = 0L
+        set(_) {}
+    var themePaletteStyle: ThemePaletteStyle
+        get() = ThemePaletteStyle.TONAL_SPOT
+        set(_) {}
+    var matugenTheme: Boolean
+        get() = false
+        set(_) {}
 
     var appFont by preference(FontOption.SYSTEM)
     var androidCustomFontFile by preference(AndroidCustomFontFileKey, "")
@@ -742,7 +768,16 @@ class Settings(
 
     var disableLoadMoreWhenRepeatAll by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
-    var innerTubeCookie by preference("")
+
+    // Hikari Music is signed-out only: a stored YouTube cookie (for example from a restored
+    // Metrolist backup) is never read, so InnerTube requests stay anonymous.
+    // shortcut: the auth layer is still in place behind this getter, remove it with the auth code.
+    private var storedInnerTubeCookie by preference("innerTubeCookie", "")
+    var innerTubeCookie: String
+        get() = ""
+        set(_) {
+            storedInnerTubeCookie = ""
+        }
     var isQueueLocked by preference(true)
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
