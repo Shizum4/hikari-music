@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -17,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,21 +144,24 @@ fun ExpressiveFilterChip(
         checked = selected,
         onCheckedChange = { onClick() },
         enabled = enabled,
-        shapes = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight),
+        // Hikari's Chip: 10 dp corners, 36 dp high, grey, or the text colour when chosen
+        shapes = ToggleButtonShapes(HikariChipShape, HikariChipShape, HikariChipShape),
         colors =
             ToggleButtonDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurface,
-                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                checkedContainerColor = MaterialTheme.colorScheme.onSurface,
+                checkedContentColor = MaterialTheme.colorScheme.surface,
             ),
-        contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+        contentPadding = PaddingValues(horizontal = 16.dp),
         modifier =
             modifier
-                .height(ButtonDefaults.ExtraSmallContainerHeight)
-                .tvFocusHighlight(ToggleButtonDefaults.shape)
+                .height(36.dp)
+                .tvFocusHighlight(HikariChipShape)
                 .semantics { this.selected = selected },
     ) {
         label()
     }
 }
+
+private val HikariChipShape = RoundedCornerShape(10.dp)

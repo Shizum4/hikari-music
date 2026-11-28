@@ -1,0 +1,3 @@
+Roboto, Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-3-classic).
+Licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
+The type face of YouTube, used here so Hikari reads like it.

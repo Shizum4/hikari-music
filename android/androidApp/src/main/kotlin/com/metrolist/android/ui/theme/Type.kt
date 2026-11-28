@@ -10,13 +10,17 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import com.metrolist.android.utils.AppFontManager
 import com.metrolist.android.utils.QuickFontManager
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.ui.theme.MetrolistTypography
+import com.metrolist.shared.ui.theme.hikariTypography
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -29,27 +33,23 @@ fun getAppTypography(): Typography {
     val font by produceState<FontFamily>(FontFamily.Default, appFont, customFontFile, activeFontId) {
         value = withContext(Dispatchers.IO) { resolveFontFamily(context, appFont, customFontFile, activeFontId) }
     }
-    val typography = MetrolistTypography()
-
-    return Typography(
-        fontFamily = font,
-        displayLarge = typography.displayLarge.copy(fontFamily = font),
-        displayMedium = typography.displayMedium.copy(fontFamily = font),
-        displaySmall = typography.displaySmall.copy(fontFamily = font),
-        headlineLarge = typography.headlineLarge.copy(fontFamily = font),
-        headlineMedium = typography.headlineMedium.copy(fontFamily = font),
-        headlineSmall = typography.headlineSmall.copy(fontFamily = font),
-        titleLarge = typography.titleLarge.copy(fontFamily = font),
-        titleMedium = typography.titleMedium.copy(fontFamily = font),
-        titleSmall = typography.titleSmall.copy(fontFamily = font),
-        bodyLarge = typography.bodyLarge.copy(fontFamily = font),
-        bodyMedium = typography.bodyMedium.copy(fontFamily = font),
-        bodySmall = typography.bodySmall.copy(fontFamily = font),
-        labelLarge = typography.labelLarge.copy(fontFamily = font),
-        labelMedium = typography.labelMedium.copy(fontFamily = font),
-        labelSmall = typography.labelSmall.copy(fontFamily = font),
-    )
+    return remember(font) { hikariTypography(font) }
 }
+
+/** Hikari's type face: Roboto, one variable font file for every weight (assets/fonts, OFL) */
+private fun hikariFontFamily(context: Context): FontFamily =
+    runCatching {
+        FontFamily(
+            listOf(400, 500, 700).map { w ->
+                Font(
+                    "fonts/Roboto.ttf",
+                    context.assets,
+                    FontWeight(w),
+                    variationSettings = FontVariation.Settings(FontVariation.weight(w)),
+                )
+            },
+        )
+    }.getOrDefault(FontFamily.Default)
 
 private fun resolveFontFamily(
     context: Context,
@@ -84,5 +84,5 @@ private fun resolveFontFamily(
         if (customFont != FontFamily.Default) return customFont
     }
 
-    return FontFamily.Default
+    return hikariFontFamily(context)
 }

@@ -5,7 +5,6 @@
 
 package com.metrolist.android.widget
 
-import android.app.UiModeManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -14,14 +13,10 @@ import android.widget.RemoteViews
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.metrolist.android.ui.theme.systemDynamicColorScheme
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemeMode
 import com.metrolist.shared.settings.ThemePaletteStyle
-import com.metrolist.shared.ui.theme.orIfIllegible
-import com.metrolist.shared.ui.theme.pureBlack
-import com.metrolist.shared.ui.theme.resolveThemeSeedColor
-import com.metrolist.shared.ui.theme.themeColorScheme
+import com.metrolist.shared.ui.theme.HikariColorScheme
 
 internal data class WidgetColorSchemes(
     val light: ColorScheme,
@@ -55,74 +50,13 @@ internal data class WidgetThemeConfig(
     }
 }
 
+// Widgets wear Hikari's pure black scheme, never the wallpaper's or the artwork's colours.
+@Suppress("UNUSED_PARAMETER")
 internal fun resolveWidgetColorSchemes(
     context: Context,
     artworkSeed: Color?,
     config: WidgetThemeConfig = WidgetThemeConfig.fromSettings(),
-): WidgetColorSchemes {
-    val contrast =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            context.getSystemService(UiModeManager::class.java)?.contrast?.toDouble() ?: 0.0
-        } else {
-            0.0
-        }
-    val songArtworkColorsEnabled = config.materialYouEnabled && config.dynamicTheme
-    val effectiveArtworkSeed = artworkSeed.takeIf { songArtworkColorsEnabled }
-
-    fun buildScheme(isDark: Boolean): ColorScheme {
-        val base =
-            when {
-                effectiveArtworkSeed != null -> {
-                    themeColorScheme(effectiveArtworkSeed, isDark, config.paletteStyle, contrast)
-                }
-
-                config.materialYouEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                    val wallpaperSeed = Color(context.getColor(android.R.color.system_accent1_500))
-                    if (config.paletteStyle == ThemePaletteStyle.TONAL_SPOT) {
-                        systemDynamicColorScheme(context, isDark).orIfIllegible(isDark) {
-                            themeColorScheme(wallpaperSeed, isDark, config.paletteStyle, contrast)
-                        }
-                    } else {
-                        themeColorScheme(wallpaperSeed, isDark, config.paletteStyle, contrast)
-                    }
-                }
-
-                else -> {
-                    val seed =
-                        resolveThemeSeedColor(
-                            materialYouEnabled = config.materialYouEnabled,
-                            songArtworkColorsEnabled = false,
-                            selectedThemeColor = config.selectedThemeColor,
-                            artworkSeedColor = null,
-                        )
-                    themeColorScheme(seed, isDark, config.paletteStyle, contrast)
-                }
-            }
-        val pureBlack =
-            isDark &&
-                (config.themeMode == ThemeMode.PURE_BLACK || (config.themeMode == ThemeMode.AUTO && config.autoPureBlack))
-        return if (pureBlack) base.pureBlack() else base
-    }
-
-    return when (config.themeMode) {
-        ThemeMode.LIGHT -> {
-            val light = buildScheme(isDark = false)
-            WidgetColorSchemes(light = light, dark = light)
-        }
-
-        ThemeMode.DARK, ThemeMode.PURE_BLACK -> {
-            val dark = buildScheme(isDark = true)
-            WidgetColorSchemes(light = dark, dark = dark)
-        }
-
-        ThemeMode.AUTO -> {
-            WidgetColorSchemes(
-                light = buildScheme(isDark = false),
-                dark = buildScheme(isDark = true),
-            )
-        }
-    }
-}
+): WidgetColorSchemes = WidgetColorSchemes(light = HikariColorScheme, dark = HikariColorScheme)
 
 internal fun RemoteViews.setWidgetColor(
     context: Context,

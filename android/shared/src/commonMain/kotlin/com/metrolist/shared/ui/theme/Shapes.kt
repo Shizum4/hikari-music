@@ -6,31 +6,24 @@
 package com.metrolist.shared.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.settings.Settings
 
-val MetrolistShapes =
-    Shapes(
-        extraSmall = RoundedCornerShape(16.dp),
-        small = RoundedCornerShape(20.dp),
-        medium = RoundedCornerShape(24.dp),
-        large = RoundedCornerShape(28.dp),
-        extraLarge = RoundedCornerShape(32.dp),
-    )
+// Hikari's shapes (Theme.kt and Components.kt): menus 16, cards 18, sheets and dialogs 24,
+// song covers 6 small and 24 when big, thumbnails 12.
+val MetrolistShapes = HikariShapes
 
 object ComponentShapes {
-    val CardShape = RoundedCornerShape(20.dp)
-    val BottomSheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
-    val SmallThumbnailShape get() = RoundedCornerShape(uiEnhanced(4.dp, 8.dp))
-    val ThumbnailShape get() = RoundedCornerShape(uiEnhanced(6.dp, 12.dp))
-    val AlbumArtShape get() = RoundedCornerShape(uiEnhanced(16.dp, 32.dp))
-    val MenuExteriorShape = RoundedCornerShape(28.dp)
-    val MenuGroupShape = RoundedCornerShape(20.dp)
-    val MenuItemShape = RoundedCornerShape(8.dp)
-    val SearchExteriorCornerRadius = 24.dp
+    val CardShape = RoundedCornerShape(18.dp)
+    val BottomSheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    val SmallThumbnailShape get() = RoundedCornerShape(6.dp)
+    val ThumbnailShape get() = RoundedCornerShape(12.dp)
+    val AlbumArtShape get() = RoundedCornerShape(24.dp)
+    val MenuExteriorShape = RoundedCornerShape(24.dp)
+    val MenuGroupShape = RoundedCornerShape(24.dp)
+    val MenuItemShape = RoundedCornerShape(6.dp)
+    val SearchExteriorCornerRadius = 20.dp
     val SearchItemCornerRadius = 6.dp
 }
 
@@ -39,6 +32,6 @@ fun <T> uiEnhanced(
     enhanced: T,
 ): T = if (Settings.shared.uiEnhancements) enhanced else legacy
 
-fun gridCellShape(): RoundedCornerShape = RoundedCornerShape(uiEnhanced(ThumbnailCornerRadius, 12.dp))
+fun gridCellShape(): RoundedCornerShape = RoundedCornerShape(12.dp)
 
 fun gridCellInset(): Dp = uiEnhanced(1.dp, 4.dp)
