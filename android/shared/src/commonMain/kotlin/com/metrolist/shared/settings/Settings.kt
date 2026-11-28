@@ -768,6 +768,7 @@ class Settings(
 
     var disableLoadMoreWhenRepeatAll by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
+
     // Hikari Music is signed-out only: a stored YouTube cookie (for example from a restored
     // Metrolist backup) is never read, so InnerTube requests stay anonymous.
     // shortcut: the auth layer is still in place behind this getter, remove it with the auth code.

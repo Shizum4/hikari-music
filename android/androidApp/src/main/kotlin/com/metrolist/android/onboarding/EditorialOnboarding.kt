@@ -130,9 +130,7 @@ private fun EditorialFeature(
 }
 
 @Composable
-private fun FinishActions(
-    onRestore: () -> Unit,
-) {
+private fun FinishActions(onRestore: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -1211,7 +1211,6 @@ fun MetrolistApp(
                                 navigator.navigate(Screen.Settings)
                             }
 
-
                             IncomingDestination.BackupRestore -> {
                                 navigator.navigate(Screen.BackupRestore)
                             }
@@ -2194,7 +2193,6 @@ sealed class IncomingDestination {
 
     object Settings : IncomingDestination()
 
-
     object BackupRestore : IncomingDestination()
 
     object Recognition : IncomingDestination()
@@ -2502,9 +2500,6 @@ fun getEntryProvider(
         entry<Screen.History>(metadata = navTabMetadata) {
             HistoryScreen(onNavigateBack = { navigator.goBack() })
         }
-
-
-
 
         entry<Screen.Album>(metadata = navTabMetadata + detailViewModelMetadata) { album ->
             CompositionLocalProvider(
