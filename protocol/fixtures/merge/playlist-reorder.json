@@ -1,0 +1,161 @@
+{
+  "name": "playlist-reorder",
+  "note": "a playlist is one register: the later write (reorder at 250) wins whole, so the add at 200 on the other side is lost (known limit)",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 200,
+        "name": "Mix",
+        "items": [
+          {
+            "source": "yt",
+            "id": "dQw4w9WgXcQ",
+            "title": "Kataomoi",
+            "artist": "Aimer",
+            "duration": 240,
+            "album": "Daydream",
+            "cover": "https://lh3.googleusercontent.com/a"
+          },
+          {
+            "source": "yt",
+            "id": "kJQP7kiw5Fk",
+            "title": "Zankyosanka",
+            "artist": "Aimer",
+            "duration": 240
+          },
+          {
+            "source": "yt",
+            "id": "9bZkp7q19f0",
+            "title": "Brave Shine",
+            "artist": "Aimer",
+            "duration": 240
+          },
+          {
+            "source": "sc",
+            "id": "1234567890",
+            "title": "Lofi Night",
+            "artist": "sc artist",
+            "duration": 180
+          }
+        ],
+        "keepInSync": false
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 250,
+        "name": "Mix",
+        "items": [
+          {
+            "source": "yt",
+            "id": "9bZkp7q19f0",
+            "title": "Brave Shine",
+            "artist": "Aimer",
+            "duration": 240
+          },
+          {
+            "source": "yt",
+            "id": "dQw4w9WgXcQ",
+            "title": "Kataomoi",
+            "artist": "Aimer",
+            "duration": 240,
+            "album": "Daydream",
+            "cover": "https://lh3.googleusercontent.com/a"
+          },
+          {
+            "source": "yt",
+            "id": "kJQP7kiw5Fk",
+            "title": "Zankyosanka",
+            "artist": "Aimer",
+            "duration": 240
+          }
+        ],
+        "keepInSync": false
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 250,
+        "name": "Mix",
+        "items": [
+          {
+            "source": "yt",
+            "id": "9bZkp7q19f0",
+            "title": "Brave Shine",
+            "artist": "Aimer",
+            "duration": 240
+          },
+          {
+            "source": "yt",
+            "id": "dQw4w9WgXcQ",
+            "title": "Kataomoi",
+            "artist": "Aimer",
+            "duration": 240,
+            "album": "Daydream",
+            "cover": "https://lh3.googleusercontent.com/a"
+          },
+          {
+            "source": "yt",
+            "id": "kJQP7kiw5Fk",
+            "title": "Zankyosanka",
+            "artist": "Aimer",
+            "duration": 240
+          }
+        ],
+        "keepInSync": false
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  }
+}

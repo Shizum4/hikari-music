@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/doc-response.json",
+  "title": "Answer of GET /api/profiles/{id} and POST /api/profiles/{id}/merge",
+  "type": "object",
+  "required": ["rev", "doc"],
+  "additionalProperties": false,
+  "properties": {"rev": {"$ref": "profiles.json#/$defs/rev"}, "doc": {"$ref": "profile-doc.json"}}
+}

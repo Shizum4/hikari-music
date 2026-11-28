@@ -1,0 +1,120 @@
+{
+  "name": "delete-vs-edit",
+  "note": "p1: deleted at 100, renamed at 200, the newer edit wins. p2: edited at 300, deleted at 400, the delete wins",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 100,
+        "deleted": true
+      },
+      "p2": {
+        "at": 300,
+        "name": "Gym v2",
+        "items": [
+          {
+            "source": "yt",
+            "id": "dQw4w9WgXcQ",
+            "title": "Kataomoi",
+            "artist": "Aimer",
+            "duration": 240,
+            "album": "Daydream",
+            "cover": "https://lh3.googleusercontent.com/a"
+          }
+        ],
+        "keepInSync": false
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 200,
+        "name": "Chill (renamed)",
+        "items": [
+          {
+            "source": "yt",
+            "id": "kJQP7kiw5Fk",
+            "title": "Zankyosanka",
+            "artist": "Aimer",
+            "duration": 240
+          }
+        ],
+        "keepInSync": false
+      },
+      "p2": {
+        "at": 400,
+        "deleted": true
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {
+      "p1": {
+        "at": 200,
+        "name": "Chill (renamed)",
+        "items": [
+          {
+            "source": "yt",
+            "id": "kJQP7kiw5Fk",
+            "title": "Zankyosanka",
+            "artist": "Aimer",
+            "duration": 240
+          }
+        ],
+        "keepInSync": false
+      },
+      "p2": {
+        "at": 400,
+        "deleted": true
+      }
+    },
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  }
+}

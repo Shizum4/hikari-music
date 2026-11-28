@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/profiles.json",
+  "title": "GET /api/profiles: what the phone polls",
+  "type": "object",
+  "required": ["profiles"],
+  "additionalProperties": false,
+  "properties": {
+    "profiles": {"type": "array", "items": {
+      "type": "object",
+      "required": ["id", "name", "photo", "at", "rev"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "common.json#/$defs/profile/properties/id"}, "name": {"$ref": "common.json#/$defs/profile/properties/name"}, "photo": {"$ref": "common.json#/$defs/profile/properties/photo"},
+        "at": {"$ref": "common.json#/$defs/profile/properties/at"}, "rev": {"$ref": "#/$defs/rev"}
+      }
+    }}
+  },
+  "$defs": {"rev": {"description": "opaque, changes whenever the hub's copy of that profile changes", "type": "string", "minLength": 1, "maxLength": 128}}
+}

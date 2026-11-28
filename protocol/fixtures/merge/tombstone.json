@@ -1,0 +1,110 @@
+{
+  "name": "tombstone",
+  "note": "phone was offline holding an old like; the PC's newer unlike is kept, the song does not come back. A tombstone only on one side is kept as is",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {
+        "yt:dQw4w9WgXcQ": {
+          "at": 100,
+          "item": {
+            "source": "yt",
+            "id": "dQw4w9WgXcQ",
+            "title": "Kataomoi",
+            "artist": "Aimer",
+            "duration": 240,
+            "album": "Daydream",
+            "cover": "https://lh3.googleusercontent.com/a"
+          }
+        }
+      },
+      "albums": {},
+      "playlists": {},
+      "artists": {
+        "yt:UCabc123def456ghi789jklm": {
+          "at": 50,
+          "item": {
+            "source": "yt",
+            "id": "UCabc123def456ghi789jklm",
+            "title": "Aimer"
+          }
+        }
+      }
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {
+        "yt:dQw4w9WgXcQ": {
+          "at": 150,
+          "deleted": true
+        },
+        "yt:9bZkp7q19f0": {
+          "at": 90,
+          "deleted": true
+        }
+      },
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {
+        "yt:dQw4w9WgXcQ": {
+          "at": 150,
+          "deleted": true
+        },
+        "yt:9bZkp7q19f0": {
+          "at": 90,
+          "deleted": true
+        }
+      },
+      "albums": {},
+      "playlists": {},
+      "artists": {
+        "yt:UCabc123def456ghi789jklm": {
+          "at": 50,
+          "item": {
+            "source": "yt",
+            "id": "UCabc123def456ghi789jklm",
+            "title": "Aimer"
+          }
+        }
+      }
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {}
+  }
+}

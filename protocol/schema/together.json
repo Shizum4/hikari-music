@@ -1,0 +1,387 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/together.json",
+  "title": "Listen Together: one WebSocket text frame (JSON), either direction, on ws://<hub>:8797/api/together",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/toHub"
+    },
+    {
+      "$ref": "#/$defs/fromHub"
+    }
+  ],
+  "$defs": {
+    "room": {
+      "type": "string",
+      "pattern": "^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$"
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 30
+    },
+    "position": {
+      "description": "milliseconds into the track",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400000
+    },
+    "chatLine": {
+      "type": "object",
+      "required": [
+        "name",
+        "text",
+        "at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/name"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "at": {
+          "$ref": "common.json#/$defs/ms"
+        }
+      }
+    },
+    "stateBody": {
+      "type": "object",
+      "required": [
+        "track",
+        "position",
+        "playing"
+      ],
+      "properties": {
+        "track": {
+          "$ref": "common.json#/$defs/track"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
+        "playing": {
+          "type": "boolean"
+        }
+      }
+    },
+    "queueBody": {
+      "type": "object",
+      "required": [
+        "tracks",
+        "index"
+      ],
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "common.json#/$defs/track"
+          }
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "toHub": {
+      "oneOf": [
+        {
+          "title": "join (room '' opens a new room)",
+          "type": "object",
+          "required": [
+            "type",
+            "room",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "join"
+            },
+            "room": {
+              "anyOf": [
+                {
+                  "const": ""
+                },
+                {
+                  "$ref": "#/$defs/room"
+                }
+              ]
+            },
+            "name": {
+              "$ref": "#/$defs/name"
+            },
+            "member": {
+              "description": "member id from an earlier welcome, to rejoin after a dropped socket",
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
+          }
+        },
+        {
+          "title": "leave",
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "leave"
+            }
+          }
+        },
+        {
+          "title": "state (play, pause, seek, new track)",
+          "allOf": [
+            {
+              "$ref": "#/$defs/stateBody"
+            }
+          ],
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "state"
+            },
+            "track": true,
+            "position": true,
+            "playing": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "queue",
+          "allOf": [
+            {
+              "$ref": "#/$defs/queueBody"
+            }
+          ],
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "queue"
+            },
+            "tracks": true,
+            "index": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "chat",
+          "type": "object",
+          "required": [
+            "type",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "chat"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "fromHub": {
+      "oneOf": [
+        {
+          "title": "welcome (answer to join)",
+          "type": "object",
+          "required": [
+            "type",
+            "room",
+            "member",
+            "now",
+            "members",
+            "state",
+            "queue",
+            "chat"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "welcome"
+            },
+            "room": {
+              "$ref": "#/$defs/room"
+            },
+            "member": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            },
+            "now": {
+              "description": "hub clock, for the client's skew correction",
+              "$ref": "common.json#/$defs/ms"
+            },
+            "members": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/name"
+              }
+            },
+            "state": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/hubState"
+                }
+              ]
+            },
+            "queue": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/hubQueue"
+                }
+              ]
+            },
+            "chat": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "$ref": "#/$defs/chatLine"
+              }
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/hubState"
+        },
+        {
+          "$ref": "#/$defs/hubQueue"
+        },
+        {
+          "title": "members (someone joined or left)",
+          "type": "object",
+          "required": [
+            "type",
+            "members"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "members"
+            },
+            "members": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/name"
+              }
+            }
+          }
+        },
+        {
+          "title": "chat",
+          "type": "object",
+          "required": [
+            "type",
+            "name",
+            "text",
+            "at"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "chat"
+            },
+            "name": {
+              "$ref": "#/$defs/name"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "at": {
+              "$ref": "common.json#/$defs/ms"
+            }
+          }
+        },
+        {
+          "title": "error (the socket closes after it when fatal)",
+          "type": "object",
+          "required": [
+            "type",
+            "error"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "error"
+            },
+            "error": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "hubState": {
+      "title": "state as the hub relays it: at = hub ms when position was true, by = who sent it",
+      "allOf": [
+        {
+          "$ref": "#/$defs/stateBody"
+        }
+      ],
+      "required": [
+        "type",
+        "at",
+        "by"
+      ],
+      "properties": {
+        "type": {
+          "const": "state"
+        },
+        "track": true,
+        "position": true,
+        "playing": true,
+        "at": {
+          "$ref": "common.json#/$defs/ms"
+        },
+        "by": {
+          "$ref": "#/$defs/name"
+        }
+      },
+      "additionalProperties": false
+    },
+    "hubQueue": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/queueBody"
+        }
+      ],
+      "required": [
+        "type",
+        "by"
+      ],
+      "properties": {
+        "type": {
+          "const": "queue"
+        },
+        "tracks": true,
+        "index": true,
+        "by": {
+          "$ref": "#/$defs/name"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "name": "settings",
+  "note": "the newer unlikeAction wins, an unknown key from a newer app is kept",
+  "local": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {
+      "unlikeAction": {
+        "at": 100,
+        "value": "delete"
+      }
+    }
+  },
+  "remote": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {
+      "unlikeAction": {
+        "at": 200,
+        "value": "keep"
+      },
+      "future.flag": {
+        "at": 50,
+        "value": true
+      }
+    }
+  },
+  "expected": {
+    "v": 1,
+    "profile": {
+      "id": "3f2b8c1e-7a4d-4e8b-9c2a-1d5e6f7a8b9c",
+      "name": "Shizu",
+      "photo": "",
+      "at": 1000
+    },
+    "likes": {
+      "songs": {},
+      "albums": {},
+      "playlists": {},
+      "artists": {}
+    },
+    "playlists": {},
+    "history": [],
+    "downloads": {},
+    "settings": {
+      "unlikeAction": {
+        "at": 200,
+        "value": "keep"
+      },
+      "future.flag": {
+        "at": 50,
+        "value": true
+      }
+    }
+  }
+}

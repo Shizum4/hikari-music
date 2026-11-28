@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/common.json",
+  "title": "Shared definitions",
+  "$defs": {
+    "ms": {"description": "Unix epoch milliseconds", "type": "integer", "minimum": 0},
+    "profileId": {"description": "Lowercase UUID, made once by the device that created the profile", "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+    "source": {"enum": ["yt", "sc"]},
+    "track": {
+      "description": "One song. Key = source + ':' + id. yt: 11-char video id. sc: numeric track id (urn soundcloud:tracks:<id>).",
+      "type": "object",
+      "required": ["source", "id", "title", "artist", "duration"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"$ref": "#/$defs/source"},
+        "id": {"type": "string", "pattern": "^([A-Za-z0-9_-]{11}|[0-9]{1,20})$"},
+        "title": {"type": "string", "maxLength": 500},
+        "artist": {"type": "string", "maxLength": 500},
+        "album": {"type": "string", "maxLength": 500},
+        "duration": {"description": "seconds, 0 when unknown", "type": "integer", "minimum": 0},
+        "cover": {"type": "string", "maxLength": 2000}
+      },
+      "if": {"properties": {"source": {"const": "yt"}}},
+      "then": {"properties": {"id": {"pattern": "^[A-Za-z0-9_-]{11}$"}}},
+      "else": {"properties": {"id": {"pattern": "^[0-9]{1,20}$"}}}
+    },
+    "ref": {
+      "description": "An album, artist or remote playlist. Key = source + ':' + id. yt ids are browse ids (MPREb_..., UC..., VL.../PL.../OLAK5uy_...), sc ids are numeric.",
+      "type": "object",
+      "required": ["source", "id", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"$ref": "#/$defs/source"},
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,200}$"},
+        "title": {"type": "string", "maxLength": 500},
+        "subtitle": {"type": "string", "maxLength": 500},
+        "cover": {"type": "string", "maxLength": 2000}
+      }
+    },
+    "tombstone": {
+      "type": "object",
+      "required": ["at", "deleted"],
+      "additionalProperties": false,
+      "properties": {"at": {"$ref": "#/$defs/ms"}, "deleted": {"const": true}}
+    },
+    "trackEntry": {"oneOf": [
+      {"type": "object", "required": ["at", "item"], "additionalProperties": false,
+       "properties": {"at": {"$ref": "#/$defs/ms"}, "item": {"$ref": "#/$defs/track"}}},
+      {"$ref": "#/$defs/tombstone"}
+    ]},
+    "refEntry": {"oneOf": [
+      {"type": "object", "required": ["at", "item"], "additionalProperties": false,
+       "properties": {"at": {"$ref": "#/$defs/ms"}, "item": {"$ref": "#/$defs/ref"}}},
+      {"$ref": "#/$defs/tombstone"}
+    ]},
+    "itemKey": {"type": "string", "pattern": "^(yt|sc):[A-Za-z0-9_.-]{1,200}$"},
+    "profile": {
+      "type": "object",
+      "required": ["id", "name", "photo", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/profileId"},
+        "name": {"type": "string", "minLength": 1, "maxLength": 40, "pattern": "\\S"},
+        "photo": {"description": "'' or a JPEG data URI, at most 48000 chars (Hikari's limit)", "type": "string", "maxLength": 48000,
+                  "pattern": "^(|data:image/jpeg;base64,[A-Za-z0-9+/=]+)$"},
+        "at": {"$ref": "#/$defs/ms"}
+      }
+    }
+  }
+}
