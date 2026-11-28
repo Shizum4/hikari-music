@@ -331,6 +331,7 @@ impl Render for Workspace {
             .child(self.card_menu.clone())
             .child(self.playlist_editor.clone())
             .child(self.confirm.clone())
+            .child(crate::chrome::profiles::ProfileEditor::entity(cx))
             .child(self.notice.clone())
     }
 }

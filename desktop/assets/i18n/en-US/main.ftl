@@ -22,7 +22,7 @@ number-group = { "," }
 nav-history = History
 nav-home = Home
 nav-search = Search
-nav-library = Your Library
+nav-library = Library
 nav-downloads = Downloading
 service-likes = Likes
 nav-settings = Settings
@@ -393,7 +393,7 @@ home-artists = Artists
 home-collection-albums = Albums from your collection
 
 # search page
-search-placeholder = What do you want to listen to?
+search-placeholder = Search songs, albums, artists
 search-browse = Browse all
 genre-empty = Nothing to show here yet
 search-best-match = Best match
@@ -911,3 +911,20 @@ toast-tray-unavailable = There is no system tray to put the icon in
 
 # power
 wake-reason = Music is playing
+
+## Hikari Music shell
+app-name = Hikari Music
+nav-new-playlist = New playlist
+profile-menu = Profiles
+profile-add = Add profile
+profile-edit = Edit profile
+profile-add-title = New profile
+profile-edit-title = Edit profile
+profile-name-placeholder = Name
+profile-photo-choose = Choose photo
+side-tab-up-next = Up next
+side-tab-lyrics = Lyrics
+side-tab-related = Related
+player-expand = Open now playing
+player-collapse = Close now playing
+player-queue = Queue

@@ -6754,6 +6754,7 @@ dependencies = [
  "sha2",
  "souvlaki",
  "storage",
+ "tempfile",
  "tokio",
  "ui",
  "windows-sys 0.61.2",

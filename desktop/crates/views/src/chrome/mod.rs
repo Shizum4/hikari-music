@@ -1,5 +1,6 @@
 mod aside;
 mod player_bar;
+pub(crate) mod profiles;
 mod sidebar_left;
 mod sidebar_right;
 mod title_bar;

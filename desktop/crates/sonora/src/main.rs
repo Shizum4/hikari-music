@@ -109,7 +109,7 @@ fn main() {
         #[cfg(target_os = "windows")]
         state::install_rounded_window_hook(set_corner_preference, cx);
         let opened_a_destination = opened_start.is_some();
-        let start = opened_start.unwrap_or_else(|| {
+        let start = opened_start.or_else(debug_page).unwrap_or_else(|| {
             let startup = Sonora::global(cx).settings.read(cx).startup().to_owned();
             Screen::from_id(&startup)
                 .unwrap_or(Screen::Home)
@@ -189,6 +189,20 @@ fn main() {
 
         cx.activate(true);
     });
+}
+
+/// `HIKARI_MUSIC_PAGE=home|explore|library|nowplaying` opens that page at startup, so a page
+/// can be screenshotted without clicking.
+fn debug_page() -> Option<router::Destination> {
+    use router::{Destination, LibraryTab};
+    match std::env::var("HIKARI_MUSIC_PAGE").ok()?.as_str() {
+        "home" => Some(Destination::Home),
+        "explore" => Some(Destination::Search),
+        "library" => Some(Destination::Local(LibraryTab::Playlists)),
+        "nowplaying" => Some(Destination::Fullscreen),
+        "settings" => Some(Destination::Settings(router::SettingsTab::General)),
+        _ => None,
+    }
 }
 
 fn follow(items: &[String], cx: &mut App) {
@@ -287,6 +301,7 @@ fn open_window(cx: &mut App) {
         lyrics: _,
         network: _,
         pins: _,
+        profiles: _,
         playback,
         queue,
         scan: _,

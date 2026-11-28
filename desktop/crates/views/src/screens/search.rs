@@ -67,6 +67,18 @@ impl HitMenu {
     }
 }
 
+/// The one search field, drawn in the top bar on every page as on YouTube Music. Typing in it
+/// from another page opens the results.
+pub(crate) struct SearchField(pub Entity<Input>);
+
+impl gpui::Global for SearchField {}
+
+impl SearchField {
+    pub(crate) fn get(cx: &App) -> Option<Entity<Input>> {
+        cx.try_global::<Self>().map(|field| field.0.clone())
+    }
+}
+
 pub(crate) struct SearchView {
     input: Entity<Input>,
     search: Entity<Search>,
@@ -106,9 +118,15 @@ impl SearchView {
 
         cx.observe(&input, |this, input, cx| {
             let query = input.read(cx).text().to_owned();
+            if !query.trim().is_empty()
+                && router::trail(cx).read(cx).current() != Destination::Search
+            {
+                navigate(Destination::Search, cx);
+            }
             this.search.update(cx, |search, cx| search.ask(&query, cx));
         })
         .detach();
+        cx.set_global(SearchField(input.clone()));
 
         cx.observe(&search, |this, _, cx| {
             this.track_menu.reset(cx);
@@ -1080,13 +1098,6 @@ impl Render for SearchView {
             .on_action(cx.listener(Self::select_right))
             .on_action(cx.listener(Self::activate_hit))
             .on_action(cx.listener(Self::deselect_hit))
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .px(gutter)
-                    .child(self.input.clone()),
-            )
             .when(!stacked, |this| {
                 this.children(self.best(cx).map(|best| div().px(gutter).child(best)))
             })
