@@ -466,6 +466,8 @@ fun PlayerScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToListenTogether: () -> Unit = {},
     onNavigateToIntegrations: () -> Unit = {},
+    // the current song's id; opens YT Music's Related page
+    onNavigateToRelated: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     requestPlayPauseFocus: Boolean = false,
     onPlayPauseFocusRequested: () -> Unit = {},
@@ -827,7 +829,8 @@ fun PlayerScreen(
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
             PlayerBackgroundStyle.SOLID,
             PlayerBackgroundStyle.LIQUID,
-            -> MaterialTheme.colorScheme.surfaceContainer
+            // AMOLED: the now playing page sits on pure black like every other page
+            -> MaterialTheme.colorScheme.background
         }
 
     val (sideButtonContainerColor, sideButtonContentColor) =
@@ -901,7 +904,9 @@ fun PlayerScreen(
                     if (displayCutoutTopPadding > 0.dp) displayCutoutTopPadding + 4.dp else 0.dp,
                     if (isImmersive) 16.dp else 0.dp,
                 )
-            val queuePeekHeight = if (useLandscapeLayout) 0.dp else QueuePeekHeight + 16.dp + navigationBarBottomPadding
+            val nowPlayingTabsHeight = if (onNavigateToRelated != null) NowPlayingTabsHeight else 0.dp
+            val queuePeekHeight =
+                if (useLandscapeLayout) 0.dp else QueuePeekHeight + 16.dp + nowPlayingTabsHeight + navigationBarBottomPadding
             val queueSheetState =
                 rememberBottomSheetState(
                     dismissedBound = 0.dp,
@@ -2291,7 +2296,7 @@ fun PlayerScreen(
                                     enter = canvasControlsEnter,
                                     exit = canvasControlsExit,
                                 ) {
-                                    Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp))
+                                    Spacer(modifier = Modifier.height(QueuePeekHeight + 32.dp + nowPlayingTabsHeight))
                                 }
                                 playerControlsTransition.AnimatedVisibility(
                                     visible = { (expanded, minimalUi) ->
@@ -2392,6 +2397,10 @@ fun PlayerScreen(
                                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                             isVideoAvailable = uiState.isVideoAvailable,
                                             isListenTogetherGuest = isListenTogetherGuest,
+                                            onOpenRelated =
+                                                onNavigateToRelated?.let { open ->
+                                                    currentSong?.id?.let { id -> { open(id) } }
+                                                },
                                         )
                                     }
                                 },

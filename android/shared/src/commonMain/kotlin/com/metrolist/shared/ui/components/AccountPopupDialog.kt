@@ -38,6 +38,7 @@ fun AccountPopupDialog(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
+    beforeMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     if (LocalUseDesktopUi.current) {
         AccountMenu(
@@ -51,6 +52,7 @@ fun AccountPopupDialog(
             initialFocusRequester = initialFocusRequester,
             focusModifier = focusModifier,
             afterMenuContent = afterMenuContent,
+            beforeMenuContent = beforeMenuContent,
             alignToAnchorEnd = true,
         )
         return
@@ -102,6 +104,7 @@ fun AccountPopupDialog(
                                 initialFocusRequester = initialFocusRequester,
                                 focusModifier = focusModifier,
                                 afterMenuContent = afterMenuContent,
+                                beforeMenuContent = beforeMenuContent,
                             )
                         }
                     }

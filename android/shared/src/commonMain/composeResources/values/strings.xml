@@ -80,6 +80,30 @@
     <!-- Search -->
     <!-- Translators: Imperative action label for search in the multiple app screens. -->
     <string name="search">Search</string>
+    <!-- Translators: Bottom navigation tab with new releases, charts, moods and genres. -->
+    <string name="explore">Explore</string>
+    <!-- Translators: Name of the profile created on first start, before the person renames it. -->
+    <string name="profile_default_name">You</string>
+    <!-- Translators: Imperative action label that adds a new person (profile) on this device. -->
+    <string name="profile_add">Add profile</string>
+    <!-- Translators: Title of the dialog that changes a profile's name and photo. -->
+    <string name="profile_edit">Edit profile</string>
+    <!-- Translators: Input label for a profile's name. -->
+    <string name="profile_name">Name</string>
+    <!-- Translators: Imperative action label that opens the system photo picker for a profile picture. -->
+    <string name="profile_choose_photo">Choose photo</string>
+    <!-- Translators: Imperative action label that removes a profile's picture. -->
+    <string name="profile_remove_photo">Remove photo</string>
+    <!-- Translators: Subtitle of the profile that is in use now. -->
+    <string name="profile_in_use">Using the app now</string>
+    <!-- Translators: Content description of the profile button in the top bar. %1$s is the profile name. -->
+    <string name="profile_button_description">Profile: %1$s</string>
+    <!-- Translators: Message shown when a profile photo could not be saved. -->
+    <string name="profile_photo_failed">Could not use this photo</string>
+    <!-- Translators: Now playing tab with songs and artists related to the current song, as in YouTube Music. -->
+    <string name="related">Related</string>
+    <!-- Translators: Message shown when YouTube Music has no related page for the current song. -->
+    <string name="related_unavailable">Nothing related to this song</string>
     <!-- Translators: Imperative action label for library in the search. -->
     <string name="search_library">Search your library</string>
     <!-- Translators: Label for filter library in the multiple app screens. -->

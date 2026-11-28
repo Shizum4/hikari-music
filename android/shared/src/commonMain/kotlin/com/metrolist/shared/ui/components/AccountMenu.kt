@@ -109,6 +109,7 @@ fun AccountMenu(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
+    beforeMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     val dismissal = remember { AccountMenuDismissal() }
     val density = LocalDensity.current
@@ -177,6 +178,7 @@ fun AccountMenu(
                 initialFocusRequester = initialFocusRequester,
                 focusModifier = focusModifier,
                 afterMenuContent = afterMenuContent,
+                beforeMenuContent = beforeMenuContent,
             )
         }
     }
@@ -206,6 +208,7 @@ internal fun AccountMenuContent(
     initialFocusRequester: FocusRequester? = null,
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
     afterMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
+    beforeMenuContent: (@Composable ColumnScope.((() -> Unit) -> Unit) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val showHistory = onNavigateToHistory != null
@@ -215,6 +218,8 @@ internal fun AccountMenuContent(
         modifier = Modifier.verticalScrollWithDrag(rememberScrollState()).then(modifier),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        beforeMenuContent?.invoke(this, onDismiss)
+
         if (showHistory || statisticsVisible) {
             AccountMenuGroup(Modifier.expressiveEntrance(2)) {
                 if (showHistory) {

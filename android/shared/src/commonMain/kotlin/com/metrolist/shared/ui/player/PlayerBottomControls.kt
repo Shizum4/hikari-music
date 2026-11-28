@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,20 +50,25 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.hours
 import com.metrolist.shared.generated.resources.hours_and_minutes
 import com.metrolist.shared.generated.resources.less_than_one_minute
+import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.minutes
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.mute
+import com.metrolist.shared.generated.resources.related
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_end_current_song_description
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.unmute
+import com.metrolist.shared.generated.resources.up_next
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.isVideoSong
@@ -116,6 +122,7 @@ internal fun PlayerBottomControls(
     controlHeight: Dp = QueuePeekHeight,
     touchTarget: Dp = 40.dp,
     showQueueHandle: Boolean = true,
+    onOpenRelated: (() -> Unit)? = null,
 ) {
     val hapticManager = rememberMetrolistHaptics()
     val playerConnection = LocalPlayerSession.current
@@ -157,6 +164,24 @@ internal fun PlayerBottomControls(
                 Spacer(modifier = Modifier.height(4.dp))
             }
             Spacer(modifier = Modifier.height(12.dp))
+        }
+        if (onOpenRelated != null) {
+            NowPlayingTabs(
+                lyricsOn = isLyricsVisible,
+                onUpNext = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onOpenQueue()
+                },
+                onLyrics = {
+                    hapticManager.toggle(!isLyricsVisible)
+                    onIsLyricsVisibleChange(!isLyricsVisible)
+                },
+                onRelated = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onOpenRelated()
+                },
+                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            )
         }
         Row(
             modifier =
@@ -280,6 +305,55 @@ internal fun PlayerBottomControls(
                         modifier = Modifier.size(24.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/** the room [NowPlayingTabs] takes above the player's buttons */
+internal val NowPlayingTabsHeight = 56.dp
+
+/**
+ * YT Music's Up next / Lyrics / Related, drawn as Hikari's NowTabs (MusicScreens.kt): one segmented
+ * bar, 20 dp corners, the chosen tab on the page colour.
+ */
+@Composable
+private fun NowPlayingTabs(
+    lyricsOn: Boolean,
+    onUpNext: () -> Unit,
+    onLyrics: () -> Unit,
+    onRelated: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.onBackground.copy(alpha = 0.07f))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(
+            Triple(Res.string.up_next, false, onUpNext),
+            Triple(Res.string.lyrics, lyricsOn, onLyrics),
+            Triple(Res.string.related, false, onRelated),
+        ).forEach { (label, on, onClick) ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (on) c.background else Color.Transparent)
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(label),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = if (on) c.onBackground else c.onSurfaceVariant,
+                )
             }
         }
     }
