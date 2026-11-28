@@ -1,5 +1,17 @@
 # HANDSOFF — Sonora (2026-10-10 session)
 
+## Local Rust build cache
+
+At the end of a development session that ran a Cargo build, measure
+`target/debug/incremental` with `du -s -B1`. If it is at least 10 GiB, clear that directory
+after Cargo and rustc have exited. Verify the path resolves inside this checkout,
+is ignored by Git, and contains no tracked files before removing it. The cache
+is rebuilt on the next compile. Keep the rest of `target`, including executables
+and release bundles.
+
+The Codex automation **Prune oversized Rust build caches** checks this same
+directory weekly on this PC, using the same size and build-activity checks.
+
 ## 1. Tall playlist row covers (shipped in working tree, uncommitted)
 
 * Problem: tall two-line roomy rows (`PLAYLIST_COLUMNS_TALL`, playlist
