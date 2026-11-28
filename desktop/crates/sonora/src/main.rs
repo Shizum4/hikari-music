@@ -37,19 +37,6 @@ const OPEN_COALESCE: Duration = Duration::from_millis(250);
 
 fn main() {
     memory::tune();
-    if let Some(code) = webview::probed() {
-        exit(code);
-    }
-    // The Widevine host is this executable started again by the app. It must not claim the
-    // instance socket, write the app's log file or start a runtime or a window.
-    if let Some(module) = music::drm::hosted() {
-        logging::console();
-        if let Err(error) = music::drm::host(&module) {
-            log::error!("widevine: the cdm host failed: {error:#}");
-            exit(1);
-        }
-        return;
-    }
     logging::init();
 
     let args: Vec<String> = std::env::args()
@@ -100,11 +87,7 @@ fn main() {
 
         let database = storage::Database::standard();
         let providers: Vec<Arc<dyn music::MusicProvider>> = vec![
-            Arc::new(music::spotify::SpotifyProvider::from_env()),
-            Arc::new(music::apple::AppleProvider::new()),
             Arc::new(music::youtube::YouTubeProvider::new()),
-            Arc::new(music::subsonic::SubsonicProvider::new()),
-            Arc::new(music::deezer::DeezerProvider::new()),
         ];
         let local_provider: Arc<dyn music::MusicProvider> =
             Arc::new(music::local::LocalProvider::new(
@@ -116,9 +99,7 @@ fn main() {
             ));
         let lyrics: Vec<Arc<dyn LyricsProvider>> = vec![
             Arc::new(music::local::LocalLyrics),
-            Arc::new(music::spotify::SpotifyLyrics::from_env()),
             Arc::new(music::youtube::YouTubeLyrics::new()),
-            Arc::new(music::binimum::Binimum::new()),
             Arc::new(music::musixmatch::Musixmatch::new()),
             Arc::new(music::lrclib::LrcLib::new()),
             Arc::new(music::kugou::Kugou::new()),
@@ -301,14 +282,12 @@ fn open_window(cx: &mut App) {
         session,
         cover: _,
         downloads: _,
-        drm: _,
         library,
         history: _,
         lyrics: _,
         network: _,
         pins: _,
         playback,
-        potoken: _,
         queue,
         scan: _,
         scrobbling: _,

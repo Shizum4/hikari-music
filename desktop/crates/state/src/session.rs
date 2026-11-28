@@ -4,7 +4,6 @@ use std::time::Duration;
 
 use anyhow::Error;
 use gpui::{Context, Entity, EventEmitter, Task};
-use i18n::t;
 use music::{
     Capabilities, MusicApi, MusicProvider, PlaybackFactory, PromptSink, ProviderSession, Shape,
     SignIn, SignInFailure, SignInProblem, SignInPrompt, UserProfile,
@@ -17,8 +16,6 @@ use crate::settings::AppSettings;
 use crate::{Io, Network, join};
 
 const HEARTBEAT: Duration = Duration::from_secs(30);
-/// How often the sign-in window is asked whether the user is through.
-const WINDOW_POLL: Duration = Duration::from_millis(300);
 const BACKOFF: [Duration; 5] = [
     Duration::ZERO,
     Duration::from_secs(5),
@@ -80,12 +77,6 @@ pub enum SessionEvent {
     LocalChanged,
 }
 
-#[derive(Clone, Copy)]
-enum SecretInput {
-    Browser,
-    Manual,
-}
-
 pub struct ProviderInfo {
     pub slug: &'static str,
     pub name: &'static str,
@@ -118,9 +109,6 @@ pub struct Session {
     task: Option<Task<()>>,
     prompt_task: Option<Task<()>>,
     input: Option<UnboundedSender<String>>,
-    /// The browser window a `SignInPrompt::Secret` opened, while it is up.
-    window: Option<webview::Page>,
-    window_task: Option<Task<()>>,
     local_provider: Arc<dyn MusicProvider>,
     local_folders: Vec<PathBuf>,
     local_client: Option<Arc<dyn MusicApi>>,
@@ -170,8 +158,6 @@ impl Session {
             task: None,
             prompt_task: None,
             input: None,
-            window: None,
-            window_task: None,
             local_provider,
             local_folders,
             local_client: None,
@@ -253,9 +239,7 @@ impl Session {
                 slug: provider.slug(),
                 name: provider.name(),
                 options: provider.sign_in_options(),
-                // Asked in this order because answering `supported` starts a child process once
-                // on Linux, and only a provider that signs in with cookies is worth it.
-                web_sign_in: provider.web_sign_in().is_some() && webview::supported(),
+                web_sign_in: false,
                 protected: provider.protected(),
                 stored: provider.stored(),
                 guest: provider.stored_guest(),
@@ -270,17 +254,6 @@ impl Session {
 
     pub fn connected(&self) -> impl Iterator<Item = ProviderInfo> + '_ {
         self.providers().filter(|info| info.stored)
-    }
-
-    /// Whether the current provider's tracks need the Widevine module and it has an account.
-    /// A protected provider the user signed into but is not on right now does not count, so
-    /// nothing about the module is looked for or shown until they switch to it.
-    pub fn wants_drm(&self) -> bool {
-        let Some(index) = self.active else {
-            return false;
-        };
-        let provider = &self.providers[index];
-        provider.protected() && provider.stored()
     }
 
     pub fn forget(&mut self, slug: &str, cx: &mut Context<Self>) {
@@ -431,20 +404,6 @@ impl Session {
     }
 
     pub fn sign_in(&mut self, slug: &str, method: SignIn, cx: &mut Context<Self>) {
-        self.start_sign_in(slug, method, SecretInput::Browser, cx);
-    }
-
-    pub fn sign_in_with_cookies(&mut self, slug: &str, cx: &mut Context<Self>) {
-        self.start_sign_in(slug, SignIn::Secret, SecretInput::Manual, cx);
-    }
-
-    fn start_sign_in(
-        &mut self,
-        slug: &str,
-        method: SignIn,
-        secret_input: SecretInput,
-        cx: &mut Context<Self>,
-    ) {
         if self.is_pending() {
             return;
         }
@@ -471,12 +430,8 @@ impl Session {
             while let Some(prompt) = prompt_rx.recv().await {
                 this.update(cx, |this, cx| {
                     if matches!(this.state, SessionState::Authorizing(_)) {
-                        let secret = matches!(prompt, SignInPrompt::Secret);
                         this.state = SessionState::Authorizing(Some(prompt));
                         cx.notify();
-                        if secret && matches!(secret_input, SecretInput::Browser) {
-                            this.open_window(cx);
-                        }
                     }
                 })
                 .ok();
@@ -496,7 +451,6 @@ impl Session {
             this.update(cx, |this, cx| {
                 this.prompt_task = None;
                 this.input = None;
-                this.window = None;
                 match authorized {
                     Ok(session) => this.signed_in(session, index, cx),
                     Err(error) => this.failed(&error, cx),
@@ -517,8 +471,6 @@ impl Session {
         self.task = None;
         self.prompt_task = None;
         self.input = None;
-        self.window = None;
-        self.window_task = None;
         self.awaiting = None;
         self.error = None;
         if let Some((index, profile)) = self.resume.take() {
@@ -532,74 +484,8 @@ impl Session {
         cx.emit(SessionEvent::SignedOut);
     }
 
-    /// Opens the browser window for the secret prompt now showing. The window answers the prompt
-    /// itself once the user is through; closing it cancels the sign-in.
-    fn open_window(&mut self, cx: &mut Context<Self>) {
-        if !matches!(
-            self.state,
-            SessionState::Authorizing(Some(SignInPrompt::Secret))
-        ) || self.window.is_some()
-        {
-            return;
-        }
-        let Some(index) = self.awaiting else {
-            return;
-        };
-        let provider = &self.providers[index];
-        let Some(sign_in) = provider.web_sign_in() else {
-            return;
-        };
-        let target = webview::Target {
-            url: sign_in.url.to_string(),
-            landing: sign_in.landing.to_string(),
-            domain: sign_in.domain.to_string(),
-            proof: sign_in.proof.iter().map(ToString::to_string).collect(),
-            title: t!("login-window-title", provider = provider.name()).to_string(),
-            agent: sign_in.agent.map(str::to_owned),
-            script: None,
-        };
-        match webview::Page::open(target) {
-            Ok(login) => self.window = Some(login),
-            Err(error) => {
-                log::warn!("session: cannot open the sign-in window: {error:#}");
-                // Dropping the provider's task closes its prompt channel, which ends the prompt
-                // task on its own; this runs inside that task, so it must not drop it here.
-                self.task = None;
-                self.input = None;
-                return self.failed(&error, cx);
-            }
-        }
-        self.window_task = Some(cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(WINDOW_POLL).await;
-                let open = this.update(cx, |this, cx| {
-                    let Some(login) = this.window.as_mut() else {
-                        return false;
-                    };
-                    match login.poll() {
-                        webview::Poll::Pending => true,
-                        webview::Poll::Closed => {
-                            this.window = None;
-                            this.cancel_sign_in(cx);
-                            false
-                        }
-                        webview::Poll::Cookies(header) => {
-                            this.window = None;
-                            this.submit_input(header, cx);
-                            false
-                        }
-                    }
-                });
-                if !open.unwrap_or(false) {
-                    break;
-                }
-            }
-        }));
-    }
-
     pub fn submit_input(&mut self, text: String, cx: &mut Context<Self>) {
         if let Some(input) = &self.input {
-            self.window = None;
             input.send(text).ok();
             if let SessionState::Authorizing(Some(
                 SignInPrompt::Secret | SignInPrompt::Accounts(_),
@@ -651,8 +537,6 @@ impl Session {
         self.attempt = 0;
         self.prompt_task = None;
         self.input = None;
-        self.window = None;
-        self.window_task = None;
         self.awaiting = None;
         self.resume = None;
         self.client = None;

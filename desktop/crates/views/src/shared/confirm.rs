@@ -13,7 +13,6 @@ pub(crate) enum Kind {
     Albums(usize),
     Artists(usize),
     Playlists(usize),
-    Widevine,
 }
 
 impl Kind {
@@ -21,7 +20,6 @@ impl Kind {
         match self {
             Self::PlaylistSongs(_) => t!("confirm-remove-playlist-title"),
             Self::History(_) => t!("confirm-remove-history-title"),
-            Self::Widevine => t!("confirm-uninstall-widevine-title"),
             _ => t!("confirm-remove-library-title"),
         }
     }
@@ -34,15 +32,11 @@ impl Kind {
             Self::Albums(count) => t!("confirm-remove-albums", count = count),
             Self::Artists(count) => t!("confirm-remove-artists", count = count),
             Self::Playlists(count) => t!("confirm-remove-playlists", count = count),
-            Self::Widevine => t!("confirm-uninstall-widevine"),
         }
     }
 
     fn action(&self) -> gpui::SharedString {
-        match self {
-            Self::Widevine => t!("settings-widevine-uninstall"),
-            _ => t!("common-delete"),
-        }
+        t!("common-delete")
     }
 }
 

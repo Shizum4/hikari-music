@@ -148,7 +148,7 @@ impl LoginView {
         let hint = CookiePrompt::hint(slug);
         self.secret.update(cx, |input, cx| input.set_hint(hint, cx));
         self.session
-            .update(cx, |session, cx| session.sign_in_with_cookies(slug, cx));
+            .update(cx, |session, cx| session.sign_in(slug, SignIn::Secret, cx));
     }
 
     fn submit_secret(&mut self, cx: &mut Context<Self>) {

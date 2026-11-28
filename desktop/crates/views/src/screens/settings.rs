@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::shared::confirm::{Confirm, Kind};
+
 use crate::shared::effects;
 use crate::shared::local;
 use crate::shared::popups::{AccountPicker, CookiePrompt, SearchPopup, matches_query};
@@ -16,13 +16,12 @@ use gpui::{
 };
 use gpui::{ScrollHandle, prelude::*, svg};
 use i18n::{Language, t};
-use music::drm::Origin;
 use music::equalizer::{self, Preset};
 use music::scrobble::{Link, Secret};
 use music::{AccountChoice, SignIn, SignInPrompt, WritingSystem};
 use router::{Destination, NavEntry, Screen, SettingsTab, navigate};
 use state::{
-    AppSettings, CdmState, DiscordName, Drm, Failure, FullscreenControlsAutohide, Io, Playback,
+    AppSettings, DiscordName, Failure, FullscreenControlsAutohide, Io, Playback,
     SYSTEM_FONT, Scan, ScrobbleState, Scrobbling, Session, SessionState, Sleep, Sonora,
 };
 use ui::{ActiveTheme as _, Deck, LEADING, Scrollbar, Scroller, eyebrow, snapped};
@@ -165,7 +164,6 @@ enum Slot {
     Gapless,
     Sleep,
     StayAwake,
-    Widevine,
     Equalizer,
     EqualizerPreset,
     EqualizerBands,
@@ -288,7 +286,6 @@ const MEMBERS: [Member; 5] = [
 pub struct SettingsView {
     session: Entity<Session>,
     playback: Entity<Playback>,
-    drm: Entity<Drm>,
     settings: Entity<AppSettings>,
     tab: SettingsTab,
     search: Entity<Input>,
@@ -352,8 +349,6 @@ impl SettingsView {
     ) -> Self {
         let settings = Sonora::global(cx).settings.clone();
         let scrobbling = Sonora::global(cx).scrobbling.clone();
-        let drm = Sonora::global(cx).drm.clone();
-        cx.observe(&drm, |_, _, cx| cx.notify()).detach();
         cx.observe(&session, |_, _, cx| cx.notify()).detach();
         cx.observe(&scrobbling, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
@@ -397,7 +392,6 @@ impl SettingsView {
         Self {
             session,
             playback,
-            drm,
             settings,
             tab: SettingsTab::General,
             search,
@@ -610,9 +604,6 @@ impl SettingsView {
                     Slot::Sleep,
                     Slot::StayAwake,
                 ];
-                if self.drm.read(cx).shown(cx) {
-                    slots.push(Slot::Widevine);
-                }
                 slots.extend([Slot::Title("settings-group-equalizer"), Slot::Equalizer]);
                 if self.playback.read(cx).equalizer() {
                     slots.push(Slot::EqualizerPreset);
@@ -765,10 +756,6 @@ impl SettingsView {
             Slot::Gapless => (t!("settings-gapless"), t!("settings-gapless-detail")),
             Slot::Sleep => (t!("settings-sleep"), t!("settings-sleep-detail")),
             Slot::StayAwake => (t!("settings-stay-awake"), t!("settings-stay-awake-detail")),
-            Slot::Widevine => {
-                let (detail, _) = widevine_copy(self.drm.read(cx).state());
-                (t!("settings-widevine"), i18n::lookup(detail, None))
-            }
             Slot::Equalizer => (t!("settings-equalizer"), t!("settings-equalizer-detail")),
             Slot::EqualizerPreset => (
                 t!("settings-equalizer-preset"),
@@ -866,7 +853,6 @@ impl SettingsView {
                     + SECTION_GAP,
                 window,
             ),
-            Slot::Widevine => snapped(self.widevine_height(&theme, window, cx), window),
             _ => snapped(standard_height(&theme), window),
         }
     }
@@ -883,23 +869,6 @@ impl SettingsView {
             total += SECTION_GAP + card_height(theme, false);
         }
         total + ACCOUNTS_SLACK
-    }
-
-    /// The Widevine row: its title and action over every line its explanation wraps to.
-    fn widevine_height(&self, theme: &Theme, window: &Window, cx: &App) -> Pixels {
-        let (detail, _) = widevine_copy(self.drm.read(cx).state());
-        let width = self.column.unwrap_or(WIDTH);
-        let lines = wrapped_lines(
-            i18n::lookup(detail, None),
-            theme.text(Text::Small),
-            width,
-            window,
-        );
-        SECTION_GAP
-            + widevine_head(theme)
-            + ROW_GAP
-            + line(theme, Text::Small) * lines as f32
-            + SECTION_GAP
     }
 
     /// The local folder block: the header over one line per watched folder.
@@ -976,7 +945,6 @@ impl SettingsView {
             Slot::Gapless => self.gapless_row(cx).element,
             Slot::Sleep => self.sleep_row(cx).element,
             Slot::StayAwake => self.stay_awake_row(cx).element,
-            Slot::Widevine => self.widevine_row(cx).element,
             Slot::Equalizer => self.equalizer_row(cx).element,
             Slot::EqualizerPreset => self.equalizer_preset_row(cx).element,
             Slot::EqualizerBands => self.equalizer_bands_row(cx).element,
@@ -2470,102 +2438,6 @@ impl SettingsView {
         MenuItem::new("sleep-dial", "").content(dial)
     }
 
-    /// The Widevine module row, which only appears while the current provider is one whose
-    /// tracks need the module and this build has a host for one. Sonora uses a browser's copy
-    /// when one is here and otherwise offers Google's download, so the row says where that
-    /// stands. The download is offered by hand whenever Google's copy is not the one in use,
-    /// because a browser's copy can be one this host cannot open. The explanation wraps below
-    /// the title rather than truncating, to the height `widevine_height` measured.
-    fn widevine_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
-        let state = self.drm.read(cx).state().clone();
-        let (detail, note) = widevine_copy(&state);
-        let offerable = matches!(
-            state,
-            CdmState::Declined | CdmState::Missing | CdmState::Ready(Origin::Installed)
-        );
-        let removable = matches!(state, CdmState::Ready(Origin::Fetched));
-        let title = t!("settings-widevine");
-        let detail = i18n::lookup(detail, None);
-
-        let action = div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap_2()
-            .text_color(muted)
-            .text_size(small)
-            .child(i18n::lookup(note, None))
-            .when(offerable, |row| {
-                row.child(
-                    Button::new("fetch-widevine")
-                        .label(t!("settings-widevine-fetch"))
-                        .small()
-                        .outline()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.drm.update(cx, |drm, cx| drm.download(cx));
-                        })),
-                )
-            })
-            .when(removable, |row| {
-                row.child(
-                    Button::new("uninstall-widevine")
-                        .label(t!("settings-widevine-uninstall"))
-                        .small()
-                        .ghost()
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            let drm = this.drm.clone();
-                            Confirm::ask(
-                                Kind::Widevine,
-                                move |cx| drm.update(cx, |drm, cx| drm.uninstall(cx)),
-                                cx,
-                            );
-                        })),
-                )
-            });
-
-        let element = div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .py_3()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_4()
-                    .h(widevine_head(&theme))
-                    .child(
-                        div()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .line_height(relative(LEADING))
-                            .child(title.clone()),
-                    )
-                    .child(action),
-            )
-            .child(
-                div()
-                    .overflow_hidden()
-                    .line_height(relative(LEADING))
-                    .text_color(muted)
-                    .text_size(small)
-                    .child(detail.clone()),
-            )
-            .into_any_element();
-
-        Setting {
-            title,
-            detail,
-            element,
-        }
-    }
-
     fn updates_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -3862,7 +3734,7 @@ impl SettingsView {
         let hint = CookiePrompt::hint(slug);
         self.secret.update(cx, |input, cx| input.set_hint(hint, cx));
         self.session
-            .update(cx, |session, cx| session.sign_in_with_cookies(slug, cx));
+            .update(cx, |session, cx| session.sign_in(slug, SignIn::Secret, cx));
     }
 
     fn clear_secret(&mut self, cx: &mut Context<Self>) {
@@ -4312,53 +4184,6 @@ fn account_error(error: &Failure, cx: &App) -> impl IntoElement {
                 .text_color(theme.muted_foreground)
                 .child(crate::shared::trouble::short(error)),
         )
-}
-
-/// What the Widevine row says: the detail key for its state, and the note beside it.
-/// Shared by the row and its search entry.
-fn widevine_copy(state: &CdmState) -> (&'static str, &'static str) {
-    match state {
-        CdmState::Looking => ("settings-widevine-detail", "settings-widevine-looking"),
-        CdmState::Ready(Origin::Configured) => {
-            ("settings-widevine-detail", "settings-widevine-configured")
-        }
-        CdmState::Ready(Origin::Installed) => {
-            ("settings-widevine-detail", "settings-widevine-installed")
-        }
-        CdmState::Ready(Origin::Fetched) => {
-            ("settings-widevine-detail", "settings-widevine-fetched")
-        }
-        CdmState::Wanted | CdmState::Offered(_) => {
-            ("settings-widevine-none", "settings-widevine-asking")
-        }
-        CdmState::Offering => ("settings-widevine-none", "settings-widevine-fetching"),
-        CdmState::Installing => ("settings-widevine-none", "settings-widevine-installing"),
-        CdmState::Declined | CdmState::Missing => {
-            ("settings-widevine-none", "settings-widevine-missing")
-        }
-    }
-}
-
-/// How tall the Widevine row's top line stands: the title, or the small button beside it
-/// when that is taller.
-fn widevine_head(theme: &Theme) -> Pixels {
-    line(theme, Text::Body).max(theme.metrics.control_small)
-}
-
-/// How many lines `text` wraps to at `width` in the window's font at `size`. Falls back to
-/// one when the text cannot be shaped.
-fn wrapped_lines(text: SharedString, size: Pixels, width: Pixels, window: &Window) -> usize {
-    let run = window.text_style().to_run(text.len());
-    window
-        .text_system()
-        .shape_text(text, size, &[run], Some(width), None)
-        .map(|lines| {
-            lines
-                .iter()
-                .map(|line| line.wrap_boundaries().len() + 1)
-                .sum()
-        })
-        .unwrap_or(1)
 }
 
 /// Hands a file to the system's default application for it, without waiting on that program.

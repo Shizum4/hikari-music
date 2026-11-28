@@ -1,17 +1,11 @@
-pub mod apple;
 pub mod artwork;
 mod audio;
-pub mod binimum;
 pub mod credentials;
-pub mod deezer;
 pub mod downloads;
-pub mod drm;
 pub mod engine;
 pub mod equalizer;
 pub mod escape;
 pub mod kugou;
-#[cfg(test)]
-mod live_tests;
 pub mod local;
 pub mod lrclib;
 pub mod lyrics;
@@ -23,9 +17,7 @@ pub mod progress;
 pub mod scrobble;
 mod sink;
 mod spectrum;
-pub mod spotify;
 mod stream;
-pub mod subsonic;
 mod trim;
 pub mod trouble;
 pub mod youtube;
