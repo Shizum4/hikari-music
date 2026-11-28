@@ -1,0 +1,12 @@
+[Unit]
+Description=Hikari Music sync hub (library sync and Listen Together for every device, port 8797)
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/hikari-music/hub.env
+ExecStart=%h/.local/bin/hikari-music --hub
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
