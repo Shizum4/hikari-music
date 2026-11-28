@@ -18,7 +18,6 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -164,7 +163,7 @@ class CrashActivity : ComponentActivity() {
         }
 
         setContent {
-            val darkTheme = isSystemInDarkTheme()
+            val darkTheme = true
             val colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
             SideEffect {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
