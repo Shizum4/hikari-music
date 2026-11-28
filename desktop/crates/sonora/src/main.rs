@@ -293,7 +293,6 @@ fn open_window(cx: &mut App) {
         scrobbling: _,
         settings: _,
         updates: _,
-        usage: _,
         wake: _,
     } = Sonora::global(cx);
     let (session, library, playback, queue) = (

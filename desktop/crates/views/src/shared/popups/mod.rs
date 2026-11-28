@@ -1,5 +1,3 @@
-mod accounts;
-mod cookie;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -11,8 +9,6 @@ use gpui::{
 };
 use ui::{Input, Menu, Picker, Scrollbar, SelectNext, SelectPrevious, Submit};
 
-pub(crate) use accounts::AccountPicker;
-pub(crate) use cookie::CookiePrompt;
 
 const SEARCH_HEIGHT: Pixels = px(320.);
 const SELECTED_LEAD: usize = 2;

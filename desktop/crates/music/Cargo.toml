@@ -18,7 +18,6 @@ cpal.workspace = true
 deunicode.workspace = true
 dirs.workspace = true
 http.workspace = true
-jiff.workspace = true
 lofty.workspace = true
 kakasi.workspace = true
 log.workspace = true

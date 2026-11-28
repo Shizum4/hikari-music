@@ -4114,7 +4114,6 @@ dependencies = [
  "fastrand",
  "flate2",
  "http",
- "jiff",
  "kakasi",
  "lofty",
  "log",

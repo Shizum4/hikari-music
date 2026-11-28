@@ -28,7 +28,6 @@ mod song;
 mod tags;
 mod toast;
 mod updates;
-mod usage;
 mod wake;
 mod window_shape;
 
@@ -62,7 +61,6 @@ pub use song::SongDetail;
 pub use tags::{TagState, Tags};
 pub use toast::{Outcome, Target, Toast, Toasts};
 pub use updates::{Release, UpdateState, Updates};
-pub use usage::Usage;
 pub use wake::Wake;
 pub use window_shape::{apply_window_rounding, install_rounded_window_hook};
 
@@ -176,7 +174,6 @@ pub struct Sonora {
     pub scrobbling: Entity<Scrobbling>,
     pub settings: Entity<AppSettings>,
     pub updates: Entity<Updates>,
-    pub usage: Entity<Usage>,
     pub wake: Entity<Wake>,
 }
 
@@ -251,7 +248,6 @@ pub fn init(
     let cover = cx.new(|cx| Cover::new(session.clone(), playback.clone(), io.clone(), cx));
     let downloads = cx.new(|cx| Downloads::new(session.clone(), cx));
     let updates = cx.new(|cx| Updates::new(settings.clone(), io.clone(), cx));
-    let usage = cx.new(|cx| Usage::new(session.clone(), database, io.clone(), cx));
     let pins = cx.new(|cx| Pins::new(settings.clone(), library.clone(), session.clone(), cx));
     let wake = cx.new(|cx| Wake::new(settings.clone(), playback.clone(), io.clone(), cx));
     discord::attach(
@@ -278,7 +274,6 @@ pub fn init(
         scrobbling,
         settings,
         updates,
-        usage,
         wake,
     });
 }

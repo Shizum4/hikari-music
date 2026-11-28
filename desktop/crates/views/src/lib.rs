@@ -12,7 +12,6 @@ use screens::genre::GenreView;
 use screens::history::HistoryView;
 use screens::home::HomeView;
 pub use screens::library::LibraryView;
-pub use screens::login::LoginView;
 pub use screens::settings::SettingsView;
 use screens::song::SongView;
 use screens::user::UserView;

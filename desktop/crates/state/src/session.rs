@@ -81,7 +81,6 @@ pub struct ProviderInfo {
     pub slug: &'static str,
     pub name: &'static str,
     pub options: Vec<SignIn>,
-    pub web_sign_in: bool,
     pub protected: bool,
     pub stored: bool,
     /// Whether what is stored is an anonymous session rather than an account.
@@ -138,7 +137,9 @@ impl Session {
         let local_folders = settings.read(cx).local_folders().to_vec();
         let active = providers
             .iter()
-            .position(|provider| provider.slug() == remembered);
+            .position(|provider| provider.slug() == remembered)
+            // a first run remembers nothing, so it starts on the first provider that is ready
+            .or_else(|| providers.iter().position(|provider| provider.stored()));
         let local_playback = local_provider.playback_factory();
         let mut session = Self {
             state: SessionState::SignedOut,
@@ -239,7 +240,6 @@ impl Session {
                 slug: provider.slug(),
                 name: provider.name(),
                 options: provider.sign_in_options(),
-                web_sign_in: false,
                 protected: provider.protected(),
                 stored: provider.stored(),
                 guest: provider.stored_guest(),
