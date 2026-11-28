@@ -131,10 +131,9 @@ From Metrolist/ArchiveTune, only these (everything else gets removed or hidden):
   Android: intent filters (Metrolist already has the YouTube ones, keep them from
   phase 0). PC: `hikari-music <url>` + `.desktop` MimeType/x-scheme-handler, single
   instance hands the URL to the running window.
-  Open question for phase 5: links clicked inside a browser never reach a desktop
-  handler. Covering those needs either Hikari Music registered as the https handler
-  (it forwards every non-music URL to the real browser) or a tiny browser extension.
-  Ask Shizu which before building it.
+  Browser clicks (Shizu, 2026-11-29): Hikari Music registers as the default https
+  handler on the PC. Music links open in it, every other URL is forwarded unchanged to
+  the browser that was default before (remembered at install, `xdg-open` fallback).
 
 ## Sonora cleanup (PC)
 
