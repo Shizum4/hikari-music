@@ -204,6 +204,8 @@ pub enum Destination {
     Downloading,
     Settings(SettingsTab),
     Fullscreen,
+    /// YouTube Music's now playing page, inside the shell.
+    NowPlaying,
 }
 
 impl From<&ui::Pin> for Destination {

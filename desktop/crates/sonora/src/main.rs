@@ -199,7 +199,7 @@ fn debug_page() -> Option<router::Destination> {
         "home" => Some(Destination::Home),
         "explore" => Some(Destination::Search),
         "library" => Some(Destination::Local(LibraryTab::Playlists)),
-        "nowplaying" => Some(Destination::Fullscreen),
+        "nowplaying" => Some(Destination::NowPlaying),
         "settings" => Some(Destination::Settings(router::SettingsTab::General)),
         _ => None,
     }

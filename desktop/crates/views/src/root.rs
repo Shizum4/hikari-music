@@ -19,6 +19,7 @@ use ui::WindowFrame;
 use ui::{ActiveTheme as _, Dismiss, Entrance, Look, Stillness, Theme, ThemeKind, clear_listing};
 
 use crate::chrome::{TitleBar, TitleBarEvent, TitleBarOptions, Toolbar, Tooled};
+use crate::screens::now_playing::NowPlayingView;
 use crate::screens::search::SearchView;
 use crate::screens::settings::SettingsHeader;
 use crate::shared::ambient::{self, Ambient};
@@ -47,6 +48,7 @@ struct Screens {
     playlist: Option<Entity<DetailView>>,
     playlist_detail: Option<Entity<Detail>>,
     search: Entity<SearchView>,
+    now_playing: Entity<NowPlayingView>,
     genres: Entity<Genres>,
     genre: Option<Entity<GenreView>>,
     genre_detail: Option<Entity<GenreDetails>>,
@@ -191,6 +193,7 @@ impl Root {
             )
         });
 
+        let now_playing = cx.new(|cx| NowPlayingView::new(playback.clone(), queue.clone(), cx));
         let settings = cx.new(|cx| SettingsView::new(session.clone(), playback.clone(), cx));
         let settings_header = cx.new(|cx| SettingsHeader::new(settings.clone(), cx));
 
@@ -307,6 +310,7 @@ impl Root {
                 playlist: None,
                 playlist_detail: None,
                 search,
+                now_playing,
                 genres,
                 genre: None,
                 genre_detail: None,
@@ -605,6 +609,7 @@ impl Root {
         let content: AnyView = match destination {
             Destination::Fullscreen => return,
             Destination::Home => self.screens.home.clone().into(),
+            Destination::NowPlaying => self.screens.now_playing.clone().into(),
             Destination::History => {
                 let history = self.screens.history.clone();
                 history.update(cx, |history, cx| history.refresh(cx));
