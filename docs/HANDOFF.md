@@ -9,6 +9,8 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
   or liking an album lists it without downloading. Sync only moves metadata and never starts or
   deletes a download. Files arrive only from an explicit Download action or an import. See
   "Virtual library change" below for the exact diff and the one-time cleanup.
+- 0.1.3 (virtual Library) is published: release `ae2d6116` on `origin/main`, assets checked by
+  sha256, update feed points at it. Not installed or tried on the PC or POCO yet.
 - Both Phase 5 branches are merged into `main`. Desktop has crossfade, skip silence, profile-based
   Home shelves and Listen Together. Android has SoundCloud, Home shelves and Listen Together through the hub.
 - Android Home now reads profile likes. SoundCloud playback resolves the public track URL before
