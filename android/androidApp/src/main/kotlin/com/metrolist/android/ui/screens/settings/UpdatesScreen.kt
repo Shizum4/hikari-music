@@ -124,6 +124,7 @@ import com.metrolist.shared.ui.update.UpdateInfo
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
 import com.metrolist.shared.utils.FileSizeUnits
 import com.metrolist.shared.utils.formatFileSize
+import com.metrolist.shared.settings.Settings as AppSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -221,7 +222,7 @@ fun UpdatesScreen(
                     ),
                 ),
         )
-
+    }
 }
 
 private suspend fun shareInstalledApk(context: Context) {
@@ -234,9 +235,9 @@ private suspend fun shareInstalledApk(context: Context) {
             val now = System.currentTimeMillis()
             directory
                 .listFiles()
-                ?.filter { it.name.startsWith("metrolist-") && now - it.lastModified() > APK_SHARE_CACHE_MAX_AGE_MS }
+                ?.filter { it.name.startsWith("hikari-music-") && now - it.lastModified() > APK_SHARE_CACHE_MAX_AGE_MS }
                 ?.forEach(File::delete)
-            val destination = File.createTempFile("metrolist-", ".apk", directory)
+            val destination = File.createTempFile("hikari-music-", ".apk", directory)
             try {
                 sourceApk.copyTo(destination, overwrite = true)
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", destination)
