@@ -11,10 +11,10 @@ Updated 2026-11-29 evening. PLAN.md is the source of truth. One folder: everythi
 | 0 Bootstrap | Done |
 | 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
 | 2 Download-first core | Done on both. PC: per-profile vault (`desktop/crates/state/src/vault`), Opus remux, .lrc, verified import, keep-in-sync. Android: per-profile holds (`hikari_download`, profile stash swap, DB v69), Music/Hikari via MediaStore, import, KeepInSyncWorker |
-| 3 Sync + hub | PC done: `hikari-music --hub` (`desktop/crates/sonora/src/hub`), merge in `crates/profile-vault`, the window re-reads its profile every 5 s and downloads what other devices liked. Smoke-tested over real HTTP. Android: `sync/HubSync.kt` + Settings > Storage > Sync with your PC (song likes, downloads, history, unlike setting, profile name; playlists and album/artist likes pass through unchanged). Verified on the emulator against a local hub. **Missing: phone playlist sync, Listen Together UI on both apps, enabling the unit + ufw on the PC** |
-| 4 Updates | Scripts, updates repo, gist, key and both updaters are in. **Missing: first `publish.sh` (public release), first adb install on POCO/Quest** |
+| 3 Sync + hub | PC done: `hikari-music --hub` (`desktop/crates/sonora/src/hub`), merge in `crates/profile-vault`, the window re-reads its profile every 5 s and downloads what other devices liked. Smoke-tested over real HTTP. Android: `sync/HubSync.kt` + Settings > Storage > Sync with your PC (song likes, downloads, history, unlike setting, profile name; playlists and album/artist likes pass through unchanged). Verified on the emulator against a local hub. Phone also syncs own playlists. **Missing: Listen Together UI on both apps** |
+| 4 Updates | Done. 0.1.1 published 2026-11-29, PC installed from the release tarball (`~/.local/bin/hikari-music`, hub unit enabled, ufw 8797 LAN + tailscale0), POCO installed by adb. Quest: Shizu sends it from the phone |
 | 5 Features | PC: SoundCloud provider + links, Spotify links (YT, then SoundCloud). Android: Spotify links. Most audio/lyrics/scrobble/Discord/stats/Auto/canvas features already ship from Metrolist. **Missing: Android SoundCloud, Listen Together over the hub, Takeout import, PC crossfade/skip silence/recognition, PC in-app video (libmpv), local-taste Home** |
-| 6 Replace Sonora | Not started. Needs Shizu's Y/N before anything is deleted |
+| 6 Replace Sonora | Done 2026-11-29 (Shizu said Y): `hikari-music --import ~/Music/Sonora` moved 6683 verified files into ~/Music/Hikari, then the Sonora project, app, settings, launcher entry and icons were deleted |
 
 ## Integration notes (2026-11-29)
 
