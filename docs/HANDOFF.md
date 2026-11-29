@@ -1,41 +1,43 @@
 # Hikari Music: Handoff
 
-Updated 2026-11-29, end of Phase 0 (bootstrap). PLAN.md is the source of truth.
+Updated 2026-11-29 evening. PLAN.md is the source of truth. One folder: everything lives in
+`~/Documents/oCode/HikariMusic` on `main`. Parallel worktrees, if ever needed again, go in
+`HikariMusic/.worktrees/` (gitignored), screenshots in `docs/screens/`.
 
-## State
+## Where each phase stands
 
-- Repo `Shizum4/hikari-music` (private). `main` = plan + both subtrees + Phase 0 work.
-- `android/` = Metrolist subtree (upstream `main`, history kept), Android only.
-- `desktop/` = Sonora subtree (Sonora `local-work`, history kept).
-- Phase 0 was done in two worktrees, branches `p0-android` and `p0-desktop`, merged into main.
-  The worktrees `../hm-android` and `../hm-desktop` can be removed with `git worktree remove`.
-- Beads (stealth) issues HikariMusic-7ov (android) and HikariMusic-b5a (desktop) are closed.
-
-## Commits
-
-| Hash | What |
+| Phase | State |
 |---|---|
-| 1937fb1 | Plan |
-| (subtree) | Add desktop/ from Sonora local-work (Sonora a6248cc9 = HANDSOFF commit) |
-| 01938ce7 | Add android/ from Metrolist main |
-| 052194da | desktop: remove Spotify, Apple, Deezer, Subsonic, Binimum, webview, widevine |
-| e6756e44 | desktop: strip YouTube sign-in, guest only |
-| 70cc90d3 | desktop: rename to Hikari Music |
-| 5d46475c | desktop: placeholder icon |
-| e5f40e73 | desktop: drop Sign out action, last sonora strings |
-| 26edfa98 | android: vendor libopus + metroproto (subtree left empty gitlinks) |
-| 8d11834e | android: rename to Hikari Music |
-| 81ec5efc | android: placeholder launcher icon |
-| cc6e006e | android: drop desktop and iOS targets |
-| 7baf2623 | android: remove YouTube sign-in |
-| bc954d99 | android: AMOLED pure black only |
-| fa3a7eac | android: tests for removed code dropped, ktlint |
+| 0 Bootstrap | Done |
+| 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
+| 2 Download-first core | Done on both. PC: per-profile vault (`desktop/crates/state/src/vault`), Opus remux, .lrc, verified import, keep-in-sync. Android: per-profile holds (`hikari_download`, profile stash swap, DB v69), Music/Hikari via MediaStore, import, KeepInSyncWorker |
+| 3 Sync + hub | PC done: `hikari-music --hub` (`desktop/crates/sonora/src/hub`), merge in `crates/profile-vault`, the window re-reads its profile every 5 s and downloads what other devices liked. Smoke-tested over real HTTP. **Missing: Android sync client + connect dialog, Listen Together UI on both apps, enabling the unit + ufw on the PC** |
+| 4 Updates | Scripts, updates repo, gist, key and both updaters are in. **Missing: first `publish.sh` (public release), first adb install on POCO/Quest** |
+| 5 Features | PC: SoundCloud provider + links, Spotify links (YT, then SoundCloud). Android: Spotify links. Most audio/lyrics/scrobble/Discord/stats/Auto/canvas features already ship from Metrolist. **Missing: Android SoundCloud, Listen Together over the hub, Takeout import, PC crossfade/skip silence/recognition, PC in-app video (libmpv), local-taste Home** |
+| 6 Replace Sonora | Not started. Needs Shizu's Y/N before anything is deleted |
 
-Tests do not compile between 7baf2623 and fa3a7eac (bisect note).
+## Integration notes (2026-11-29)
+
+All eight agent branches (p2-*, p3-hub-room, p4-*-updater, p5-*) died mid-session at 13:57 with
+uncommitted work. Each was salvaged as a `wip(...)` commit, finished, and merged into main.
+Fixes made while merging: the in-flight download test, the SoundCloud audio error type and
+client_id test data, the Android updater screen (missing brace and import), the v69 Room identity
+hash (without it upgrades were offered the legacy Metrolist migration), the Spotify desktop
+resolver no longer pulls in an HTML parser, SoundCloud likes sync as `sc:<id>`.
+
+Verified: desktop `cargo test -p music -p state -p sonora -p profile-vault` green, release build,
+`--hub` answered health/merge/profiles on 127.0.0.1. Android 365 unit tests green, debug APK
+installed over the P2 build on the emulator (68 -> 69 migration), launches without FATAL.
+
+Known gaps worth a look:
+- A profile the phone "adds as new" on the hub has a library document but no entry in the PC
+  window's `profiles.json`, so the window does not list it yet.
+- The PC only downloads phone likes while the window runs (the hub never downloads).
+- Version is still Sonora's 0.42.2 in `desktop/Cargo.toml` until the first `publish.sh`.
 
 ## Build and run: Android
 
-Needs JDK 25 (root build.gradle.kts requires >= 25.0.5.1, so the plan's Java 21 line
+Needs `android/local.properties` with `sdk.dir=/home/takefumi/Android/Sdk` (gitignored), and JDK 25 (root build.gradle.kts requires >= 25.0.5.1, so the plan's Java 21 line
 is wrong for Metrolist). Temurin 25.0.5.1 is in `~/.gradle/jdks`. `~/.jdks/loom-ea-25` gets
 auto-detected and fails, so turn auto-detect off:
 
@@ -59,13 +61,14 @@ opens and plays. libopusV2JNI is ARM only, x86_64 falls back to the platform dec
 cd desktop
 RUSTFLAGS="" cargo build --release -p sonora   # .cargo/config.toml wants mold, not installed
 target/release/hikari-music
+# hub: HIKARI_MUSIC_BIND=127.0.0.1 HIKARI_MUSIC_PEER=private target/release/hikari-music --hub
 ```
 
 - Bin `hikari-music` (crate dir still `crates/sonora`). Dirs `~/.config|.local/share|.cache|.local/state/hikari-music`,
   downloads `~/Music/Hikari`, MPRIS `org.mpris.MediaPlayer2.hikari-music`, socket `@hikari-music.sock`.
   strace showed zero access to Sonora paths and to `~/.local/state/hikari`.
 - Cold start ~0.73 s to window mapped.
-- **Idle RAM (72 s, nothing playing): RSS 264 MiB, PSS 254 MiB, anon 66 MiB. Target ~80 MB: missed.**
+- **Idle RAM (72 s, nothing playing): RSS 264 MiB, PSS 254 MiB, anon 66 MiB. Target ~80 MB: missed.** P1 forced the NVIDIA-only ICD (drops libLLVM): ~193 MiB.
   File-backed driver/code pages dominate: libnvidia-gpucomp 49, own code 41, libLLVM 25,
   nvidiactl 16, eglcore 13. libLLVM/libgallium loaded suggests Mesa Vulkan beside NVIDIA
   (lead, untested). Long-running Sonora sits at 62 MiB after page-out, so compare like for like next time.
