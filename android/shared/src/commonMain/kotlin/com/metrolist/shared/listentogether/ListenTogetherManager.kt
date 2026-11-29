@@ -230,6 +230,8 @@ class ListenTogetherManager(
             Settings.shared.listenTogetherServerUrl.takeIf(::isAllowedListenTogetherServerUrl) ?: DEFAULT_SERVER_URL,
         )
     val serverUrl: StateFlow<String> = _serverUrl.asStateFlow()
+
+    internal suspend fun usesHikariHub(): Boolean = hubTogetherUrl() != null
     private val _isInRoom = MutableStateFlow(false)
     val isInRoom: StateFlow<Boolean> = _isInRoom.asStateFlow()
     private val _roomRequestPending = MutableStateFlow(false)

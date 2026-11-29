@@ -85,6 +85,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -157,6 +158,7 @@ import com.metrolist.shared.generated.resources.listen_together_edit_server
 import com.metrolist.shared.generated.resources.listen_together_end_session
 import com.metrolist.shared.generated.resources.listen_together_enter_code_hint
 import com.metrolist.shared.generated.resources.listen_together_enter_code_title
+import com.metrolist.shared.generated.resources.listen_together_hub_code_hint
 import com.metrolist.shared.generated.resources.listen_together_entry_subtitle
 import com.metrolist.shared.generated.resources.listen_together_error
 import com.metrolist.shared.generated.resources.listen_together_host
@@ -248,6 +250,7 @@ import com.metrolist.shared.listentogether.ListenTogetherServer
 import com.metrolist.shared.listentogether.ListenTogetherSuggestion
 import com.metrolist.shared.listentogether.ListenTogetherText
 import com.metrolist.shared.listentogether.listenTogetherControls
+import com.metrolist.shared.listentogether.network.HubTogetherCodec
 import com.metrolist.shared.listentogether.network.RejectionReasons
 import com.metrolist.shared.listentogether.network.RoomState
 import com.metrolist.shared.listentogether.network.TrackInfo
@@ -318,6 +321,8 @@ fun ListenTogetherScreen(
     val pendingJoinRequests by manager.pendingJoinRequests.collectAsState()
     val pendingSuggestions by manager.pendingSuggestions.collectAsState()
     val pendingQueueImport by manager.pendingQueueImport.collectAsState()
+    val usesHikariHub by produceState(false, manager) { value = manager.usesHikariHub() }
+    val roomCodeLength = if (usesHikariHub) HubTogetherCodec.ROOM_CODE_LENGTH else ROOM_CODE_LENGTH
     var roomCode by remember(manager, initialRoomCode) { mutableStateOf(initialRoomCode.orEmpty()) }
     var invitationHandled by remember(manager, initialRoomCode) { mutableStateOf(false) }
     var usernameError by remember { mutableStateOf<String?>(null) }
@@ -330,6 +335,7 @@ fun ListenTogetherScreen(
     if (isInRoom && roomState != null) {
         ListenTogetherRoomScreen(
             manager = manager,
+            usesHikariHub = usesHikariHub,
             roomState = roomState!!,
             role = role,
             connectionState = connectionState,
@@ -344,6 +350,13 @@ fun ListenTogetherScreen(
         ListenTogetherCreateJoinScreen(
             username = username,
             roomCode = roomCode,
+            roomCodeLength = roomCodeLength,
+            roomCodeHint =
+                if (usesHikariHub) {
+                    stringResource(Res.string.listen_together_hub_code_hint, roomCodeLength)
+                } else {
+                    stringResource(Res.string.listen_together_enter_code_hint)
+                },
             initialJoinMode = !initialRoomCode.isNullOrBlank(),
             connectionState = connectionState,
             joinRequestPending = joinRequestPending,
@@ -357,7 +370,7 @@ fun ListenTogetherScreen(
             },
             onRoomCodeChange = {
                 roomCodeError = null
-                roomCode = it.filter { char -> char.isLetterOrDigit() }.take(ROOM_CODE_LENGTH).uppercase()
+                roomCode = it.filter { char -> char.isLetterOrDigit() }.take(roomCodeLength).uppercase()
             },
             onCreateRoom = {
                 if (username.isBlank()) {
@@ -369,7 +382,7 @@ fun ListenTogetherScreen(
             onJoinRoom = {
                 if (username.isBlank()) {
                     usernameError = usernameRequired
-                } else if (roomCode.length == ROOM_CODE_LENGTH) {
+                } else if (roomCode.length == roomCodeLength) {
                     manager.joinRoom(roomCode)
                 } else {
                     roomCodeError = invalidRoomCode
@@ -880,6 +893,8 @@ fun ListenTogetherLogsScreen(
 private fun ListenTogetherCreateJoinScreen(
     username: String,
     roomCode: String,
+    roomCodeLength: Int,
+    roomCodeHint: String,
     initialJoinMode: Boolean,
     connectionState: ListenTogetherConnectionState,
     joinRequestPending: Boolean,
@@ -956,7 +971,7 @@ private fun ListenTogetherCreateJoinScreen(
                     item {
                         TabHeading(
                             title = stringResource(Res.string.listen_together_enter_code_title),
-                            hint = stringResource(Res.string.listen_together_enter_code_hint),
+                            hint = roomCodeHint,
                         )
                     }
                     item {
@@ -972,12 +987,13 @@ private fun ListenTogetherCreateJoinScreen(
                             onValueChange = onRoomCodeChange,
                             error = roomCodeError,
                             large = true,
+                            length = roomCodeLength,
                         )
                     }
                     item {
                         ExpressiveButton(
                             onClick = onJoinRoom,
-                            enabled = enabled && roomCode.length == ROOM_CODE_LENGTH,
+                            enabled = enabled && roomCode.length == roomCodeLength,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(stringResource(Res.string.join_room))
@@ -1350,7 +1366,7 @@ private fun RoomCodeInput(
     onValueChange: (String) -> Unit,
     error: String?,
     large: Boolean = false,
-    length: Int = ROOM_CODE_LENGTH,
+    length: Int,
 ) {
     val textFieldState = rememberTextFieldState(initialText = value)
     val latestValue by rememberUpdatedState(value)
@@ -1404,7 +1420,7 @@ private fun RoomCodeInput(
                     InputTransformation.byValue { _, proposed ->
                         proposed
                             .filter { it.isLetterOrDigit() }
-                            .take(ROOM_CODE_LENGTH)
+                            .take(length)
                             .toString()
                             .uppercase()
                     },
@@ -1481,6 +1497,7 @@ private fun SectionTitle(title: String) {
 @Composable
 private fun ListenTogetherRoomScreen(
     manager: ListenTogetherManager,
+    usesHikariHub: Boolean,
     roomState: RoomState,
     role: ListenTogetherRoomRole,
     connectionState: ListenTogetherConnectionState,
@@ -1495,7 +1512,7 @@ private fun ListenTogetherRoomScreen(
     val authenticated by manager.roomAuthenticated.collectAsState()
     val failedTrack by manager.failedRoomTrack.collectAsState()
     val submittedSuggestions by manager.submittedSuggestions.collectAsState()
-    val copyLinkLabel = stringResource(Res.string.listen_together_copy_link)
+    val copyLinkLabel = stringResource(if (usesHikariHub) Res.string.listen_together_copy_code else Res.string.listen_together_copy_link)
     val copyCodeLabel = stringResource(Res.string.listen_together_copy_code)
     val hostLabel = stringResource(Res.string.listen_together_host)
     val users = roomState.users.ifEmpty { listOf(UserInfo(roomState.hostId, hostLabel, true)) }
@@ -1513,22 +1530,13 @@ private fun ListenTogetherRoomScreen(
         title = stringResource(Res.string.listen_together_room),
         actions = {
             var isShiftPressed by remember { mutableStateOf(false) }
-            val shareParty = {
-                val link = manager.roomLink(useParty = true) ?: ShareUrls.party(roomState.roomCode, true)
-                onCopyText(copyLinkLabel, link)
-            }
-            val shareNormal = {
-                val link = manager.roomLink(useParty = false) ?: ShareUrls.party(roomState.roomCode, false)
-                onCopyText(copyLinkLabel, link)
+            val copyInvite = { useParty: Boolean ->
+                val invite =
+                    if (usesHikariHub) roomState.roomCode else manager.roomLink(useParty) ?: ShareUrls.party(roomState.roomCode, useParty)
+                onCopyText(copyLinkLabel, invite)
             }
             IconButton(
-                onClick = {
-                    if (isShiftPressed) {
-                        shareParty()
-                    } else {
-                        shareNormal()
-                    }
-                },
+                onClick = { copyInvite(isShiftPressed) },
                 shapes = IconButtonDefaults.shapes(),
                 modifier =
                     Modifier
@@ -1542,16 +1550,8 @@ private fun ListenTogetherRoomScreen(
                             }
                         }.pointerInput(Unit) {
                             detectTapGestures(
-                                onTap = {
-                                    if (isShiftPressed) {
-                                        shareParty()
-                                    } else {
-                                        shareNormal()
-                                    }
-                                },
-                                onLongPress = {
-                                    shareParty()
-                                },
+                                onTap = { copyInvite(isShiftPressed) },
+                                onLongPress = { copyInvite(true) },
                             )
                         },
             ) {

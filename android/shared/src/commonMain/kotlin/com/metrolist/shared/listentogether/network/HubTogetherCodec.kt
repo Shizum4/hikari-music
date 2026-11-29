@@ -95,7 +95,8 @@ object HubTogetherCodec {
     private const val MAX_TEXT = 500
     private const val MAX_COVER = 2000
     private const val MAX_POSITION = 86_400_000L
-    private val ROOM = Regex("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}")
+    const val ROOM_CODE_LENGTH = 6
+    private val ROOM = Regex("[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{$ROOM_CODE_LENGTH}")
     private val MEMBER = Regex("[0-9a-f]{16}")
     private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
     private val SOUNDCLOUD_ID = Regex("[0-9]{1,20}")

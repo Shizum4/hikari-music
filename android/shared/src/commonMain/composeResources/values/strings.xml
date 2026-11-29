@@ -1640,6 +1640,7 @@
     <string name="listen_together_enter_code_title">Enter the room code</string>
     <!-- Translators: Hint under the heading of the Listen Together join screen. -->
     <string name="listen_together_enter_code_hint">Ask your friend for the 8-character code.</string>
+    <string name="listen_together_hub_code_hint">Enter the %1$d-character code shown in Hikari Music.</string>
     <!-- Translators: Title of the Listen Together room screen. -->
     <string name="listen_together_room">Room</string>
     <!-- Translators: Status next to a connected user in a Listen Together room. -->
