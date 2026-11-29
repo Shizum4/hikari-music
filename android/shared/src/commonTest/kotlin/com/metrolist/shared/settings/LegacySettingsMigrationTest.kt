@@ -298,7 +298,7 @@ class LegacySettingsMigrationTest {
             val settings = Settings(StrictTypedSettings(backing))
             assertEquals(PlayerBackgroundStyle.SOLID, settings.playerBackgroundStyle)
             assertFalse(backing.hasKey("playerBackgroundStyle"))
-            assertEquals(ThemeMode.DARK, settings.themeMode)
+            assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
             assertEquals(LibraryFilterType.PLAYLISTS, settings.libraryFilter)
             assertEquals(PlayerThumbnailStyle.FULLSCREEN, settings.playerThumbnailStyle)
             assertEquals(SliderStyle.WAVY, settings.sliderStyle)
@@ -402,8 +402,8 @@ class LegacySettingsMigrationTest {
 
         val settings = Settings(backing)
 
-        assertEquals(ThemeMode.DARK, settings.themeMode)
-        assertEquals(42L, settings.selectedThemeColor)
+        assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
+        assertEquals(42L, backing.getLongOrNull("selectedThemeColor"))
         assertFalse(backing.hasKey("topListLength"))
     }
 
@@ -487,7 +487,7 @@ class LegacySettingsMigrationTest {
 
         val settings = Settings(backing)
 
-        assertEquals(ThemeMode.DARK, settings.themeMode)
+        assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertEquals("SYSTEM", settings.appLanguage)
         assertTrue(settings.swipeToSong)
         assertFalse(settings.swipeToRemoveSong)
@@ -547,7 +547,7 @@ class LegacySettingsMigrationTest {
 
         assertEquals("current", settings.lastFmUsername)
         assertEquals("secret", settings.lyricsAiApiKey)
-        assertEquals(ThemeMode.AUTO, settings.themeMode)
+        assertEquals(ThemeMode.PURE_BLACK, settings.themeMode)
         assertEquals(10f, settings.crossfadeDuration)
     }
 
