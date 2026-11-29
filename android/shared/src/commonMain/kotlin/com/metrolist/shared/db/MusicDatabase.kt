@@ -20,6 +20,9 @@ import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.FormatEntity
+import com.metrolist.shared.db.entities.HikariDownload
+import com.metrolist.shared.db.entities.HikariMeta
+import com.metrolist.shared.db.entities.HikariProfileStash
 import com.metrolist.shared.db.entities.HistoryImportPolicy
 import com.metrolist.shared.db.entities.HistoryProvenance
 import com.metrolist.shared.db.entities.HistorySnapshot
@@ -43,7 +46,16 @@ import com.metrolist.shared.db.entities.SortedSongArtistMap
 import com.metrolist.shared.db.entities.SpeedDialItem
 import com.metrolist.shared.scrobble.PendingScrobble
 
-const val DATABASE_VERSION = 68
+const val DATABASE_VERSION = 69
+
+// Hikari Music: per-profile download holders, stashed libraries of inactive profiles, swap state.
+internal val MIGRATION_68_69_SQL =
+    listOf(
+        "CREATE TABLE IF NOT EXISTS `hikari_download` (`profileId` TEXT NOT NULL, `songId` TEXT NOT NULL, `at` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `songId`))",
+        "CREATE INDEX IF NOT EXISTS `index_hikari_download_songId` ON `hikari_download` (`songId`)",
+        "CREATE TABLE IF NOT EXISTS `hikari_profile_stash` (`profileId` TEXT NOT NULL, `json` TEXT NOT NULL, PRIMARY KEY(`profileId`))",
+        "CREATE TABLE IF NOT EXISTS `hikari_meta` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))",
+    )
 
 internal val MIGRATION_67_68_SQL =
     listOf(
@@ -269,6 +281,9 @@ internal val MIGRATION_53_54_SQL =
         PodcastEntity::class,
         CachedAudioEntity::class,
         PendingScrobble::class,
+        HikariDownload::class,
+        HikariProfileStash::class,
+        HikariMeta::class,
     ],
     views = [
         SortedSongArtistMap::class,

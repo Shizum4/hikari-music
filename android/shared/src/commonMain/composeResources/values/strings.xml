@@ -5768,4 +5768,21 @@
     <string name="car_lights_vivid_description">Boost saturation so soft theme colors stay colorful on LEDs</string>
     <string name="car_lights_send_now">Send colors now</string>
     <string name="car_lights_send_now_description">Push the current theme colors to the lights</string>
+    <string name="hikari_import_music_folder">Move a music folder</string>
+    <string name="hikari_import_music_folder_description">Move local audio files into Music/Hikari and add them to this profile.</string>
+    <string name="hikari_import_music_confirm_title">Move these files?</string>
+    <plurals name="hikari_import_music_confirm">
+        <item quantity="one">Move %2$d audio file from %1$s? The source folder will be deleted after the copy is verified.</item>
+        <item quantity="other">Move %2$d audio files from %1$s? The source folder will be deleted after every copy is verified.</item>
+    </plurals>
+    <string name="hikari_import_music_action">Move files</string>
+    <string name="hikari_import_music_complete">Music folder moved.</string>
+    <string name="hikari_import_music_failed">Could not import the folder. Select a writable folder containing only supported audio files.</string>
+    <string name="hikari_import_music_delete_failed">The verified files are in your Library. Android could not remove the source folder.</string>
+    <string name="hikari_lyrics_folder_access">Allow lyric files beside downloads</string>
+    <string name="hikari_lyrics_folder_description">Select Music/Hikari to let Android save .lrc files alongside new music downloads.</string>
+    <string name="hikari_lyrics_folder_invalid">Select the Music/Hikari folder on internal shared storage.</string>
+    <string name="hikari_unlike_action">When I unlike or remove a song from a playlist</string>
+    <string name="hikari_unlike_delete">Remove from this profile’s Library</string>
+    <string name="hikari_unlike_keep">Keep in this profile’s Library</string>
 </resources>

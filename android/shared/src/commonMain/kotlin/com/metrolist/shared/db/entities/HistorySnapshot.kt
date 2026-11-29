@@ -4,12 +4,14 @@ import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import kotlinx.serialization.Serializable
 
 @Entity(
     tableName = "history_snapshot",
     foreignKeys = [ForeignKey(entity = Event::class, parentColumns = ["id"], childColumns = ["eventId"], onDelete = ForeignKey.CASCADE)],
     indices = [Index("eventId", unique = true), Index("remoteFeedbackToken")],
 )
+@Serializable
 data class HistorySnapshot(
     @PrimaryKey val eventId: Long,
     val title: String,
@@ -28,6 +30,7 @@ data class HistorySnapshot(
     foreignKeys = [ForeignKey(entity = Event::class, parentColumns = ["id"], childColumns = ["eventId"], onDelete = ForeignKey.SET_NULL)],
     indices = [Index("eventId"), Index("legacyId", "songId")],
 )
+@Serializable
 data class HistoryProvenance(
     val source: String,
     val legacyId: Long,

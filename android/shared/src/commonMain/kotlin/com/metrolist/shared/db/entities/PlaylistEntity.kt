@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.db.entities
 
+import kotlinx.serialization.Serializable
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.Index
@@ -17,6 +18,7 @@ import kotlin.random.Random
 import kotlin.time.Clock
 
 @Entity(tableName = "playlist", indices = [Index("browseId")])
+@Serializable
 data class PlaylistEntity(
     @PrimaryKey val id: String = generatePlaylistId(),
     val name: String,

@@ -2,6 +2,11 @@ package com.metrolist.shared.db
 
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
+import com.metrolist.shared.db.entities.CachedAudioEntity
+import com.metrolist.shared.db.entities.HistorySnapshot
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.profiles.ProfileLibrary
+import com.metrolist.shared.profiles.ProfileSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -15,6 +20,63 @@ import kotlin.test.assertFalse
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [24, 29, 34])
 class AndroidDatabaseMigrationTest {
+    @Test
+    fun profileSwapPreservesHistoryAndPlaylistsWhileProfilesShareOneDownload() =
+        runBlocking<Unit> {
+            val context = RuntimeEnvironment.getApplication()
+            val file = context.getDatabasePath("song.db")
+            context.deleteDatabase("song.db")
+            file.parentFile?.mkdirs()
+            createHistoricalLibrary(file.absolutePath, 68, AndroidSQLiteDriver())
+            val database = getDatabaseBuilder(context).build()
+            val dao = database.dao()
+            try {
+                val outgoing = ProfileSettings(likedSongIds = "song", unlikeAction = "keep")
+                ProfileLibrary.claim(database, "first")
+                dao.hold("first", listOf("song"), 1)
+                assertEquals(emptyList(), dao.hikariLibrarySongs("first").first())
+                dao.upsert(
+                    CachedAudioEntity(
+                        songId = "song",
+                        title = "Keep my music",
+                        artist = "Artist",
+                        filePath = "content://media/test",
+                        fileSize = 1,
+                        cachedAt = 1,
+                        lastAccessedAt = 1,
+                        cacheLocation = "SHARED_MEDIA",
+                        kind = KIND_DOWNLOAD,
+                    ),
+                )
+                val snapshot = HistorySnapshot(dao.allEvents().single().id, "Original title", "Artist", null, null, null)
+                dao.insert(snapshot)
+                assertEquals(listOf("song"), dao.hikariDownloadedIds("first").first())
+                assertEquals(emptyList(), dao.hikariDownloadedIds("second").first())
+
+                ProfileLibrary.swap(database, "first", "second", outgoing)
+                assertEquals("second", ProfileLibrary.owner(database))
+                assertEquals(ProfileSettings(), ProfileLibrary.pendingSettings(database))
+                assertEquals(emptyList(), dao.playlistSongs("playlist").first())
+                assertEquals(emptyList(), dao.allEvents())
+                assertEquals(emptyList(), dao.allHistorySnapshots())
+                dao.hold("second", listOf("song"), 2)
+                assertEquals(2, dao.liveHolderCount("song"))
+                dao.tombstoneDownload("second", "song", 3)
+                assertEquals(1, dao.liveHolderCount("song"))
+
+                ProfileLibrary.swap(database, "second", "first", ProfileSettings())
+                assertEquals(outgoing, ProfileLibrary.pendingSettings(database))
+                assertEquals(listOf("song"), dao.playlistSongs("playlist").first().map { it.song.id })
+                assertEquals(listOf(snapshot), dao.allHistorySnapshots())
+                assertEquals(listOf("song"), dao.hikariDownloadedIds("first").first())
+                assertEquals(emptyList(), dao.hikariDownloadedIds("second").first())
+                assertEquals(1, dao.cachedAudioByKind(KIND_DOWNLOAD).first().size)
+            } finally {
+                database.close()
+                context.deleteDatabase("song.db")
+            }
+        }
+
     @Test
     fun everyExportedSchemaOpensWithoutLosingLibraryData() =
         runBlocking<Unit> {

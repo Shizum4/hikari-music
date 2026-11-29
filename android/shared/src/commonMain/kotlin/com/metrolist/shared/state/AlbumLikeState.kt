@@ -15,6 +15,7 @@ import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playlist.LibraryBookmarkMutations
+import com.metrolist.shared.storage.LibraryHolds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -179,6 +180,11 @@ internal suspend fun MusicDatabase.toggleAlbumLiked(
                 }
             }
             LibraryBookmarkMutations.record(accountKey, "album:${album.id}", liked)
+        }
+        if (liked) {
+            LibraryHolds.want(songs)
+        } else {
+            LibraryHolds.release(dao().albumSongIds(album.id) + songs.map(SongItem::id))
         }
         liked
     }

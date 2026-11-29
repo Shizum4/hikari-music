@@ -9,11 +9,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.blocked_artists_count
 import com.metrolist.shared.generated.resources.unblock
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.ui.components.PlayerMenuAction
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.artistMediaMenuModel
 import kotlinx.coroutines.CancellationException
@@ -61,6 +64,7 @@ fun ArtistMenu(
                     )
             }
     }
+    val download = rememberMediaDownloadAction(artist, onDismiss)
     val pin = rememberSpeedDialToggle(artist)
     val isBlocked = BlockedContent.isArtistBlocked(artist.id)
     val model =
@@ -90,6 +94,13 @@ fun ArtistMenu(
                 }
             },
             onHideFromLibrary = onHideFromLibrary,
+            additionalActions = if (artist.id.startsWith("local_")) emptyList() else listOf(
+                PlayerMenuAction(
+                    MetrolistIcons.Outlined.Download,
+                    stringResource(Res.string.action_download),
+                    onClick = download.invoke,
+                ),
+            ),
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss) {
         MediaMenuSheetContent(model)

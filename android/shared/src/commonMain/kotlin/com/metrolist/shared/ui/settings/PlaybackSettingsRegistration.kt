@@ -350,29 +350,19 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.remember_shuffle_and_repeat_desc),
                 checked = settings.rememberShuffleAndRepeat,
             ) { settings.rememberShuffleAndRepeat = it }
-            switch(
-                id = "autoDownloadOnLike",
-                title = stringResource(Res.string.auto_download_on_like),
-                checked = settings.autoDownloadOnLike,
-            ) { enabled ->
-                if (host.platform == SettingsPlatform.ANDROID) {
-                    host.onSettingChanged(SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE, enabled)
-                } else {
-                    settings.autoDownloadOnLike = enabled
-                }
+            if (host.platform != SettingsPlatform.ANDROID) {
+                switch(
+                    id = "autoDownloadOnLike",
+                    title = stringResource(Res.string.auto_download_on_like),
+                    checked = settings.autoDownloadOnLike,
+                ) { settings.autoDownloadOnLike = it }
             }
-            if (host.platform != SettingsPlatform.IOS) {
+            if (host.platform == SettingsPlatform.DESKTOP) {
                 switch(
                     id = "autoDownloadSavedCollections",
                     title = stringResource(Res.string.auto_download_saved_collections),
                     checked = settings.autoDownloadSavedCollections,
-                ) { enabled ->
-                    if (host.platform == SettingsPlatform.ANDROID) {
-                        host.onSettingChanged(SettingsChangeEffect.AUTO_DOWNLOAD_SAVED_COLLECTIONS, enabled)
-                    } else {
-                        settings.autoDownloadSavedCollections = enabled
-                    }
-                }
+                ) { settings.autoDownloadSavedCollections = it }
             }
         }
         if (host.platform != SettingsPlatform.DESKTOP) {

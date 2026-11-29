@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.db.entities
 
+import kotlinx.serialization.Serializable
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -29,6 +30,7 @@ import androidx.room3.PrimaryKey
         ),
     ],
 )
+@Serializable
 data class PlaylistSongMap(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     @ColumnInfo(index = true) val playlistId: String,

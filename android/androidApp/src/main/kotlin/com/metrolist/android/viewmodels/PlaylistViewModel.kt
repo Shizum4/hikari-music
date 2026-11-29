@@ -689,6 +689,7 @@ class PlaylistViewModel(
         if (bookmarkJob?.isActive == true) return null
         val id = _playlistId.value ?: return null
         val playlist = _playlistInfo.value ?: return null
+        val profile = Settings.shared.currentProfileId
         val bookmarked = !_isFavorite.value
         val songCount = _playlistTrackCount.intValue.takeUnless { _page.value?.hasMore == true }
         bookmarkJob =
@@ -707,7 +708,7 @@ class PlaylistViewModel(
                                     if (_playlistId.value != id) return@launch
                                     completePage()
                                 }
-                            if (_playlistId.value == id) downloadSongs(songs)
+                            if (_playlistId.value == id && Settings.shared.currentProfileId == profile) downloadSongs(songs)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
