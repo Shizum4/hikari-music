@@ -5,6 +5,7 @@
 
 pub mod doc;
 pub mod store;
+pub mod taste;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -189,6 +190,24 @@ impl Vault {
                     .unwrap_or_else(|| store::app_track(item))
             })
             .collect()
+    }
+
+    /// The current profile's Home sections from its own likes and history: from your likes,
+    /// played most, back in rotation, each as app tracks.
+    pub fn taste(&mut self, cx: &gpui::App) -> [Vec<Track>; 3] {
+        let profile = self.profile(cx);
+        let taste = taste::taste(self.store.doc(&profile), store::now());
+        [taste.from_likes, taste.played_most, taste.back_in_rotation].map(|tracks| {
+            tracks
+                .iter()
+                .map(|item| {
+                    self.store
+                        .entry(&store::app_track(item).id.unwrap_or_default())
+                        .map(|entry| entry.track.clone())
+                        .unwrap_or_else(|| store::app_track(item))
+                })
+                .collect()
+        })
     }
 
     pub fn liked_albums(&mut self, cx: &gpui::App) -> Vec<Album> {
