@@ -21,6 +21,8 @@
     <string name="artists">Artists</string>
     <string name="verified_artists">Verified artists</string>
     <string name="source_soundcloud">SoundCloud</string>
+    <string name="home_from_your_likes">Radio from your likes</string>
+    <string name="home_liked_not_lately">Liked, not played lately</string>
     <string name="soundcloud_link_unavailable">Could not open this SoundCloud link</string>
     <!-- Translators: Bottom-navigation destination for the album library. -->
     <string name="albums">Albums</string>

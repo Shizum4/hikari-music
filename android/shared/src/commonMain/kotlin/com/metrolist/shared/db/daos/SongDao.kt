@@ -283,6 +283,24 @@ interface SongDao {
     )
     fun forgottenFavorites(now: Long = Clock.System.now().toEpochMilliseconds()): Flow<List<Song>>
 
+    /** Liked songs with no play since [since] (epoch ms), newest likes first: the Home "liked, not lately" shelf. */
+    @Transaction
+    @Query(
+        """
+        SELECT * FROM song
+        WHERE liked AND id NOT IN (SELECT songId FROM event WHERE timestamp > :since)
+        ORDER BY likedDate DESC
+        LIMIT :limit
+    """,
+    )
+    suspend fun likedNotPlayedSince(
+        since: Long,
+        limit: Int,
+    ): List<Song>
+
+    @Query("SELECT id FROM song WHERE liked ORDER BY likedDate DESC LIMIT :limit")
+    suspend fun newestLikedSongIds(limit: Int): List<String>
+
     @Transaction
     @Query("SELECT * FROM song WHERE id = :songId")
     fun song(songId: String?): Flow<Song?>

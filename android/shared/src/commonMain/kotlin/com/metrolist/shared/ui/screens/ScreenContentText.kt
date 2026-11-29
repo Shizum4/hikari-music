@@ -33,6 +33,8 @@ import com.metrolist.shared.generated.resources.filter_episodes
 import com.metrolist.shared.generated.resources.filter_featured_playlists
 import com.metrolist.shared.generated.resources.filter_videos
 import com.metrolist.shared.generated.resources.forgotten_favorites
+import com.metrolist.shared.generated.resources.home_from_your_likes
+import com.metrolist.shared.generated.resources.home_liked_not_lately
 import com.metrolist.shared.generated.resources.grid_view
 import com.metrolist.shared.generated.resources.history_sort_listening_time
 import com.metrolist.shared.generated.resources.home_unavailable
@@ -150,6 +152,8 @@ fun homeContentText() =
         keepListening = stringResource(Res.string.keep_listening),
         quickPicks = stringResource(Res.string.quick_picks),
         forgottenFavorites = stringResource(Res.string.forgotten_favorites),
+        fromYourLikes = stringResource(Res.string.home_from_your_likes),
+        likedNotLately = stringResource(Res.string.home_liked_not_lately),
         loading = stringResource(Res.string.loading),
         tryAgain = stringResource(Res.string.retry),
         homeUnavailable = stringResource(Res.string.home_unavailable),

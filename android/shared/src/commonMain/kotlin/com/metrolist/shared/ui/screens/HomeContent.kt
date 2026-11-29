@@ -179,6 +179,8 @@ data class HomeContentText(
     val keepListening: String,
     val quickPicks: String,
     val forgottenFavorites: String,
+    val fromYourLikes: String,
+    val likedNotLately: String,
     val loading: String,
     val tryAgain: String,
     val homeUnavailable: String,
