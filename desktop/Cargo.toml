@@ -13,6 +13,7 @@ embed = { path = "crates/embed" }
 i18n = { path = "crates/i18n" }
 icons = { path = "crates/icons" }
 music = { path = "crates/music" }
+profile-vault = { path = "crates/profile-vault" }
 state = { path = "crates/state" }
 storage = { path = "crates/storage" }
 input = { path = "crates/input" }
@@ -22,6 +23,7 @@ views = { path = "crates/views" }
 
 anyhow = "1.0"
 async-trait = "0.1"
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "ws"] }
 base64 = "0.22"
 bytes = "1"
 flate2 = "1"
@@ -32,6 +34,9 @@ deunicode = "1.6"
 env_logger = "0.11"
 fastrand = "2.5"
 futures = "0.3"
+getrandom = "0.4"
+ipnet = "2.12"
+jsonschema = { version = "0.46", default-features = false }
 fluent-bundle = "0.16"
 gpui = { git = "https://github.com/sonorahq/gpui", rev = "5ff26c7dedb1c8e27b69f89be13ce2744484874a" }
 gpui_platform = { git = "https://github.com/sonorahq/gpui", rev = "5ff26c7dedb1c8e27b69f89be13ce2744484874a", features = [
