@@ -6880,6 +6880,7 @@ dependencies = [
  "storage",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
  "tower",
  "tray-icon",
  "ui",

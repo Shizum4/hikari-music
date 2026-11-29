@@ -314,4 +314,85 @@ mod tests {
                 .collect::<Vec<_>>()
         );
     }
+
+    /// Two sockets on the real router: one opens a room, the other joins by its code and hears
+    /// the state the first sends, in the frames the window's Listen Together client sends.
+    #[tokio::test]
+    async fn a_second_member_joins_by_code_and_hears_the_state() {
+        use futures::{SinkExt as _, StreamExt as _};
+        use tokio_tungstenite::tungstenite::Message;
+
+        let dir = tempfile::tempdir().unwrap();
+        let schema = Arc::new(protocol::validator().unwrap());
+        let app = router(Hub {
+            store: Arc::new(VaultStore {
+                dir: dir.path().to_owned(),
+                schema: schema.clone(),
+            }),
+            schema,
+            rooms: together::Rooms::default(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/api/together", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+
+        async fn next(
+            socket: &mut (
+                     impl futures::Stream<Item = tokio_tungstenite::tungstenite::Result<Message>> + Unpin
+                 ),
+        ) -> Value {
+            loop {
+                if let Message::Text(text) = socket.next().await.unwrap().unwrap() {
+                    return serde_json::from_str(&text).unwrap();
+                }
+            }
+        }
+
+        let (mut host, _) = tokio_tungstenite::connect_async(url.as_str())
+            .await
+            .unwrap();
+        host.send(Message::text(r#"{"type":"join","room":"","name":"Shizu"}"#))
+            .await
+            .unwrap();
+        let welcome = next(&mut host).await;
+        assert_eq!(welcome["type"], "welcome");
+        let code = welcome["room"].as_str().unwrap().to_owned();
+
+        let (mut guest, _) = tokio_tungstenite::connect_async(url.as_str())
+            .await
+            .unwrap();
+        let join = json!({"type": "join", "room": code, "name": "Phone"});
+        guest.send(Message::text(join.to_string())).await.unwrap();
+        let welcome = next(&mut guest).await;
+        assert_eq!(welcome["members"], json!(["Shizu", "Phone"]));
+        assert_eq!(next(&mut host).await["members"], json!(["Shizu", "Phone"]));
+
+        let track = state::vault::doc::DocTrack {
+            source: "yt".into(),
+            id: "dQw4w9WgXcQ".into(),
+            title: "Song".into(),
+            artist: "Artist".into(),
+            album: None,
+            duration: 213,
+            cover: None,
+        };
+        let state = json!({"type": "state", "track": track, "position": 1500, "playing": true});
+        host.send(Message::text(state.to_string())).await.unwrap();
+        let heard = next(&mut guest).await;
+        assert_eq!(
+            (
+                &heard["type"],
+                &heard["position"],
+                &heard["by"],
+                &heard["track"]["id"]
+            ),
+            (
+                &json!("state"),
+                &json!(1500),
+                &json!("Shizu"),
+                &json!("dQw4w9WgXcQ")
+            )
+        );
+        assert!(heard["at"].as_u64().unwrap() > 0);
+    }
 }
