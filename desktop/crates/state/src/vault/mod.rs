@@ -610,27 +610,7 @@ impl Vault {
                         moved
                             .into_iter()
                             .map(|moved| {
-                                let track = local.track_from_path(&moved.to).unwrap_or_else(|| {
-                                    let mut track = store::app_track(&doc::DocTrack {
-                                        source: String::new(),
-                                        id: String::new(),
-                                        title: moved
-                                            .to
-                                            .file_stem()
-                                            .map(|stem| stem.to_string_lossy().into_owned())
-                                            .unwrap_or_default(),
-                                        artist: String::new(),
-                                        album: None,
-                                        duration: 0,
-                                        cover: None,
-                                    });
-                                    track.id = Some(format!(
-                                        "{}{}",
-                                        music::LOCAL_TRACK_PREFIX,
-                                        moved.to.display()
-                                    ));
-                                    track
-                                });
+                                let track = imported_track(&moved.to, local.track_from_path(&moved.to));
                                 (track, moved.to, moved.removed_source)
                             })
                             .collect::<Vec<_>>(),
@@ -846,4 +826,50 @@ fn album_of(item: &DocRef) -> Album {
         copyrights: Vec::new(),
         added_at: None,
     }
+}
+
+/// An imported file's track: its tags, else its file name.
+fn imported_track(path: &std::path::Path, tagged: Option<Track>) -> Track {
+    tagged.unwrap_or_else(|| {
+        let mut track = store::app_track(&doc::DocTrack {
+            source: String::new(),
+            id: String::new(),
+            title: path
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            artist: String::new(),
+            album: None,
+            duration: 0,
+            cover: None,
+        });
+        track.id = Some(format!("{}{}", music::LOCAL_TRACK_PREFIX, path.display()));
+        track
+    })
+}
+
+/// `hikari-music --import <folder>`: the Settings import without the window, into the current
+/// profile. Returns how many files moved and how many sources could not be removed.
+pub fn import_folder(source: &std::path::Path) -> anyhow::Result<(usize, usize)> {
+    let state = dirs::state_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("hikari-music");
+    let profile = crate::Profiles::load(state.clone()).current_id().to_owned();
+    let mut store = Store::load(state.join("library"), music::downloads::music_dir());
+    let cache = dirs::cache_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("hikari-music");
+    let plan = ImportPlan::prepare(source)?;
+    let moved = plan.execute(store.root())?;
+    let mut remaining = 0;
+    let count = moved.len();
+    for moved in moved {
+        remaining += usize::from(!moved.removed_source);
+        let track = imported_track(&moved.to, music::local::track_from_path(&moved.to, &cache));
+        store.hold(&profile, &track, IMPORTED);
+        if let Some(id) = track.id.as_deref() {
+            store.placed(id, &moved.to);
+        }
+    }
+    Ok((count, remaining))
 }

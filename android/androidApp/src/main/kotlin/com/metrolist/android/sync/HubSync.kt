@@ -11,6 +11,8 @@ import com.metrolist.android.sync.SyncMerge.isTombstone
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.Event
 import com.metrolist.shared.db.entities.HikariMeta
+import com.metrolist.shared.db.entities.PlaylistEntity
+import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.model.AlbumTiny
@@ -38,6 +40,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -262,6 +265,35 @@ class HubSync(
         }
         history.sortWith(compareByDescending<JsonObject> { it.at() }.thenByDescending { it.str("id") })
 
+        // Own playlists: one register each; unchanged name and song keys keep the shadow's entry.
+        val shadowPlaylists = shadow.obj("playlists")
+        val playlists = LinkedHashMap<String, JsonElement>(shadowPlaylists)
+        val localPlaylists = HashSet<String>()
+        for (playlist in dao.ownedPlaylists()) {
+            if (!playlist.isLocal || !PLAYLIST_ID.matches(playlist.id)) continue
+            val name = playlist.name.trim().take(200).ifBlank { null } ?: continue
+            localPlaylists += playlist.id
+            val items =
+                dao.playlistMapsOf(listOf(playlist.id)).sortedBy { it.position }.mapNotNull { map ->
+                    dao.getSongById(map.songId)?.toSongItem()?.let(::track)
+                }
+            val before = shadowPlaylists[playlist.id]?.jsonObject?.takeUnless { it.isTombstone() }
+            // The phone holds only yt: songs, so a PC playlist's sc: songs must not count as removed.
+            val modelled = before?.keys()?.filter { it.startsWith("yt:") }
+            if (before != null && before.str("name") == name && modelled == items.map { "yt:" + it.str("id") }) continue
+            playlists[playlist.id] =
+                buildJsonObject {
+                    put("at", now)
+                    put("name", name)
+                    put("items", JsonArray(items))
+                    put("keepInSync", (before?.get("keepInSync") as? JsonPrimitive)?.booleanOrNull ?: false)
+                    before?.str("sourceId")?.let { put("sourceId", it) }
+                }
+        }
+        for ((id, entry) in shadowPlaylists) {
+            if (id !in localPlaylists && !entry.jsonObject.isTombstone()) playlists[id] = tombstone(now)
+        }
+
         val settings = LinkedHashMap<String, JsonElement>(shadow.obj("settings"))
         val unlike = Settings.shared.hikariUnlikeAction
         if (shadow.obj("settings")[UNLIKE_ACTION]?.jsonObject?.str("value") != unlike) {
@@ -277,7 +309,7 @@ class HubSync(
                 "v" to JsonPrimitive(1),
                 "profile" to profileEntry,
                 "likes" to JsonObject(shadow.obj("likes") + ("songs" to JsonObject(songs))),
-                "playlists" to shadow.obj("playlists"),
+                "playlists" to JsonObject(playlists),
                 "history" to JsonArray(history.take(HISTORY_LIMIT)),
                 "downloads" to JsonObject(downloads),
                 "settings" to JsonObject(settings),
@@ -313,6 +345,35 @@ class HubSync(
         }
         LibraryHolds.want(want)
         LibraryHolds.release(release)
+
+        val sentPlaylists = local.obj("playlists")
+        for ((id, entry) in merged.obj("playlists")) {
+            if (entry == sentPlaylists[id] || !PLAYLIST_ID.matches(id)) continue
+            val value = entry.jsonObject
+            val existing = dao.findPlaylistEntity(id)
+            val before = existing?.let { dao.playlistSongIds(id) }.orEmpty()
+            if (value.isTombstone()) {
+                if (existing?.isLocal == true) {
+                    dao.deletePlaylistById(id)
+                    LibraryHolds.release(before)
+                }
+                continue
+            }
+            val name = value.str("name") ?: continue
+            val songs = value.array("items").map { songItem(it.jsonObject) }.filter { syncable(it.id) }
+            when {
+                existing == null -> dao.insert(PlaylistEntity(id = id, name = name, isLocal = true))
+                existing.name != name -> dao.update(existing.copy(name = name))
+            }
+            dao.clearPlaylist(id)
+            songs.forEachIndexed { position, song ->
+                dao.upsertHistorySong(song)
+                dao.insert(PlaylistSongMap(playlistId = id, songId = song.id, position = position))
+            }
+            val kept = songs.mapTo(HashSet()) { it.id }
+            LibraryHolds.want(songs.filter { it.id !in before })
+            LibraryHolds.release(before.filter { it !in kept })
+        }
 
         val sentEvents = local.array("history").mapTo(HashSet()) { it.jsonObject.str("id") }
         for (event in merged.array("history").map { it.jsonObject }) {
@@ -400,6 +461,11 @@ class HubSync(
         private const val HUB_EVENT = "hm:"
         private val JSON_TYPE = "application/json".toMediaType()
         private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+        private val PLAYLIST_ID = Regex("[A-Za-z0-9_-]{1,64}")
+
+        /** The song keys of a playlist entry, in order. */
+        private fun JsonObject.keys(): List<String> =
+            array("items").map { item -> item.jsonObject.let { "${it.str("source")}:${it.str("id")}" } }
 
         /** `100.116.121.87` or `http://host:8797/` -> `http://host:8797`. */
         fun normalized(address: String): String {

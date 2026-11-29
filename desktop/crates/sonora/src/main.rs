@@ -50,6 +50,23 @@ fn main() {
         }
         return;
     }
+    let all: Vec<String> = std::env::args().collect();
+    if let [_, flag, folder] = all.as_slice()
+        && flag == "--import"
+    {
+        logging::init();
+        match state::vault::import_folder(std::path::Path::new(folder)) {
+            Ok((count, 0)) => println!("hikari-music: imported {count} files"),
+            Ok((count, left)) => {
+                println!("hikari-music: imported {count} files, {left} sources could not be removed")
+            }
+            Err(error) => {
+                eprintln!("hikari-music --import: {error:#}");
+                exit(1);
+            }
+        }
+        return;
+    }
     let args: Vec<String> = std::env::args()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))

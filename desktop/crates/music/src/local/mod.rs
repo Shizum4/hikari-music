@@ -9,6 +9,11 @@ mod tags;
 mod wire;
 
 pub use lyrics::LocalLyrics;
+
+/// The track a file's tags describe, for an import that runs without the provider.
+pub fn track_from_path(path: &std::path::Path, cache_dir: &std::path::Path) -> Option<crate::Track> {
+    wire::track_from_file(path, None, None, cache_dir).map(|tagged| tagged.track)
+}
 pub use wire::{album_from_tracks, album_id, artist_ref, shared_artists};
 
 use std::path::{Path, PathBuf};
