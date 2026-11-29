@@ -766,6 +766,7 @@ mod tests {
         assert!(store.like_track("a", &song));
         assert!(store.unlike_track("a", "dQw4w9WgXcQ").is_empty());
         let path = store.root().join("song.opus");
+        std::fs::create_dir_all(store.root()).unwrap();
         std::fs::write(&path, b"audio").unwrap();
         store.placed("dQw4w9WgXcQ", &path);
         assert!(!path.exists());
