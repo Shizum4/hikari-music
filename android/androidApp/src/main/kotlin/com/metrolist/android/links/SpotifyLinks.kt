@@ -1,0 +1,127 @@
+package com.metrolist.android.links
+
+import com.metrolist.android.ui.IncomingDestination
+import com.metrolist.shared.model.AlbumItem
+import com.metrolist.shared.model.PlaylistItem
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.model.YTItem
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
+
+internal object SpotifyLinks {
+    private const val MAX_PAGE_BYTES = 1024 * 1024L
+    private val idPattern = Regex("[A-Za-z0-9]{22}")
+    private val separators = Regex("[^\\p{L}\\p{N}]+")
+    private val client =
+        OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .callTimeout(8, TimeUnit.SECONDS)
+            .build()
+
+    enum class Kind { TRACK, ALBUM, PLAYLIST }
+
+    data class Metadata(val kind: Kind, val title: String, val artist: String?) {
+        val query: String get() = listOfNotNull(title, artist).joinToString(" ")
+    }
+
+    fun parseLink(raw: String): HttpUrl? {
+        val url = raw.toHttpUrlOrNull()?.takeIf(::isSpotify) ?: return null
+        if (url.host == "spotify.link") return url.newBuilder().fragment(null).build()
+        if (kind(url) == null) return null
+        return url.newBuilder().query(null).fragment(null).build()
+    }
+
+    private fun isSpotify(url: HttpUrl): Boolean =
+        url.isHttps &&
+            url.port == 443 &&
+            url.username.isEmpty() &&
+            url.password.isEmpty() &&
+            (url.host == "spotify.link" || url.host == "open.spotify.com")
+
+    private fun kind(url: HttpUrl): Kind? {
+        if (url.host != "open.spotify.com") return null
+        val parts = url.pathSegments.dropWhile { it.startsWith("intl-") }.dropLastWhile { it.isEmpty() }
+        if (parts.size != 2 || !idPattern.matches(parts[1])) return null
+        return when (parts[0]) {
+            "track" -> Kind.TRACK
+            "album" -> Kind.ALBUM
+            "playlist" -> Kind.PLAYLIST
+            else -> null
+        }
+    }
+
+    suspend fun metadata(start: HttpUrl): Metadata? =
+        withContext(Dispatchers.IO) {
+            var url = start
+            repeat(5) {
+                if (!isSpotify(url)) return@withContext null
+                client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                    if (response.isRedirect) {
+                        url = response.header("Location")?.let(url::resolve) ?: return@withContext null
+                    } else {
+                        val kind = kind(url) ?: return@withContext null
+                        if (!response.isSuccessful) return@withContext null
+                        return@withContext extract(kind, response.peekBody(MAX_PAGE_BYTES).string())
+                    }
+                }
+            }
+            null
+        }
+
+    fun extract(kind: Kind, html: String): Metadata? {
+        val document = Jsoup.parse(html)
+        fun property(key: String): String? =
+            document.head().selectFirst("meta[property=$key]")?.attr("content")?.trim()?.takeIf { it.isNotEmpty() }
+
+        val ogTitle = property("og:title") ?: return null
+        val title =
+            if (kind == Kind.ALBUM && ogTitle.startsWith("Listen to ") && ogTitle.contains(" - Album by ")) {
+                ogTitle.removePrefix("Listen to ").substringBeforeLast(" - Album by ").trim()
+            } else {
+                ogTitle
+            }
+        if (title.isEmpty()) return null
+        val artist =
+            if (kind == Kind.PLAYLIST) {
+                null
+            } else {
+                property("og:description")?.substringBefore(" · ", "")?.trim()?.takeIf { it.isNotEmpty() }
+            }
+        return Metadata(kind, title, artist)
+    }
+
+    fun match(metadata: Metadata, items: List<YTItem>): IncomingDestination? {
+        val title = normalize(metadata.title)
+        val creator = metadata.artist?.let(::normalize)?.takeIf { it.isNotEmpty() }
+        return when (metadata.kind) {
+            Kind.TRACK -> {
+                items.filterIsInstance<SongItem>().firstOrNull {
+                    normalize(it.title) == title && creator != null && it.artists.any { artist -> normalize(artist.name) == creator }
+                }?.let { IncomingDestination.PlayVideo(it.id, null) }
+            }
+            Kind.ALBUM -> {
+                items.filterIsInstance<AlbumItem>().firstOrNull {
+                    normalize(it.title) == title && creator != null && it.artists.any { artist -> normalize(artist.name) == creator }
+                }?.let { IncomingDestination.Album(it.id) }
+            }
+            Kind.PLAYLIST -> {
+                items.filterIsInstance<PlaylistItem>()
+                    .filter { normalize(it.title) == title }
+                    .distinctBy { it.id }
+                    .singleOrNull()
+                    ?.let { IncomingDestination.Playlist(it.id) }
+            }
+        }
+    }
+
+    private fun normalize(value: String): String =
+        value.lowercase(Locale.ROOT).replace(separators, " ").trim()
+}

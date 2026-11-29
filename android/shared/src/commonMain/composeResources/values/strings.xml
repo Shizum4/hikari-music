@@ -5768,4 +5768,6 @@
     <string name="car_lights_vivid_description">Boost saturation so soft theme colors stay colorful on LEDs</string>
     <string name="car_lights_send_now">Send colors now</string>
     <string name="car_lights_send_now_description">Push the current theme colors to the lights</string>
+    <string name="spotify_no_match">No match found</string>
+    <string name="spotify_link_unavailable">Could not read this Spotify link</string>
 </resources>
