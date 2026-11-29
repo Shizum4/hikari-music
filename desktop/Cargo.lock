@@ -7010,6 +7010,7 @@ dependencies = [
  "tar",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
  "ui",
  "windows-sys 0.61.2",
 ]

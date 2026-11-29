@@ -28,6 +28,7 @@ mod snapshot;
 mod song;
 mod tags;
 mod toast;
+mod together;
 mod updates;
 pub mod vault;
 mod wake;
@@ -63,6 +64,7 @@ pub use settings::{
 pub use song::SongDetail;
 pub use tags::{TagState, Tags};
 pub use toast::{Outcome, Target, Toast, Toasts};
+pub use together::{Room as TogetherRoom, Together};
 pub use updates::{Release, UpdateState, Updates};
 pub use vault::Vault;
 pub use wake::Wake;
@@ -183,6 +185,8 @@ pub struct Sonora {
     /// The per-profile library on disk: likes, own playlists, downloads, imports.
     pub vault: Entity<Vault>,
     pub wake: Entity<Wake>,
+    /// The Listen Together room over the hub, if any.
+    pub together: Entity<Together>,
 }
 
 impl Global for Sonora {}
@@ -271,6 +275,15 @@ pub fn init(
     let pins = cx.new(|cx| Pins::new(settings.clone(), library.clone(), session.clone(), cx));
     debug_like(&playback, &library, cx);
     let wake = cx.new(|cx| Wake::new(settings.clone(), playback.clone(), io.clone(), cx));
+    let together = cx.new(|cx| {
+        Together::new(
+            playback.clone(),
+            queue.clone(),
+            profiles.clone(),
+            io.clone(),
+            cx,
+        )
+    });
     discord::attach(
         playback.clone(),
         settings.clone(),
@@ -298,6 +311,7 @@ pub fn init(
         updates,
         vault,
         wake,
+        together,
     });
 }
 
