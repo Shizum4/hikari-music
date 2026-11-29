@@ -240,7 +240,15 @@ impl SidebarLeft {
             .px_4()
             .gap_5()
             .when(active, |button| button.bg(accent))
-            .on_click(move |_, _, cx| navigate(destination.clone(), cx))
+            .on_click(move |_, _, cx| {
+                // Explore is the search page with nothing asked, so it drops a leftover query.
+                if destination == Destination::Search
+                    && let Some(field) = crate::screens::search::SearchField::get(cx)
+                {
+                    field.update(cx, |input, cx| input.set_text("", cx));
+                }
+                navigate(destination.clone(), cx)
+            })
             .into_any_element()
     }
 
