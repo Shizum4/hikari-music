@@ -5,6 +5,10 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 
 ## Where things are right now
 
+- **2026-11-30: the Library is virtual on both platforms.** Liking a song, following a playlist
+  or liking an album lists it without downloading. Sync only moves metadata and never starts or
+  deletes a download. Files arrive only from an explicit Download action or an import. See
+  "Virtual library change" below for the exact diff and the one-time cleanup.
 - Both Phase 5 branches are merged into `main`. Desktop has crossfade, skip silence, profile-based
   Home shelves and Listen Together. Android has SoundCloud, Home shelves and Listen Together through the hub.
 - Android Home now reads profile likes. SoundCloud playback resolves the public track URL before
@@ -35,11 +39,52 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 |---|---|
 | 0 Bootstrap | Done |
 | 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
-| 2 Download-first core | Done on both |
+| 2 Virtual library + optional downloads | Done on both. Changed 2026-11-30 from download-first: likes/playlists are virtual, sync never downloads, explicit Download actions and imports are the only file sources |
 | 3 Sync + hub | Done on main: PC hub (`hikari-music --hub`, unit enabled, ufw 8797 LAN + tailscale0, `~/.config/hikari-music/hub.env`), phone client `sync/HubSync.kt` (likes, downloads, history, own playlists, unlike setting, profile name). Listen Together UI on both platforms |
 | 4 Updates | 0.1.2 published 2026-11-30 and installed on the PC and POCO |
 | 5 Features | On main: PC SoundCloud + Spotify links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). Desktop crossfade and skip silence, profile-based Home and Listen Together are merged. Pending PC song recognition and in-app video plus canvas. |
 | 6 Replace Sonora | Done 2026-11-29: 6683 files imported, Sonora deleted |
+
+## Virtual library change (2026-11-30)
+
+Problem: a like on either device downloaded a file, and every sync pulled the other device's
+download list onto the device. Shizu's 9097-song library became a download queue, and the 780
+songs YouTube refuses kept retrying on every start.
+
+Model now, copied from Shiori: library membership and files are separate. A like, playlist add or
+album like creates a virtual entry in the profile document and the device file table, with no
+path. Playing a virtual entry streams it. `doc.downloads` is a record of explicit downloads, never
+a trigger.
+
+PC (`desktop/crates/state/src/vault`):
+
+- `store.rs::hold` writes `doc.downloads` only for the `dl` reason; `release` tombstones it only
+  for `dl`. Likes, playlist and album holds stay out of the download record.
+- `reconcile` holds synced likes/playlist items virtually and fetches nothing. It no longer
+  applies `doc.downloads` and no longer releases a download because another device removed it.
+- `unfinished` (restart resume) only returns entries held for `dl` or `import`.
+- `Vault::tracks` lists the whole Library (virtual included), not only files on disk.
+- `like_track`, `like_album`, `like_playlist`, `add_to_playlist`, `add_album_to_playlist` and
+  Takeout imports never fetch. `download`, `download_album`, `download_artist`,
+  `download_playlist` and keep-in-sync playlists still do.
+- `--like-playlist` and `--import-takeout` now print that nothing downloaded.
+
+The old `doc.downloads` entries left by likes are harmless: nothing reads them as a request any
+more. The file table keeps its LIKE holders, so old likes still show in the Library, and files
+that were already on disk stay.
+
+Android: the same split. `SongLikeState.addLikes(..., download = false)` from the hub applies a
+like without fetching; `toggleLike`/`addLikes` download only when `autoDownloadOnLike` is on.
+Album likes and saved playlists honor `autoDownloadSavedCollections`; adding a song to a playlist
+never downloads. `HubSync.apply` no longer calls `LibraryHolds.want`/`release` for likes,
+downloads or playlists, so a synced download record touches no files. Explicit downloads
+(`MediaDownloadAction`, `SongDownloadManager`) are unchanged. Takeout import adds likes and
+playlists without downloading. Both auto-download settings default to off. Unliking still follows
+the existing "unlike action" setting (keep or delete the file).
+
+Tests: desktop `cargo test -p state` 98 green. Android `:shared:compileAndroidMain`,
+`:androidApp:compileDebugKotlin` and `SyncMergeTest` green. Not yet tried on the POCO or the
+emulator: check that a like from the PC shows on the phone with no download starting.
 
 ## Shizu's library on the PC (2026-11-30)
 
@@ -50,8 +95,9 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
   `/tmp/hm/state-before-likes` (tmp, may vanish).
 - Downloads: 780 of 9097 file entries still without a file. The retries fail with YouTube
   "UNPLAYABLE / This video is not available", and yt-dlp on the same line agrees: most are blocked
-  in Shizu's region (home line is Total Play, Mexico) or deleted. Idea not built: fall back to a
-  SoundCloud match for songs YouTube refuses.
+  in Shizu's region (home line is Total Play, Mexico) or deleted. Since the 2026-11-30 virtual
+  library change these are plain virtual entries: nothing retries them. A Download action (or a
+  SoundCloud fallback, not built) is the only way to fetch one.
 
 ## Network: VPN split tunnel (machine setup, outside the repo)
 
@@ -87,7 +133,8 @@ installed over the P2 build on the emulator (68 -> 69 migration), launches witho
 Known gaps worth a look:
 - A profile the phone "adds as new" on the hub has a library document but no entry in the PC
   window's `profiles.json`, so the window does not list it yet.
-- The PC only downloads phone likes while the window runs (the hub never downloads).
+- Downloads are per device now, so the hub and the window never fetch a phone's likes. The PC
+  fetches only what the user downloads on the PC.
 - Phone cleartext is allowed only for 100.116.121.87, 192.168.100.163, 127.0.0.1 and 10.0.2.2
   (`network_security_config.xml`). A new PC address needs a line there.
 - Version is still Sonora's 0.42.2 in `desktop/Cargo.toml` until the first `publish.sh`.

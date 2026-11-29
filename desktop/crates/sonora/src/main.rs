@@ -68,8 +68,8 @@ fn main() {
             })
         });
         match outcome {
-            Ok((songs, downloads)) => {
-                println!("hikari-music: liked {songs} songs; {downloads} songs to download")
+            Ok(songs) => {
+                println!("hikari-music: liked {songs} songs into the virtual Library (nothing downloaded)")
             }
             Err(error) => {
                 eprintln!("hikari-music --like-playlist: {error:#}");
@@ -96,8 +96,8 @@ fn main() {
             })
         });
         match outcome {
-            Ok((likes, playlists, plays, downloads)) => println!(
-                "hikari-music: imported {likes} liked songs, {playlists} playlists, {plays} plays; {downloads} songs to download"
+            Ok((likes, playlists, plays)) => println!(
+                "hikari-music: imported {likes} liked songs, {playlists} playlists, {plays} plays into the virtual Library (nothing downloaded)"
             ),
             Err(error) => {
                 eprintln!("hikari-music --import-takeout: {error:#}");

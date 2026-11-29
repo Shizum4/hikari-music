@@ -10,9 +10,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
- * What the user just did to the active profile's library, for the download-first core on the platform side:
- * songs it now wants on disk, playlists it just liked, and songs it let go of (unlike, removed from a playlist).
- * Only explicit user actions emit here, never a flow that shrank, so a profile switch or a page refresh never deletes files.
+ * What an explicit user download or release did to the active profile's library, for the
+ * download-first core on the platform side: songs it now wants on disk, a playlist it just saved
+ * to download, and songs it let go of. Only an explicit action emits here, never a sync, a like or
+ * a flow that shrank, so a profile switch, a page refresh or a hub merge never deletes files.
  */
 object LibraryHolds {
     sealed interface Action {

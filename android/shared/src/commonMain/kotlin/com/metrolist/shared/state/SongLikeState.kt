@@ -611,7 +611,7 @@ object SongLikeState {
             syncLike(song.id, liked)
             if (liked) {
                 _newLikes.tryEmit(likedSong)
-                LibraryHolds.want(listOf(likedSong))
+                if (Settings.shared.autoDownloadOnLike) LibraryHolds.want(listOf(likedSong))
             } else {
                 LibraryHolds.release(listOf(song.id))
             }
@@ -620,7 +620,10 @@ object SongLikeState {
 
     fun addLike(song: SongItem): Boolean = addLikes(listOf(song)) > 0
 
-    fun addLikes(songs: List<SongItem>): Int =
+    fun addLikes(
+        songs: List<SongItem>,
+        download: Boolean = Settings.shared.autoDownloadOnLike,
+    ): Int =
         remoteSyncGate.withLock {
             activateOrderAccount()
             val ids = _likedSongsFlow.value.mapTo(hashSetOf(), SongItem::id)
@@ -631,7 +634,7 @@ object SongLikeState {
             saveLikedSongs()
             queueVotes(added.associate { it.id to SongVote.LIKE })
             scope.launch { added.forEach { _newLikes.emit(it) } }
-            LibraryHolds.want(added)
+            if (download) LibraryHolds.want(added)
             added.size
         }
 
@@ -669,7 +672,10 @@ object SongLikeState {
 
     fun removeLike(songId: String): Boolean = removeLikes(listOf(songId)) > 0
 
-    fun removeLikes(songIds: Collection<String>): Int =
+    fun removeLikes(
+        songIds: Collection<String>,
+        release: Boolean = true,
+    ): Int =
         remoteSyncGate.withLock {
             activateOrderAccount()
             val ids = songIds.toHashSet()
@@ -678,7 +684,7 @@ object SongLikeState {
             updateLikedSongs(_likedSongsFlow.value.filterNot { it.id in ids })
             saveLikedSongs()
             queueVotes(removed.associate { it.id to SongVote.INDIFFERENT })
-            LibraryHolds.release(removed.map(SongItem::id))
+            if (release) LibraryHolds.release(removed.map(SongItem::id))
             removed.size
         }
 

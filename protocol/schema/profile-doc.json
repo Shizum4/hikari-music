@@ -127,7 +127,7 @@
       }
     },
     "downloads": {
-      "description": "Songs this profile wants on disk (not the files: each device downloads its own)",
+      "description": "Songs this profile explicitly downloaded on some device (not the files: each device downloads its own). A record only, never a trigger for a merge to download.",
       "type": "object",
       "propertyNames": {
         "$ref": "common.json#/$defs/itemKey"

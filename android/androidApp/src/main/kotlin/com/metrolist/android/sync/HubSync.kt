@@ -22,7 +22,6 @@ import com.metrolist.shared.profiles.Profiles
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.soundcloud.soundCloudSongId
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.storage.LibraryHolds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -64,7 +63,8 @@ import java.util.concurrent.TimeUnit
  * laying what it models (song likes, downloads, history, the unlike setting, the profile name) over
  * the shadow, so entries it does not model (liked albums and artists, playlists) pass through, and
  * an entry keeps its `at` until it really changes here. The hub's answer is merged in and applied
- * through the same paths the UI uses, so liking downloads and unliking releases files.
+ * through the same paths the UI uses, so likes and playlists stay metadata: a merge never
+ * downloads or deletes files on this device.
  */
 class HubSync(
     context: Context,
@@ -340,32 +340,16 @@ class HubSync(
             val value = entry.jsonObject
             if (value.isTombstone()) remove += id else add += songItem(value.obj("item"))
         }
-        if (add.isNotEmpty()) SongLikeState.addLikes(add)
-        if (remove.isNotEmpty()) SongLikeState.removeLikes(remove)
-
-        val sentDownloads = local.obj("downloads")
-        val want = mutableListOf<SongItem>()
-        val release = mutableListOf<String>()
-        for ((key, entry) in merged.obj("downloads")) {
-            if (entry == sentDownloads[key]) continue
-            val id = songId(key) ?: continue
-            val value = entry.jsonObject
-            if (value.isTombstone()) release += id else want += songItem(value.obj("item"))
-        }
-        LibraryHolds.want(want)
-        LibraryHolds.release(release)
+        if (add.isNotEmpty()) SongLikeState.addLikes(add, download = false)
+        if (remove.isNotEmpty()) SongLikeState.removeLikes(remove, release = false)
 
         val sentPlaylists = local.obj("playlists")
         for ((id, entry) in merged.obj("playlists")) {
             if (entry == sentPlaylists[id] || !PLAYLIST_ID.matches(id)) continue
             val value = entry.jsonObject
             val existing = dao.findPlaylistEntity(id)
-            val before = existing?.let { dao.playlistSongIds(id) }.orEmpty()
             if (value.isTombstone()) {
-                if (existing?.isLocal == true) {
-                    dao.deletePlaylistById(id)
-                    LibraryHolds.release(before)
-                }
+                if (existing?.isLocal == true) dao.deletePlaylistById(id)
                 continue
             }
             val name = value.str("name") ?: continue
@@ -379,9 +363,6 @@ class HubSync(
                 dao.upsertHistorySong(song)
                 dao.insert(PlaylistSongMap(playlistId = id, songId = song.id, position = position))
             }
-            val kept = songs.mapTo(HashSet()) { it.id }
-            LibraryHolds.want(songs.filter { it.id !in before })
-            LibraryHolds.release(before.filter { it !in kept })
         }
 
         val sentEvents = local.array("history").mapTo(HashSet()) { it.jsonObject.str("id") }

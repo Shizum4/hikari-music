@@ -5,7 +5,8 @@ Written 2026-11-29 from Shizu's answers. Every decision below is his.
 ## What it is
 
 A YouTube Music client that feels like a sibling of Hikari: YouTube Music's layout,
-Hikari's skin, download-first like Shiori. Two native apps, no web wrappers:
+Hikari's skin, and Shiori's virtual-library philosophy (the collection is metadata first,
+files are an optional per-device download). Two native apps, no web wrappers:
 
 | Platform | Base | Why |
 |---|---|---|
@@ -51,10 +52,11 @@ HikariMusic/
 ### Phone
 - YT Music structure, Hikari skin: Hikari's colors, fonts, icon style, profile picker in
   the top bar (tap picture to change name/photo, like Hikari).
-- Bottom tabs: **Home / Explore / Library**. No Downloads tab: Library is the downloads.
+- Bottom tabs: **Home / Explore / Library**. Library is the virtual collection (likes and
+  added songs, no files needed); a Downloads screen lists the files actually on the device.
 - Likes are everywhere: a like control on every song row, album, playlist, player and
   notification. Liked songs and playlists are not a separate "section", they are part of
-  Library itself (Library = downloaded songs, albums, artists, playlists, with filter chips
+  Library itself (Library = liked songs, albums, artists, playlists, with filter chips
   like YT Music: Playlists / Songs / Albums / Artists).
 - Search in the top bar like YT Music.
 - Now playing: YT Music style big cover, Up next / Lyrics / Related tabs, song/video switch.
@@ -71,14 +73,16 @@ HikariMusic/
 ## Playback and downloads (Shiori philosophy)
 
 - Playing something not downloaded **streams** it (temporary cache only).
-- **Liking a song, or adding it to any playlist, downloads it automatically.** Liking an
-  album/playlist downloads all of it.
-- Unliking / removing from a playlist: a setting (chosen once, Settings > Downloads),
-  **default = delete**. Delete means: drop it from this profile's Library, and remove the
-  file from disk only when no other profile, like or playlist still holds it.
-- **Library is per profile.** Each profile's Library shows only what that profile liked,
-  added or imported. Files are stored once: if profile B downloads a song profile A already
-  has, it silently reuses A's file (reference counted in the index, never shown to the user).
+- **The Library is virtual.** Liking a song, following a playlist or liking an album lists
+  it in the profile's Library without downloading anything. Sync only moves metadata.
+- **Downloads are optional and per device.** A Download action on a song, album, playlist
+  or artist fetches the files for this device; a Remove download action drops them. A song
+  can be in the Library with no file, and a download can outlive an unlike.
+- The "download when liked" toggles (phone) are opt-in and off by default. No sync path ever
+  downloads or deletes a file, so a phone never pulls the PC's library onto its storage.
+- **Library is per profile.** Each profile's Library shows what that profile liked, added
+  or imported. Files are stored once: if profile B downloads a song profile A already has,
+  it silently reuses A's file (reference counted in the index, never shown to the user).
   Imports belong to the profile that ran them.
 - Format: best original stream, **no re-encode**. Opus goes into `.opus` (Ogg remux from
   WebM, needs a remux step: research spike in phase 2), AAC stays `.m4a`. Tags + cover
@@ -87,7 +91,7 @@ HikariMusic/
   `Artist/Album/NN - Title.ext` (Sonora's `crates/music/src/downloads.rs` already does this).
   Android needs real shared storage (MediaStore or all-files access), not Metrolist's
   app-private ExoPlayer cache.
-- Sync moves only library data (likes, playlists, history, download list). Each device
+- Sync moves only library data (likes, playlists, history, the download record). Each device
   downloads its own files.
 - Tools: download whole album / playlist / artist, **keep playlist in sync** (new songs
   in a downloaded playlist are fetched automatically).
@@ -191,9 +195,11 @@ independent enough for parallel agents (beads + Agent Mail, see global CLAUDE.md
    unused themes, and the Sonora crates listed under Sonora cleanup. Write `docs/HANDOFF.md`.
 1. **Skin + shell.** Hikari tokens + AMOLED on Android, Home/Explore/Library tabs, profile
    picker. PC: new YT Music shell (sidebar, search bar, player bar, now-playing).
-2. **Download-first core.** Real-folder downloads on both, like/playlist auto-download,
-   album/playlist/artist download, keep-in-sync playlists, Library = disk, Opus remux spike,
-   `.lrc` saving, import with verified move + delete.
+2. **Virtual library + optional downloads.** Real-folder downloads on both, virtual Library
+   (likes and playlists without files), explicit album/playlist/artist download,
+   keep-in-sync playlists, Opus remux spike, `.lrc` saving, import with verified move + delete.
+   Changed 2026-11-30: likes and sync no longer download; the old "download-first" model
+   pulled every synced like onto every device.
 3. **Sync + hub.** Protocol in `protocol/`, `--hub` mode + unit + ufw, phone connect
    dialog, profiles synced, Listen Together room.
 4. **Updates.** publish.sh, updates repo + gist, Android and PC updaters, first install

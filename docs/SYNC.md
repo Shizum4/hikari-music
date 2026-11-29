@@ -14,8 +14,9 @@ Copied from Hikari (`~/Documents/oCode/Hikari/server/tubehaus_server.py`, its ph
 - The phone connects by address (Settings > Your data > Connect to your PC,
   `http://100.116.121.87:8797`), merges its current profile into the hub's, then polls every
   ~5 s while the app is in front.
-- Only library data moves: likes, playlists, history, the download list, a few settings. Each
-  device downloads its own files.
+- Only library data moves: likes, playlists, history, the download record, a few settings.
+  Each device downloads its own files. Sync never downloads or deletes a file: the Library is
+  virtual, and a file appears only when the user asks for one on that device.
 
 One change from Hikari, on purpose. Hikari's phone queues single edits (`{k, item}`, `{k, drop}`)
 and then replaces its whole library with the server's, and a first connect merges by "add, never
@@ -23,6 +24,18 @@ remove". That loses deletes made on a device that was offline (the old copy brin
 back). Hikari Music sends the whole profile document instead, and both sides merge it with the
 same per-item last-writer-wins rule with tombstones. No queue: the document itself carries the
 pending changes, and merging is safe to repeat.
+
+## Virtual library
+
+Copied from Shiori: an item can be in the Library without a file. Liking a song, following a
+playlist or liking an album lists its songs immediately and downloads nothing. The Library
+shows the metadata the document carries; playing an entry without a file streams it. A Download
+action on a song, album, playlist or artist fetches files for that device only, and Remove
+download drops them. A download outlives an unlike, and an unlike never deletes a file that was
+downloaded on purpose.
+
+The "download when liked" and "download saved collections" toggles on the phone are opt-in and
+off by default. Even with them on, a hub merge never starts a download.
 
 ## Documents
 
@@ -56,8 +69,9 @@ One **profile document** per profile (`protocol/schema/profile-doc.json`):
   playlist `sourceId` (`yt:PL...`, `sc:...`) get added and downloaded.
 - `history` is play events `{id, at, track}`, newest first, at most 5000. `id` is random, made
   when the play starts, so the same song played twice is two events.
-- `downloads` is the list of songs this profile wants on disk, never the files. Liking an album
-  or playlist adds its songs here.
+- `downloads` records the songs this profile explicitly downloaded on some device, never the
+  files. It is a record, not a trigger: a device that merges it applies nothing. Liking an album
+  or a playlist does not add songs here.
 - `settings` that follow the user: `key -> {at, value}`, value a string, integer or boolean.
   Known keys: `unlikeAction` = `"delete"` (default) or `"keep"` (what unliking or removing from a
   playlist does to the downloaded file). Unknown keys are kept and merged, so a newer app can add

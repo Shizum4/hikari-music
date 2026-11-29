@@ -1,11 +1,11 @@
 //! The per-profile library and the device's file table, without gpui so it can be tested.
 //!
 //! Each profile has one protocol profile document (`library/<local id>.json`). The file table
-//! (`library/files.json`) is device-local: one entry per song on disk (or on its way), with the
-//! full track, the file's path under the music root, and per profile the reasons it is held
-//! (`like`, `kept`, `dl`, `pl:<own playlist>`, `album:<key>`, `playlist:<key>`, `import`). A
-//! song is in a profile's Library while that profile holds it for any reason; the file is
-//! deleted only once nobody holds it.
+//! (`library/files.json`) is device-local: one entry per song in a profile's Library, with the
+//! full track, the file's path under the music root (absent while the song is only virtual), and
+//! per profile the reasons it is held (`like`, `kept`, `dl`, `pl:<own playlist>`, `album:<key>`,
+//! `playlist:<key>`, `import`). A song is in a profile's Library while that profile holds it for
+//! any reason, downloaded or not; only `dl` and `import` put a file on disk.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -149,7 +149,8 @@ impl Store {
             .is_some_and(|entry| entry.live().is_some())
     }
 
-    /// Likes `track` and holds it. Returns whether its file still has to be downloaded.
+    /// Likes `track` and puts it in the Library, without downloading it. Returns whether its
+    /// file is still missing (the caller decides whether that matters).
     pub fn like_track(&mut self, profile: &str, track: &Track) -> bool {
         let Some(item) = doc_track(track) else {
             return false;
@@ -389,8 +390,9 @@ impl Store {
 
     // The file table.
 
-    /// Holds `track` for `profile` for `reason`. Returns whether its file still has to be
-    /// downloaded: a file another profile already has is reused silently.
+    /// Holds `track` for `profile` for `reason`. Returns whether its file is missing: a file
+    /// another profile already has is reused silently. Only `DOWNLOADED` records the song in the
+    /// profile's `downloads` list, which is the explicit "keep a copy on disk" request.
     pub fn hold(&mut self, profile: &str, track: &Track, reason: &str) -> bool {
         let Some(id) = track.id.as_deref() else {
             return false;
@@ -415,7 +417,9 @@ impl Store {
             music::downloads::check_parent(&self.root, &file).is_err()
                 || !file.symlink_metadata().is_ok_and(|info| info.is_file())
         });
-        if let Some(item) = doc_track(track) {
+        if reason == DOWNLOADED
+            && let Some(item) = doc_track(track)
+        {
             let downloads = &mut self.doc(profile).downloads;
             if downloads
                 .get(&key)
@@ -481,7 +485,8 @@ impl Store {
         let gone_for_profile = !entry.holders.contains_key(profile);
         let orphan = entry.holders.is_empty();
         let downloads = &mut self.doc(profile).downloads;
-        if gone_for_profile
+        if reason == DOWNLOADED
+            && gone_for_profile
             && downloads
                 .get(key)
                 .is_some_and(|entry| entry.live().is_some())
@@ -561,12 +566,19 @@ impl Store {
             .collect()
     }
 
-    /// Songs some profile holds whose file is not on disk yet, to resume after a restart.
+    /// Songs a profile explicitly asked to keep on disk whose file is not there yet, to resume
+    /// after a restart. Virtual Library entries (likes, playlists) are never resumed.
     pub fn unfinished(&self) -> Vec<Track> {
         self.files
             .entries
             .values()
-            .filter(|entry| self.absolute(entry).is_none())
+            .filter(|entry| {
+                self.absolute(entry).is_none()
+                    && entry
+                        .holders
+                        .values()
+                        .any(|reasons| reasons.contains(DOWNLOADED) || reasons.contains(IMPORTED))
+            })
             .map(|entry| entry.track.clone())
             .collect()
     }
@@ -662,18 +674,18 @@ impl Store {
     }
 
     /// Picks up what other devices changed through the hub, then makes the file table follow
-    /// the document. Returns whether anything changed and the songs to download now.
-    pub fn refresh(&mut self, profile: &str) -> (bool, Vec<Track>) {
+    /// the document. Library entries are virtual: this never downloads a file.
+    pub fn refresh(&mut self, profile: &str) -> bool {
         self.doc(profile);
         let merged = self.merge_disk(profile).unwrap_or_else(|error| {
             log::warn!("vault: cannot refresh profile {profile}: {error}");
             false
         });
-        let (released, fetch) = self.reconcile(profile);
-        (merged || released || !fetch.is_empty(), fetch)
+        let released = self.reconcile(profile);
+        merged || released
     }
 
-    fn reconcile(&mut self, profile: &str) -> (bool, Vec<Track>) {
+    fn reconcile(&mut self, profile: &str) -> bool {
         let doc = self.doc(profile).clone();
         let held = |files: &Files, key: &str| -> BTreeSet<String> {
             files
@@ -692,32 +704,18 @@ impl Store {
                 wanted.push((item.clone(), own_reason(id)));
             }
         }
-        let mut fetch = Vec::new();
         for (item, reason) in wanted {
             if !held(&self.files, &item.key()).contains(&reason) {
-                let track = app_track(&item);
-                if self.hold(profile, &track, &reason) {
-                    fetch.push(track);
-                }
+                self.hold(profile, &app_track(&item), &reason);
             }
         }
-        // A download another device asked for, of a song this profile holds for no reason yet.
-        for item in doc.downloads.values().filter_map(Entry::live) {
-            if held(&self.files, &item.key()).is_empty() {
-                let track = app_track(item);
-                if self.hold(profile, &track, DOWNLOADED) {
-                    fetch.push(track);
-                }
-            }
-        }
-        // Undo holds whose like, playlist item or download was removed on another device.
+        // Undo holds whose like or playlist item was removed on another device. Downloads are
+        // per device, so a download another device removed never deletes a local file.
         let mut releases = Vec::new();
         for (key, entry) in &self.files.entries {
             for reason in entry.holders.get(profile).into_iter().flatten() {
                 let gone = if reason == LIKE {
                     matches!(doc.likes.songs.get(key), Some(Entry::Gone(_)))
-                } else if reason == DOWNLOADED {
-                    matches!(doc.downloads.get(key), Some(Entry::Gone(_)))
                 } else if let Some(id) = reason.strip_prefix("pl:") {
                     doc.playlists.get(id).is_some_and(|playlist| {
                         playlist
@@ -736,7 +734,7 @@ impl Store {
         for (key, reason) in releases {
             self.let_go(profile, &key, &reason);
         }
-        (released, fetch)
+        released
     }
 
     fn save_files(&self) {
@@ -872,45 +870,79 @@ mod tests {
     }
 
     #[test]
-    fn like_downloads_and_unlike_deletes() {
+    fn like_lists_a_virtual_song_and_unlike_removes_it() {
         let (_dir, mut store) = fixture();
         let song = track("dQw4w9WgXcQ", "Song");
-        assert!(store.like_track("a", &song));
-        let path = download(&mut store, &song);
-        assert_eq!(store.library("a").len(), 1);
-        assert!(store.doc("a").downloads["yt:dQw4w9WgXcQ"].live().is_some());
-
-        let deleted = store.unlike_track("a", "dQw4w9WgXcQ");
-        assert_eq!(deleted.len(), 2, "audio and lrc");
-        assert!(!path.exists());
-        assert!(
-            !store.root().join("Artist").exists(),
-            "empty folders pruned"
+        assert!(store.like_track("a", &song), "no file yet");
+        assert_eq!(
+            store.library("a").len(),
+            1,
+            "a like is in the Library without a file"
         );
+        assert!(
+            store
+                .doc("a")
+                .downloads
+                .get("yt:dQw4w9WgXcQ")
+                .is_none_or(|entry| entry.live().is_none()),
+            "a like is not a download request"
+        );
+
+        assert!(store.unlike_track("a", "dQw4w9WgXcQ").is_empty());
         assert!(store.library("a").is_empty());
         assert!(
             store.doc("a").likes.songs["yt:dQw4w9WgXcQ"]
                 .live()
                 .is_none()
         );
-        assert!(store.doc("a").downloads["yt:dQw4w9WgXcQ"].live().is_none());
+    }
+
+    #[test]
+    fn a_download_survives_unlike_until_it_is_forgotten() {
+        let (_dir, mut store) = fixture();
+        let song = track("dQw4w9WgXcQ", "Song");
+        store.like_track("a", &song);
+        assert!(store.hold("a", &song, DOWNLOADED));
+        let path = download(&mut store, &song);
+        assert_eq!(store.library("a").len(), 1);
+        assert!(
+            store.doc("a").downloads["yt:dQw4w9WgXcQ"]
+                .live()
+                .is_some()
+        );
+
+        assert!(
+            store.unlike_track("a", "dQw4w9WgXcQ").is_empty(),
+            "the like no longer owns the file"
+        );
+        assert!(path.exists(), "the download is separate from the like");
+        assert_eq!(store.library("a").len(), 1, "the download still holds it");
+        assert!(
+            store.doc("a").likes.songs["yt:dQw4w9WgXcQ"]
+                .live()
+                .is_none()
+        );
+
+        assert_eq!(store.forget("a", "yt:dQw4w9WgXcQ").len(), 2);
+        assert!(!path.exists());
+        assert!(store.library("a").is_empty());
     }
 
     #[test]
     fn two_profiles_share_one_file() {
         let (_dir, mut store) = fixture();
         let song = track("dQw4w9WgXcQ", "Song");
-        assert!(store.like_track("a", &song));
+        assert!(store.hold("a", &song, DOWNLOADED));
         let path = download(&mut store, &song);
         assert!(
-            !store.like_track("b", &song),
+            !store.hold("b", &song, DOWNLOADED),
             "b reuses a's file without a download"
         );
-        assert!(store.unlike_track("a", "dQw4w9WgXcQ").is_empty());
+        assert!(store.forget("a", "yt:dQw4w9WgXcQ").is_empty());
         assert!(path.exists(), "b still holds it");
         assert_eq!(store.library("b").len(), 1);
         assert!(store.library("a").is_empty());
-        assert_eq!(store.unlike_track("b", "dQw4w9WgXcQ").len(), 2);
+        assert_eq!(store.forget("b", "yt:dQw4w9WgXcQ").len(), 2);
         assert!(!path.exists());
     }
 
@@ -920,19 +952,18 @@ mod tests {
         let song = track("dQw4w9WgXcQ", "Song");
         store.set_keeps_on_unlike("a", true);
         store.like_track("a", &song);
-        let path = download(&mut store, &song);
         assert!(store.unlike_track("a", "dQw4w9WgXcQ").is_empty());
-        assert!(path.exists());
         assert_eq!(store.held_for("a", KEPT), vec!["yt:dQw4w9WgXcQ".to_owned()]);
-        assert_eq!(store.forget("a", "yt:dQw4w9WgXcQ").len(), 2);
+        assert_eq!(store.forget("a", "yt:dQw4w9WgXcQ").len(), 0);
+        assert!(store.library("a").is_empty());
     }
 
     #[test]
     fn an_in_flight_download_is_removed_if_the_last_hold_was_released() {
         let (_dir, mut store) = fixture();
         let song = track("dQw4w9WgXcQ", "Song");
-        assert!(store.like_track("a", &song));
-        assert!(store.unlike_track("a", "dQw4w9WgXcQ").is_empty());
+        assert!(store.hold("a", &song, DOWNLOADED));
+        assert!(store.forget("a", "yt:dQw4w9WgXcQ").is_empty());
         let path = store.root().join("song.opus");
         std::fs::create_dir_all(store.root()).unwrap();
         std::fs::write(&path, b"audio").unwrap();
@@ -942,19 +973,19 @@ mod tests {
     }
 
     #[test]
-    fn a_liked_song_in_a_playlist_survives_its_removal() {
+    fn a_liked_song_survives_its_playlist_removal() {
         let (_dir, mut store) = fixture();
         let song = track("dQw4w9WgXcQ", "Song");
         let id = store.create_playlist("a", "Mix", None);
-        assert_eq!(store.add_to_playlist("a", &id, &[song.clone()]).len(), 1);
+        store.add_to_playlist("a", &id, &[song.clone()]);
         store.like_track("a", &song);
-        let path = download(&mut store, &song);
         assert!(
             store
                 .remove_from_playlist("a", &id, &["dQw4w9WgXcQ".to_owned()])
                 .is_empty()
         );
-        assert!(path.exists());
+        assert!(store.liked("a", "dQw4w9WgXcQ"));
+        assert_eq!(store.library("a").len(), 1);
         assert!(store.playlist("a", &id).unwrap().items.is_empty());
     }
 
@@ -988,13 +1019,14 @@ mod tests {
         let reason = collection_reason("album", "yt:MPREb_abc");
         let songs = [track("aaaaaaaaaaa", "A"), track("bbbbbbbbbbb", "B")];
         for song in &songs {
-            assert!(store.hold("a", song, &reason));
-            download(&mut store, song);
+            store.hold("a", song, &reason);
         }
         assert_eq!(store.library("a").len(), 2);
-        assert_eq!(
-            store.unlike_collection("a", "album", "yt:MPREb_abc").len(),
-            4
+        assert!(
+            store
+                .unlike_collection("a", "album", "yt:MPREb_abc")
+                .is_empty(),
+            "virtual songs have no files to delete"
         );
         assert!(store.library("a").is_empty());
     }
@@ -1026,17 +1058,12 @@ mod tests {
             serde_json::json!({"at": now() + 10, "item": phone});
         std::fs::write(&file, serde_json::to_vec(&disk).unwrap()).unwrap();
 
-        let (changed, fetch) = store.refresh("a");
+        let changed = store.refresh("a");
         assert!(changed);
-        assert_eq!(fetch.len(), 1);
-        assert_eq!(fetch[0].id.as_deref(), Some("bbbbbbbbbbb"));
         assert!(store.liked("a", "aaaaaaaaaaa"), "the local like survives");
+        assert!(store.liked("a", "bbbbbbbbbbb"), "the phone like arrives");
         assert_eq!(store.held_for("a", LIKE).len(), 2);
-        assert_eq!(
-            store.refresh("a"),
-            (false, Vec::new()),
-            "a second refresh is quiet"
-        );
+        assert!(!store.refresh("a"), "a second refresh is quiet");
 
         // The phone unlikes it later.
         let mut disk: serde_json::Value =
@@ -1044,7 +1071,7 @@ mod tests {
         disk["likes"]["songs"]["yt:bbbbbbbbbbb"] =
             serde_json::json!({"at": now() + 20, "deleted": true});
         std::fs::write(&file, serde_json::to_vec(&disk).unwrap()).unwrap();
-        assert!(store.refresh("a").0);
+        assert!(store.refresh("a"));
         assert_eq!(store.held_for("a", LIKE), vec!["yt:aaaaaaaaaaa".to_owned()]);
     }
 
@@ -1065,7 +1092,7 @@ mod tests {
             app_track(&item).id.as_deref().unwrap()
         ));
         let (_dir, mut store) = fixture();
-        assert!(store.like_track("a", &song), "liking downloads it");
+        assert!(store.like_track("a", &song), "no file yet, it is virtual");
         assert!(store.liked("a", "soundcloud:1234567890"));
     }
 }

@@ -16,7 +16,6 @@ import com.metrolist.shared.playlistimport.PlaylistImportManager
 import com.metrolist.shared.playlistimport.PlaylistImportManager.CsvTrack
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.storage.LibraryHolds
 import com.metrolist.shared.takeout.Takeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,7 +27,7 @@ import kotlin.time.Instant
 /**
  * Settings > Backup & import > YouTube Music Takeout: reads a Takeout zip and puts its library
  * songs in as likes, its playlists as own playlists and its YouTube Music plays in history.
- * Likes and playlist songs download, as any like does.
+ * Nothing downloads: the library is metadata, and only an explicit download fetches files.
  */
 class TakeoutImport(
     private val context: Context,
@@ -47,14 +46,13 @@ class TakeoutImport(
             val manager = PlaylistImportManager(database, GlobalYouTubeRepository.instance)
 
             val liked = manager.resolveImportTracks(data.likes.map(::csvTrack), null, ImportSourceType.YOUTUBE).map { it.second }
-            SongLikeState.addLikes(liked)
+            SongLikeState.addLikes(liked, download = false)
 
             for (playlist in data.playlists) {
                 val tracks = playlist.ids.map { CsvTrack(title = "", artist = "", videoId = it) }
                 val matches = manager.resolveImportTracks(tracks, null, ImportSourceType.YOUTUBE)
                 if (matches.isEmpty()) continue
                 manager.importResolvedTracks(playlist.title, matches, PlaylistImportManager.Destination.NewLocal, null)
-                LibraryHolds.want(matches.map { it.second })
             }
 
             val dao = database.dao()
