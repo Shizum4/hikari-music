@@ -115,6 +115,7 @@ enum Slot {
     LocalFolder,
     UnlikeAction,
     ImportFolder,
+    ImportTakeout,
     Visualizer,
     VisualizerAbsolute,
     Icons,
@@ -471,6 +472,7 @@ impl SettingsView {
                 Slot::Title("settings-group-downloads"),
                 Slot::UnlikeAction,
                 Slot::ImportFolder,
+                Slot::ImportTakeout,
                 Slot::Title("settings-group-library"),
                 Slot::LocalFolder,
             ],
@@ -588,6 +590,7 @@ impl SettingsView {
             Slot::TrayIcon => (t!("settings-tray-icon"), t!("settings-tray-icon-detail")),
             Slot::UnlikeAction => (t!("settings-unlike"), t!("settings-unlike-detail")),
             Slot::ImportFolder => (t!("settings-import"), t!("settings-import-detail")),
+            Slot::ImportTakeout => (t!("settings-takeout"), t!("settings-takeout-detail")),
             Slot::LocalFolder => (
                 t!("settings-local-folder"),
                 match self.session.read(cx).local_paths().is_empty() {
@@ -800,6 +803,7 @@ impl SettingsView {
             Slot::LocalFolder => self.local_folder_row(cx).element,
             Slot::UnlikeAction => self.unlike_row(cx).element,
             Slot::ImportFolder => self.import_row(cx).element,
+            Slot::ImportTakeout => self.takeout_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
             Slot::VisualizerAbsolute => self.visualizer_absolute_row(cx).element,
             Slot::Icons => self.icons_row(cx).element,
@@ -985,6 +989,32 @@ impl SettingsView {
         self.row(
             t!("settings-import"),
             t!("settings-import-detail"),
+            muted,
+            small,
+            button.into_any_element(),
+        )
+    }
+
+    /// Settings > Downloads > YouTube Music Takeout: likes, playlists and plays from a Google
+    /// Takeout folder. Liked and listed songs are downloaded like any other like.
+    fn takeout_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let muted = theme.muted_foreground;
+        let small = theme.text(Text::Small);
+        let importing = Sonora::global(cx).vault.read(cx).importing();
+        let button = Button::new("import-takeout")
+            .label(match importing {
+                true => t!("settings-importing"),
+                false => t!("settings-import-pick"),
+            })
+            .icon("icons/folder-plus.svg")
+            .small()
+            .outline()
+            .disabled(importing)
+            .on_click(|_, _, cx| import_takeout(cx));
+        self.row(
+            t!("settings-takeout"),
+            t!("settings-takeout-detail"),
             muted,
             small,
             button.into_any_element(),
@@ -3514,6 +3544,29 @@ fn hertz(frequency: f32) -> SharedString {
         ),
         false => t!("settings-equalizer-hertz", hz = frequency.round() as i64),
     }
+}
+
+/// Asks for an extracted Takeout folder and imports it into the current profile.
+fn import_takeout(cx: &mut App) {
+    let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: None,
+    });
+    cx.spawn(async move |cx| {
+        let Ok(Ok(Some(paths))) = receiver.await else {
+            return;
+        };
+        let Some(folder) = paths.into_iter().next() else {
+            return;
+        };
+        cx.update(|cx| {
+            let vault = Sonora::global(cx).vault.clone();
+            vault.update(cx, |vault, cx| vault.import_takeout(folder, cx));
+        });
+    })
+    .detach();
 }
 
 /// Asks for a folder, counts its audio files, and imports it once the listener confirms the

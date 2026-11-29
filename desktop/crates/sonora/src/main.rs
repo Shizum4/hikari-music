@@ -52,6 +52,32 @@ fn main() {
     }
     let all: Vec<String> = std::env::args().collect();
     if let [_, flag, folder] = all.as_slice()
+        && flag == "--import-takeout"
+    {
+        logging::init();
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build();
+        let outcome = runtime.map_err(anyhow::Error::from).and_then(|runtime| {
+            runtime.block_on(async {
+                let client = music::MusicProvider::restore(&music::youtube::YouTubeProvider::new())
+                    .await
+                    .ok()
+                    .flatten()
+                    .map(|session| session.api);
+                state::vault::import_takeout_headless(std::path::Path::new(folder), client).await
+            })
+        });
+        match outcome {
+            Ok((likes, playlists, plays, downloads)) => println!(
+                "hikari-music: imported {likes} liked songs, {playlists} playlists, {plays} plays; {downloads} songs to download"
+            ),
+            Err(error) => {
+                eprintln!("hikari-music --import-takeout: {error:#}");
+                exit(1);
+            }
+        }
+        return;
+    }
+    if let [_, flag, folder] = all.as_slice()
         && flag == "--import"
     {
         logging::init();

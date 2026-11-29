@@ -54,6 +54,8 @@ pub struct Store {
     /// What this window last wrote per profile: a disk copy equal to it has no hub edits.
     written: HashMap<String, serde_json::Value>,
     files: Files,
+    /// While set, saves are held back and done once by `flush` (a big import).
+    deferred: Option<BTreeSet<String>>,
 }
 
 impl Store {
@@ -73,6 +75,7 @@ impl Store {
             docs: HashMap::new(),
             written: HashMap::new(),
             files,
+            deferred: None,
         }
     }
 
@@ -360,6 +363,22 @@ impl Store {
         self.save(profile);
     }
 
+    /// Adds plays from elsewhere (an import). `id` makes a repeated import a no-op.
+    pub fn add_plays(&mut self, profile: &str, plays: Vec<(String, u64, Track)>) {
+        let history = &mut self.doc(profile).history;
+        let known: BTreeSet<String> = history.iter().map(|play| play.id.clone()).collect();
+        for (id, at, track) in plays {
+            if let Some(item) = doc_track(&track)
+                && !known.contains(&id)
+            {
+                history.push(Play { id, at, track: item });
+            }
+        }
+        history.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| b.id.cmp(&a.id)));
+        history.truncate(HISTORY_LIMIT);
+        self.save(profile);
+    }
+
     pub fn history(&mut self, profile: &str) -> Vec<Play> {
         self.doc(profile).history.clone()
     }
@@ -580,7 +599,23 @@ impl Store {
         deleted
     }
 
+    /// Holds saves back until `flush`, so a bulk change writes each file once.
+    pub fn defer(&mut self) {
+        self.deferred.get_or_insert_default();
+    }
+
+    /// Writes what `defer` held back.
+    pub fn flush(&mut self) {
+        for profile in self.deferred.take().unwrap_or_default() {
+            self.save(&profile);
+        }
+    }
+
     fn save(&mut self, profile: &str) {
+        if let Some(pending) = &mut self.deferred {
+            pending.insert(profile.to_owned());
+            return;
+        }
         if let Err(error) = self.merge_disk(profile) {
             log::warn!("vault: cannot save profile {profile}: {error}");
         }

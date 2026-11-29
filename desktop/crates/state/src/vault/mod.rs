@@ -593,6 +593,45 @@ impl Vault {
         self.importing.is_some()
     }
 
+    /// Imports a YouTube Music Takeout folder into the current profile (see `apply_takeout`).
+    pub fn import_takeout(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
+        if self.importing.is_some() {
+            return;
+        }
+        let profile = self.profile(cx);
+        let client = self.client(cx);
+        let io = self.io.clone();
+        self.importing = Some(cx.spawn(async move |this, cx| {
+            let result = io
+                .spawn(async move {
+                    let takeout = music::takeout::read(&folder)?;
+                    let known = resolve_takeout(client, &takeout).await;
+                    Ok::<_, anyhow::Error>((takeout, known))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.importing = None;
+                match result {
+                    Ok(Ok((takeout, known))) => {
+                        let fetch = apply_takeout(&mut this.store, &profile, &takeout, &known);
+                        this.fetch(fetch, cx);
+                        let count = takeout.likes.len()
+                            + takeout.playlists.iter().map(|p| p.ids.len()).sum::<usize>();
+                        Toasts::about(Outcome::Done, "toast-takeout-imported", count.to_string(), cx);
+                    }
+                    Ok(Err(error)) => {
+                        log::warn!("vault: takeout import failed: {error:#}");
+                        Toasts::about(Outcome::Failed, "toast-import-failed", format!("{error:#}"), cx);
+                    }
+                    Err(error) => log::warn!("vault: takeout task failed: {error}"),
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
     /// Moves the audio files under `source` into the music folder (see `music::import`) and
     /// puts them in the current profile's Library. The caller has already confirmed.
     pub fn import(&mut self, plan: ImportPlan, profile: String, cx: &mut Context<Self>) {
@@ -872,4 +911,116 @@ pub fn import_folder(source: &std::path::Path) -> anyhow::Result<(usize, usize)>
         }
     }
     Ok((count, remaining))
+}
+
+/// Looks up full details (cover, duration, album) of every song a Takeout likes or lists, six at
+/// a time. Songs that fail keep the Takeout's own title and artist.
+pub async fn resolve_takeout(
+    client: Option<Arc<dyn MusicApi>>,
+    takeout: &music::takeout::Takeout,
+) -> std::collections::HashMap<String, Track> {
+    use futures::StreamExt as _;
+    let Some(client) = client else {
+        return Default::default();
+    };
+    let mut ids: Vec<String> = takeout.likes.iter().map(|song| song.id.clone()).collect();
+    ids.extend(takeout.playlists.iter().flat_map(|p| p.ids.iter().cloned()));
+    ids.sort_unstable();
+    ids.dedup();
+    futures::stream::iter(ids)
+        .map(|id| {
+            let client = client.clone();
+            async move { client.track(&id).await.ok().map(|track| (id, track)) }
+        })
+        .buffer_unordered(6)
+        .filter_map(|found| async move { found })
+        .collect()
+        .await
+}
+
+/// Puts a Takeout into `profile`'s library: library songs become likes, playlists become own
+/// playlists (an existing one with the same name is left alone), YouTube Music plays go into
+/// history. Returns the songs that now have to be downloaded.
+pub fn apply_takeout(
+    store: &mut Store,
+    profile: &str,
+    takeout: &music::takeout::Takeout,
+    known: &std::collections::HashMap<String, Track>,
+) -> Vec<Track> {
+    let track = |song: &music::takeout::Song| {
+        known.get(&song.id).cloned().unwrap_or_else(|| takeout_track(song))
+    };
+    store.defer();
+    let mut fetch = Vec::new();
+    for song in &takeout.likes {
+        let track = track(song);
+        if store.like_track(profile, &track) {
+            fetch.push(track);
+        }
+    }
+    let existing: Vec<String> = store
+        .playlists(profile)
+        .into_iter()
+        .map(|(_, playlist)| playlist.name)
+        .collect();
+    for playlist in &takeout.playlists {
+        if existing.contains(&playlist.title) {
+            continue;
+        }
+        let tracks: Vec<Track> = playlist
+            .ids
+            .iter()
+            .map(|id| {
+                known.get(id).cloned().unwrap_or_else(|| {
+                    takeout_track(&music::takeout::Song {
+                        id: id.clone(),
+                        title: id.clone(),
+                        artist: String::new(),
+                        album: String::new(),
+                    })
+                })
+            })
+            .collect();
+        let id = store.create_playlist(profile, &playlist.title, None);
+        fetch.extend(store.add_to_playlist(profile, &id, &tracks));
+    }
+    let plays = takeout
+        .plays
+        .iter()
+        .map(|play| (format!("takeout-{}-{}", play.song.id, play.at), play.at, track(&play.song)))
+        .collect();
+    store.add_plays(profile, plays);
+    store.flush();
+    fetch.sort_by(|a, b| a.id.cmp(&b.id));
+    fetch.dedup_by(|a, b| a.id == b.id);
+    fetch
+}
+
+/// `hikari-music --import-takeout <folder>`: the Settings import without the window, into the
+/// current profile. Run it while the window is closed; the window downloads the songs next start.
+pub async fn import_takeout_headless(
+    folder: &std::path::Path,
+    client: Option<Arc<dyn MusicApi>>,
+) -> anyhow::Result<(usize, usize, usize, usize)> {
+    let takeout = music::takeout::read(folder)?;
+    let known = resolve_takeout(client, &takeout).await;
+    let state = dirs::state_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("hikari-music");
+    let profile = crate::Profiles::load(state.clone()).current_id().to_owned();
+    let mut store = Store::load(state.join("library"), music::downloads::music_dir());
+    let fetch = apply_takeout(&mut store, &profile, &takeout, &known);
+    Ok((takeout.likes.len(), takeout.playlists.len(), takeout.plays.len(), fetch.len()))
+}
+
+fn takeout_track(song: &music::takeout::Song) -> Track {
+    store::app_track(&doc::DocTrack {
+        source: "yt".to_owned(),
+        id: song.id.clone(),
+        title: song.title.clone(),
+        artist: song.artist.clone(),
+        album: (!song.album.is_empty()).then(|| song.album.clone()),
+        duration: 0,
+        cover: None,
+    })
 }
