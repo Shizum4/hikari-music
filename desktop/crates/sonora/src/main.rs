@@ -2,6 +2,8 @@
 
 mod actions;
 mod assets;
+#[cfg(target_os = "linux")]
+mod browser;
 mod dock;
 mod http;
 mod logging;
@@ -36,14 +38,24 @@ const FIRST_SIZE: Size<Pixels> = size(px(920.), px(640.));
 const OPEN_COALESCE: Duration = Duration::from_millis(250);
 
 fn main() {
-    memory::tune();
-    memory::only_gpu_driver();
-    logging::init();
-
     let args: Vec<String> = std::env::args()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))
         .collect();
+    #[cfg(target_os = "linux")]
+    let args = match browser::forward_external(args) {
+        Ok(Some(args)) => args,
+        Ok(None) => return,
+        Err(error) => {
+            eprintln!("hikari-music: {error:#}");
+            exit(1);
+        }
+    };
+
+    memory::tune();
+    memory::only_gpu_driver();
+    logging::init();
+
     let (sender, mut links) = tokio::sync::mpsc::unbounded_channel::<Vec<String>>();
     match single::claim(&args, sender.clone()) {
         single::Instance::First => {}
