@@ -395,6 +395,9 @@ release-meta = { $year } • { $kind }
 
 # home page
 home-quick-picks = Quick picks
+home-from-your-likes = From your likes
+home-played-most = Played most
+home-back-in-rotation = Back in rotation
 home-quick-picks-empty = Like a few songs and they will show up here
 home-recently-added = Recently added
 home-playlists = Playlists

@@ -64,8 +64,16 @@ pub fn taste(doc: &ProfileDoc, now: u64) -> Taste {
     rotation.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
 
     Taste {
-        from_likes: likes.iter().take(SECTION).map(|(_, track)| (*track).clone()).collect(),
-        played_most: most.iter().take(SECTION).map(|(.., track)| (*track).clone()).collect(),
+        from_likes: likes
+            .iter()
+            .take(SECTION)
+            .map(|(_, track)| (*track).clone())
+            .collect(),
+        played_most: most
+            .iter()
+            .take(SECTION)
+            .map(|(.., track)| (*track).clone())
+            .collect(),
         back_in_rotation: rotation
             .iter()
             .take(SECTION)
