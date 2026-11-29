@@ -8,8 +8,51 @@ pub fn destination(link: &str) -> Option<Destination> {
     let link = link.trim();
     match link.strip_prefix(SCHEME) {
         Some(rest) => from_uri(rest),
-        None => from_url(link),
+        None => youtube_destination(link).or_else(|| from_url(link)),
     }
+}
+
+pub fn youtube_destination(link: &str) -> Option<Destination> {
+    let (scheme, rest) = link.trim().split_once("://")?;
+    if !matches!(scheme, "https" | "http") {
+        return None;
+    }
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    let path = path.split('#').next()?;
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
+    match (host, path) {
+        ("music.youtube.com", "") => Some(Destination::Home),
+        ("music.youtube.com" | "youtube.com" | "m.youtube.com", "playlist") => {
+            let id = query
+                .split('&')
+                .find_map(|pair| pair.strip_prefix("list="))?;
+            valid_youtube_id(id).then(|| Destination::Playlist(id.to_owned().into()))
+        }
+        ("music.youtube.com", path) => {
+            let id = path.strip_prefix("browse/")?;
+            if !valid_youtube_id(id) {
+                return None;
+            }
+            match id {
+                id if id.starts_with("MPRE") => Some(Destination::Album(id.to_owned().into())),
+                id if id.starts_with("UC") => Some(Destination::Artist(id.to_owned().into())),
+                id if id.starts_with("VL") && id.len() > 2 => {
+                    Some(Destination::Playlist(id[2..].to_owned().into()))
+                }
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn valid_youtube_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 fn from_uri(rest: &str) -> Option<Destination> {
@@ -57,6 +100,26 @@ fn route(kind: &str, id: &str) -> Option<Destination> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_youtube_music_collections() {
+        assert_eq!(
+            youtube_destination("https://music.youtube.com/playlist?si=x&list=PL123"),
+            Some(Destination::Playlist("PL123".into()))
+        );
+        assert_eq!(
+            youtube_destination("https://music.youtube.com/browse/MPREb_example"),
+            Some(Destination::Album("MPREb_example".into()))
+        );
+        assert_eq!(
+            youtube_destination("https://music.youtube.com/browse/VLPL123"),
+            Some(Destination::Playlist("PL123".into()))
+        );
+        assert_eq!(
+            youtube_destination("https://music.youtube.com@other.test/playlist?list=PL123"),
+            None
+        );
+    }
 
     #[test]
     fn reads_every_uri_kind() {

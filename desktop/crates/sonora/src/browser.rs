@@ -27,7 +27,7 @@ fn is_external_https(arg: &str) -> bool {
     url.scheme() == "https"
         && url.has_host()
         && state::youtube_video_id(arg).is_none()
-        && router::destination(arg).is_none()
+        && router::youtube_destination(arg).is_none()
 }
 
 fn open(url: &str) -> Result<()> {

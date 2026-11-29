@@ -4,7 +4,7 @@ mod uri;
 
 pub use link::Link;
 pub use navigation::{Navigation, NavigationEvent};
-pub use uri::destination;
+pub use uri::{destination, youtube_destination};
 
 use gpui::{App, AppContext as _, Entity, Global, SharedString};
 
