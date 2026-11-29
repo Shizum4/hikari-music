@@ -5798,4 +5798,9 @@
     <string name="hub_pick_profile">Link this profile to</string>
     <string name="hub_add_as_new">Add it as a new profile on the PC</string>
     <string name="hub_risk">There are no accounts: anyone on your home Wi-Fi or tailnet who can reach the PC can read and change its library.</string>
+    <string name="takeout_import">YouTube Music Takeout</string>
+    <string name="takeout_import_desc">Pick the Takeout .zip: library songs become likes, playlists are added and plays go into history. Liked and listed songs download.</string>
+    <string name="takeout_import_started">Importing your Takeout. This can take a few minutes.</string>
+    <string name="takeout_import_done">Takeout imported: %1$d likes, %2$d playlists, %3$d plays</string>
+    <string name="takeout_import_failed">Could not import the Takeout: %1$s</string>
 </resources>

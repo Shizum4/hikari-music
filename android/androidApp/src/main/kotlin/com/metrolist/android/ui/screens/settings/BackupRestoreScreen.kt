@@ -2,6 +2,12 @@
 
 package com.metrolist.android.ui.screens.settings
 
+import com.metrolist.android.playback.TakeoutImport
+import com.metrolist.shared.generated.resources.takeout_import
+import com.metrolist.shared.generated.resources.takeout_import_desc
+import com.metrolist.shared.generated.resources.takeout_import_done
+import com.metrolist.shared.generated.resources.takeout_import_failed
+import com.metrolist.shared.generated.resources.takeout_import_started
 import android.content.ClipboardManager
 import android.content.ContentResolver
 import android.content.Context
@@ -550,6 +556,31 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
                     val message = result.foreignImportMessage()
                     withContext(Dispatchers.Main) {
                         isBusy = false
+                        Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+
+    val takeoutDone = stringResource(Res.string.takeout_import_done)
+    val takeoutFailed = stringResource(Res.string.takeout_import_failed)
+    val takeoutStarted = stringResource(Res.string.takeout_import_started)
+    val takeoutLauncher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                isBusy = true
+                Toast.makeText(context.applicationContext, takeoutStarted, Toast.LENGTH_LONG).show()
+                applicationScope.launch {
+                    val result = runCatching { TakeoutImport(context.applicationContext, database).run(uri) }
+                    withContext(Dispatchers.Main) {
+                        isBusy = false
+                        val message =
+                            result.fold(
+                                onSuccess = { takeoutDone.format(it.likes, it.playlists, it.plays) },
+                                onFailure = { takeoutFailed.format(it.message ?: it.javaClass.simpleName) },
+                            )
                         Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
                     }
                 }
@@ -2026,6 +2057,12 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
             title = stringResource(Res.string.playlist_imports_title),
             items =
                 listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(Res.string.takeout_import),
+                        description = stringResource(Res.string.takeout_import_desc),
+                        enabled = controlsEnabled,
+                        onClick = { runCatching { takeoutLauncher.launch(arrayOf("application/zip", "application/octet-stream")) } },
+                    ),
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.import_provider_spotify),
                         description = stringResource(Res.string.import_provider_spotify_desc),
