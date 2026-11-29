@@ -168,8 +168,9 @@ about them is written to disk or synced.
 
 Config `~/.config/hikari-music/hub.env`:
 
-- `HIKARI_MUSIC_BIND=100.116.121.87,192.168.100.163`: one listener per address on port 8797.
-  Empty: no phone listeners at all.
+- `HIKARI_MUSIC_BIND=127.0.0.1,100.116.121.87,192.168.100.163` opens one listener per address
+  on port 8797. Desktop Listen Together connects to `127.0.0.1:8797` by default. Restart the
+  hub after adding the loopback address to an existing setup.
 - `HIKARI_MUSIC_PEER=private`: accept any address that is not public (Python's
   `not ipaddress.ip_address(ip).is_global`, an IPv4-mapped IPv6 address unwrapped first): this
   machine, home Wi-Fi, Tailscale's 100.64.0.0/10. A single IP instead means only that device.
