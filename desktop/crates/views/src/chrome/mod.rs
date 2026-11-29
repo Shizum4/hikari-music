@@ -5,6 +5,7 @@ mod sidebar_left;
 mod sidebar_right;
 mod title_bar;
 mod toasts;
+pub(crate) mod together;
 mod toolbar;
 pub(crate) mod tools;
 mod update_notice;

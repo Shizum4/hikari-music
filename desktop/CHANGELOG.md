@@ -9,6 +9,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Crossfade (Settings > Playback, off or 1 to 12 seconds) fades the end of a track into the
+  next one. Skip silence leaves out silence at the start and end of tracks and long pauses.
+- Home leads with sections from your own profile: From your likes, Played most and Back in
+  rotation. Each song starts a radio.
+- Listen together from the player bar: start a room on your PC's hub or join one by its
+  6-letter code, and everyone in it plays, pauses, seeks and changes tracks in step.
 - Download tracks from YouTube Music or a Subsonic server from the track menu. They are kept
   as tagged files under `~/Music/Sonora/`, in `Artist/Album` folders.
 - Playlist pages carry a download button next to the like button that keeps every track on

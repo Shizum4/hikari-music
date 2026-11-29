@@ -395,6 +395,9 @@ release-meta = { $year } • { $kind }
 
 # home page
 home-quick-picks = Quick picks
+home-from-your-likes = From your likes
+home-played-most = Played most
+home-back-in-rotation = Back in rotation
 home-quick-picks-empty = Like a few songs and they will show up here
 home-recently-added = Recently added
 home-playlists = Playlists
@@ -615,6 +618,14 @@ settings-normalisation = Normalize loudness
 settings-normalisation-detail = Keeps tracks at a consistent volume
 settings-gapless = Gapless playback
 settings-gapless-detail = Runs one track into the next without a pause, the way an album was sequenced
+settings-crossfade = Crossfade
+settings-crossfade-detail = Fades the end of a track into the start of the next one. Skipping a track never crossfades
+settings-crossfade-value = { $seconds ->
+    [0] Off
+   *[other] { $seconds } s
+}
+settings-skip-silence = Skip silence
+settings-skip-silence-detail = Leaves out silence at the start and end of tracks and any pause longer than a moment
 settings-sleep = Sleep timer
 settings-sleep-detail = Lets the music stop on its own after a set time, so it can play you to sleep
 settings-stay-awake = Stay awake during playback
@@ -963,6 +974,19 @@ profile-add-title = New profile
 profile-edit-title = Edit profile
 profile-name-placeholder = Name
 profile-photo-choose = Choose photo
+together-title = Listen together
+together-detail = Play in step with others on your PC's hub. Start a room and share its code, or type a friend's code to join
+together-code-placeholder = Room code
+together-join = Join
+together-start = Start a room
+together-joining = Connecting to the hub…
+together-share = Share this code
+together-members = { $count ->
+    [one] 1 listening
+   *[other] { $count } listening
+}
+together-leave = Leave room
+together-done = Done
 side-tab-up-next = Up next
 side-tab-lyrics = Lyrics
 side-tab-related = Related

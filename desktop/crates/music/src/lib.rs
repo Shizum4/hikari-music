@@ -1,5 +1,6 @@
 pub mod artwork;
 mod audio;
+pub mod blend;
 pub mod credentials;
 pub mod downloads;
 pub mod engine;
@@ -38,6 +39,7 @@ use time::format_description::well_known::Iso8601;
 use time::parsing::Parsed;
 use time::{Month, OffsetDateTime};
 
+pub use blend::Blend;
 pub use equalizer::Equalizer;
 pub use models::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, ArtistRef,
@@ -337,8 +339,8 @@ pub trait LyricsProvider: Send + Sync {
     async fn search(&self, query: &LyricsQuery) -> Result<Vec<LyricsHit>>;
 }
 
-/// What an engine is started with. `equalizer` is shared rather than copied: the engine keeps
-/// reading it, so a change reaches the output without a restart.
+/// What an engine is started with. `equalizer` and `blend` are shared rather than copied: the
+/// engine keeps reading them, so a change reaches the output without a restart.
 #[derive(Clone, Debug)]
 pub struct PlaybackConfig {
     pub normalisation: bool,
@@ -346,6 +348,7 @@ pub struct PlaybackConfig {
     pub position_interval: Duration,
     pub gain: f32,
     pub equalizer: Equalizer,
+    pub blend: Blend,
 }
 
 /// What an engine reports back. `Playing` and `Seeked` mean audio from `at` is reaching the

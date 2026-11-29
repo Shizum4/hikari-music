@@ -274,6 +274,9 @@ struct Held {
 struct Values {
     normalisation: bool,
     gapless: bool,
+    /// Crossfade length in seconds, 0 for off.
+    crossfade: u32,
+    skip_silence: bool,
     equalizer: bool,
     /// Per band gains in decibels, lowest band first. Kept even while `equalizer` is off, so
     /// turning it back on restores the curve.
@@ -423,6 +426,8 @@ impl Default for Values {
         Self {
             normalisation: false,
             gapless: true,
+            crossfade: 0,
+            skip_silence: false,
             equalizer: false,
             equalizer_bands: vec![0.; equalizer::BANDS],
             sleep_timer: false,
@@ -722,6 +727,14 @@ impl AppSettings {
 
     pub fn gapless(&self) -> bool {
         self.values.gapless
+    }
+
+    pub fn crossfade(&self) -> u32 {
+        self.values.crossfade
+    }
+
+    pub fn skip_silence(&self) -> bool {
+        self.values.skip_silence
     }
 
     pub fn equalizer(&self) -> bool {
@@ -1109,6 +1122,16 @@ impl AppSettings {
 
     pub fn set_gapless(&mut self, gapless: bool, cx: &mut Context<Self>) {
         self.values.gapless = gapless;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_crossfade(&mut self, secs: u32, cx: &mut Context<Self>) {
+        self.values.crossfade = secs;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_skip_silence(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.values.skip_silence = on;
         self.schedule_save(cx);
     }
 

@@ -8,7 +8,7 @@ use gpui::{
     Window, div, px,
 };
 use i18n::t;
-use music::GenreItem;
+use music::{GenreItem, GenreSection};
 use state::{Home, Network, Playback, SessionState, Sonora};
 use ui::{ActiveTheme as _, Lazy, Mode, Popup, Scrollbar, Scroller};
 
@@ -158,10 +158,14 @@ impl HomeView {
     }
 
     /// The page home shows in place of its shelves: the No connection state the moment the
-    /// network is gone, since every row here comes from the provider, and the reason its feed
-    /// failed otherwise. Asking for the feed again is the retry, and it starts the pauses
-    /// between tries over.
+    /// network is gone, and the reason its feed failed otherwise. Neither shows while the
+    /// profile's own sections have something to draw. Asking for the feed again is the retry,
+    /// and it starts the pauses between tries over.
     fn failure(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        // the profile's own sections need no network, so they still show
+        if !self.home.read(cx).taste_sections().is_empty() {
+            return None;
+        }
         let reason = match Network::lost(cx) {
             true => None,
             false => Some(self.home.read(cx).error()?.to_owned()),
@@ -206,12 +210,30 @@ impl Render for HomeView {
         let picks = Lazy::new("home-quick-picks", move |_, cx| {
             view.update(cx, |this, cx| this.quick_picks(available, cx))
         });
-        let sections = self.home.read(cx).sections();
+        let feed = self.home.read(cx).sections();
         let feeding = self.home.read(cx).is_feeding();
+        // the profile's own sections lead, then the provider's
+        let sections: Rc<Vec<GenreSection>> = Rc::new(
+            self.home
+                .read(cx)
+                .taste_sections()
+                .iter()
+                .map(|(key, items)| GenreSection {
+                    title: i18n::lookup(key, None).to_string(),
+                    items: items.clone(),
+                })
+                .chain(feed.iter().cloned())
+                .collect(),
+        );
         let width = self.width;
         let shelves = self
             .shelves
-            .update(cx, |shelves, cx| match sections.is_empty() && feeding {
+            .update(cx, |shelves, cx| match feed.is_empty() && feeding {
+                true if !sections.is_empty() => {
+                    let mut shown = vec![shelves.render(sections, Mode::Grid, width, window, cx)];
+                    shown.extend(shelves.pending(width, cx));
+                    shown
+                }
                 true => shelves.pending(width, cx),
                 false => vec![shelves.render(sections, Mode::Grid, width, window, cx)],
             });

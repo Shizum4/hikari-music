@@ -17,6 +17,7 @@
 //! engine decides what gain that earns.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError, channel};
 use std::time::{Duration, Instant};
 
@@ -26,6 +27,7 @@ use rodio::Source as _;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::audio::{Chain, Volume};
+use crate::blend::{Blend, Gate, equal_power};
 use crate::sink::{Cue, Paced, packet, watch_for_output};
 use crate::spectrum::Spectrum;
 use crate::{PlaybackConfig, PlaybackEvent, PlaybackEvents, Player};
@@ -33,6 +35,8 @@ use crate::{PlaybackConfig, PlaybackEvent, PlaybackEvents, Player};
 /// How many frames the decoder hands over at a time. Small enough that a skip is heard at once,
 /// large enough that the queue is not rebuilt for every few samples.
 const CHUNK: usize = 4096;
+/// How many chunks' worth of frames one read may scan while skip silence drops them all.
+const SCAN: usize = 8;
 /// The level normalisation brings every track to, in LUFS. Spotify and YouTube both play at
 /// about this level, so a track sounds as loud here whichever service it came from.
 const TARGET_LUFS: f32 = -14.0;
@@ -318,6 +322,7 @@ async fn engine_loop<F: Fetch>(
     let audio_fetch = fetch.clone();
     let interval = config.position_interval;
     let normalisation = config.normalisation;
+    let blend = config.blend.clone();
     let spawned = std::thread::Builder::new()
         .name(format!("{}-audio", fetch.name()))
         .spawn(move || {
@@ -331,6 +336,7 @@ async fn engine_loop<F: Fetch>(
                 audio_events,
                 interval,
                 normalisation,
+                blend,
             )
         });
     if let Err(error) = spawned {
@@ -706,6 +712,42 @@ struct Playing<F: Fetch> {
     /// The track's normalisation gain, applied to every sample as it is decoded. Each track
     /// carries its own, so a gapless join changes it on the first sample of the next one.
     gain: f32,
+    /// How long the track is, when the fetch or the decoder knows. A crossfade needs it to
+    /// start before the end.
+    length: Option<Duration>,
+    /// Frames pulled from the decoder since `base`, dropped ones included.
+    decoded: u64,
+    /// Frames skip silence dropped since `base`, shared with the `Mark` so the position counts
+    /// them as played.
+    skipped: Arc<AtomicU64>,
+    /// Present while skip silence is on.
+    gate: Option<Gate>,
+    /// The crossfade this track is part of, if any.
+    fade: Option<Fade>,
+}
+
+/// One side of a crossfade: how far through it is, in frames, and which way the gain moves.
+#[derive(Clone, Copy)]
+struct Fade {
+    done: u64,
+    total: u64,
+    rising: bool,
+}
+
+impl Fade {
+    /// The gain for the next frame, moving the fade on by one.
+    fn step(&mut self) -> f32 {
+        let (out, inn) = equal_power(self.done as f32 / self.total.max(1) as f32);
+        self.done = (self.done + 1).min(self.total);
+        match self.rising {
+            true => inn,
+            false => out,
+        }
+    }
+
+    fn finished(&self) -> bool {
+        self.done >= self.total
+    }
 }
 
 impl<F: Fetch> Playing<F> {
@@ -717,19 +759,32 @@ impl<F: Fetch> Playing<F> {
         at: Duration,
         offset: u64,
         normalise: bool,
+        blend: &Blend,
     ) -> Option<Self> {
         let source = fetch.open(id, &loaded, at)?;
         let gain = normalisation(normalise, fetch.loudness(&loaded));
+        let rate = source.sample_rate().get();
         Some(Self {
             id: id.to_owned(),
             channels: source.channels().get(),
-            rate: source.sample_rate().get(),
+            rate,
+            length: fetch.length(&loaded).or_else(|| source.total_duration()),
             loaded,
             source,
             base: at,
             offset,
             gain,
+            decoded: 0,
+            skipped: Arc::default(),
+            gate: blend.skip_silence().then(|| Gate::new(rate)),
+            fade: None,
         })
+    }
+
+    /// How much of the track is left to decode, when its length is known.
+    fn remaining(&self) -> Option<Duration> {
+        let done = self.base + frames_to(self.decoded, self.rate);
+        self.length.map(|length| length.saturating_sub(done))
     }
 
     fn mark(&self) -> Mark {
@@ -739,17 +794,46 @@ impl<F: Fetch> Playing<F> {
             rate: self.rate,
             base: self.base,
             offset: self.offset,
+            skipped: self.skipped.clone(),
         }
     }
 
-    /// Pulls up to `frames` frames out of the decoder. `None` means the track ended.
+    /// Pulls up to `frames` frames out of the decoder, less whatever skip silence drops. `None`
+    /// means the track ended. An empty chunk means everything read was silence: it reads at
+    /// most `SCAN` chunks' worth per call so a long silence never stalls the loop.
     fn take(&mut self, frames: usize) -> Option<Vec<f32>> {
-        let wanted = frames * usize::from(self.channels).max(1);
-        let mut samples = Vec::with_capacity(wanted);
-        for sample in self.source.by_ref().take(wanted) {
-            samples.push(sample * self.gain);
+        let channels = usize::from(self.channels).max(1);
+        let mut samples = Vec::with_capacity(frames * channels);
+        let mut frame = Vec::with_capacity(channels);
+        let mut read = 0;
+        while samples.len() < frames * channels && read < frames * SCAN {
+            frame.clear();
+            frame.extend(self.source.by_ref().take(channels));
+            if frame.len() < channels {
+                break;
+            }
+            read += 1;
+            self.decoded += 1;
+            if let Some(gate) = &mut self.gate
+                && gate.drop(&frame)
+            {
+                self.skipped.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
+            let fade = self.fade.as_mut().map_or(1.0, Fade::step);
+            samples.extend(frame.iter().map(|sample| sample * self.gain * fade));
         }
-        (!samples.is_empty()).then_some(samples)
+        (read > 0).then_some(samples)
+    }
+
+    /// Moves the track's own position back to `at`, after a seek.
+    fn rebase(&mut self, at: Duration) {
+        self.base = at;
+        self.offset = 0;
+        self.decoded = 0;
+        self.skipped.store(0, Ordering::Relaxed);
+        self.gate = self.gate.map(|_| Gate::new(self.rate));
+        self.fade = None;
     }
 }
 
@@ -761,14 +845,17 @@ struct Mark {
     rate: u32,
     base: Duration,
     offset: u64,
+    skipped: Arc<AtomicU64>,
 }
 
 impl Mark {
     /// Where the sound is: what the output has drawn from this track, from where it started.
+    /// shortcut: dropped silence is counted when decoded, so the position runs ahead by up to
+    /// the queued audio while a silence is skipped; track where each drop lands if that shows.
     fn at(&self, cue: &Cue) -> Duration {
         let mine = cue.played().saturating_sub(self.offset);
-        let frames = mine / u64::from(self.channels).max(1);
-        self.base + Duration::from_secs_f64(frames as f64 / f64::from(self.rate).max(1.0))
+        let frames = mine / u64::from(self.channels).max(1) + self.skipped.load(Ordering::Relaxed);
+        self.base + frames_to(frames, self.rate)
     }
 }
 
@@ -793,6 +880,7 @@ fn audio_loop<F: Fetch>(
     events: UnboundedSender<PlaybackEvent>,
     interval: Duration,
     normalise: bool,
+    blend: Blend,
 ) {
     let mut paced = match Paced::open(cue.clone(), chain, changed.clone()) {
         Ok(paced) => paced,
@@ -809,6 +897,11 @@ fn audio_loop<F: Fetch>(
     let mut joining: Option<Join> = None;
     let mut heard: Option<Mark> = None;
     let mut queued: Option<(String, F::Loaded)> = None;
+    // the track a crossfade is fading out, decoded alongside `current` and mixed into it
+    let mut outgoing: Option<Playing<F>> = None;
+    // set when the queued track cannot be faded into (another rate or layout), so the join
+    // falls back to gapless rather than reopening it on every pass
+    let mut unfadable = false;
     let mut playing = false;
     let mut reported_at = Instant::now();
 
@@ -880,8 +973,9 @@ fn audio_loop<F: Fetch>(
                 } => {
                     queued = None;
                     joining = None;
+                    outgoing = None;
                     written = 0;
-                    current = Playing::open(fetch.as_ref(), &id, loaded, at, 0, normalise);
+                    current = Playing::open(fetch.as_ref(), &id, loaded, at, 0, normalise, &blend);
                     if let Some(held) = &current
                         && paced.fit(held.rate).is_err()
                     {
@@ -904,9 +998,13 @@ fn audio_loop<F: Fetch>(
                         }
                     }
                 }
-                Job::Queue { id, loaded } => queued = Some((id, loaded)),
+                Job::Queue { id, loaded } => {
+                    queued = Some((id, loaded));
+                    unfadable = false;
+                }
                 Job::Stop => {
                     current = None;
+                    outgoing = None;
                     queued = None;
                     joining = None;
                     heard = None;
@@ -948,8 +1046,15 @@ fn audio_loop<F: Fetch>(
                         // has moved.
                         true => {
                             let (id, loaded) = (held.id.clone(), held.loaded.clone());
-                            match Playing::open(fetch.as_ref(), &id, loaded, position, 0, normalise)
-                            {
+                            match Playing::open(
+                                fetch.as_ref(),
+                                &id,
+                                loaded,
+                                position,
+                                0,
+                                normalise,
+                                &blend,
+                            ) {
                                 Some(fresh) => current = Some(fresh),
                                 None => {
                                     log::warn!("playback: cannot seek {id}");
@@ -961,10 +1066,10 @@ fn audio_loop<F: Fetch>(
                             if let Err(error) = held.source.try_seek(position) {
                                 log::warn!("playback: cannot seek {}: {error}", held.id);
                             }
-                            held.base = position;
-                            held.offset = 0;
+                            held.rebase(position);
                         }
                     }
+                    outgoing = None;
                     joining = None;
                     written = 0;
                     heard = current.as_ref().map(Playing::mark);
@@ -983,7 +1088,62 @@ fn audio_loop<F: Fetch>(
             return;
         }
 
-        let Some(samples) = held.take(CHUNK) else {
+        // A crossfade starts once what is left of this track fits in it: the next one opens
+        // now, the join is reported now, and this one keeps decoding underneath as it fades.
+        let fade = blend.crossfade();
+        if !fade.is_zero()
+            && outgoing.is_none()
+            && !unfadable
+            && let Some(left) = held.remaining().filter(|left| *left <= fade)
+            && let Some((id, loaded)) = queued.take()
+        {
+            let duration = fetch.length(&loaded);
+            let next = Playing::open(
+                fetch.as_ref(),
+                &id,
+                loaded.clone(),
+                Duration::ZERO,
+                written,
+                normalise,
+                &blend,
+            );
+            match next {
+                Some(mut next) if next.rate == held.rate && next.channels == held.channels => {
+                    let span = next.length.map_or(left, |length| left.min(length / 2));
+                    let total = (span.as_secs_f64() * f64::from(held.rate)) as u64;
+                    next.fade = Some(Fade {
+                        done: 0,
+                        total,
+                        rising: true,
+                    });
+                    let mut old = current.replace(next).unwrap_or_else(|| unreachable!());
+                    old.fade = Some(Fade {
+                        done: 0,
+                        total,
+                        rising: false,
+                    });
+                    joins
+                        .send(Joined {
+                            ended: old.id.clone(),
+                            next: Some(id.clone()),
+                        })
+                        .ok();
+                    joining = Some(Join {
+                        ended: old.id.clone(),
+                        next: Some((id, duration)),
+                        at: written,
+                    });
+                    outgoing = Some(old);
+                }
+                _ => {
+                    queued = Some((id, loaded));
+                    unfadable = true;
+                }
+            }
+            continue;
+        }
+
+        let Some(mut samples) = held.take(CHUNK) else {
             // the decoder is done, but its last samples are still queued
             let ended = current.take().map(|held| held.id).unwrap_or_default();
             let next = queued.take().and_then(|(id, loaded)| {
@@ -995,6 +1155,7 @@ fn audio_loop<F: Fetch>(
                     Duration::ZERO,
                     written,
                     normalise,
+                    &blend,
                 );
                 current.as_ref().map(|_| (id, duration))
             });
@@ -1013,6 +1174,17 @@ fn audio_loop<F: Fetch>(
             continue;
         };
 
+        // everything read was silence that skip silence dropped
+        if samples.is_empty() {
+            continue;
+        }
+        if let Some(old) = &mut outgoing {
+            mix(&mut samples, old);
+            if old.fade.is_none_or(|fade| fade.finished()) {
+                outgoing = None;
+            }
+        }
+
         let Some(chunk) = packet(&samples, held.channels, held.rate) else {
             continue;
         };
@@ -1021,6 +1193,28 @@ fn audio_loop<F: Fetch>(
         }
         written += samples.len() as u64;
     }
+}
+
+/// Adds the fading-out track into `samples`, frame for frame, padding with silence once it
+/// runs out. It only covers the frames `samples` already holds, so the two stay in step.
+fn mix<F: Fetch>(samples: &mut [f32], old: &mut Playing<F>) {
+    let frames = samples.len() / usize::from(old.channels).max(1);
+    let tail = match frames {
+        0 => None,
+        _ => old.take(frames),
+    };
+    match tail {
+        Some(tail) => samples
+            .iter_mut()
+            .zip(tail)
+            .for_each(|(sample, old)| *sample += old),
+        None => old.fade = None,
+    }
+}
+
+/// A count of frames at `rate` as a duration.
+fn frames_to(frames: u64, rate: u32) -> Duration {
+    Duration::from_secs_f64(frames as f64 / f64::from(rate).max(1.0))
 }
 
 /// The gain a track plays at: unity with normalisation off or no loudness known, and otherwise
@@ -1112,6 +1306,7 @@ mod tests {
             rate: 44_100,
             base: Duration::from_secs(10),
             offset: 0,
+            skipped: Arc::default(),
         };
         let (cue, _written) = Cue::new();
         cue.arm();

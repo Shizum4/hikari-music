@@ -141,6 +141,7 @@ unicode-segmentation = "1.12"
 ytmusic = { git = "https://github.com/sonorahq/ytmusic-rs", rev = "a8fb6f5" }
 
 percent-encoding = "2.3"
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["connect"] }
 tokio = { version = "1.53", features = [
   "rt-multi-thread",
   "net",

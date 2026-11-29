@@ -6,7 +6,10 @@ use std::time::Duration;
 use gpui::{App, Context, Entity, Task};
 use music::{GenreItem, GenreSection, HomeFeed, MusicApi, Track};
 
-use crate::{Io, Library, LibraryPart, LibraryState, Network, Session, SessionEvent, Shelf, join};
+use crate::{
+    Io, Library, LibraryPart, LibraryState, Network, Session, SessionEvent, Shelf, Sonora, Vault,
+    join,
+};
 
 const GROUP_SIZE: usize = 10;
 const LIMIT: usize = GROUP_SIZE * 3;
@@ -25,6 +28,14 @@ const PICKS_LIMIT: usize = 30;
 /// How many of the provider's recent items lead Quick picks at most, whatever the provider
 /// lists.
 const RECENT_LIMIT: usize = 10;
+
+/// The Fluent keys of the sections built from the profile's own likes and history, in the
+/// order `Vault::taste` returns them.
+const TASTE: [&str; 3] = [
+    "home-from-your-likes",
+    "home-played-most",
+    "home-back-in-rotation",
+];
 
 pub struct Home {
     library: Entity<Library>,
@@ -53,6 +64,9 @@ pub struct Home {
     pending: Option<HomeFeed>,
     task: Option<Task<()>>,
     naming: Option<Task<()>>,
+    vault: Entity<Vault>,
+    /// The current profile's own sections: a Fluent key for the title and its songs.
+    taste: Rc<Vec<(&'static str, Vec<GenreItem>)>>,
 }
 
 impl Home {
@@ -87,6 +101,9 @@ impl Home {
         })
         .detach();
 
+        let vault = Sonora::global(cx).vault.clone();
+        cx.observe(&vault, |this, _, cx| this.taste(cx)).detach();
+
         let mut home = Self {
             library,
             session,
@@ -103,13 +120,37 @@ impl Home {
             pending: None,
             task: None,
             naming: None,
+            vault,
+            taste: Rc::default(),
         };
+        home.taste(cx);
         home.feed(cx);
         home
     }
 
     pub fn sections(&self) -> Rc<Vec<GenreSection>> {
         self.sections.clone()
+    }
+
+    /// The sections drawn from the current profile's likes and history, empty ones left out.
+    /// Each title is a Fluent key for the view to resolve.
+    pub fn taste_sections(&self) -> Rc<Vec<(&'static str, Vec<GenreItem>)>> {
+        self.taste.clone()
+    }
+
+    /// Rebuilds the local sections from the vault, for the current profile.
+    fn taste(&mut self, cx: &mut Context<Self>) {
+        let lists = self.vault.update(cx, |vault, cx| vault.taste(cx));
+        let taste: Vec<_> = TASTE
+            .into_iter()
+            .zip(lists)
+            .filter(|(_, tracks)| !tracks.is_empty())
+            .map(|(key, tracks)| (key, tracks.into_iter().map(GenreItem::Track).collect()))
+            .collect();
+        if *self.taste != taste {
+            self.taste = Rc::new(taste);
+            cx.notify();
+        }
     }
 
     pub fn is_feeding(&self) -> bool {
@@ -311,6 +352,8 @@ impl Home {
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         self.visible = visible;
         if visible {
+            // plays are recorded without a vault notification, so catch up on them here
+            self.taste(cx);
             return;
         }
         if let Some(pending) = self.pending.take() {
