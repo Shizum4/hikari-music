@@ -198,7 +198,7 @@ fn debug_page() -> Option<router::Destination> {
     match std::env::var("HIKARI_MUSIC_PAGE").ok()?.as_str() {
         "home" => Some(Destination::Home),
         "explore" => Some(Destination::Search),
-        "library" => Some(Destination::Local(LibraryTab::Playlists)),
+        "library" => Some(Destination::Library(LibraryTab::Playlists)),
         "nowplaying" => Some(Destination::NowPlaying),
         "settings" => Some(Destination::Settings(router::SettingsTab::General)),
         _ => None,
@@ -308,6 +308,7 @@ fn open_window(cx: &mut App) {
         scrobbling: _,
         settings: _,
         updates: _,
+        vault: _,
         wake: _,
     } = Sonora::global(cx);
     let (session, library, playback, queue) = (

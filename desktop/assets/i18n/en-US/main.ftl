@@ -151,6 +151,8 @@ menu-go-to-artist = Go to artist
 menu-view-details = View details
 menu-copy-link = Share
 menu-download = Download
+menu-remove-download = Remove from Library
+detail-keep-in-sync = Keep in sync
 menu-download-tracks = { $count ->
     [one] Download { $count } track
    *[other] Download { $count } tracks
@@ -837,6 +839,8 @@ toast-downloaded = { $name } downloaded
 toast-download-failed = { $name } could not be downloaded
 toast-downloaded-many = Tracks downloaded
 toast-download-failed-many = Some tracks could not be downloaded
+toast-imported = Imported { $name } files into Hikari Music
+toast-import-failed = Import stopped, nothing was moved: { $name }
 downloading-empty = Nothing here yet. Downloads you start will queue here.
 shelf-see-all = See all
 shelf-show-less = Show less

@@ -90,6 +90,11 @@ impl Store {
         })
     }
 
+    /// The document of `profile` when it has been read already.
+    pub fn peek(&self, profile: &str) -> Option<&ProfileDoc> {
+        self.docs.get(profile)
+    }
+
     /// Keeps the document's profile name in step with `profiles.json`.
     pub fn name_profile(&mut self, profile: &str, name: &str) {
         let doc = self.doc(profile);

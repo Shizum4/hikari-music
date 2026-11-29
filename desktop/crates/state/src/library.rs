@@ -8,7 +8,8 @@ use gpui::{App, Context, Entity, SharedString, Task};
 use music::{Album, MediaKind, MusicApi, Page, Pages, Playlist, SavedArtist, Shape, Track};
 
 use crate::snapshot::{Kind, Remembered, Snapshots};
-use crate::{Io, Network, Outcome, Session, SessionEvent, Target, Toasts, join, mosaic};
+use crate::vault::is_own_playlist;
+use crate::{Io, Network, Outcome, Session, SessionEvent, Target, Toasts, Vault, join, mosaic};
 
 const FATAL: [LibraryPart; 3] = [
     LibraryPart::Tracks,
@@ -242,7 +243,7 @@ impl Landed {
 /// the provider is asked for only once the change runs.
 #[derive(Clone, Debug)]
 pub enum Addition {
-    Tracks(Vec<String>),
+    Tracks(Vec<Track>),
     Album(String),
 }
 
@@ -250,13 +251,13 @@ impl Addition {
     /// Whether there is nothing to add. An album always counts as something, since its
     /// tracks are not known until it is read.
     pub fn is_empty(&self) -> bool {
-        matches!(self, Self::Tracks(ids) if ids.is_empty())
+        matches!(self, Self::Tracks(tracks) if tracks.is_empty())
     }
 
     /// The track ids to add, reading an album's tracks from `client` first.
     async fn resolve(self, client: &Arc<dyn MusicApi>) -> anyhow::Result<Vec<String>> {
         match self {
-            Self::Tracks(ids) => Ok(ids),
+            Self::Tracks(tracks) => Ok(tracks.into_iter().filter_map(|track| track.id).collect()),
             Self::Album(id) => Ok(client
                 .album_tracks(&id)
                 .await?
@@ -426,11 +427,75 @@ fn holds_pin(items: &[music::PinTarget], uri: &str) -> bool {
 }
 
 impl Library {
+    /// Whether `shelf` is the guest streaming shelf, which the vault owns.
+    fn guest(&self, shelf: Shelf, cx: &App) -> bool {
+        !shelf.local() && !self.session.read(cx).authenticated()
+    }
+
+    /// Rebuilds the guest streaming shelf from the current profile's library on disk: the
+    /// songs held there as the catalog, the likes as its favorites, the own playlists with
+    /// their contents.
+    fn refill(&mut self, cx: &mut Context<Self>) {
+        if self.session.read(cx).authenticated() {
+            return;
+        }
+        let (tracks, liked, albums, artists, playlists, contents) =
+            self.vault.update(cx, |vault, cx| {
+                let playlists = vault.playlists(cx);
+                let contents: Vec<(String, HashSet<String>)> = playlists
+                    .iter()
+                    .map(|playlist| {
+                        let ids = vault
+                            .playlist_tracks(&playlist.id, cx)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter_map(|track| track.id)
+                            .collect();
+                        (playlist.id.clone(), ids)
+                    })
+                    .collect();
+                (
+                    vault.tracks(cx),
+                    vault.liked_tracks(cx),
+                    vault.liked_albums(cx),
+                    vault.liked_artists(cx),
+                    playlists,
+                    contents,
+                )
+            });
+        self.contents.retain(|id, _| !is_own_playlist(id));
+        self.contents.extend(contents);
+        let held = self.held_mut(Shelf::Streaming);
+        held.shape = Shape::Catalog;
+        held.awaited.clear();
+        held.stale.clear();
+        held.expected.clear();
+        held.starred = Starred {
+            tracks: liked,
+            albums: albums.clone(),
+            artists: artists.clone(),
+        };
+        held.state = LibraryState::Ready(Ready {
+            tracks,
+            playlists,
+            albums,
+            artists,
+            problems: Vec::new(),
+        });
+        cx.notify();
+    }
+
     fn toggle_saved<S: Savable>(&mut self, mut item: S, cx: &mut Context<Self>) {
         let Some(id) = item.id().map(str::to_owned) else {
             return;
         };
         if S::requests(self).contains_key(&id) {
+            return;
+        }
+        if !self.session.read(cx).authenticated() && !Shelf::of(&id).local() {
+            let saved = S::saved_now(self, &id).is_none();
+            self.vault
+                .update(cx, |vault, cx| S::keep(vault, item, saved, cx));
             return;
         }
         let Some(client) = self.session.read(cx).client_of(Shelf::of(&id)) else {
@@ -499,6 +564,8 @@ trait Savable: Clone + Send + Sized + 'static {
         id: String,
         saved: bool,
     ) -> impl Future<Output = anyhow::Result<()>> + Send;
+    /// Likes or unlikes the item in the current profile's own library.
+    fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>);
 }
 
 impl Savable for Track {
@@ -560,6 +627,14 @@ impl Savable for Track {
     async fn ask(client: Arc<dyn MusicApi>, id: String, saved: bool) -> anyhow::Result<()> {
         client.set_track_saved(&id, saved).await
     }
+
+    fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>) {
+        match (saved, item.id.clone()) {
+            (true, _) => vault.like_track(item, cx),
+            (false, Some(id)) => vault.unlike_track(&id, cx),
+            (false, None) => {}
+        }
+    }
 }
 
 impl Savable for Album {
@@ -601,6 +676,13 @@ impl Savable for Album {
     async fn ask(client: Arc<dyn MusicApi>, id: String, saved: bool) -> anyhow::Result<()> {
         client.set_album_saved(&id, saved).await
     }
+
+    fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>) {
+        match saved {
+            true => vault.like_album(item, cx),
+            false => vault.unlike_album(&item.id, cx),
+        }
+    }
 }
 
 impl Savable for SavedArtist {
@@ -641,6 +723,13 @@ impl Savable for SavedArtist {
 
     async fn ask(client: Arc<dyn MusicApi>, id: String, saved: bool) -> anyhow::Result<()> {
         client.set_artist_saved(&id, saved).await
+    }
+
+    fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>) {
+        match saved {
+            true => vault.like_artist(item, cx),
+            false => vault.unlike_artist(&item.id, cx),
+        }
     }
 }
 
@@ -729,6 +818,8 @@ impl gpui::EventEmitter<LibraryEvent> for Library {}
 pub struct Library {
     shelves: [Held; 2],
     session: Entity<Session>,
+    /// The guest streaming shelf is the current profile's library on disk, read from here.
+    vault: Entity<Vault>,
     io: Io,
     playlist_task: Option<Task<()>>,
     pin_targets_task: Option<Task<()>>,
@@ -750,18 +841,19 @@ pub struct Library {
 impl Library {
     pub fn new(
         session: Entity<Session>,
+        vault: Entity<Vault>,
         io: Io,
         cache: storage::Cache,
         cx: &mut Context<Self>,
     ) -> Self {
+        cx.observe(&vault, |this, _, cx| this.refill(cx)).detach();
         cx.subscribe(&session, |this, session, event, cx| match event {
             SessionEvent::SignedIn => {
                 this.pin_task = None;
                 if !session.read(cx).authenticated() {
                     this.pin_targets_task = None;
                     this.pin_targets = None;
-                    this.held_mut(Shelf::Streaming).clear();
-                    cx.notify();
+                    this.refill(cx);
                     return;
                 }
                 this.pin_targets = None;
@@ -806,6 +898,7 @@ impl Library {
         let mut library = Self {
             shelves: [Held::empty(), Held::empty()],
             session,
+            vault,
             io,
             playlist_task: None,
             pin_targets_task: None,
@@ -822,9 +915,8 @@ impl Library {
             snapshots: Snapshots::new(cache),
             priming: [None, None],
         };
-        library.held_mut(Shelf::Streaming).state = LibraryState::Loading;
         library.held_mut(Shelf::Local).shape = Shape::Catalog;
-        library.prime(Shelf::Streaming, cx);
+        library.refill(cx);
         match library.session.read(cx).client_of(Shelf::Local).is_some() {
             true => library.load(Shelf::Local, cx),
             false => library.prime(Shelf::Local, cx),
@@ -1381,6 +1473,19 @@ impl Library {
         shelf: Shelf,
         cx: &mut Context<Self>,
     ) {
+        if self.guest(shelf, cx) {
+            self.vault.update(cx, |vault, cx| match addition {
+                Addition::Tracks(tracks) => {
+                    vault.create_playlist(&name, tracks, cx);
+                }
+                Addition::Album(album) => {
+                    let id = vault.create_playlist(&name, Vec::new(), cx);
+                    vault.add_album_to_playlist(id, album, cx);
+                }
+            });
+            Toasts::show(Outcome::Done, "toast-playlist-created", cx);
+            return;
+        }
         self.mutate_playlist(
             PlaylistMutation {
                 action: "create playlist",
@@ -1420,6 +1525,11 @@ impl Library {
     }
 
     pub fn rename_playlist(&mut self, id: String, name: String, cx: &mut Context<Self>) {
+        if is_own_playlist(&id) {
+            self.vault
+                .update(cx, |vault, cx| vault.rename_playlist(&id, &name, cx));
+            return;
+        }
         let renamed = (id.clone(), name.clone());
         self.mutate_playlist(
             PlaylistMutation {
@@ -1461,10 +1571,10 @@ impl Library {
     pub fn add_to_playlist(
         &mut self,
         playlist_id: String,
-        track_id: String,
+        track: Track,
         cx: &mut Context<Self>,
     ) {
-        self.add_tracks_to_playlist(playlist_id, Addition::Tracks(vec![track_id]), cx);
+        self.add_tracks_to_playlist(playlist_id, Addition::Tracks(vec![track]), cx);
     }
 
     /// Adds `addition` to a playlist. An album leaves out the tracks the playlist is known to
@@ -1477,6 +1587,16 @@ impl Library {
         cx: &mut Context<Self>,
     ) {
         if addition.is_empty() {
+            return;
+        }
+        if is_own_playlist(&playlist_id) {
+            let added = playlist_id.clone();
+            self.vault.update(cx, |vault, cx| match addition {
+                Addition::Tracks(tracks) => vault.add_to_playlist(&playlist_id, tracks, cx),
+                Addition::Album(album) => vault.add_album_to_playlist(playlist_id, album, cx),
+            });
+            Toasts::show(Outcome::Done, "toast-track-added", cx);
+            cx.emit(LibraryEvent::TrackAdded { playlist: added });
             return;
         }
         let added = playlist_id.clone();
@@ -1535,6 +1655,18 @@ impl Library {
         if track_ids.is_empty() {
             return;
         }
+        if is_own_playlist(&playlist_id) {
+            self.vault.update(cx, |vault, cx| {
+                vault.remove_from_playlist(&playlist_id, &track_ids, cx)
+            });
+            for track in track_ids {
+                cx.emit(LibraryEvent::TrackDropped {
+                    playlist: playlist_id.clone(),
+                    track,
+                });
+            }
+            return;
+        }
         let emptied = playlist_id.clone();
         let dropped = track_ids.clone();
         let dropped_count = track_ids.len() as u32;
@@ -1584,6 +1716,12 @@ impl Library {
     }
 
     pub fn delete_playlist(&mut self, id: String, cx: &mut Context<Self>) {
+        if is_own_playlist(&id) {
+            self.vault.update(cx, |vault, cx| vault.delete_playlist(&id, cx));
+            cx.emit(LibraryEvent::PlaylistGone(id));
+            Toasts::show(Outcome::Done, "toast-playlist-deleted", cx);
+            return;
+        }
         let deleted = id.clone();
         self.mutate_playlist(
             PlaylistMutation {
@@ -1601,6 +1739,12 @@ impl Library {
     }
 
     pub fn add_playlist_to_library(&mut self, playlist: Playlist, cx: &mut Context<Self>) {
+        if self.guest(Shelf::of(&playlist.id), cx) {
+            self.vault
+                .update(cx, |vault, cx| vault.like_playlist(playlist, cx));
+            Toasts::show(Outcome::Done, "toast-playlist-added", cx);
+            return;
+        }
         let id = playlist.id.clone();
         self.mutate_playlist(
             PlaylistMutation {
@@ -1618,6 +1762,15 @@ impl Library {
     }
 
     pub fn remove_playlist_from_library(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.guest(Shelf::of(&id), cx) {
+            self.vault.update(cx, |vault, cx| match is_own_playlist(&id) {
+                true => vault.delete_playlist(&id, cx),
+                false => vault.unlike_playlist(&id, cx),
+            });
+            cx.emit(LibraryEvent::PlaylistGone(id));
+            Toasts::show(Outcome::Done, "toast-playlist-removed", cx);
+            return;
+        }
         let removed = id.clone();
         self.mutate_playlist(
             PlaylistMutation {
@@ -1678,7 +1831,7 @@ impl Library {
             if self.mosaics.contains_key(&id) {
                 continue;
             }
-            if self.is_editable(&id) {
+            if self.is_editable(&id) || is_own_playlist(&id) {
                 continue;
             }
 
@@ -1764,6 +1917,7 @@ impl Library {
             .iter()
             .filter(|playlist| playlist.owned || playlist.collaborative)
             .map(|playlist| playlist.id.clone())
+            .filter(|id| !is_own_playlist(id))
             .filter(|id| {
                 (shelf.local() || !self.contents.contains_key(id)) && !self.reading.contains_key(id)
             })
@@ -1955,6 +2109,9 @@ impl Library {
     }
 
     pub fn refresh(&mut self, shelf: Shelf, cx: &mut Context<Self>) {
+        if self.guest(shelf, cx) {
+            return self.refill(cx);
+        }
         if shelf == Shelf::Streaming {
             self.sync_pin_targets(cx);
         }
@@ -1968,6 +2125,9 @@ impl Library {
     /// favorites stay up either way until the new ones land, so a Favorites only filter shows
     /// what it showed before rather than nothing.
     fn load(&mut self, shelf: Shelf, cx: &mut Context<Self>) {
+        if self.guest(shelf, cx) {
+            return self.refill(cx);
+        }
         let session = self.session.read(cx);
         let Some(client) = session.client_of(shelf) else {
             return;

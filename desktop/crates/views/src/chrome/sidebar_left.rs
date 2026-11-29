@@ -11,14 +11,14 @@ use router::{Destination, LibraryTab, NavEntry, Navigation, NavigationEvent, nav
 use state::{Addition, AppSettings, Library, Shelf, Sonora};
 use ui::{ActiveTheme as _, Button, Panel, SNUG, Scroller, Shield, Side};
 
-/// YouTube Music's three sections. Library is what is on disk, so it opens the local shelf.
+/// YouTube Music's three sections. Library is the current profile's songs on disk.
 const NAV: [(NavEntry, &str, Destination); 3] = [
     (NavEntry::Home, "icons/house.svg", Destination::Home),
     (NavEntry::Explore, "icons/compass.svg", Destination::Search),
     (
         NavEntry::Library,
         "icons/library-big.svg",
-        Destination::Local(LibraryTab::Playlists),
+        Destination::Library(LibraryTab::Playlists),
     ),
 ];
 /// The height of a section row, as on YouTube Music's sidebar.

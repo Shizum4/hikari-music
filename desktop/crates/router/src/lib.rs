@@ -107,10 +107,11 @@ impl Screen {
             Self::Home => false,
             Self::Search => false,
             Self::History => false,
-            Self::Songs => true,
-            Self::Albums => true,
-            Self::Playlists => true,
-            Self::Artists => true,
+            // Hikari Music's library is local and per profile, so it needs no account.
+            Self::Songs => false,
+            Self::Albums => false,
+            Self::Playlists => false,
+            Self::Artists => false,
             Self::Imported => false,
             Self::Downloading => false,
         }

@@ -136,6 +136,9 @@ impl Detail {
             let Some(id) = this.id.clone() else {
                 return;
             };
+            if crate::vault::is_own_playlist(&id) && this.loaded {
+                return this.load_own(id, cx);
+            }
             let Some(mut playlist) = library.read(cx).playlist(&id).cloned() else {
                 return;
             };
@@ -347,6 +350,10 @@ impl Detail {
         self.kind = Some(kind);
         self.header = known;
 
+        if crate::vault::is_own_playlist(id) {
+            self.load(kind, id.to_owned(), cx);
+            return true;
+        }
         let Some(catalog) = self.session.read(cx).catalog(id) else {
             cx.notify();
             return true;
@@ -366,6 +373,9 @@ impl Detail {
     }
 
     fn load(&mut self, kind: Collection, id: String, cx: &mut Context<Self>) {
+        if kind == Collection::Playlist && crate::vault::is_own_playlist(&id) {
+            return self.load_own(id, cx);
+        }
         let Some(catalog) = self.session.read(cx).catalog(&id) else {
             cx.notify();
             return;
@@ -400,6 +410,26 @@ impl Detail {
             })
             .ok();
         }));
+    }
+
+    /// Shows one of the profile's own playlists, read from the vault rather than a provider.
+    fn load_own(&mut self, id: String, cx: &mut Context<Self>) {
+        let vault = crate::Sonora::global(cx).vault.clone();
+        let playlist = self.library.read(cx).playlist(&id).cloned();
+        let tracks = vault.update(cx, |vault, cx| vault.playlist_tracks(&id, cx));
+        self.loading = false;
+        match (playlist, tracks) {
+            (Some(playlist), Some(tracks)) => {
+                let detail = PlaylistDetail {
+                    playlist,
+                    tracks,
+                    continuation: None,
+                };
+                self.adopt(Loaded::Playlist(Arc::new(detail)), cx);
+            }
+            _ => self.error = Some("this playlist is gone".to_owned()),
+        }
+        cx.notify();
     }
 
     fn known_mosaic(&self, playlist: &Playlist, cx: &Context<Self>) -> Option<String> {
