@@ -33,6 +33,8 @@ import com.metrolist.shared.generated.resources.filter_episodes
 import com.metrolist.shared.generated.resources.filter_featured_playlists
 import com.metrolist.shared.generated.resources.filter_videos
 import com.metrolist.shared.generated.resources.forgotten_favorites
+import com.metrolist.shared.generated.resources.home_from_your_likes
+import com.metrolist.shared.generated.resources.home_liked_not_lately
 import com.metrolist.shared.generated.resources.grid_view
 import com.metrolist.shared.generated.resources.history_sort_listening_time
 import com.metrolist.shared.generated.resources.home_unavailable
@@ -98,6 +100,7 @@ import com.metrolist.shared.generated.resources.sort_by_create_date
 import com.metrolist.shared.generated.resources.sort_by_name
 import com.metrolist.shared.generated.resources.sort_by_year
 import com.metrolist.shared.generated.resources.sort_options
+import com.metrolist.shared.generated.resources.source_soundcloud
 import com.metrolist.shared.generated.resources.speed_dial
 import com.metrolist.shared.generated.resources.start_typing_to_search_music
 import com.metrolist.shared.generated.resources.stored_search_songs
@@ -149,6 +152,8 @@ fun homeContentText() =
         keepListening = stringResource(Res.string.keep_listening),
         quickPicks = stringResource(Res.string.quick_picks),
         forgottenFavorites = stringResource(Res.string.forgotten_favorites),
+        fromYourLikes = stringResource(Res.string.home_from_your_likes),
+        likedNotLately = stringResource(Res.string.home_liked_not_lately),
         loading = stringResource(Res.string.loading),
         tryAgain = stringResource(Res.string.retry),
         homeUnavailable = stringResource(Res.string.home_unavailable),
@@ -327,6 +332,7 @@ fun searchContentText() =
         filterPodcasts = stringResource(Res.string.podcasts),
         browse = stringResource(Res.string.browse),
         verifiedArtists = stringResource(Res.string.verified_artists),
+        soundCloud = stringResource(Res.string.source_soundcloud),
         filterEpisodes = stringResource(Res.string.filter_episodes),
         filterFeaturedPlaylists = stringResource(Res.string.filter_featured_playlists),
         filterCommunityPlaylists = stringResource(Res.string.filter_community_playlists),

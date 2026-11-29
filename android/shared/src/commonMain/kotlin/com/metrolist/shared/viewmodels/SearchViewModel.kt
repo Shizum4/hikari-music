@@ -5,16 +5,19 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SearchResultPage
 import com.metrolist.shared.model.SearchSuggestions
+import com.metrolist.shared.model.SearchSummary
 import com.metrolist.shared.model.SearchSummaryPage
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.filterAvailableSearchFilters
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.soundcloud.SoundCloudSource
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,11 +30,16 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.koin.mp.KoinPlatform
 import kotlin.time.Duration.Companion.milliseconds
+
+/** Title key of the SoundCloud section in a search summary; the UI shows its localized name. */
+const val SOUNDCLOUD_SEARCH_SECTION = "soundcloud"
 
 class SearchViewModel(
     private val scope: CoroutineScope,
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
+    private val soundCloud: SoundCloudSource? = KoinPlatform.getKoinOrNull()?.getOrNull(),
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -174,11 +182,13 @@ class SearchViewModel(
                 }
 
                 try {
+                    val soundCloudResults = soundCloud?.let { source -> async { searchSoundCloud(source, currentQuery) } }
                     val summary =
-                        repository.getSearchSummary(
-                            currentQuery,
-                            recordSearchHistory = recordSearchHistory,
-                        )
+                        repository
+                            .getSearchSummary(
+                                currentQuery,
+                                recordSearchHistory = recordSearchHistory,
+                            ).withSoundCloud(soundCloudResults?.await().orEmpty())
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                         _uiState.update { state ->
                             state.copy(
@@ -583,6 +593,22 @@ class SearchViewModel(
         } catch (_: Exception) {
         }
     }
+
+    private suspend fun searchSoundCloud(
+        source: SoundCloudSource,
+        query: String,
+    ): List<SongItem> =
+        try {
+            source.search(query)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // SoundCloud is extra: a failure there must not fail the YouTube results.
+            emptyList()
+        }
+
+    private fun SearchSummaryPage.withSoundCloud(songs: List<SongItem>): SearchSummaryPage =
+        if (songs.isEmpty()) this else copy(summaries = summaries + SearchSummary(SOUNDCLOUD_SEARCH_SECTION, songs))
 
     private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage =
         copy(

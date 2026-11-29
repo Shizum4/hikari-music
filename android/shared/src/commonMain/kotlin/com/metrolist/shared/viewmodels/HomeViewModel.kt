@@ -89,6 +89,10 @@ private const val HOME_LOG_TAG = "HomeViewModel"
 
 private const val HOME_SNAPSHOT_SECTIONS = 8
 private const val HOME_SNAPSHOT_ITEMS = 24
+private const val HOME_LOCAL_SHELF_ITEMS = 20
+private const val LIKES_RADIO_SEEDS = 5
+private const val NOT_LATELY_DAYS = 30L
+private val YOUTUBE_VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
 
 private class HomeLibraryRevisionChangedException : Exception()
 
@@ -115,6 +119,8 @@ internal fun HomeViewModel.HomeUiState.startupSnapshot(): HomeViewModel.HomeUiSt
         newReleases = newReleases.take(HOME_SNAPSHOT_ITEMS),
         keepListening = keepListening.take(HOME_SNAPSHOT_ITEMS),
         forgottenFavorites = forgottenFavorites.take(HOME_SNAPSHOT_ITEMS),
+        likesRadio = likesRadio.take(HOME_SNAPSHOT_ITEMS),
+        likedNotLately = likedNotLately.take(HOME_SNAPSHOT_ITEMS),
         communityPlaylist = communityPlaylist.take(HOME_SNAPSHOT_ITEMS),
         moodsAndGenres = moodsAndGenres.take(HOME_SNAPSHOT_ITEMS),
         recentlyPlayed = recentlyPlayed.take(HOME_SNAPSHOT_ITEMS),
@@ -287,6 +293,24 @@ class HomeViewModel(
     private var paginationJob: Job? = null
     private var loadJob: Job? = null
     private val quickPicksRebuildMutex = Mutex()
+
+    /** Local taste (PLAN.md Home): a radio from a recent like; SoundCloud likes cannot seed a YouTube radio. */
+    private suspend fun likesRadio(shuffleSeed: Boolean): List<SongItem> {
+        val liked = database.dao().newestLikedSongIds(LIKES_RADIO_SEEDS).filter(YOUTUBE_VIDEO_ID::matches)
+        val seed = (if (shuffleSeed) liked.randomOrNull() else liked.firstOrNull()) ?: return emptyList()
+        return try {
+            GlobalYouTubeRepository.instance
+                .startRadio(seed)
+                .filterNot { it.id in liked || it.isPodcast || it.isNonMusicalVideo }
+                .distinctBy(::canonicalHomeItemId)
+                .take(HOME_LOCAL_SHELF_ITEMS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logger.w(HOME_LOG_TAG, "likes radio failed: ${e::class.simpleName}")
+            emptyList()
+        }
+    }
 
     @Volatile private var contentLoadGeneration = 0L
 
@@ -790,6 +814,18 @@ class HomeViewModel(
                                         ).first()
                                 }
                             }
+                        val likesRadioDeferred = async { if (isFiltered) emptyList() else likesRadio(isRefresh) }
+                        val likedNotLatelyDeferred =
+                            async {
+                                if (isFiltered) {
+                                    emptyList()
+                                } else {
+                                    database
+                                        .dao()
+                                        .likedNotPlayedSince(getCurrentTimeMillis() - 86400000L * NOT_LATELY_DAYS, HOME_LOCAL_SHELF_ITEMS)
+                                        .map { it.toSongItem() }
+                                }
+                            }
                         val homePageData = homePageDataDeferred.await().getOrThrow()
                         loadedPrimaryPage = homePageData
                         primaryContinuation = homePageData.continuation
@@ -1005,6 +1041,8 @@ class HomeViewModel(
                                 newReleases = newReleasesFrom(sections).distinctBy(::canonicalHomeItemId),
                                 keepListening = keepListening,
                                 forgottenFavorites = forgottenFavorites,
+                                likesRadio = BlockedContent.filterSongs(likesRadioDeferred.await(), BlockedContent.snapshot()),
+                                likedNotLately = likedNotLatelyDeferred.await(),
                                 speedDialItems = speedDialItems.distinctBy(::canonicalHomeItemId),
                                 speedDialPinnedIds = if (isFiltered) emptyList() else localSpeedDial.map { it.id },
                                 communityPlaylist = youtubeMusicEditorialPlaylists.distinctBy(::canonicalHomeItemId),
@@ -2075,6 +2113,10 @@ class HomeViewModel(
         val newReleases: List<AlbumItem> = emptyList(),
         val keepListening: List<SongItem> = emptyList(),
         val forgottenFavorites: List<SongItem> = emptyList(),
+        /** A radio seeded by one of this profile's newest liked YouTube songs. */
+        val likesRadio: List<SongItem> = emptyList(),
+        /** This profile's liked songs it has not played lately. */
+        val likedNotLately: List<SongItem> = emptyList(),
         val communityPlaylist: List<PlaylistItem> = emptyList(),
         val moodsAndGenres: List<Genre> = emptyList(),
         val recentlyPlayed: List<SongItem> = emptyList(),

@@ -49,9 +49,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -158,7 +158,6 @@ import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaul
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import com.metrolist.android.links.SpotifyLinks
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
@@ -170,6 +169,7 @@ import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
+import com.metrolist.android.links.SpotifyLinks
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.playback.AndroidPlaybackController
@@ -178,10 +178,11 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.profiles.HikariLibrary
 import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
+import com.metrolist.android.profiles.HikariLibrary
+import com.metrolist.android.soundcloud.isSoundCloudLink
 import com.metrolist.android.ui.component.BottomSheetMenu
 import com.metrolist.android.ui.component.FloatingTopAppBar
 import com.metrolist.android.ui.component.LocalMenuState
@@ -258,8 +259,6 @@ import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
-import com.metrolist.shared.generated.resources.spotify_link_unavailable
-import com.metrolist.shared.generated.resources.spotify_no_match
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
@@ -293,6 +292,9 @@ import com.metrolist.shared.generated.resources.related
 import com.metrolist.shared.generated.resources.related_unavailable
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
+import com.metrolist.shared.generated.resources.soundcloud_link_unavailable
+import com.metrolist.shared.generated.resources.spotify_link_unavailable
+import com.metrolist.shared.generated.resources.spotify_no_match
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_available_title
 import com.metrolist.shared.generated.resources.youtube_music
@@ -313,6 +315,7 @@ import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.defaultOpenTabRoot
 import com.metrolist.shared.settings.defaultOpenTabScreen
+import com.metrolist.shared.soundcloud.SoundCloudSource
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
@@ -597,6 +600,7 @@ fun MetrolistApp(
         val playerViewModel: PlayerViewModel = koinInject()
         val downloadManager: SongDownloadManager = koinInject()
         val database: MusicDatabase = koinInject()
+        val soundCloud: SoundCloudSource = koinInject()
         val downloadedSongIds by
             remember(database, Settings.shared.currentProfileId) {
                 database.dao().hikariDownloadedIds(Settings.shared.currentProfileId).distinctUntilChanged().map { ids ->
@@ -993,6 +997,7 @@ fun MetrolistApp(
                     val miniPlayerFocusRequester = remember { FocusRequester() }
                     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
                     val spotifyUnavailable = stringResource(Res.string.spotify_link_unavailable)
+                    val soundCloudUnavailable = stringResource(Res.string.soundcloud_link_unavailable)
                     val spotifyNoMatch = stringResource(Res.string.spotify_no_match)
                     val focusManager = LocalFocusManager.current
                     val keyboardController = LocalSoftwareKeyboardController.current
@@ -1066,6 +1071,16 @@ fun MetrolistApp(
                             return@LaunchedEffect
                         }
                         val incoming = intent.toIncomingDestination()
+                        if (incoming is IncomingDestination.SoundCloud) {
+                            val song = soundCloud.track(incoming.url)
+                            if (song != null) {
+                                playerConnection.playSong(song, "")
+                            } else {
+                                coroutineScope.launch { snackbarHostState.showSnackbar(soundCloudUnavailable) }
+                            }
+                            onIncomingIntentConsumed(intent)
+                            return@LaunchedEffect
+                        }
                         val destination =
                             if (incoming is IncomingDestination.Spotify) {
                                 val metadata =
@@ -1102,7 +1117,7 @@ fun MetrolistApp(
                             if (hasMedia) playerBottomSheetState.collapseSoft()
                         }
                         when (destination) {
-                            null, is IncomingDestination.Spotify -> {}
+                            null, is IncomingDestination.Spotify, is IncomingDestination.SoundCloud -> {}
 
                             IncomingDestination.Home -> {
                                 navigator.navigateToRoot(Screen.Home)
@@ -2048,6 +2063,10 @@ val navTabMetadata: Map<String, Any> = mapOf("nav_tab" to true)
 sealed class IncomingDestination {
     data class Spotify(val url: okhttp3.HttpUrl) : IncomingDestination()
 
+    data class SoundCloud(
+        val url: String,
+    ) : IncomingDestination()
+
     data class Podcast(
         val id: String,
     ) : IncomingDestination()
@@ -2163,6 +2182,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 
 private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
     SpotifyLinks.parseLink(rawUri)?.let { return IncomingDestination.Spotify(it) }
+    if (isSoundCloudLink(rawUri)) return IncomingDestination.SoundCloud(rawUri)
     parseYouTubePodcastId(rawUri)?.let { return IncomingDestination.Podcast(it) }
     parseListenTogetherInvitation(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     extractListenTogetherRoomCode(rawUri)?.let { return IncomingDestination.ListenTogether(it) }

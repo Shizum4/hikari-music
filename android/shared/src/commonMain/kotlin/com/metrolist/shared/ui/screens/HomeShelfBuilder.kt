@@ -83,6 +83,8 @@ object HomeShelfBuilder {
                                 Triple("keep_listening", text.keepListening, state.keepListening),
                                 Triple("quick_picks", text.quickPicks, state.quickPicks),
                                 Triple("forgotten_favorites", text.forgottenFavorites, state.forgottenFavorites),
+                                Triple("likes_radio", text.fromYourLikes, state.likesRadio),
+                                Triple("liked_not_lately", text.likedNotLately, state.likedNotLately),
                                 Triple("new_releases", text.newReleases, state.newReleases),
                                 Triple("trending", text.charts, state.trending),
                                 Triple("album_charts", text.albumCharts, state.albumCharts),
@@ -185,6 +187,37 @@ object HomeShelfBuilder {
                             style = HomeShelfStyle.CAROUSEL,
                             headerAction = HomeShelfHeaderAction.SHUFFLE,
                             browseId = "FEmusic_forgotten_favorites",
+                        ),
+                    )
+                }
+            }
+
+            if (isVisible("likes_radio", text.fromYourLikes)) {
+                val uniqueLikesRadio = state.likesRadio.distinctBy(::canonicalHomeItemId).filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueLikesRadio.isNotEmpty() && seenShelfTitles.add(text.fromYourLikes.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "likes_radio",
+                            title = text.fromYourLikes,
+                            items = uniqueLikesRadio,
+                            style = HomeShelfStyle.SONG_GRID,
+                            headerAction = HomeShelfHeaderAction.PLAY_ALL,
+                            rows = 4,
+                        ),
+                    )
+                }
+            }
+
+            if (isVisible("liked_not_lately", text.likedNotLately)) {
+                val uniqueLikedNotLately =
+                    state.likedNotLately.distinctBy(::canonicalHomeItemId).filter { seenItemKeys.add(canonicalHomeItemId(it)) }
+                if (uniqueLikedNotLately.isNotEmpty() && seenShelfTitles.add(text.likedNotLately.trim().lowercase())) {
+                    add(
+                        HomeShelf(
+                            key = "liked_not_lately",
+                            title = text.likedNotLately,
+                            items = uniqueLikedNotLately,
+                            style = HomeShelfStyle.CAROUSEL,
                         ),
                     )
                 }
