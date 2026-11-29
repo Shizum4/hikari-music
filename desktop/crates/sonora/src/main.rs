@@ -51,6 +51,30 @@ fn main() {
         return;
     }
     let all: Vec<String> = std::env::args().collect();
+    if let [_, flag, playlist] = all.as_slice()
+        && flag == "--like-playlist"
+    {
+        logging::init();
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build();
+        let outcome = runtime.map_err(anyhow::Error::from).and_then(|runtime| {
+            runtime.block_on(async {
+                let session = music::MusicProvider::restore(&music::youtube::YouTubeProvider::new())
+                    .await?
+                    .ok_or_else(|| anyhow::anyhow!("YouTube Music is unavailable"))?;
+                state::vault::like_playlist_headless(playlist, session.api).await
+            })
+        });
+        match outcome {
+            Ok((songs, downloads)) => {
+                println!("hikari-music: liked {songs} songs; {downloads} songs to download")
+            }
+            Err(error) => {
+                eprintln!("hikari-music --like-playlist: {error:#}");
+                exit(1);
+            }
+        }
+        return;
+    }
     if let [_, flag, folder] = all.as_slice()
         && flag == "--import-takeout"
     {

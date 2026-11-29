@@ -1024,3 +1024,36 @@ fn takeout_track(song: &music::takeout::Song) -> Track {
         cover: None,
     })
 }
+
+/// `hikari-music --like-playlist <link or id>`: likes every song of a public or unlisted
+/// playlist in the current profile (each like downloads, like the heart button). For bringing
+/// over YouTube Music likes, which a signed-out app cannot read. Run it with the window closed.
+pub async fn like_playlist_headless(
+    playlist: &str,
+    client: Arc<dyn MusicApi>,
+) -> anyhow::Result<(usize, usize)> {
+    use anyhow::Context as _;
+    let id = playlist
+        .split(['?', '&'])
+        .find_map(|part| part.strip_prefix("list="))
+        .unwrap_or(playlist)
+        .trim();
+    let tracks = client
+        .playlist_tracks(id)
+        .await
+        .with_context(|| format!("cannot read playlist {id}"))?;
+    let state = dirs::state_dir()
+        .unwrap_or_else(std::env::temp_dir)
+        .join("hikari-music");
+    let profile = crate::Profiles::load(state.clone()).current_id().to_owned();
+    let mut store = Store::load(state.join("library"), music::downloads::music_dir());
+    store.defer();
+    // Oldest first, so the playlist's first song ends up the newest like.
+    let fetch = tracks
+        .iter()
+        .rev()
+        .filter(|track| store.like_track(&profile, track))
+        .count();
+    store.flush();
+    Ok((tracks.len(), fetch))
+}

@@ -30,6 +30,13 @@ config="${XDG_CONFIG_HOME:-$HOME/.config}"
 # install replaces the file, plain cp fails with "Text file busy" while Hikari Music runs
 install -Dm755 "$bin" "$HOME/.local/bin/hikari-music"
 install -Dm644 "$assets/hikari-music.desktop" "$data/applications/hikari-music.desktop"
+# A machine that routes a systemd slice around its VPN (YouTube bot-checks VPN IPs) starts the
+# app inside that slice: touch ~/.config/hikari-music/novpn-slice and write the slice name in it.
+if [[ -s "$config/hikari-music/novpn-slice" ]]; then
+  slice="$(tr -dc 'A-Za-z0-9_.-' < "$config/hikari-music/novpn-slice")"
+  sed -i "s|^Exec=hikari-music |Exec=systemd-run --user --scope --quiet --slice=$slice hikari-music |" \
+    "$data/applications/hikari-music.desktop"
+fi
 for png in "$assets"/icons/hicolor/*/apps/hikari-music.png; do
   size="$(basename "$(dirname "$(dirname "$png")")")"
   install -Dm644 "$png" "$data/icons/hicolor/$size/apps/hikari-music.png"
