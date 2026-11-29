@@ -158,6 +158,7 @@ import androidx.navigationevent.compose.NavigationEventDispatcherOwnerHostDefaul
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.metrolist.android.links.SpotifyLinks
 import com.metrolist.android.App
 import com.metrolist.android.BuildConfig
 import com.metrolist.android.LocalListenTogetherManager
@@ -257,6 +258,8 @@ import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
+import com.metrolist.shared.generated.resources.spotify_link_unavailable
+import com.metrolist.shared.generated.resources.spotify_no_match
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
@@ -989,6 +992,8 @@ fun MetrolistApp(
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
                     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
+                    val spotifyUnavailable = stringResource(Res.string.spotify_link_unavailable)
+                    val spotifyNoMatch = stringResource(Res.string.spotify_no_match)
                     val focusManager = LocalFocusManager.current
                     val keyboardController = LocalSoftwareKeyboardController.current
                     val hapticManager = rememberMetrolistHaptics()
@@ -1060,7 +1065,27 @@ fun MetrolistApp(
                             onIncomingIntentConsumed(intent)
                             return@LaunchedEffect
                         }
-                        val destination = intent.toIncomingDestination()
+                        val incoming = intent.toIncomingDestination()
+                        val destination =
+                            if (incoming is IncomingDestination.Spotify) {
+                                val metadata =
+                                    try {
+                                        SpotifyLinks.metadata(incoming.url)
+                                    } catch (error: java.io.IOException) {
+                                        null
+                                    }
+                                if (metadata == null) {
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(spotifyUnavailable) }
+                                    onIncomingIntentConsumed(intent)
+                                    return@LaunchedEffect
+                                }
+                                val items = GlobalYouTubeRepository.instance.search(metadata.query)
+                                SpotifyLinks.match(metadata, items) ?: IncomingDestination.Search(metadata.query).also {
+                                    coroutineScope.launch { snackbarHostState.showSnackbar(spotifyNoMatch) }
+                                }
+                            } else {
+                                incoming
+                            }
                         if (!Settings.shared.listenTogetherEnabled &&
                             (destination is IncomingDestination.ListenTogether || destination == IncomingDestination.ListenTogetherRoom)
                         ) {
@@ -1077,7 +1102,7 @@ fun MetrolistApp(
                             if (hasMedia) playerBottomSheetState.collapseSoft()
                         }
                         when (destination) {
-                            null -> {}
+                            null, is IncomingDestination.Spotify -> {}
 
                             IncomingDestination.Home -> {
                                 navigator.navigateToRoot(Screen.Home)
@@ -2021,6 +2046,8 @@ private fun TopBarProfileAvatar(hasPendingUpdate: Boolean) {
 val navTabMetadata: Map<String, Any> = mapOf("nav_tab" to true)
 
 sealed class IncomingDestination {
+    data class Spotify(val url: okhttp3.HttpUrl) : IncomingDestination()
+
     data class Podcast(
         val id: String,
     ) : IncomingDestination()
@@ -2135,6 +2162,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 }
 
 private fun incomingUrlDestination(rawUri: String): IncomingDestination? {
+    SpotifyLinks.parseLink(rawUri)?.let { return IncomingDestination.Spotify(it) }
     parseYouTubePodcastId(rawUri)?.let { return IncomingDestination.Podcast(it) }
     parseListenTogetherInvitation(rawUri)?.let { return IncomingDestination.ListenTogether(it) }
     extractListenTogetherRoomCode(rawUri)?.let { return IncomingDestination.ListenTogether(it) }

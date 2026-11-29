@@ -5785,4 +5785,6 @@
     <string name="hikari_unlike_action">When I unlike or remove a song from a playlist</string>
     <string name="hikari_unlike_delete">Remove from this profile’s Library</string>
     <string name="hikari_unlike_keep">Keep in this profile’s Library</string>
+    <string name="spotify_no_match">No match found</string>
+    <string name="spotify_link_unavailable">Could not read this Spotify link</string>
 </resources>
