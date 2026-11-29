@@ -66,6 +66,7 @@ class AlbumViewModel(
     ) {
         if (savingFavorite) return
         savingFavorite = true
+        val profile = Settings.shared.currentProfileId
         val cursor =
             albumPage.value
                 ?.takeIf { it.album.id == album.id }
@@ -87,7 +88,7 @@ class AlbumViewModel(
                                                 applyContentFilters = false,
                                             ).songs
                                     }
-                                if (allSongs.isNotEmpty()) downloadManager.downloadAll(allSongs)
+                                if (allSongs.isNotEmpty()) downloadManager.downloadAll(allSongs, profile)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {

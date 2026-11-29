@@ -67,7 +67,6 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.api.playlistPageForPlayback
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_load_error
 import com.metrolist.shared.generated.resources.album_no_songs
@@ -148,8 +147,8 @@ fun AlbumScreen(
     }
 
     val downloadedSongIds by
-        remember(database) {
-            database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD).distinctUntilChanged().map { ids ->
+        remember(database, Settings.shared.currentProfileId) {
+            database.dao().hikariDownloadedIds(Settings.shared.currentProfileId).distinctUntilChanged().map { ids ->
                 withContext(Dispatchers.Default) { ids.toSet() }
             }
         }.collectAsState(emptySet())

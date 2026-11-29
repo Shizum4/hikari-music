@@ -95,7 +95,9 @@ import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.loadOrderedCachedSongs
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.toPlaylistItem
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.db.refreshUploadedSongs
@@ -135,7 +137,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.initialLibraryFilter
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ChipShelf
@@ -154,7 +155,6 @@ import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.LibraryAutoPlaylist
 import com.metrolist.shared.ui.screens.LibraryContent
 import com.metrolist.shared.ui.screens.LibraryFilter
-import com.metrolist.shared.ui.screens.libraryAutoPlaylists
 import com.metrolist.shared.ui.screens.libraryContentText
 import com.metrolist.shared.ui.screens.rememberLibrarySearchScrollState
 import com.metrolist.shared.ui.theme.gridCellShape
@@ -164,6 +164,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.stringResource
@@ -208,6 +209,34 @@ fun LibraryScreen(
     val activeLibraryGridState = rememberLibrarySearchScrollState(searchQuery, libraryGridState)
     val currentLibraryGridState by rememberUpdatedState(activeLibraryGridState)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val profileId = Settings.shared.currentProfileId
+    val audio: AudioCacheManager = koinInject()
+    val diskSongs by key(profileId) {
+        remember(database, audio, profileId) {
+            database.dao().hikariLibrarySongs(profileId).map { rows ->
+                val available = audio.downloadedIds(rows.map { it.id })
+                rows.filter { it.id in available }
+            }
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
+    }
+    val diskPlaylists by key(profileId) {
+        remember(database, profileId) { database.dao().hikariLibraryPlaylists(profileId) }
+            .collectAsStateWithLifecycle(initialValue = emptyList())
+    }
+    val diskItems = remember(diskSongs, diskPlaylists) {
+        val songs = diskSongs.map { it.toSongItem().let { song -> song.copy(libraryAddedAt = song.downloadedAt) } }
+        val albums = songs.mapNotNull { song ->
+            val album = song.album ?: return@mapNotNull null
+            val id = album.id ?: return@mapNotNull null
+            AlbumItem(id, album.name, song.thumbnail, song.artists, isDownloaded = true, libraryAddedAt = song.downloadedAt)
+        }.distinctBy { it.id }
+        val artists = diskSongs.flatMap { row ->
+            row.orderedArtists.map { ArtistItem(it.id, it.name, it.thumbnailUrl ?: row.thumbnailUrl) }
+        }.distinctBy { it.id }
+        val playlists = diskPlaylists.map { it.toPlaylistItem(it.remoteSongCount ?: 0) }
+        songs + albums + artists + playlists
+    }
+    val diskIds = remember(diskSongs) { diskSongs.mapTo(hashSetOf()) { it.id } }
     val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsStateWithLifecycle()
     val contentSearchHasMore by viewModel.contentSearchHasMore.collectAsStateWithLifecycle()
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
@@ -279,9 +308,8 @@ fun LibraryScreen(
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val topPadding = tabContentTopPadding()
-    val hasNewUploads by UploadNotificationState.hasNewUploads.collectAsStateWithLifecycle()
     val moreOptionsLabel = stringResource(Res.string.more_options)
-    val autoPlaylists = libraryAutoPlaylists(hasNewUploads)
+    val autoPlaylists = emptyList<LibraryAutoPlaylist>()
 
     fun share(
         url: String,
@@ -300,6 +328,13 @@ fun LibraryScreen(
     }
 
     suspend fun loadSongs(item: YTItem): List<SongItem> {
+        if (item is AlbumItem && item.id.startsWith("local_album_")) {
+            return diskSongs.map { it.toSongItem() }.filter { it.album?.id == item.id }
+        }
+        if (item is ArtistItem) {
+            val saved = diskSongs.filter { row -> row.orderedArtists.any { it.id == item.id } }
+            if (saved.isNotEmpty()) return saved.map { it.toSongItem() }
+        }
         if (item is PlaylistItem && item.isLocal) {
             return database
                 .dao()
@@ -485,11 +520,10 @@ fun LibraryScreen(
             LibraryContent(
                 presentation = viewModel.presentation,
                 text = libraryContentText(),
-                items = uiState.items,
+                items = diskItems,
                 autoPlaylists = autoPlaylists,
                 hiddenItemKeys = hiddenItemKeys,
-                isLoading = uiState.isLoading,
-                error = uiState.error,
+                isLoading = false,
                 onRetry = { viewModel.refresh() },
                 isGridView = isGridView,
                 selectedFilter = selectedFilter,
@@ -505,7 +539,13 @@ fun LibraryScreen(
                     Settings.shared.libraryManualOrder = it
                 },
                 onItemClick = { item ->
-                    handleItemClick(
+                    val isLocalAlbum = item is AlbumItem && item.id.startsWith("local_album_")
+                    val isLocalArtist = item is ArtistItem && diskSongs.any { song ->
+                        song.orderedArtists.any { it.id == item.id && it.isLocal }
+                    }
+                    if (isLocalAlbum || isLocalArtist) {
+                        withSongs(item) { playerConnection?.playQueue(it, queueTitle = item.title, finite = true) }
+                    } else handleItemClick(
                         item,
                         onNavigateToAlbum,
                         onNavigateToArtist,
@@ -519,7 +559,6 @@ fun LibraryScreen(
                 currentSongId = currentSong?.id,
                 isPlaying = isPlaying,
                 onAutoPlaylistClick = {
-                    if (it == "uploaded") UploadNotificationState.markSeen()
                     onNavigateToAutoPlaylist?.invoke(it)
                 },
                 onPlayAlbum = { album ->
@@ -534,7 +573,7 @@ fun LibraryScreen(
                     viewModel.setSearchQuery(it)
                 },
                 onSearchToggle = { isSearchOpen = !isSearchOpen },
-                contentMatchedSongs = contentMatchedSongs,
+                contentMatchedSongs = contentMatchedSongs.filter { it.id in diskIds },
                 contentSearchHasMore = contentSearchHasMore,
                 onLoadMoreContentMatches = viewModel::loadMoreContentMatches,
                 onSearchDescendingChange = viewModel::setSearchDescending,

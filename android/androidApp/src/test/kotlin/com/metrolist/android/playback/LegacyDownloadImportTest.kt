@@ -44,11 +44,41 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.nio.file.Files
 import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [33])
 class LegacyDownloadImportTest {
+    @Test
+    fun sameSizeCorruptionPreventsTheImportFromRemovingItsSource() =
+        runBlocking {
+            val folder = Files.createTempDirectory("hikari-import-test").toFile()
+            try {
+                val source = File(folder, "source.opus").apply { writeText("fixture audio") }
+                val target = File(folder, "target.opus")
+                source.copyTo(target)
+                val expected = source.inputStream().use { it.importDigest() }
+                assertEquals(source.length(), expected.size)
+                val checks = listOf(expected to source::inputStream, expected to target::inputStream)
+
+                target.writeText("fixture audiO")
+                try {
+                    verifyImportCopies(checks) { source.delete() }
+                    fail("Expected a digest mismatch")
+                } catch (_: IllegalStateException) {
+                    assertTrue(source.exists())
+                }
+
+                source.copyTo(target, overwrite = true)
+                assertTrue(verifyImportCopies(checks) { source.delete() })
+                assertFalse(source.exists())
+                assertEquals(expected, target.inputStream().use { it.importDigest() })
+            } finally {
+                folder.deleteRecursively()
+            }
+        }
+
     @Test
     fun completedLegacyDownloadsAreIndexedWithoutDeletingSkippedOrImportedSpans() =
         runBlocking {

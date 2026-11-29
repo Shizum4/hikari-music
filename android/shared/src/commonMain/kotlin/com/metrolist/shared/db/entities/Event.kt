@@ -5,6 +5,7 @@
 
 package com.metrolist.shared.db.entities
 
+import kotlinx.serialization.Serializable
 import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.ForeignKey
@@ -28,6 +29,7 @@ import kotlinx.datetime.LocalDateTime
         ),
     ],
 )
+@Serializable
 data class Event(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(index = true) val songId: String,

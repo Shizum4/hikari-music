@@ -17,12 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.api.playlistSongs
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.db.loadAndCachePlaylist
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
@@ -71,21 +70,21 @@ internal fun rememberMediaDownloadAction(
     val scope = LocalLifecycleOwner.current.lifecycleScope
     val database: MusicDatabase = koinInject()
     val downloadManager: SongDownloadManager = koinInject()
-    val audioCacheManager: AudioCacheManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
     var refreshKey by remember { mutableIntStateOf(0) }
 
-    val allDownloaded by remember(item.id, refreshKey) {
+    val profile = Settings.shared.currentProfileId
+    val allDownloaded by remember(item.id, profile, refreshKey) {
         when (item) {
             is SongItem -> {
-                database.dao().isSongDownloaded(item.id)
+                database.dao().hikariDownloadedIds(profile).map { item.id in it }
             }
 
             is PlaylistItem -> {
                 if (item.id.startsWith("auto:") && item.id != "auto:uploaded") {
                     combine(
                         flow { emit(loadSongs().mapTo(mutableSetOf()) { it.id }) },
-                        database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD),
+                        database.dao().hikariDownloadedIds(profile),
                     ) { ids, downloaded ->
                         areAllSongsDownloaded(ids, downloaded.toSet())
                     }
@@ -102,7 +101,7 @@ internal fun rememberMediaDownloadAction(
                 flowOf(false)
             }
         }
-    }.collectAsState(initial = item is PlaylistItem && item.isDownloaded)
+    }.collectAsState(initial = false)
     var preparingRemoval by remember(item.id) { mutableStateOf(false) }
     var awaitingPermission by remember(item.id) { mutableStateOf(false) }
     var pendingRemovalIds by remember(item.id) { mutableStateOf<Set<String>?>(null) }
@@ -112,7 +111,7 @@ internal fun rememberMediaDownloadAction(
         scope.launch {
             val removed =
                 removeMediaDownloads(ids) { id ->
-                    if (item is SongItem) downloadManager.removeDownload(item) else audioCacheManager.removeDownload(id)
+                    downloadManager.removeDownload(id, profile)
                 }
             Toast
                 .makeText(
@@ -148,7 +147,7 @@ internal fun rememberMediaDownloadAction(
                                         loadSongs().mapTo(mutableSetOf()) { it.id } intersect
                                             database
                                                 .dao()
-                                                .cachedAudioIdsByKind(KIND_DOWNLOAD)
+                                                .hikariDownloadedIds(profile)
                                                 .first()
                                                 .toSet()
                                     }
@@ -178,7 +177,7 @@ internal fun rememberMediaDownloadAction(
                                     } else {
                                         loadSongs()
                                     }
-                                val count = downloadManager.downloadAll(songs)
+                                val count = downloadManager.downloadAll(songs, profile)
                                 Toast
                                     .makeText(
                                         context,

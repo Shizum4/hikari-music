@@ -11,6 +11,7 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.ExoPlaybackBenchmarkPlayer
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.profiles.HikariLibrary
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.PlaylistWidgetManager
 import com.metrolist.innertubex.InnerTube
@@ -74,6 +75,8 @@ val appModule =
                 database = get(),
             )
         }
+
+        single { HikariLibrary(get(), get()) }
 
         single<ImageLoader> {
             androidContext().imageLoader

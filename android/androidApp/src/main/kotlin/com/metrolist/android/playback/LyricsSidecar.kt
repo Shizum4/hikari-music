@@ -6,8 +6,11 @@ package com.metrolist.android.playback
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.provider.MediaStore
 import androidx.core.net.toUri
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -17,6 +20,48 @@ import java.io.File
 /** The `.lrc` lyrics file kept next to a downloaded song in Music/Hikari, so other players and the PC find it too. */
 internal object LyricsSidecar {
     private const val TAG = "LyricsSidecar"
+    private const val PROVIDER = "com.android.externalstorage.documents"
+    private const val ROOT = "primary:Music/Hikari"
+    val pickerLocation: Uri = DocumentsContract.buildDocumentUri(PROVIDER, ROOT)
+
+    fun grantFolder(context: Context, uri: Uri): Boolean {
+        if (!matchesRoot(uri)) return false
+        return runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }.isSuccess
+    }
+
+    fun hasFolderGrant(context: Context): Boolean = grantedTree(context) != null
+
+    private fun matchesRoot(uri: Uri): Boolean =
+        uri.authority == PROVIDER && DocumentsContract.isTreeUri(uri) && DocumentsContract.getTreeDocumentId(uri) == ROOT
+
+    private fun grantedTree(context: Context): Uri? =
+        context.contentResolver.persistedUriPermissions.firstOrNull {
+            it.isReadPermission && it.isWritePermission && matchesRoot(it.uri)
+        }?.uri
+
+    private fun lyricsDirectoryId(relativePath: String): String? =
+        relativePath.trimEnd('/').takeIf { it == "Music/Hikari" || it.startsWith("Music/Hikari/") }?.let { "primary:$it" }
+
+    private fun findDocument(context: Context, tree: Uri, parentId: String, name: String): Uri? {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        return context.contentResolver.query(
+            children,
+            arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1) == name) return@use DocumentsContract.buildDocumentUriUsingTree(tree, cursor.getString(0))
+            }
+            null
+        }
+    }
 
     /** [audioPath] is the stored download: a MediaStore content URI, or a file path before Android 10. */
     fun write(
@@ -32,6 +77,19 @@ internal object LyricsSidecar {
                 File(File(audioPath).parentFile, "$name.lrc").writeText(text)
                 return
             }
+            val tree = grantedTree(context)
+            val parentId = lyricsDirectoryId(relativePath)
+            if (tree != null && parentId != null) {
+                val parent = DocumentsContract.buildDocumentUriUsingTree(tree, parentId)
+                val uri = checkNotNull(DocumentsContract.createDocument(context.contentResolver, parent, "application/lrc", "$name.lrc"))
+                try {
+                    checkNotNull(context.contentResolver.openOutputStream(uri, "w")).use { it.write(text.encodeToByteArray()) }
+                } catch (e: Exception) {
+                    runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                    throw e
+                }
+                return
+            }
             val values =
                 ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.lrc")
@@ -39,7 +97,12 @@ internal object LyricsSidecar {
                     put(MediaStore.MediaColumns.MIME_TYPE, "application/lrc")
                 }
             val uri = checkNotNull(context.contentResolver.insert(filesUri(), values)) { "lrc insert failed" }
-            checkNotNull(context.contentResolver.openOutputStream(uri, "w")).use { it.write(text.encodeToByteArray()) }
+            try {
+                checkNotNull(context.contentResolver.openOutputStream(uri, "w")).use { it.write(text.encodeToByteArray()) }
+            } catch (e: Exception) {
+                context.contentResolver.delete(uri, null, null)
+                throw e
+            }
         }.onFailure { Timber.tag(TAG).w(it, "could not save lyrics beside %s", audioPath) }
     }
 
@@ -53,6 +116,13 @@ internal object LyricsSidecar {
                 return
             }
             val (relativePath, name) = location(context, audioPath) ?: return
+            val parentId = lyricsDirectoryId(relativePath)
+            val tree = grantedTree(context)
+            if (parentId != null && tree != null) {
+                findDocument(context, tree, parentId, "$name.lrc")?.let {
+                    DocumentsContract.deleteDocument(context.contentResolver, it)
+                }
+            }
             context.contentResolver.delete(
                 filesUri(),
                 "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?",

@@ -41,6 +41,8 @@ import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.profiles.HikariLibrary
+import com.metrolist.android.profiles.KeepInSyncWorker
 import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
 import com.metrolist.android.quicksettings.MusicRecognizerTileService
 import com.metrolist.android.recognition.MusicRecognitionService
@@ -68,6 +70,9 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.discord.DiscordTokenStore
 import com.metrolist.shared.discord.observeDiscordInitialization
 import com.metrolist.shared.equalizer.EqualizerProfiles
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.profile_default_name
+import com.metrolist.shared.profiles.Profiles
 import com.metrolist.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -93,6 +98,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttp
 import org.jetbrains.compose.resources.ExperimentalResourceApi
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.setResourceReaderAndroidContext
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
@@ -200,6 +206,7 @@ class App :
                     },
                     start = {
                         initializeApp(appStart)
+                        Profiles.ensureDefault(withContext(Dispatchers.IO) { getString(Res.string.profile_default_name) })
                         infrastructureReady = true
                         withContext(Dispatchers.IO) {
                             Snapshot.withMutableSnapshot { SongLikeState.initialize() }
@@ -449,7 +456,8 @@ class App :
         }
         observeWidgetThemeChanges()
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
-        get<SongDownloadManager>().observeTrackedPlaylists(get<CoroutineScope>())
+        get<HikariLibrary>().start(get<CoroutineScope>())
+        KeepInSyncWorker.schedule(this)
         get<CoroutineScope>().launch {
             PlaybackNetworkStateStore.state
                 .map { it.connected }
@@ -477,16 +485,12 @@ class App :
             }
         }
         get<CoroutineScope>().launch {
+            get<HikariLibrary>().awaitInitialProfile()
             val now = System.currentTimeMillis()
             if (PlaybackNetworkStateStore.current.connected &&
                 startupMaintenanceDue(Settings.shared.androidLastTrackedPlaylistSync, now, TRACKED_PLAYLIST_SYNC_INTERVAL_MS)
             ) {
                 if (get<SongDownloadManager>().syncTrackedPlaylists()) Settings.shared.androidLastTrackedPlaylistSync = now
-            }
-        }
-        get<CoroutineScope>().launch {
-            SongLikeState.newLikes.collect { song ->
-                if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)
             }
         }
         get<CoroutineScope>().launch(Dispatchers.IO) {

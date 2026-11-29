@@ -25,6 +25,7 @@ import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.ContentUndoHints
 import com.metrolist.shared.settings.ContentUndoPage
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.storage.LibraryHolds
 import com.metrolist.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.atomicfu.atomic
@@ -315,7 +316,7 @@ object SongLikeState {
         }
     }
 
-    internal suspend fun awaitPersistence() = remoteSyncGate.withLock { pendingWrite }.await()
+    suspend fun awaitPersistence() = remoteSyncGate.withLock { pendingWrite }.await()
 
     private fun updateLikedSongs(
         songs: List<SongItem>,
@@ -608,7 +609,12 @@ object SongLikeState {
             updateLikedSongs(currentList)
             saveLikedSongs()
             syncLike(song.id, liked)
-            if (liked) _newLikes.tryEmit(likedSong)
+            if (liked) {
+                _newLikes.tryEmit(likedSong)
+                LibraryHolds.want(listOf(likedSong))
+            } else {
+                LibraryHolds.release(listOf(song.id))
+            }
             return liked
         }
 
@@ -625,6 +631,7 @@ object SongLikeState {
             saveLikedSongs()
             queueVotes(added.associate { it.id to SongVote.LIKE })
             scope.launch { added.forEach { _newLikes.emit(it) } }
+            LibraryHolds.want(added)
             added.size
         }
 
@@ -671,6 +678,7 @@ object SongLikeState {
             updateLikedSongs(_likedSongsFlow.value.filterNot { it.id in ids })
             saveLikedSongs()
             queueVotes(removed.associate { it.id to SongVote.INDIFFERENT })
+            LibraryHolds.release(removed.map(SongItem::id))
             removed.size
         }
 
@@ -680,8 +688,10 @@ object SongLikeState {
             if (song.id.isBlank()) return false
             if (isDisliked(song.id)) return false
 
+            val wasLiked = isLiked(song.id)
             updateLikedSongs(_likedSongsFlow.value.filterNot { it.id == song.id })
             saveLikedSongs()
+            if (wasLiked) LibraryHolds.release(listOf(song.id))
 
             dislikedSongIds = dislikedSongIds + song.id
             saveDislikedSongIds()

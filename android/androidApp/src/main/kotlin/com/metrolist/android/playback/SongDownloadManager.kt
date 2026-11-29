@@ -24,6 +24,7 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
+import com.metrolist.shared.profiles.ProfileLibrary
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IncompleteAudioDownloadException
 import com.metrolist.shared.repository.LyricsRepository
@@ -45,6 +46,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -62,6 +65,7 @@ class SongDownloadManager(
 ) {
     private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
     private val queueLock = Any()
+    private val holdsLock = Mutex()
     private var cancellationRevision = 0L
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -130,48 +134,59 @@ class SongDownloadManager(
             showAggregateNotification(force = true)
         }
 
-    suspend fun removeDownload(song: SongItem): Boolean {
-        cancel(song).join()
-        persistence.flush()
-        return audioCacheManager.removeDownload(song.id)
-    }
+    /** Drops the song from the active profile's Library; the file is deleted only when no profile holds it any more. */
+    suspend fun removeDownload(song: SongItem): Boolean = removeDownload(song.id)
+
+    suspend fun removeDownload(songId: String, profile: String = Settings.shared.currentProfileId): Boolean =
+        withContext(Dispatchers.IO) {
+            holdsLock.withLock {
+                if (profile.isBlank()) return@withLock false
+                queueRestored.await()
+                val dao = database.dao()
+                dao.tombstoneDownload(profile, songId, System.currentTimeMillis())
+                if (dao.liveHolderCount(songId) > 0) return@withLock true
+                val song = readQueue().firstOrNull { it.song.id == songId }?.song
+                if (song != null) cancel(song).join()
+                activeDownloads[songId]?.completion?.await()
+                persistence.flush()
+                audioCacheManager.removeDownload(songId) || !audioCacheManager.isDownloaded(songId)
+            }
+        }
 
     suspend fun clearDownloads(): Boolean {
+        val profile = Settings.shared.currentProfileId
         synchronized(queueLock) {
             readTrackedPlaylistIds().forEach(DownloadedPlaylists::stop)
         }
-        cancelAll().join()
-        persistence.flush()
-        return audioCacheManager.clearDownloads()
+        queueRestored.await()
+        return database.dao().heldSongIds(profile).map { removeDownload(it, profile) }.all { it }
     }
 
-    suspend fun download(song: SongItem): Boolean =
-        withContext(Dispatchers.IO) {
-            if (song.id.isBlank() || audioCacheManager.isDownloaded(song.id)) return@withContext false
-            val added = enqueue(listOf(song))
-            persistence.flush()
-            if (added == 0) return@withContext false
-            !hasRunnableDownloads() || DownloadService.start(context)
-        }
+    private suspend fun hold(songs: List<SongItem>, profile: String) {
+        if (profile.isBlank()) return
+        val ids = songs.filter { it.id.isNotBlank() && !it.isUnavailable }.map(SongItem::id).distinct()
+        if (ids.isNotEmpty()) database.dao().hold(profile, ids, System.currentTimeMillis())
+    }
 
-    suspend fun downloadAll(songs: List<SongItem>): Int =
+    suspend fun download(song: SongItem): Boolean = downloadAll(listOf(song)) > 0
+
+    suspend fun downloadAll(songs: List<SongItem>, profile: String = Settings.shared.currentProfileId): Int =
         withContext(Dispatchers.IO) {
-            val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
-            val validSongs =
-                songs
-                    .filter { it.id.isNotBlank() }
-                    .distinctBy { it.id }
-                    .filterNot { it.id in downloadedIds }
-            val added = enqueue(validSongs)
-            persistence.flush()
-            if (added > 0 && hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
-            added
+            holdsLock.withLock {
+                hold(songs, profile)
+                val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
+                val validSongs = songs.filter { it.id.isNotBlank() && !it.isLocal && it.id !in downloadedIds }.distinctBy { it.id }
+                val added = enqueue(validSongs)
+                persistence.flush()
+                if (added > 0 && hasRunnableDownloads() && !DownloadService.start(context)) return@withLock 0
+                added
+            }
         }
 
     suspend fun downloadMissing(
         songs: List<SongItem>,
         playlistId: String,
-    ): Int = enqueueMissingTracked(songs, playlistId, synchronized(queueLock) { cancellationRevision })
+    ): Int = enqueueMissingTracked(songs, playlistId, synchronized(queueLock) { cancellationRevision }, Settings.shared.currentProfileId)
 
     fun observeTrackedPlaylists(scope: CoroutineScope) {
         DownloadedPlaylists.observe(scope, database) { id, songs -> downloadMissing(songs, id) }
@@ -184,24 +199,31 @@ class SongDownloadManager(
     suspend fun syncTrackedPlaylists(): Boolean =
         withContext(Dispatchers.IO) {
             val revision = synchronized(queueLock) { cancellationRevision }
-            DownloadedPlaylists.sync(database) { id, songs -> enqueueMissingTracked(songs, id, revision) }
+            val profile = Settings.shared.currentProfileId
+            DownloadedPlaylists.sync(database) { id, songs -> enqueueMissingTracked(songs, id, revision, profile) }
         }
 
     private suspend fun enqueueMissingTracked(
         songs: List<SongItem>,
         playlistId: String,
         revision: Long,
+        profile: String,
     ): Int =
         withContext(Dispatchers.IO) {
-            val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
-            val missing = pendingPlaylistDownloads(songs, downloadedIds)
-            val added =
-                enqueue(missing, trackedPlaylistId = trackedDownloadPlaylistId(playlistId) ?: return@withContext 0, syncRevision = revision)
-            if (added > 0) {
-                persistence.flush()
-                if (hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
+            val trackedId = trackedDownloadPlaylistId(playlistId) ?: return@withContext 0
+            holdsLock.withLock {
+                if (Settings.shared.currentProfileId != profile || ProfileLibrary.owner(database) != profile ||
+                    !DownloadedPlaylists.contains(trackedId)
+                ) return@withLock 0
+                hold(songs.filterNot(SongItem::isLocal), profile)
+                val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
+                val added = enqueue(pendingPlaylistDownloads(songs, downloadedIds), trackedPlaylistId = trackedId, syncRevision = revision)
+                if (added > 0) {
+                    persistence.flush()
+                    if (hasRunnableDownloads() && !DownloadService.start(context)) return@withLock 0
+                }
+                added
             }
-            added
         }
 
     internal fun trackedPlaylistIds(): Set<String> = synchronized(queueLock) { readTrackedPlaylistIds() }

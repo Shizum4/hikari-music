@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -176,6 +177,7 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlaybackSnackbarEvents
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.profiles.HikariLibrary
 import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
@@ -253,7 +255,6 @@ import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
 import com.metrolist.shared.constants.modernMiniPlayerHeight
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.isHistoryPlaylistId
 import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
@@ -285,7 +286,6 @@ import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.profile_button_description
-import com.metrolist.shared.generated.resources.profile_default_name
 import com.metrolist.shared.generated.resources.related
 import com.metrolist.shared.generated.resources.related_unavailable
 import com.metrolist.shared.generated.resources.search
@@ -702,8 +702,8 @@ fun MetrolistApp(
         val downloadManager: SongDownloadManager = koinInject()
         val database: MusicDatabase = koinInject()
         val downloadedSongIds by
-            remember(database) {
-                database.dao().cachedAudioIdsByKind(KIND_DOWNLOAD).distinctUntilChanged().map { ids ->
+            remember(database, Settings.shared.currentProfileId) {
+                database.dao().hikariDownloadedIds(Settings.shared.currentProfileId).distinctUntilChanged().map { ids ->
                     withContext(Dispatchers.Default) { ids.toSet() }
                 }
             }.collectAsStateWithLifecycle(initialValue = emptySet())
@@ -958,8 +958,14 @@ fun MetrolistApp(
             LocalMouseScrollFactors provides rememberMouseScrollFactors(),
             LocalPlaylistAdder provides addToPlaylist,
         ) {
-            val defaultProfileName = stringResource(Res.string.profile_default_name)
-            LaunchedEffect(Unit) { Profiles.ensureDefault(defaultProfileName) }
+            val profileLibrary: HikariLibrary = koinInject()
+            val settledProfile by profileLibrary.settledProfile.collectAsStateWithLifecycle()
+            if (settledProfile.isEmpty() || settledProfile != Settings.shared.currentProfileId) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+                return@NavigationContentProvider
+            }
             var editingProfile by remember { mutableStateOf<Pair<Profile, Boolean>?>(null) }
             editingProfile?.let { (profile, isNew) ->
                 ProfileEditDialog(profile = profile, isNew = isNew, onDismiss = { editingProfile = null })

@@ -11,6 +11,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canEdit
 import com.metrolist.shared.playlist.LibraryDeletionTracker
+import com.metrolist.shared.storage.LibraryHolds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -65,6 +66,11 @@ suspend fun setStoredPlaylistBookmarked(
                     )
                 }
                 LibraryBookmarkMutations.record(accountKey, "playlist:${(remoteId ?: id).removePrefix("VL")}", bookmarked)
+            }
+            if (bookmarked) {
+                LibraryHolds.wantPlaylist(remoteId ?: id)
+            } else {
+                dao.findPlaylistEntity(id)?.let { LibraryHolds.release(dao.playlistSongIds(it.id)) }
             }
         }
     }
@@ -160,6 +166,7 @@ suspend fun removeSongsFromStoredPlaylist(
             }
         }
         PlaylistChanges.notifyChanged(remoteId ?: localId)
+        LibraryHolds.release(songs.map(SongItem::id))
     }
 
 suspend fun moveSongInLocalPlaylist(
@@ -236,6 +243,7 @@ suspend fun removeSongFromLocalPlaylist(
                 ),
             )
         }
+        LibraryHolds.release(listOf(mapping.songId))
     }
 
 suspend fun moveSongInLocalPlaylist(
@@ -417,6 +425,7 @@ suspend fun deleteStoredPlaylist(
         val entity = database.dao().findPlaylistEntity(id)
         val remoteId = remotePlaylistId(entity, id)
         if (remoteId == null && entity == null) throw NoSuchElementException()
+        val heldSongIds = entity?.let { database.dao().playlistSongIds(it.id) }.orEmpty()
         val canManageRemote = remoteId != null && repository.canManagePlaylists()
         check(remoteId == null || canManageRemote || entity?.isEditable != true) {
             "Authentication is required to delete an owned YouTube playlist"
@@ -440,6 +449,7 @@ suspend fun deleteStoredPlaylist(
             database.dao().deletePlaylistById(id)
             database.dao().deletePlaylistById("VL$normalizedId")
         }
+        LibraryHolds.release(heldSongIds)
     }
 
 internal fun remotePlaylistId(
@@ -524,7 +534,10 @@ suspend fun addSongsToLocalPlaylist(
                 } catch (error: Exception) {
                     PlaylistAddBatchResult(0, error)
                 }
-            if (result.addedCount > 0) PlaylistChanges.notifyChanged(playlistId)
+            if (result.addedCount > 0) {
+                PlaylistChanges.notifyChanged(playlistId)
+                LibraryHolds.want(songs.take(result.addedCount))
+            }
             result
         }
     }
@@ -575,6 +588,7 @@ suspend fun addSongToStoredPlaylist(
                 )
             }
             PlaylistChanges.notifyChanged(remoteId ?: targetLocalId)
+            LibraryHolds.want(listOf(song))
         }
     }
 
