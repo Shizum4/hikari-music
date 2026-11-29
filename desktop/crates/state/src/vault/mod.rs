@@ -266,6 +266,9 @@ impl Vault {
 
     /// An own playlist's songs, with full metadata where the file table has it.
     pub fn playlist_tracks(&mut self, id: &str, cx: &gpui::App) -> Option<Vec<Track>> {
+        if is_liked_playlist(id) {
+            return Some(self.liked_tracks(cx));
+        }
         let profile = self.profile(cx);
         let playlist = self.store.playlist(&profile, id)?;
         Some(
@@ -871,6 +874,11 @@ pub(crate) fn downloaded_source(id: &str, cx: &gpui::App) -> Option<String> {
 /// Whether `id` names one of the profile's own playlists rather than a YouTube one.
 pub fn is_own_playlist(id: &str) -> bool {
     id.starts_with(OWN_PLAYLIST)
+}
+
+/// The Liked songs tile, which lists the likes and cannot be edited like a real playlist.
+pub fn is_liked_playlist(id: &str) -> bool {
+    id == store::LIKED_PLAYLIST
 }
 
 /// A song picked on its own, whose list position is not an album track number.

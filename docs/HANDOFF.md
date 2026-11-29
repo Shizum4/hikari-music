@@ -10,7 +10,12 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
   deletes a download. Files arrive only from an explicit Download action or an import. See
   "Virtual library change" below for the exact diff and the one-time cleanup.
 - 0.1.3 (virtual Library) is published: release `ae2d6116` on `origin/main`, assets checked by
-  sha256, update feed points at it. Not installed or tried on the PC or POCO yet.
+  sha256, update feed points at it. Installed on the PC (window + hub), not on the POCO yet.
+- PC Library > Playlists starts with a "Favorites" tile (`hm-liked`, `store::LIKED_PLAYLIST`)
+  listing the likes, like YouTube Music's Liked Music. It exists only in the window's Library
+  state (`Library::refill`), never in the store or sync. It has no rename/delete/reorder, is not
+  an "add to" target, and its songs get the normal track menu. Own playlists (this tile too) now
+  show a Download button, since a virtual playlist may have no files.
 - Both Phase 5 branches are merged into `main`. Desktop has crossfade, skip silence, profile-based
   Home shelves and Listen Together. Android has SoundCloud, Home shelves and Listen Together through the hub.
 - Android Home now reads profile likes. SoundCloud playback resolves the public track URL before

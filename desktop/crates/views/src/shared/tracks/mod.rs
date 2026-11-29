@@ -875,11 +875,16 @@ impl TableSource for TrackSource {
                 let id = detail.read(cx).id()?;
                 self.menu.for_album_tracks(&tracks, id, columns, cx)
             }
-            (_, Some(detail)) => {
+            (_, Some(detail))
+                if !detail
+                    .read(cx)
+                    .id()
+                    .is_some_and(|id| state::vault::is_liked_playlist(&id)) =>
+            {
                 self.menu
                     .for_playlist_tracks(&tracks, detail.clone(), columns, cx)
             }
-            (None, None) => self.menu.for_table_tracks(&tracks, columns, cx),
+            _ => self.menu.for_table_tracks(&tracks, columns, cx),
         })
     }
 

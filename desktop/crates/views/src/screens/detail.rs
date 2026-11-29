@@ -526,8 +526,8 @@ impl DetailView {
     }
 
     /// Downloads the whole album, or the playlist as an own copy that follows it. One of the
-    /// profile's own playlists is downloaded already and gets the "Keep in sync" toggle
-    /// instead when it follows a remote playlist.
+    /// profile's own playlists downloads its songs, or gets the "Keep in sync" toggle instead
+    /// when it follows a remote playlist.
     fn download_button(&self, cx: &Context<Self>) -> Option<Button> {
         let detail = self.detail.read(cx);
         let kind = detail.header()?.kind;
@@ -537,7 +537,19 @@ impl DetailView {
         }
         let vault = Sonora::global(cx).vault.clone();
         if state::vault::is_own_playlist(&id) {
-            let following = vault.read(cx).following(&id, cx)?;
+            // The Library is virtual, so an own playlist (Liked songs too) may have no files yet.
+            let Some(following) = vault.read(cx).following(&id, cx) else {
+                let tracks = detail.tracks().to_vec();
+                return Some(
+                    Button::new("detail-download")
+                        .outline()
+                        .icon("icons/download.svg")
+                        .tooltip("menu-download")
+                        .on_click(move |_, _, cx| {
+                            vault.update(cx, |vault, cx| vault.download(tracks.clone(), cx));
+                        }),
+                );
+            };
             return Some(
                 Button::new("detail-keep-in-sync")
                     .outline()

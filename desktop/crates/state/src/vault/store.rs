@@ -23,6 +23,8 @@ const FILES: &str = "files.json";
 pub const UNLIKE_ACTION: &str = "unlikeAction";
 /// The prefix of the profile's own playlists, so routes can tell them from YouTube's.
 pub const OWN_PLAYLIST: &str = "hm-";
+/// The Liked songs tile: an own-playlist id the store never generates (those are `hm-` + 12 hex).
+pub const LIKED_PLAYLIST: &str = "hm-liked";
 
 pub const LIKE: &str = "like";
 pub const KEPT: &str = "kept";
@@ -838,6 +840,16 @@ fn write_json<T: Serialize>(path: &Path, value: &T) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn liked_tile_id_is_own_but_never_generated() {
+        let (_dir, mut store) = fixture();
+        let made = store.create_playlist("a", "Mix", None);
+        assert!(made.starts_with(OWN_PLAYLIST) && LIKED_PLAYLIST.starts_with(OWN_PLAYLIST));
+        // generated ids are hex after the prefix, and "liked" is not hex
+        assert!(made[OWN_PLAYLIST.len()..].chars().all(|c| c.is_ascii_hexdigit()));
+        assert!(!LIKED_PLAYLIST[OWN_PLAYLIST.len()..].chars().all(|c| c.is_ascii_hexdigit()));
+    }
 
     pub(crate) fn track(id: &str, title: &str) -> Track {
         let mut track = app_track(&DocTrack {

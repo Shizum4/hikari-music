@@ -540,6 +540,24 @@ impl Library {
             });
         self.contents.retain(|id, _| !is_own_playlist(id));
         self.contents.extend(contents);
+        let mut playlists = playlists;
+        // The likes as the first playlist, like YouTube Music's Liked Music tile.
+        playlists.insert(
+            0,
+            Playlist {
+                id: crate::vault::store::LIKED_PLAYLIST.to_owned(),
+                name: i18n::t!("library-liked-songs").to_string(),
+                owner: String::new(),
+                owner_id: String::new(),
+                owned: true,
+                collaborative: false,
+                blend: false,
+                public: false,
+                cover: liked.iter().find_map(|track| track.cover.clone()),
+                track_count: liked.len() as u32,
+                modified_at: None,
+            },
+        );
         let held = self.held_mut(Shelf::Streaming);
         held.shape = Shape::Catalog;
         held.awaited.clear();

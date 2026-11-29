@@ -182,6 +182,7 @@ impl ItemMenu {
             .playlists()
             .iter()
             .filter(|playlist| playlist.owned || playlist.collaborative)
+            .filter(|playlist| !state::vault::is_liked_playlist(&playlist.id))
             .cloned()
             .collect();
         let picked = match &addition {
@@ -881,6 +882,7 @@ pub(crate) fn playlist_menu(playlist: Playlist, playback: Entity<Playback>, cx: 
         })
     });
     let actions = match playlist.owned {
+        _ if state::vault::is_liked_playlist(&playlist.id) => Vec::new(),
         true => visibility
             .into_iter()
             .chain([
@@ -1020,7 +1022,10 @@ fn own_playlist_moves(tracks: &[Track], detail: &Entity<Detail>, cx: &App) -> Ve
         return Vec::new();
     };
     let shown = detail.read(cx);
-    let Some(id) = shown.id().filter(|id| state::vault::is_own_playlist(id)) else {
+    let Some(id) = shown
+        .id()
+        .filter(|id| state::vault::is_own_playlist(id) && !state::vault::is_liked_playlist(id))
+    else {
         return Vec::new();
     };
     let Some(from) = shown.tracks().iter().position(|row| row.id == track.id) else {
