@@ -14,6 +14,7 @@ pub mod musixmatch;
 pub mod netease;
 pub mod potoken;
 pub mod progress;
+pub mod remux;
 pub mod scrobble;
 mod sink;
 mod spectrum;
