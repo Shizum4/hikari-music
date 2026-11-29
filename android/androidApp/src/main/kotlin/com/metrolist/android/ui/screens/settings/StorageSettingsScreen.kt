@@ -51,6 +51,7 @@ import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.hub_title
 import com.metrolist.shared.generated.resources.animated_artwork_cache
 import com.metrolist.shared.generated.resources.cache_size_warning_message
 import com.metrolist.shared.generated.resources.cache_size_warning_title
@@ -622,6 +623,16 @@ fun StorageSettingsScreen(
                         audioCacheManager = audioCacheManager,
                         onImported = { refreshStorageSizes() },
                     )
+                }
+            }
+
+            SettingsSubScreenGroup(
+                title = stringResource(Res.string.hub_title),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    HubSyncSettings()
                 }
             }
 

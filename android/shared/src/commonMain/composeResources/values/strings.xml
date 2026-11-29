@@ -5787,4 +5787,15 @@
     <string name="hikari_unlike_keep">Keep in this profile’s Library</string>
     <string name="spotify_no_match">No match found</string>
     <string name="spotify_link_unavailable">Could not read this Spotify link</string>
+    <string name="hub_title">Sync with your PC</string>
+    <string name="hub_not_connected">Share this profile’s likes, history and downloads list with Hikari Music on your PC</string>
+    <string name="hub_connected">Connected to %1$s</string>
+    <string name="hub_failed">Could not sync: %1$s</string>
+    <string name="hub_disconnect">Disconnect from your PC</string>
+    <string name="hub_address">PC address</string>
+    <string name="hub_find">Find PC</string>
+    <string name="hub_connect">Connect</string>
+    <string name="hub_pick_profile">Link this profile to</string>
+    <string name="hub_add_as_new">Add it as a new profile on the PC</string>
+    <string name="hub_risk">There are no accounts: anyone on your home Wi-Fi or tailnet who can reach the PC can read and change its library.</string>
 </resources>

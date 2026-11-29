@@ -157,6 +157,14 @@ interface HikariDao {
     @Query("SELECT value FROM hikari_meta WHERE `key` = :key")
     suspend fun meta(key: String): String?
 
+    // Hub sync (androidApp sync/HubSync.kt)
+
+    @Query("SELECT * FROM hikari_download WHERE profileId = :profileId")
+    suspend fun hikariDownloadsOf(profileId: String): List<HikariDownload>
+
+    @Query("SELECT * FROM event ORDER BY timestamp DESC, id DESC LIMIT :limit")
+    suspend fun recentEvents(limit: Int): List<Event>
+
     @Query("DELETE FROM hikari_meta WHERE `key` = :key")
     suspend fun deleteMeta(key: String)
 

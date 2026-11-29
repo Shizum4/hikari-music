@@ -1,0 +1,173 @@
+/**
+ * Hikari Music, GPL-3.0
+ */
+
+package com.metrolist.android.ui.screens.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.metrolist.android.sync.HubSync
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.hub_add_as_new
+import com.metrolist.shared.generated.resources.hub_address
+import com.metrolist.shared.generated.resources.hub_connect
+import com.metrolist.shared.generated.resources.hub_connected
+import com.metrolist.shared.generated.resources.hub_disconnect
+import com.metrolist.shared.generated.resources.hub_failed
+import com.metrolist.shared.generated.resources.hub_find
+import com.metrolist.shared.generated.resources.hub_not_connected
+import com.metrolist.shared.generated.resources.hub_pick_profile
+import com.metrolist.shared.generated.resources.hub_risk
+import com.metrolist.shared.generated.resources.hub_title
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+
+/** Settings > Storage > Sync with your PC: link this profile to a profile on the PC hub (docs/SYNC.md). */
+@Composable
+internal fun HubSyncSettings() {
+    val sync: HubSync = koinInject()
+    val scope = rememberCoroutineScope()
+    val status by sync.status.collectAsState()
+    var address by remember { mutableStateOf<String?>(null) }
+    var dialog by remember { mutableStateOf(false) }
+    LaunchedEffect(status) { address = sync.address() }
+
+    SettingsSubScreenItemRow(
+        item =
+            SettingsSubScreenItem(
+                title = stringResource(Res.string.hub_title),
+                description =
+                    when {
+                        address == null -> stringResource(Res.string.hub_not_connected)
+                        status.isNullOrEmpty() -> stringResource(Res.string.hub_connected, address.orEmpty())
+                        else -> stringResource(Res.string.hub_failed, status.orEmpty())
+                    },
+                onClick = { dialog = true },
+            ),
+        isFirst = true,
+        isLast = address == null,
+    )
+    if (address != null) {
+        SettingsSubScreenItemRow(
+            item =
+                SettingsSubScreenItem(
+                    title = stringResource(Res.string.hub_disconnect),
+                    onClick = {
+                        scope.launch {
+                            sync.disconnect()
+                            address = null
+                        }
+                    },
+                ),
+            isFirst = false,
+            isLast = true,
+        )
+    }
+    if (dialog) ConnectDialog(sync, address ?: DEFAULT_ADDRESS) { dialog = false }
+}
+
+@Composable
+private fun ConnectDialog(
+    sync: HubSync,
+    initial: String,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf(initial) }
+    var profiles by remember { mutableStateOf<List<HubSync.HubProfile>?>(null) }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun work(block: suspend () -> Unit) {
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: e.javaClass.simpleName
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.hub_title)) },
+        text = {
+            Column {
+                Text(stringResource(Res.string.hub_risk))
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = {
+                        address = it
+                        profiles = null
+                    },
+                    label = { Text(stringResource(Res.string.hub_address)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                profiles?.let { list ->
+                    Text(stringResource(Res.string.hub_pick_profile))
+                    (list.map { it.id to it.name } + (null to stringResource(Res.string.hub_add_as_new))).forEach { (id, name) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().selectable(selected = chosen == id, onClick = { chosen = id }),
+                        ) {
+                            RadioButton(selected = chosen == id, onClick = { chosen = id })
+                            Text(name)
+                        }
+                    }
+                }
+                error?.let { Text(it) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy,
+                onClick = {
+                    val list = profiles
+                    if (list == null) {
+                        work {
+                            val found = sync.probe(address)
+                            chosen = found.firstOrNull()?.id
+                            profiles = found
+                        }
+                    } else {
+                        work {
+                            sync.connect(address, chosen)
+                            onDismiss()
+                        }
+                    }
+                },
+            ) { Text(stringResource(if (profiles == null) Res.string.hub_find else Res.string.hub_connect)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
+    )
+}
+
+private const val DEFAULT_ADDRESS = "100.116.121.87:8797"

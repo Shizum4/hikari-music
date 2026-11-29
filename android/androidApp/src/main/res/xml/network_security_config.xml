@@ -5,4 +5,12 @@
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- The PC sync hub (hikari-music with the hub flag) is plain HTTP on the tailnet and home Wi-Fi, docs/SYNC.md.
+         shortcut: only these PC addresses, add another here if the PC's address changes. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">100.116.121.87</domain>
+        <domain includeSubdomains="false">192.168.100.163</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
 </network-security-config>

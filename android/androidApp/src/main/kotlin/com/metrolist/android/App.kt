@@ -5,6 +5,11 @@
 
 package com.metrolist.android
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.metrolist.android.sync.HubSync
 import android.app.Application
 import android.app.UiModeManager
 import android.app.WallpaperManager
@@ -458,6 +463,10 @@ class App :
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<HikariLibrary>().start(get<CoroutineScope>())
         KeepInSyncWorker.schedule(this)
+        // Sync with the PC hub while the app is in front (docs/SYNC.md).
+        ProcessLifecycleOwner.get().lifecycleScope.launch {
+            ProcessLifecycleOwner.get().repeatOnLifecycle(Lifecycle.State.STARTED) { get<HubSync>().run() }
+        }
         get<CoroutineScope>().launch {
             PlaybackNetworkStateStore.state
                 .map { it.connected }

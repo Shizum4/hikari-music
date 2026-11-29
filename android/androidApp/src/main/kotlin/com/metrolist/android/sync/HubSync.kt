@@ -1,0 +1,466 @@
+/**
+ * Hikari Music, GPL-3.0
+ */
+
+package com.metrolist.android.sync
+
+import android.content.Context
+import com.metrolist.android.profiles.HikariLibrary
+import com.metrolist.android.sync.SyncMerge.at
+import com.metrolist.android.sync.SyncMerge.isTombstone
+import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.Event
+import com.metrolist.shared.db.entities.HikariMeta
+import com.metrolist.shared.db.entities.toSongItem
+import com.metrolist.shared.db.upsertHistorySong
+import com.metrolist.shared.model.AlbumTiny
+import com.metrolist.shared.model.ArtistTiny
+import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.profiles.Profiles
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.SongLikeState
+import com.metrolist.shared.storage.LibraryHolds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import timber.log.Timber
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+/**
+ * Keeps the current profile's library in step with the PC hub (`hikari-music --hub`, docs/SYNC.md).
+ *
+ * The phone keeps a shadow: the merged document of the last sync. It builds its own document by
+ * laying what it models (song likes, downloads, history, the unlike setting, the profile name) over
+ * the shadow, so entries it does not model (liked albums and artists, playlists) pass through, and
+ * an entry keeps its `at` until it really changes here. The hub's answer is merged in and applied
+ * through the same paths the UI uses, so liking downloads and unliking releases files.
+ */
+class HubSync(
+    context: Context,
+    private val database: MusicDatabase,
+    private val library: HikariLibrary,
+) {
+    data class HubProfile(
+        val id: String,
+        val name: String,
+    )
+
+    private val shadows = File(context.filesDir, "hub-sync")
+    private val dao get() = database.dao()
+    private val mutex = Mutex()
+    private val json = Json { ignoreUnknownKeys = true }
+    private val http =
+        OkHttpClient
+            .Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+    private val _status = MutableStateFlow<String?>(null)
+
+    /** null while not connected, "" after a sync that worked, else why the last one failed. */
+    val status = _status.asStateFlow()
+
+    suspend fun address(): String? = dao.meta(HUB_KEY)
+
+    /** Asks a PC for its profiles; throws with a readable message when it is not a Hikari Music PC. */
+    suspend fun probe(address: String): List<HubProfile> =
+        withContext(Dispatchers.IO) {
+            val base = normalized(address)
+            val health = get("$base/api/health")
+            check(health["app"]?.jsonPrimitive?.contentOrNull == "hikari-music") { "Not a Hikari Music PC" }
+            get("$base/api/profiles").getValue("profiles").jsonArray.map {
+                val profile = it.jsonObject
+                HubProfile(profile.getValue("id").jsonPrimitive.content, profile.getValue("name").jsonPrimitive.content)
+            }
+        }
+
+    /** Links the current profile to [hubProfile] on the PC at [address], or adds it there as new when null. */
+    suspend fun connect(
+        address: String,
+        hubProfile: String?,
+    ) {
+        val profile = currentProfile() ?: return
+        val base = normalized(address)
+        // Linking takes the PC profile's identity: its name replaces this one, so it is not renamed on the PC.
+        val hubIdentity =
+            hubProfile?.let { id ->
+                withContext(Dispatchers.IO) { get("$base/api/profiles/$id") }.obj("doc").obj("profile")
+            }
+        mutex.withLock {
+            dao.upsertMeta(HikariMeta(HUB_KEY, base))
+            // Android profile ids are UUIDs already, so "add as new" keeps the phone's id.
+            dao.upsertMeta(HikariMeta(LINK_KEY + profile, hubProfile ?: profile))
+            dao.deleteMeta(REV_KEY + profile)
+            shadowFile(profile).delete()
+            if (hubProfile != null && hubIdentity != null) {
+                writeShadow(profile, JsonObject(emptyDoc(hubProfile) + ("profile" to hubIdentity)))
+                val name = hubIdentity.str("name")
+                Profiles.all().firstOrNull { it.id == profile }?.let { local ->
+                    if (name != null && name != local.name) Profiles.update(local.copy(name = name))
+                }
+            }
+        }
+        syncOnce()
+    }
+
+    suspend fun disconnect() =
+        mutex.withLock {
+            dao.deleteMeta(HUB_KEY)
+            _status.value = null
+        }
+
+    /** Syncs every 5 s; run it while the app is in front. */
+    suspend fun run() {
+        while (true) {
+            syncOnce()
+            delay(POLL_MS)
+        }
+    }
+
+    suspend fun syncOnce() =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val hub = address() ?: return@withLock
+                library.awaitInitialProfile()
+                val profile = currentProfile() ?: return@withLock
+                val id = dao.meta(LINK_KEY + profile) ?: return@withLock
+                try {
+                    sync(hub, profile, id)
+                    _status.value = ""
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "hub sync failed")
+                    _status.value = e.message ?: e.javaClass.simpleName
+                }
+            }
+        }
+
+    private suspend fun sync(
+        hub: String,
+        profile: String,
+        id: String,
+    ) {
+        val shadow = readShadow(profile) ?: emptyDoc(id)
+        val local = build(profile, id, shadow)
+        val lastRev = dao.meta(REV_KEY + profile)
+        if (local == shadow && lastRev != null) {
+            val hubRev =
+                get("$hub/api/profiles").getValue("profiles").jsonArray
+                    .map { it.jsonObject }
+                    .firstOrNull { it["id"]?.jsonPrimitive?.content == id }
+                    ?.get("rev")
+                    ?.jsonPrimitive
+                    ?.content
+            if (hubRev == lastRev) return
+        }
+        val answer = post("$hub/api/profiles/$id/merge", local)
+        val merged = SyncMerge.merge(local, answer.getValue("doc").jsonObject)
+        // The user may have switched profile while the request ran; the next sync covers it.
+        if (currentProfile() != profile) return
+        apply(profile, local, merged)
+        writeShadow(profile, merged)
+        dao.upsertMeta(HikariMeta(REV_KEY + profile, answer.getValue("rev").jsonPrimitive.content))
+    }
+
+    // Building the phone's document
+
+    private suspend fun build(
+        profile: String,
+        id: String,
+        shadow: JsonObject,
+    ): JsonObject {
+        val now = System.currentTimeMillis()
+        val name =
+            Profiles.all().firstOrNull { it.id == profile }?.name?.trim()?.take(40)?.ifBlank { null } ?: "Me"
+        val shadowProfile = shadow.obj("profile")
+        val profileEntry =
+            if (shadowProfile.str("name") == name) {
+                shadowProfile
+            } else {
+                buildJsonObject {
+                    put("id", id)
+                    put("name", name)
+                    put("photo", shadowProfile.str("photo") ?: "")
+                    put("at", now)
+                }
+            }
+
+        // Song likes: an entry changes only when its state here differs from the shadow.
+        val shadowSongs = shadow.obj("likes").obj("songs")
+        val songs = LinkedHashMap<String, JsonElement>(shadowSongs)
+        val likedKeys = HashSet<String>()
+        for (song in SongLikeState.likedSongs) {
+            val track = track(song) ?: continue
+            val key = "yt:${song.id}"
+            likedKeys += key
+            if (shadowSongs[key]?.jsonObject?.isTombstone() != false) songs[key] = live(now, track)
+        }
+        for ((key, entry) in shadowSongs) {
+            if (key !in likedKeys && !entry.jsonObject.isTombstone()) songs[key] = tombstone(now)
+        }
+
+        // Downloads: the hold table keeps its own `at`, newer than the shadow means changed here.
+        val shadowDownloads = shadow.obj("downloads")
+        val downloads = LinkedHashMap<String, JsonElement>(shadowDownloads)
+        for (row in dao.hikariDownloadsOf(profile)) {
+            if (!syncable(row.songId)) continue
+            val key = "yt:${row.songId}"
+            val before = shadowDownloads[key]?.jsonObject
+            if (before != null && row.at <= before.at()) continue
+            if (row.deleted) {
+                if (before == null || !before.isTombstone()) downloads[key] = tombstone(row.at)
+            } else if (before == null || before.isTombstone()) {
+                val track = dao.getSongById(row.songId)?.toSongItem()?.let(::track) ?: continue
+                downloads[key] = live(row.at, track)
+            }
+        }
+
+        // History: the shadow plus plays made here since.
+        val history = shadow.array("history").map { it.jsonObject }.toMutableList()
+        val known = history.mapTo(HashSet()) { it.str("id") }
+        val install = installId()
+        for (event in dao.recentEvents(RECENT_EVENTS)) {
+            val token = event.remoteFeedbackToken
+            val eventId = if (token != null && token.startsWith(HUB_EVENT)) token.removePrefix(HUB_EVENT) else "$install-${event.id}"
+            if (eventId in known) continue
+            val track = dao.getSongById(event.songId)?.toSongItem()?.let(::track) ?: continue
+            history +=
+                buildJsonObject {
+                    put("id", eventId)
+                    put("at", event.timestamp.toInstant(TimeZone.UTC).toEpochMilliseconds())
+                    put("track", track)
+                }
+        }
+        history.sortWith(compareByDescending<JsonObject> { it.at() }.thenByDescending { it.str("id") })
+
+        val settings = LinkedHashMap<String, JsonElement>(shadow.obj("settings"))
+        val unlike = Settings.shared.hikariUnlikeAction
+        if (shadow.obj("settings")[UNLIKE_ACTION]?.jsonObject?.str("value") != unlike) {
+            settings[UNLIKE_ACTION] =
+                buildJsonObject {
+                    put("at", now)
+                    put("value", unlike)
+                }
+        }
+
+        return JsonObject(
+            linkedMapOf(
+                "v" to JsonPrimitive(1),
+                "profile" to profileEntry,
+                "likes" to JsonObject(shadow.obj("likes") + ("songs" to JsonObject(songs))),
+                "playlists" to shadow.obj("playlists"),
+                "history" to JsonArray(history.take(HISTORY_LIMIT)),
+                "downloads" to JsonObject(downloads),
+                "settings" to JsonObject(settings),
+            ),
+        )
+    }
+
+    // Applying what other devices changed
+
+    private suspend fun apply(
+        profile: String,
+        local: JsonObject,
+        merged: JsonObject,
+    ) {
+        val sentSongs = local.obj("likes").obj("songs")
+        val add = mutableListOf<SongItem>()
+        val remove = mutableListOf<String>()
+        for ((key, entry) in merged.obj("likes").obj("songs")) {
+            if (entry == sentSongs[key] || !key.startsWith("yt:")) continue
+            val value = entry.jsonObject
+            if (value.isTombstone()) remove += key.removePrefix("yt:") else add += songItem(value.obj("item"))
+        }
+        if (add.isNotEmpty()) SongLikeState.addLikes(add)
+        if (remove.isNotEmpty()) SongLikeState.removeLikes(remove)
+
+        val sentDownloads = local.obj("downloads")
+        val want = mutableListOf<SongItem>()
+        val release = mutableListOf<String>()
+        for ((key, entry) in merged.obj("downloads")) {
+            if (entry == sentDownloads[key] || !key.startsWith("yt:")) continue
+            val value = entry.jsonObject
+            if (value.isTombstone()) release += key.removePrefix("yt:") else want += songItem(value.obj("item"))
+        }
+        LibraryHolds.want(want)
+        LibraryHolds.release(release)
+
+        val sentEvents = local.array("history").mapTo(HashSet()) { it.jsonObject.str("id") }
+        for (event in merged.array("history").map { it.jsonObject }) {
+            val eventId = event.str("id") ?: continue
+            if (eventId in sentEvents) continue
+            val song = songItem(event.obj("track"))
+            if (!syncable(song.id)) continue
+            dao.upsertHistorySong(song)
+            dao.insert(
+                Event(
+                    songId = song.id,
+                    timestamp = Instant.fromEpochMilliseconds(event.at()).toLocalDateTime(TimeZone.UTC),
+                    playTime = 0,
+                    playTimeKnown = false,
+                    source = "HUB",
+                    remoteFeedbackToken = HUB_EVENT + eventId,
+                ),
+            )
+        }
+
+        merged.obj("settings")[UNLIKE_ACTION]?.jsonObject?.str("value")?.let { value ->
+            if (value != Settings.shared.hikariUnlikeAction && value in setOf(HikariLibrary.UNLIKE_DELETE, HikariLibrary.UNLIKE_KEEP)) {
+                Settings.shared.hikariUnlikeAction = value
+            }
+        }
+
+        val name = merged.obj("profile").str("name")
+        val current = Profiles.all().firstOrNull { it.id == profile }
+        if (name != null && current != null && name != current.name && merged.obj("profile") != local.obj("profile")) {
+            Profiles.update(current.copy(name = name))
+        }
+    }
+
+    // Helpers
+
+    private fun currentProfile(): String? = library.settledProfile.value.takeIf { it.isNotBlank() && it == Settings.shared.currentProfileId }
+
+    private suspend fun installId(): String =
+        dao.meta(INSTALL_KEY) ?: UUID.randomUUID().toString().replace("-", "").take(16).also {
+            dao.upsertMeta(HikariMeta(INSTALL_KEY, it))
+        }
+
+    private fun shadowFile(profile: String) = File(shadows, "$profile.json")
+
+    private fun readShadow(profile: String): JsonObject? =
+        runCatching { json.parseToJsonElement(shadowFile(profile).readText()).jsonObject }.getOrNull()
+
+    private fun writeShadow(
+        profile: String,
+        doc: JsonObject,
+    ) {
+        shadows.mkdirs()
+        val temp = File(shadows, "$profile.json.tmp")
+        temp.writeText(doc.toString())
+        temp.renameTo(shadowFile(profile))
+    }
+
+    private fun get(url: String): JsonObject = call(Request.Builder().url(url).get().build())
+
+    private fun post(
+        url: String,
+        body: JsonObject,
+    ): JsonObject = call(Request.Builder().url(url).post(body.toString().toRequestBody(JSON_TYPE)).build())
+
+    private fun call(request: Request): JsonObject =
+        http.newCall(request).execute().use { response ->
+            val text = response.body.string()
+            if (!response.isSuccessful) {
+                val reason = runCatching { json.parseToJsonElement(text).jsonObject.str("error") }.getOrNull()
+                error(reason ?: "The PC answered HTTP ${response.code}")
+            }
+            json.parseToJsonElement(text).jsonObject
+        }
+
+    companion object {
+        private const val TAG = "HubSync"
+        private const val POLL_MS = 5_000L
+        private const val RECENT_EVENTS = 200
+        private const val HISTORY_LIMIT = 5000
+        private const val UNLIKE_ACTION = "unlikeAction"
+        private const val HUB_KEY = "sync.hub"
+        private const val LINK_KEY = "sync.link."
+        private const val REV_KEY = "sync.rev."
+        private const val INSTALL_KEY = "sync.install"
+        private const val HUB_EVENT = "hm:"
+        private val JSON_TYPE = "application/json".toMediaType()
+        private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+
+        /** `100.116.121.87` or `http://host:8797/` -> `http://host:8797`. */
+        fun normalized(address: String): String {
+            val trimmed = address.trim().trimEnd('/')
+            val withScheme = if ("://" in trimmed) trimmed else "http://$trimmed"
+            val hostPart = withScheme.substringAfter("://")
+            return if (':' in hostPart) withScheme else "$withScheme:8797"
+        }
+
+        // shortcut: only YouTube songs sync from the phone, add sc: once Android has SoundCloud.
+        fun syncable(songId: String) = VIDEO_ID.matches(songId)
+
+        fun track(song: SongItem): JsonObject? {
+            if (!syncable(song.id) || song.isLocal) return null
+            return buildJsonObject {
+                put("source", "yt")
+                put("id", song.id)
+                put("title", song.title.take(500))
+                put("artist", song.artists.joinToString(", ") { it.name }.take(500))
+                song.album?.name?.takeIf(String::isNotBlank)?.let { put("album", it.take(500)) }
+                put("duration", (song.duration ?: 0L).coerceAtLeast(0L))
+                song.thumbnail?.takeIf { it.length <= 2000 }?.let { put("cover", it) }
+            }
+        }
+
+        fun songItem(track: JsonObject): SongItem =
+            SongItem(
+                id = track.str("id").orEmpty(),
+                title = track.str("title").orEmpty(),
+                thumbnail = track.str("cover"),
+                artists = track.str("artist")?.takeIf(String::isNotBlank)?.let { listOf(ArtistTiny(null, it)) }.orEmpty(),
+                album = track.str("album")?.let { AlbumTiny(null, it) },
+                duration = track["duration"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 },
+            )
+
+        fun emptyDoc(id: String): JsonObject =
+            json(
+                """{"v":1,"profile":{"id":"$id","name":"Me","photo":"","at":0},
+                "likes":{"songs":{},"albums":{},"playlists":{},"artists":{}},
+                "playlists":{},"history":[],"downloads":{},"settings":{}}""",
+            )
+
+        private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
+
+        private fun live(
+            at: Long,
+            item: JsonObject,
+        ) = buildJsonObject {
+            put("at", at)
+            put("item", item)
+        }
+
+        private fun tombstone(at: Long) =
+            buildJsonObject {
+                put("at", at)
+                put("deleted", true)
+            }
+
+        private fun JsonObject.obj(key: String): JsonObject = (this[key] as? JsonObject) ?: JsonObject(emptyMap())
+
+        private fun JsonObject.array(key: String): List<JsonElement> = (this[key] as? JsonArray).orEmpty()
+
+        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+    }
+}
