@@ -262,7 +262,7 @@ android {
         applicationId = "io.github.shizum4.hikarimusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1000
+        versionCode = 1001
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
