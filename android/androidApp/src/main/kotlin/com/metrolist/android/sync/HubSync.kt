@@ -488,6 +488,9 @@ class HubSync(
             return if (':' in hostPart) withScheme else "$withScheme:8797"
         }
 
+        /** `http://host:8797` -> `ws://host:8797/api/together`, the hub's Listen Together room. */
+        fun togetherUrl(hub: String): String = hub.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/api/together"
+
         fun syncable(songId: String) = key(songId) != null
 
         /** A local song id as protocol key: a YouTube video id gets `yt:`, a SoundCloud `sc:<id>` already is one. */

@@ -42,6 +42,7 @@ private val REMOTE_ARTWORK_HOSTS =
         "googleusercontent.com",
         "mzstatic.com",
         "scdn.co",
+        "sndcdn.com",
         "spotifycdn.com",
     )
 

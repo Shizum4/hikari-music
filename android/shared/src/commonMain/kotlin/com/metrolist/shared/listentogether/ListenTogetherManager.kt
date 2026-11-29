@@ -67,6 +67,7 @@ import io.ktor.client.request.url
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
+import io.ktor.websocket.readText
 import io.ktor.websocket.send
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -123,6 +124,8 @@ class ListenTogetherManager(
     },
     private val roomRequestTimeoutMs: Long = ROOM_REQUEST_TIMEOUT_MS,
     private val codecDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** `ws://<hub>/api/together` while a Hikari Music hub is set: rooms then run there instead of [serverUrl]. */
+    private val hubTogetherUrl: suspend () -> String? = { null },
 ) {
     private companion object {
         const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
@@ -161,6 +164,7 @@ class ListenTogetherManager(
         val session: DefaultClientWebSocketSession,
         val bytes: ByteArray,
         val delivered: CompletableDeferred<Boolean> = CompletableDeferred(),
+        val text: Boolean = false,
     ) {
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
@@ -350,6 +354,10 @@ class ListenTogetherManager(
     @Volatile
     private var restartDelayMs: Long? = null
 
+    @Volatile
+    private var hub: HubTogetherBridge? = null
+    private var hubJoinSentAt = 0L
+
     init {
         if (sessionPersistenceEnabled) restoreSession()
         scope.launch {
@@ -360,7 +368,7 @@ class ListenTogetherManager(
                 }
                 val delivered =
                     try {
-                        message.session.send(Frame.Binary(true, message.bytes))
+                        message.session.send(if (message.text) Frame.Text(message.bytes.decodeToString()) else Frame.Binary(true, message.bytes))
                         true
                     } catch (cancelled: CancellationException) {
                         currentCoroutineContext().ensureActive()
@@ -426,41 +434,47 @@ class ListenTogetherManager(
                 var transport: DefaultClientWebSocketSession? = null
                 try {
                     if (!Settings.shared.listenTogetherEnabled) return@launch
-                    val session = httpClient.webSocketSession { url(_serverUrl.value) }
+                    val hubUrl = hubTogetherUrl()
+                    val session = httpClient.webSocketSession { url(hubUrl ?: _serverUrl.value) }
                     transport = session
                     if (!Settings.shared.listenTogetherEnabled || closed || generation != connectionGeneration) {
                         session.close()
                         return@launch
                     }
+                    hub = hubUrl?.let { HubTogetherBridge { _username.value } }
                     codec.compressionEnabled = false
-                    val capabilities =
-                        encode(
-                            MessageTypes.CLIENT_CAPABILITIES,
-                            ClientCapabilities(
-                                supportsProtobuf = true,
-                                supportsCompression = true,
-                                clientVersion = BuildConfig.APP_VERSION,
-                                features = ProtocolFeatures.supported,
-                            ),
-                        )
-                    session.send(Frame.Binary(true, capabilities))
-                    val serverCapabilities =
-                        withTimeoutOrNull(CAPABILITY_TIMEOUT_MS.milliseconds) {
-                            val frame = session.incoming.receive() as? Frame.Binary ?: return@withTimeoutOrNull null
-                            withContext(codecDispatcher) { runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull() }
+                    if (hub == null) {
+                        val capabilities =
+                            encode(
+                                MessageTypes.CLIENT_CAPABILITIES,
+                                ClientCapabilities(
+                                    supportsProtobuf = true,
+                                    supportsCompression = true,
+                                    clientVersion = BuildConfig.APP_VERSION,
+                                    features = ProtocolFeatures.supported,
+                                ),
+                            )
+                        session.send(Frame.Binary(true, capabilities))
+                        val serverCapabilities =
+                            withTimeoutOrNull(CAPABILITY_TIMEOUT_MS.milliseconds) {
+                                val frame = session.incoming.receive() as? Frame.Binary ?: return@withTimeoutOrNull null
+                                withContext(codecDispatcher) { runCatching { codec.decodeServerCapabilities(frame.data) }.getOrNull() }
+                            }
+                        if (!Settings.shared.listenTogetherEnabled || closed || generation != connectionGeneration) return@launch
+                        if (serverCapabilities?.supportsProtobuf != true) {
+                            protocolRejected = true
+                            clearRoomRequest()
+                            log(ListenTogetherLogLevel.ERROR, "Server protocol is incompatible")
+                            _connectionState.value = ListenTogetherConnectionState.ERROR
+                            emitFailure(ListenTogetherText.CONNECTION_FAILED)
+                            session.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "Capability negotiation failed"))
+                            return@launch
                         }
-                    if (!Settings.shared.listenTogetherEnabled || closed || generation != connectionGeneration) return@launch
-                    if (serverCapabilities?.supportsProtobuf != true) {
-                        protocolRejected = true
-                        clearRoomRequest()
-                        log(ListenTogetherLogLevel.ERROR, "Server protocol is incompatible")
-                        _connectionState.value = ListenTogetherConnectionState.ERROR
-                        emitFailure(ListenTogetherText.CONNECTION_FAILED)
-                        session.close(CloseReason(CloseReason.Codes.PROTOCOL_ERROR, "Capability negotiation failed"))
-                        return@launch
+                        codec.compressionEnabled = serverCapabilities.supportsCompression
+                        serverFeatures = serverCapabilities.features.toSet()
+                    } else {
+                        serverFeatures = emptySet()
                     }
-                    codec.compressionEnabled = serverCapabilities.supportsCompression
-                    serverFeatures = serverCapabilities.features.toSet()
                     socket = session
                     reconnectJob?.cancel()
                     reconnectJob = null
@@ -478,7 +492,8 @@ class ListenTogetherManager(
                     sendPendingAction()
                     for (frame in session.incoming) {
                         if (generation != connectionGeneration || socket !== session) break
-                        if (frame is Frame.Binary) handleBinary(frame.data, generation)
+                        if (frame is Frame.Binary && hub == null) handleBinary(frame.data, generation)
+                        if (frame is Frame.Text) hub?.let { handleHubText(it, frame.readText(), generation) }
                     }
                     if (generation == connectionGeneration && socket === session) {
                         val reason = withTimeoutOrNull(CLOSE_REASON_TIMEOUT_MS.milliseconds) { session.closeReason.await() }
@@ -1318,9 +1333,31 @@ class ListenTogetherManager(
                 return
             }
         if (generation != connectionGeneration || !Settings.shared.listenTogetherEnabled) return
-        val requestType = takeRequestType(decoded.requestId)
-        val suggestedTrackId = synchronized(participationLock) { suggestionRequests.remove(decoded.requestId) }
-        val decidedSuggestionId = synchronized(participationLock) { suggestionDecisionRequests.remove(decoded.requestId) }
+        dispatch(type, payload, decoded.requestId)
+    }
+
+    private suspend fun handleHubText(
+        bridge: HubTogetherBridge,
+        text: String,
+        generation: Long,
+    ) {
+        if (!Settings.shared.listenTogetherEnabled || generation != connectionGeneration) return
+        val incoming = bridge.fromHub(text)
+        incoming.hubNow?.let { now -> serverClock.recordSample(hubJoinSentAt, now, now) }
+        for ((type, payload) in incoming.messages) {
+            if (generation != connectionGeneration) return
+            dispatch(type, payload, 0L)
+        }
+    }
+
+    private suspend fun dispatch(
+        type: String,
+        payload: Any?,
+        requestId: Long,
+    ) {
+        val requestType = takeRequestType(requestId)
+        val suggestedTrackId = synchronized(participationLock) { suggestionRequests.remove(requestId) }
+        val decidedSuggestionId = synchronized(participationLock) { suggestionDecisionRequests.remove(requestId) }
         when (type) {
             MessageTypes.ACK -> {
                 if (decidedSuggestionId != null) {
@@ -2502,6 +2539,7 @@ class ListenTogetherManager(
     ): Boolean {
         val session = socket ?: return false
         val generation = connectionGeneration
+        hub?.let { return sendToHub(it, session, generation, type, payload) }
         val compressionEnabled = codec.compressionEnabled
         val requestId = if (ProtocolFeatures.REQUEST_ID in serverFeatures) trackRequest(type) else 0L
         if (requestId != 0L && payload is SuggestTrackPayload) {
@@ -2547,6 +2585,50 @@ class ListenTogetherManager(
             session.cancel()
         }
         return delivered
+    }
+
+    private suspend fun sendToHub(
+        bridge: HubTogetherBridge,
+        session: DefaultClientWebSocketSession,
+        generation: Long,
+        type: String,
+        payload: Any?,
+    ): Boolean {
+        val planned =
+            try {
+                bridge.toHub(type, payload)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                log(ListenTogetherLogLevel.ERROR, "Protocol encoding failed")
+                return false
+            }
+        if (type == MessageTypes.CREATE_ROOM || type == MessageTypes.JOIN_ROOM || type == MessageTypes.RECONNECT) {
+            hubJoinSentAt = monotonicClockMs()
+        }
+        for (frame in planned.frames) {
+            if (generation != connectionGeneration || socket !== session) return false
+            val message = OutgoingMessage(session, frame.encodeToByteArray(), text = true)
+            if (outgoing.trySend(message).isFailure) {
+                log(ListenTogetherLogLevel.ERROR, "Outgoing queue full")
+                socket = null
+                session.cancel()
+                return false
+            }
+            val delivered = withTimeoutOrNull(SEND_TIMEOUT_MS.milliseconds) { message.delivered.await() } == true
+            if (!delivered) {
+                if (socket === session) {
+                    socket = null
+                    session.cancel()
+                }
+                return false
+            }
+        }
+        // Replies the hub has no frame for (a buffer barrier, a bad room code) come back right away.
+        if (planned.local.isNotEmpty()) {
+            scope.launch { planned.local.forEach { (localType, localPayload) -> dispatch(localType, localPayload, 0L) } }
+        }
+        return true
     }
 
     private fun trackRequest(type: String): Long =

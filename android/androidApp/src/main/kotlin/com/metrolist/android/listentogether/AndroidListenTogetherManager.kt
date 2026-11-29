@@ -7,6 +7,7 @@ import com.metrolist.android.R
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.roomNeedsPlaybackService
+import com.metrolist.android.sync.HubSync
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.listentogether.ListenTogetherConnectionState
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
+import org.koin.mp.KoinPlatform
 import timber.log.Timber
 import java.time.Instant
 import java.time.ZoneId
@@ -177,6 +179,7 @@ object AndroidListenTogetherManager {
                     metadata = { GlobalYouTubeRepository.instance.getSongMetadata(it) },
                     fallbackArtist = { getString(Res.string.unknown_artist) },
                 ),
+            hubTogetherUrl = { KoinPlatform.getKoin().get<HubSync>().address()?.let(HubSync::togetherUrl) },
             monotonicClockMs = SystemClock::elapsedRealtime,
             wallClockMs = System::currentTimeMillis,
             timestampFormatter = { formatter.format(Instant.ofEpochMilli(it)) },
