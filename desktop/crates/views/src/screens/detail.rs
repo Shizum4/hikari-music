@@ -525,30 +525,44 @@ impl DetailView {
         )
     }
 
+    /// Downloads the whole album, or the playlist as an own copy that follows it. One of the
+    /// profile's own playlists is downloaded already and gets the "Keep in sync" toggle
+    /// instead when it follows a remote playlist.
     fn download_button(&self, cx: &Context<Self>) -> Option<Button> {
         let detail = self.detail.read(cx);
-        if detail.header()?.kind != Collection::Playlist {
+        let kind = detail.header()?.kind;
+        let id = detail.id()?.to_owned();
+        if music::is_local_id(&id) || detail.tracks().is_empty() {
             return None;
         }
-        if music::is_local_id(detail.id()?) {
-            return None;
-        }
-        if !Sonora::global(cx).session.read(cx).capabilities().downloads {
-            return None;
-        }
-        if detail.tracks().is_empty() {
-            return None;
+        let vault = Sonora::global(cx).vault.clone();
+        if state::vault::is_own_playlist(&id) {
+            let following = vault.read(cx).following(&id, cx)?;
+            return Some(
+                Button::new("detail-keep-in-sync")
+                    .outline()
+                    .icon("icons/refresh-cw.svg")
+                    .label(t!("detail-keep-in-sync"))
+                    .selected(following)
+                    .on_click(move |_, _, cx| {
+                        vault.update(cx, |vault, cx| vault.set_keep_in_sync(&id, !following, cx));
+                    }),
+            );
         }
         let detail = self.detail.clone();
-        let downloads = Sonora::global(cx).downloads.clone();
         Some(
             Button::new("detail-download")
                 .outline()
                 .icon("icons/download.svg")
                 .tooltip("menu-download")
                 .on_click(move |_, _, cx| {
-                    let tracks = detail.read(cx).tracks().to_vec();
-                    downloads.update(cx, |downloads, cx| downloads.download(tracks, cx));
+                    let playlist = detail.read(cx).playlist().cloned();
+                    vault.update(cx, |vault, cx| match (kind, playlist) {
+                        (Collection::Playlist, Some(playlist)) => {
+                            vault.download_playlist(playlist, cx)
+                        }
+                        _ => vault.download_album(id.clone(), cx),
+                    });
                 }),
         )
     }

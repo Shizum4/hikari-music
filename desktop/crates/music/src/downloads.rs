@@ -28,8 +28,12 @@ const EXTENSIONS: &[&str] = &["m4a", "webm", "mp3", "flac", "ogg", "opus", "wav"
 /// encrypted homes less; this leaves room for the extension and a track prefix.
 const NAME_BUDGET: usize = 200;
 
-/// The download folder: `~/Music/Hikari/`.
+/// The download folder: `~/Music/Hikari/`, or `HIKARI_MUSIC_MUSIC_DIR` when set (tests and
+/// trial runs that must not touch the real folder).
 pub fn music_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("HIKARI_MUSIC_MUSIC_DIR").filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
     dirs::audio_dir()
         .unwrap_or_else(|| {
             dirs::home_dir()
@@ -68,8 +72,13 @@ fn sanitize(name: &str) -> String {
 /// Where `track` is kept when stored under `extension`: `Artist/Album/NN - Title.ext`,
 /// or `Artist/Title.ext` when the track names no album.
 pub fn path_for(track: &crate::Track, extension: &str) -> PathBuf {
+    path_in(&music_dir(), track, extension)
+}
+
+/// `path_for` under an explicit `root`.
+pub fn path_in(root: &std::path::Path, track: &crate::Track, extension: &str) -> PathBuf {
     let artist = track.artists.split(',').next().unwrap_or("").trim();
-    let mut path = music_dir().join(sanitize(artist));
+    let mut path = root.join(sanitize(artist));
     if !track.album.trim().is_empty() {
         path = path.join(sanitize(&track.album));
     }
@@ -83,10 +92,25 @@ pub fn path_for(track: &crate::Track, extension: &str) -> PathBuf {
 
 /// The file `track` is already kept as, if any, whatever container it was stored in.
 pub fn existing_path(track: &crate::Track) -> Option<PathBuf> {
+    existing_in(&music_dir(), track)
+}
+
+/// `existing_path` under an explicit `root`.
+pub fn existing_in(root: &std::path::Path, track: &crate::Track) -> Option<PathBuf> {
     EXTENSIONS
         .iter()
-        .map(|extension| path_for(track, extension))
+        .map(|extension| path_in(root, track, extension))
         .find(|path| path.is_file())
+}
+
+/// Removes `from` and its parents while they are empty, stopping below `root`.
+pub fn prune_empty(root: &std::path::Path, mut from: Option<&std::path::Path>) {
+    while let Some(dir) = from {
+        if dir == root || !dir.starts_with(root) || std::fs::remove_dir(dir).is_err() {
+            break;
+        }
+        from = dir.parent();
+    }
 }
 
 /// Fetches the cover art at `url`. Tiny responses are placeholders rather than art, the
@@ -110,7 +134,28 @@ pub async fn fetch_cover(url: &str) -> Option<Vec<u8>> {
 /// is already there. A file that appears between the check and the write wins; nothing
 /// is ever overwritten.
 pub fn store(track: &crate::Track, download: &Download, cover: Option<&[u8]>) -> Result<PathBuf> {
-    let final_path = path_for(track, download.extension);
+    store_in(&music_dir(), track, download, cover)
+}
+
+/// `store` under an explicit `root`. A WebM download is remuxed to Ogg Opus first; a remux
+/// that fails keeps the WebM as served rather than losing the download.
+pub fn store_in(
+    root: &std::path::Path,
+    track: &crate::Track,
+    download: &Download,
+    cover: Option<&[u8]>,
+) -> Result<PathBuf> {
+    let remuxed = match download.extension {
+        "webm" => crate::remux::webm_to_ogg_opus(&download.bytes)
+            .inspect_err(|error| log::warn!("downloads: keeping webm, remux failed: {error:#}"))
+            .ok(),
+        _ => None,
+    };
+    let (bytes, extension) = match &remuxed {
+        Some(ogg) => (ogg.as_slice(), "opus"),
+        None => (download.bytes.as_slice(), download.extension),
+    };
+    let final_path = path_in(root, track, extension);
     if final_path.is_file() {
         return Ok(final_path);
     }
@@ -118,15 +163,40 @@ pub fn store(track: &crate::Track, download: &Download, cover: Option<&[u8]>) ->
         std::fs::create_dir_all(parent)
             .with_context(|| format!("cannot create {}", parent.display()))?;
     }
-    let tmp = tempfile::NamedTempFile::new_in(final_path.parent().unwrap_or(&music_dir()))
+    let tmp = tempfile::NamedTempFile::new_in(final_path.parent().unwrap_or(root))
         .context("cannot stage the download")?;
-    std::fs::write(tmp.path(), &download.bytes).context("cannot write the download")?;
+    std::fs::write(tmp.path(), bytes).context("cannot write the download")?;
     tag(tmp.path(), track, cover);
     match std::fs::rename(tmp.path(), &final_path) {
         Ok(()) => Ok(final_path),
         Err(_) if final_path.is_file() => Ok(final_path),
         Err(error) => Err(error).with_context(|| format!("cannot keep {}", final_path.display())),
     }
+}
+
+/// Writes `lyrics` as an `.lrc` file next to the audio file at `audio`: timed lines when the
+/// lyrics are synced, the plain text otherwise.
+pub fn write_lrc(audio: &std::path::Path, lyrics: &crate::Lyrics) -> Result<PathBuf> {
+    let path = audio.with_extension("lrc");
+    let text = match lyrics {
+        crate::Lyrics::Plain { text, .. } => text.clone(),
+        crate::Lyrics::Synced { lines } => lines
+            .iter()
+            .map(|line| {
+                let centis = line.start.as_millis() / 10;
+                format!(
+                    "[{:02}:{:02}.{:02}]{}",
+                    centis / 6000,
+                    centis / 100 % 60,
+                    centis % 100,
+                    line.text
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+    };
+    std::fs::write(&path, text + "\n").with_context(|| format!("cannot write {}", path.display()))?;
+    Ok(path)
 }
 
 /// Tags `path` from the library metadata and `cover`. A file lofty cannot describe keeps

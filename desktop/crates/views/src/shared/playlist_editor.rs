@@ -11,7 +11,7 @@ pub(crate) enum Edit {
     Create { addition: Addition, shelf: Shelf },
     Rename(Playlist),
     Delete(Playlist),
-    Again { playlist: Playlist, track: String },
+    Again { playlist: Playlist, track: Box<music::Track> },
 }
 
 pub(crate) struct PlaylistEditor {
@@ -92,7 +92,7 @@ impl PlaylistEditor {
                 library.delete_playlist(playlist.id, cx);
             }),
             Edit::Again { playlist, track } => library.update(cx, |library, cx| {
-                library.add_to_playlist(playlist.id, track, cx);
+                library.add_to_playlist(playlist.id, *track, cx);
             }),
             _ => {}
         }
