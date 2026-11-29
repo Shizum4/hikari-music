@@ -98,6 +98,7 @@ import com.metrolist.shared.generated.resources.sort_by_create_date
 import com.metrolist.shared.generated.resources.sort_by_name
 import com.metrolist.shared.generated.resources.sort_by_year
 import com.metrolist.shared.generated.resources.sort_options
+import com.metrolist.shared.generated.resources.source_soundcloud
 import com.metrolist.shared.generated.resources.speed_dial
 import com.metrolist.shared.generated.resources.start_typing_to_search_music
 import com.metrolist.shared.generated.resources.stored_search_songs
@@ -327,6 +328,7 @@ fun searchContentText() =
         filterPodcasts = stringResource(Res.string.podcasts),
         browse = stringResource(Res.string.browse),
         verifiedArtists = stringResource(Res.string.verified_artists),
+        soundCloud = stringResource(Res.string.source_soundcloud),
         filterEpisodes = stringResource(Res.string.filter_episodes),
         filterFeaturedPlaylists = stringResource(Res.string.filter_featured_playlists),
         filterCommunityPlaylists = stringResource(Res.string.filter_community_playlists),

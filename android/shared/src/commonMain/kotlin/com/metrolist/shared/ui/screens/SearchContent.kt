@@ -122,6 +122,7 @@ import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
+import com.metrolist.shared.soundcloud.isSoundCloud
 import com.metrolist.shared.ui.components.AlbumPlayButton
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.ArtistSubtitle
@@ -161,6 +162,7 @@ import com.metrolist.shared.ui.utils.supportsNativeBlur
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.withoutPlaybackCountLabel
+import com.metrolist.shared.viewmodels.SOUNDCLOUD_SEARCH_SECTION
 import com.metrolist.shared.viewmodels.SearchPresentation
 import com.metrolist.shared.viewmodels.SearchViewModel.SearchUiState
 import com.metrolist.shared.viewmodels.searchPresentation
@@ -189,6 +191,7 @@ data class SearchContentText(
     val filterEpisodes: String,
     val browse: String,
     val verifiedArtists: String,
+    val soundCloud: String,
     val filterFeaturedPlaylists: String,
     val filterCommunityPlaylists: String,
     val filterProfiles: String,
@@ -2139,6 +2142,7 @@ private fun searchSectionTitle(
         summary.title.equals("Episodes", ignoreCase = true) -> text.filterEpisodes
         summary.title.equals("Browse", ignoreCase = true) -> text.browse
         summary.title.equals("Verified Artists", ignoreCase = true) -> text.verifiedArtists
+        summary.title == SOUNDCLOUD_SEARCH_SECTION -> text.soundCloud
         else -> summary.title
     }
 
@@ -2149,6 +2153,7 @@ private fun searchItemSubtitle(
     when (item) {
         is SongItem -> {
             listOfNotNull(
+                text.soundCloud.takeIf { item.isSoundCloud },
                 item.artists.joinToString(", ") { it.displayName }.takeIf { it.isNotBlank() },
                 item.duration?.let { formatDuration(it * 1000) },
                 item.playCountText,

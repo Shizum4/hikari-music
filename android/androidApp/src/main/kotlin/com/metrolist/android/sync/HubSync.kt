@@ -20,6 +20,7 @@ import com.metrolist.shared.model.ArtistTiny
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.profiles.Profiles
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.soundcloud.soundCloudSongId
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.storage.LibraryHolds
 import kotlinx.coroutines.CancellationException
@@ -39,8 +40,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -171,7 +172,14 @@ class HubSync(
         profile: String,
         id: String,
     ) {
-        val shadow = readShadow(profile) ?: emptyDoc(id)
+        val stored = readShadow(profile)
+        val shadow = stored ?: emptyDoc(id)
+        if (dao.meta(SOUNDCLOUD_REPLAY_KEY + profile) == null) {
+            // Before SoundCloud, sc: entries in the shadow were passed through, never applied: apply them
+            // once, or the first build would read them as unliked or removed here.
+            if (stored != null) apply(profile, withoutSoundCloud(stored), stored)
+            dao.upsertMeta(HikariMeta(SOUNDCLOUD_REPLAY_KEY + profile, "1"))
+        }
         val local = build(profile, id, shadow)
         val lastRev = dao.meta(REV_KEY + profile)
         if (local == shadow && lastRev != null) {
@@ -222,21 +230,20 @@ class HubSync(
         val likedKeys = HashSet<String>()
         for (song in SongLikeState.likedSongs) {
             val track = track(song) ?: continue
-            val key = "yt:${song.id}"
+            val key = key(song.id) ?: continue
             likedKeys += key
             if (shadowSongs[key]?.jsonObject?.isTombstone() != false) songs[key] = live(now, track)
         }
-        // Only keys the phone models can be unliked here: a PC SoundCloud like must pass through.
+        // Only keys the phone models can be unliked here; anything else passes through.
         for ((key, entry) in shadowSongs) {
-            if (key.startsWith("yt:") && key !in likedKeys && !entry.jsonObject.isTombstone()) songs[key] = tombstone(now)
+            if (songId(key) != null && key !in likedKeys && !entry.jsonObject.isTombstone()) songs[key] = tombstone(now)
         }
 
         // Downloads: the hold table keeps its own `at`, newer than the shadow means changed here.
         val shadowDownloads = shadow.obj("downloads")
         val downloads = LinkedHashMap<String, JsonElement>(shadowDownloads)
         for (row in dao.hikariDownloadsOf(profile)) {
-            if (!syncable(row.songId)) continue
-            val key = "yt:${row.songId}"
+            val key = key(row.songId) ?: continue
             val before = shadowDownloads[key]?.jsonObject
             if (before != null && row.at <= before.at()) continue
             if (row.deleted) {
@@ -278,9 +285,9 @@ class HubSync(
                     dao.getSongById(map.songId)?.toSongItem()?.let(::track)
                 }
             val before = shadowPlaylists[playlist.id]?.jsonObject?.takeUnless { it.isTombstone() }
-            // The phone holds only yt: songs, so a PC playlist's sc: songs must not count as removed.
-            val modelled = before?.keys()?.filter { it.startsWith("yt:") }
-            if (before != null && before.str("name") == name && modelled == items.map { "yt:" + it.str("id") }) continue
+            // Songs the phone cannot hold must not count as removed from a PC playlist.
+            val modelled = before?.keys()?.filter { songId(it) != null }
+            if (before != null && before.str("name") == name && modelled == items.map { it.key() }) continue
             playlists[playlist.id] =
                 buildJsonObject {
                     put("at", now)
@@ -328,9 +335,10 @@ class HubSync(
         val add = mutableListOf<SongItem>()
         val remove = mutableListOf<String>()
         for ((key, entry) in merged.obj("likes").obj("songs")) {
-            if (entry == sentSongs[key] || !key.startsWith("yt:")) continue
+            if (entry == sentSongs[key]) continue
+            val id = songId(key) ?: continue
             val value = entry.jsonObject
-            if (value.isTombstone()) remove += key.removePrefix("yt:") else add += songItem(value.obj("item"))
+            if (value.isTombstone()) remove += id else add += songItem(value.obj("item"))
         }
         if (add.isNotEmpty()) SongLikeState.addLikes(add)
         if (remove.isNotEmpty()) SongLikeState.removeLikes(remove)
@@ -339,9 +347,10 @@ class HubSync(
         val want = mutableListOf<SongItem>()
         val release = mutableListOf<String>()
         for ((key, entry) in merged.obj("downloads")) {
-            if (entry == sentDownloads[key] || !key.startsWith("yt:")) continue
+            if (entry == sentDownloads[key]) continue
+            val id = songId(key) ?: continue
             val value = entry.jsonObject
-            if (value.isTombstone()) release += key.removePrefix("yt:") else want += songItem(value.obj("item"))
+            if (value.isTombstone()) release += id else want += songItem(value.obj("item"))
         }
         LibraryHolds.want(want)
         LibraryHolds.release(release)
@@ -458,14 +467,18 @@ class HubSync(
         private const val LINK_KEY = "sync.link."
         private const val REV_KEY = "sync.rev."
         private const val INSTALL_KEY = "sync.install"
+        private const val SOUNDCLOUD_REPLAY_KEY = "sync.sc."
         private const val HUB_EVENT = "hm:"
         private val JSON_TYPE = "application/json".toMediaType()
         private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
+        private val SOUNDCLOUD_ID = Regex("sc:[0-9]{1,20}")
         private val PLAYLIST_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
         /** The song keys of a playlist entry, in order. */
-        private fun JsonObject.keys(): List<String> =
-            array("items").map { item -> item.jsonObject.let { "${it.str("source")}:${it.str("id")}" } }
+        private fun JsonObject.keys(): List<String> = array("items").map { it.jsonObject.key() }
+
+        /** The protocol key (`yt:<video id>`, `sc:<numeric id>`) of a track object. */
+        private fun JsonObject.key(): String = "${str("source")}:${str("id")}"
 
         /** `100.116.121.87` or `http://host:8797/` -> `http://host:8797`. */
         fun normalized(address: String): String {
@@ -475,14 +488,30 @@ class HubSync(
             return if (':' in hostPart) withScheme else "$withScheme:8797"
         }
 
-        // shortcut: only YouTube songs sync from the phone, add sc: once Android has SoundCloud.
-        fun syncable(songId: String) = VIDEO_ID.matches(songId)
+        fun syncable(songId: String) = key(songId) != null
+
+        /** A local song id as protocol key: a YouTube video id gets `yt:`, a SoundCloud `sc:<id>` already is one. */
+        fun key(songId: String): String? =
+            when {
+                VIDEO_ID.matches(songId) -> "yt:$songId"
+                SOUNDCLOUD_ID.matches(songId) -> songId
+                else -> null
+            }
+
+        /** The local song id of a protocol key, null for keys the phone does not model. */
+        fun songId(key: String): String? =
+            when {
+                key.startsWith("yt:") -> key.removePrefix("yt:").takeIf(VIDEO_ID::matches)
+                SOUNDCLOUD_ID.matches(key) -> key
+                else -> null
+            }
 
         fun track(song: SongItem): JsonObject? {
-            if (!syncable(song.id) || song.isLocal) return null
+            if (song.isLocal) return null
+            val key = key(song.id) ?: return null
             return buildJsonObject {
-                put("source", "yt")
-                put("id", song.id)
+                put("source", key.substringBefore(':'))
+                put("id", key.substringAfter(':'))
                 put("title", song.title.take(500))
                 put("artist", song.artists.joinToString(", ") { it.name }.take(500))
                 song.album?.name?.takeIf(String::isNotBlank)?.let { put("album", it.take(500)) }
@@ -493,13 +522,35 @@ class HubSync(
 
         fun songItem(track: JsonObject): SongItem =
             SongItem(
-                id = track.str("id").orEmpty(),
+                id = track.str("id").orEmpty().let { if (track.str("source") == "sc") soundCloudSongId(it) else it },
                 title = track.str("title").orEmpty(),
                 thumbnail = track.str("cover"),
                 artists = track.str("artist")?.takeIf(String::isNotBlank)?.let { listOf(ArtistTiny(null, it)) }.orEmpty(),
                 album = track.str("album")?.let { AlbumTiny(null, it) },
                 duration = track["duration"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 },
             )
+
+        /** [doc] as an app without SoundCloud saw it: sc: likes, downloads, playlists holding sc: songs and their plays left out. */
+        fun withoutSoundCloud(doc: JsonObject): JsonObject {
+            fun JsonObject.isSoundCloud() = str("source") == "sc"
+            val likes = doc.obj("likes")
+            val songs = likes.obj("songs").filterKeys { !it.startsWith("sc:") }
+            val downloads = doc.obj("downloads").filterKeys { !it.startsWith("sc:") }
+            val playlists =
+                doc.obj("playlists").filterValues { entry ->
+                    entry.jsonObject.array("items").none { it.jsonObject.isSoundCloud() }
+                }
+            val history = doc.array("history").filterNot { it.jsonObject.obj("track").isSoundCloud() }
+            return JsonObject(
+                doc +
+                    mapOf(
+                        "likes" to JsonObject(likes + ("songs" to JsonObject(songs))),
+                        "downloads" to JsonObject(downloads),
+                        "playlists" to JsonObject(playlists),
+                        "history" to JsonArray(history),
+                    ),
+            )
+        }
 
         fun emptyDoc(id: String): JsonObject =
             json(

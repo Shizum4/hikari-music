@@ -20,6 +20,8 @@
     <!-- Translators: Bottom-navigation destination for the artist library. -->
     <string name="artists">Artists</string>
     <string name="verified_artists">Verified artists</string>
+    <string name="source_soundcloud">SoundCloud</string>
+    <string name="soundcloud_link_unavailable">Could not open this SoundCloud link</string>
     <!-- Translators: Bottom-navigation destination for the album library. -->
     <string name="albums">Albums</string>
     <!-- Translators: Label for singles; retained for translation compatibility but not currently referenced by app code. -->

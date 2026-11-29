@@ -25,6 +25,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.NewPipe
@@ -231,4 +232,12 @@ class NewPipeSoundCloud(
 
         private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
     }
+}
+
+private val SOUNDCLOUD_HOSTS = setOf("soundcloud.com", "www.soundcloud.com", "m.soundcloud.com", "on.soundcloud.com")
+
+/** soundcloud.com and on.soundcloud.com links the app opens (the manifest routes them here). */
+fun isSoundCloudLink(raw: String): Boolean {
+    val url = raw.toHttpUrlOrNull() ?: return false
+    return url.isHttps && url.host in SOUNDCLOUD_HOSTS && url.pathSegments.any { it.isNotEmpty() }
 }
