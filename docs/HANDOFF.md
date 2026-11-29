@@ -15,16 +15,18 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
   search result. The emulator joined a desktop room and both clients displayed the two participants.
   Playback alignment across both clients and Android HLS downloads still need a final retest.
 - Workspace formatting checks reported existing Rust and Kotlin violations.
-- The next release is 0.1.2. Quest installation is handled by Shizu from the phone.
+- 0.1.2 is published and the release commit `efc36f2f` is on `origin/main`. The Linux binary and the
+  signed APK are installed on the PC and POCO. The hub reports 0.1.2 on loopback, LAN and Tailscale.
+  The PC launcher still uses `novpn.slice`. The player was active during installation and loads the
+  new binary on the next launch. Quest installation is handled by Shizu from the phone.
+- The first packaging attempt hit system memory pressure. The successful retry ran with the emulator
+  closed, one Cargo job and a 7 GiB memory cap, then verified all three published archive hashes.
 
 ## Next steps (in order)
 
-1. **Release 0.1.2** with `scripts/publish.sh`. Install the tarball on the PC with the existing
-   `novpn-slice` setting. Add the loopback address to the hub configuration, restart it and check health.
-   Install the signed APK on the POCO by adb. Shizu sends it to the Quest.
-2. **PC song recognition** (bead oyc). Port Android's recognition flow to Rust with one-tap likes and downloads.
-3. **PC in-app video and canvas** (bead 3p0). Render libmpv into GPUI and add the song/video switch.
-4. Optional. Add a SoundCloud fallback for tracks YouTube refuses, install WARP, and show hub-only
+1. **PC song recognition** (bead oyc). Port Android's recognition flow to Rust with one-tap likes and downloads.
+2. **PC in-app video and canvas** (bead 3p0). Render libmpv into GPUI and add the song/video switch.
+3. Optional. Add a SoundCloud fallback for tracks YouTube refuses, install WARP, and show hub-only
    profiles in the PC profile picker.
 
 ## Where each phase stands
@@ -35,7 +37,7 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 | 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
 | 2 Download-first core | Done on both |
 | 3 Sync + hub | Done on main: PC hub (`hikari-music --hub`, unit enabled, ufw 8797 LAN + tailscale0, `~/.config/hikari-music/hub.env`), phone client `sync/HubSync.kt` (likes, downloads, history, own playlists, unlike setting, profile name). Listen Together UI on both platforms |
-| 4 Updates | Done, 0.1.1 published 2026-11-29 |
+| 4 Updates | 0.1.2 published 2026-11-30 and installed on the PC and POCO |
 | 5 Features | On main: PC SoundCloud + Spotify links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). Desktop crossfade and skip silence, profile-based Home and Listen Together are merged. Pending PC song recognition and in-app video plus canvas. |
 | 6 Replace Sonora | Done 2026-11-29: 6683 files imported, Sonora deleted |
 
