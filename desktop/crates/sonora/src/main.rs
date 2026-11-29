@@ -6,6 +6,8 @@ mod assets;
 mod browser;
 mod dock;
 mod http;
+#[cfg(target_os = "linux")]
+mod hub;
 mod logging;
 mod memory;
 mod single;
@@ -38,6 +40,15 @@ const FIRST_SIZE: Size<Pixels> = size(px(920.), px(640.));
 const OPEN_COALESCE: Duration = Duration::from_millis(250);
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    if std::env::args().any(|arg| arg == "--hub") {
+        logging::init();
+        if let Err(error) = hub::run() {
+            eprintln!("hikari-music --hub: {error:#}");
+            exit(1);
+        }
+        return;
+    }
     let args: Vec<String> = std::env::args()
         .skip(1)
         .filter(|arg| !arg.starts_with('-'))

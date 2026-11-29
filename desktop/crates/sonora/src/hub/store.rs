@@ -14,6 +14,7 @@ pub(super) struct ProfileSummary {
     id: String,
     name: String,
     photo: String,
+    at: u64,
     rev: String,
 }
 
@@ -60,6 +61,7 @@ impl ProfileStore for VaultStore {
                 id,
                 name: doc["profile"]["name"].as_str().unwrap().to_owned(),
                 photo: doc["profile"]["photo"].as_str().unwrap().to_owned(),
+                at: doc["profile"]["at"].as_u64().unwrap(),
                 rev: protocol::revision(&doc),
             })
         }).collect()

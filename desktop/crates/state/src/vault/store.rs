@@ -576,10 +576,120 @@ impl Store {
     }
 
     fn save(&mut self, profile: &str) {
-        if let Some(doc) = self.docs.get(profile) {
-            write_json(&self.dir.join(format!("{profile}.json")), doc);
+        if let Err(error) = self.merge_disk(profile) {
+            log::warn!("vault: cannot save profile {profile}: {error}");
         }
         self.save_files();
+    }
+
+    /// Merges the in-memory document with the one on disk, which the hub (`--hub`) may have
+    /// changed, under the hub's lock, and writes the result. Returns whether memory changed.
+    fn merge_disk(&mut self, profile: &str) -> anyhow::Result<bool> {
+        let Some(doc) = self.docs.get(profile) else {
+            return Ok(false);
+        };
+        let mine = serde_json::to_value(doc)?;
+        let tx = profile_vault::Transaction::open(&self.dir)?;
+        // Typed read first, so a damaged file is overwritten instead of merged.
+        let disk = tx
+            .read::<ProfileDoc>(profile)
+            .inspect_err(|error| log::warn!("vault: {profile}.json unreadable: {error}"))
+            .ok()
+            .flatten()
+            .filter(|disk| disk.profile.id == doc.profile.id)
+            .map(serde_json::to_value)
+            .transpose()?;
+        let merged = match &disk {
+            Some(disk) => profile_vault::merge(disk, &mine),
+            None => mine.clone(),
+        };
+        if disk.as_ref() != Some(&merged) {
+            tx.write(profile, &merged)?;
+        }
+        let changed = merged != mine;
+        if changed {
+            self.docs
+                .insert(profile.to_owned(), serde_json::from_value(merged)?);
+        }
+        Ok(changed)
+    }
+
+    /// Picks up what other devices changed through the hub, then makes the file table follow
+    /// the document. Returns whether anything changed and the songs to download now.
+    pub fn refresh(&mut self, profile: &str) -> (bool, Vec<Track>) {
+        self.doc(profile);
+        let merged = self.merge_disk(profile).unwrap_or_else(|error| {
+            log::warn!("vault: cannot refresh profile {profile}: {error}");
+            false
+        });
+        let (released, fetch) = self.reconcile(profile);
+        (merged || released || !fetch.is_empty(), fetch)
+    }
+
+    fn reconcile(&mut self, profile: &str) -> (bool, Vec<Track>) {
+        let doc = self.doc(profile).clone();
+        let held = |files: &Files, key: &str| -> BTreeSet<String> {
+            files
+                .entries
+                .get(key)
+                .and_then(|entry| entry.holders.get(profile))
+                .cloned()
+                .unwrap_or_default()
+        };
+        let mut wanted: Vec<(DocTrack, String)> = Vec::new();
+        for item in doc.likes.songs.values().filter_map(Entry::live) {
+            wanted.push((item.clone(), LIKE.to_owned()));
+        }
+        for (id, playlist) in &doc.playlists {
+            for item in playlist.live().into_iter().flat_map(|p| &p.items) {
+                wanted.push((item.clone(), own_reason(id)));
+            }
+        }
+        let mut fetch = Vec::new();
+        for (item, reason) in wanted {
+            if !held(&self.files, &item.key()).contains(&reason) {
+                let track = app_track(&item);
+                if self.hold(profile, &track, &reason) {
+                    fetch.push(track);
+                }
+            }
+        }
+        // A download another device asked for, of a song this profile holds for no reason yet.
+        for item in doc.downloads.values().filter_map(Entry::live) {
+            if held(&self.files, &item.key()).is_empty() {
+                let track = app_track(item);
+                if self.hold(profile, &track, DOWNLOADED) {
+                    fetch.push(track);
+                }
+            }
+        }
+        // Undo holds whose like, playlist item or download was removed on another device.
+        let mut releases = Vec::new();
+        for (key, entry) in &self.files.entries {
+            for reason in entry.holders.get(profile).into_iter().flatten() {
+                let gone = if reason == LIKE {
+                    matches!(doc.likes.songs.get(key), Some(Entry::Gone(_)))
+                } else if reason == DOWNLOADED {
+                    matches!(doc.downloads.get(key), Some(Entry::Gone(_)))
+                } else if let Some(id) = reason.strip_prefix("pl:") {
+                    doc.playlists.get(id).is_some_and(|playlist| {
+                        playlist
+                            .live()
+                            .is_none_or(|p| !p.items.iter().any(|item| &item.key() == key))
+                    })
+                } else {
+                    false
+                };
+                if gone {
+                    releases.push((key.clone(), reason.clone()));
+                }
+            }
+        }
+        let released = !releases.is_empty();
+        for (key, reason) in releases {
+            self.let_go(profile, &key, &reason);
+        }
+        (released, fetch)
     }
 
     fn save_files(&self) {
@@ -843,5 +953,36 @@ mod tests {
         assert_eq!(again.doc("a").profile.id, id);
         assert_eq!(again.history("a").len(), 1);
         assert_eq!(again.library("a").len(), 1);
+    }
+
+    #[test]
+    fn hub_edits_on_disk_are_merged_and_followed() {
+        let (dir, mut store) = fixture();
+        store.like_track("a", &track("aaaaaaaaaaa", "Mine"));
+        // The hub merges a phone like into the file on disk.
+        let file = dir.path().join("state/a.json");
+        let mut disk: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        let phone = doc_track(&track("bbbbbbbbbbb", "Phone")).unwrap();
+        disk["likes"]["songs"]["yt:bbbbbbbbbbb"] =
+            serde_json::json!({"at": now() + 10, "item": phone});
+        std::fs::write(&file, serde_json::to_vec(&disk).unwrap()).unwrap();
+
+        let (changed, fetch) = store.refresh("a");
+        assert!(changed);
+        assert_eq!(fetch.len(), 1);
+        assert_eq!(fetch[0].id.as_deref(), Some("bbbbbbbbbbb"));
+        assert!(store.liked("a", "aaaaaaaaaaa"), "the local like survives");
+        assert_eq!(store.held_for("a", LIKE).len(), 2);
+        assert_eq!(store.refresh("a"), (false, Vec::new()), "a second refresh is quiet");
+
+        // The phone unlikes it later.
+        let mut disk: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        disk["likes"]["songs"]["yt:bbbbbbbbbbb"] =
+            serde_json::json!({"at": now() + 20, "deleted": true});
+        std::fs::write(&file, serde_json::to_vec(&disk).unwrap()).unwrap();
+        assert!(store.refresh("a").0);
+        assert_eq!(store.held_for("a", LIKE), vec!["yt:aaaaaaaaaaa".to_owned()]);
     }
 }

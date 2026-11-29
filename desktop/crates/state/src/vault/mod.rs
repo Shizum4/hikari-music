@@ -24,6 +24,8 @@ pub use store::FileEntry;
 
 /// How often followed playlists are checked for new songs while the app runs.
 const SYNC_EVERY: Duration = Duration::from_secs(3 * 60 * 60);
+/// How often the window re-reads the profile document the hub may have changed.
+const HUB_POLL: Duration = Duration::from_secs(5);
 static ALBUM_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
 
 pub struct Vault {
@@ -97,6 +99,16 @@ impl Vault {
                 }
             }
         });
+        // The hub merges phone edits into the same files; pick them up while the window runs.
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(HUB_POLL).await;
+                if this.update(cx, |this, cx| this.refresh(cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
 
         let mut vault = Self {
             store,
@@ -111,6 +123,16 @@ impl Vault {
         let current = vault.profiles.read(cx).current().clone();
         vault.store.name_profile(&current.id, &current.name);
         vault
+    }
+
+    /// Merges in what the hub received from other devices and downloads what they asked for.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let profile = self.profile(cx);
+        let (changed, fetch) = self.store.refresh(&profile);
+        self.fetch(fetch, cx);
+        if changed {
+            cx.notify();
+        }
     }
 
     /// The current profile's local id.
