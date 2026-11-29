@@ -15,6 +15,7 @@ pub mod netease;
 pub mod potoken;
 pub mod progress;
 pub mod scrobble;
+pub mod soundcloud;
 mod sink;
 mod spectrum;
 mod stream;

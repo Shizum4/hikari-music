@@ -16,6 +16,7 @@ use ytmusic::{AudioStream, YtMusic};
 
 use crate::audio::Trimmed;
 use crate::engine::{self, Fetch, Loudness};
+use crate::soundcloud::{SoundCloudClient, is_track_id};
 use crate::stream::{PREROLL, Plain, Reader, Source, Stream};
 use crate::trim::{self, Trim};
 use crate::youtube::segments::Segments;
@@ -42,31 +43,25 @@ pub struct Loaded {
     edit: Option<Trim>,
     loudness_db: Option<f32>,
     duration: Option<Duration>,
+    hint: Option<&'static str>,
 }
 
+#[derive(Clone)]
 pub struct Factory {
     api: Arc<YtMusic>,
+    soundcloud: Arc<SoundCloudClient>,
 }
 
 impl Factory {
-    pub fn new(api: Arc<YtMusic>) -> Self {
-        Self { api }
+    pub fn new(api: Arc<YtMusic>, soundcloud: Arc<SoundCloudClient>) -> Self {
+        Self { api, soundcloud }
     }
 }
 
 impl PlaybackFactory for Factory {
     fn start(&self, config: PlaybackConfig) -> (Box<dyn Player>, Box<dyn PlaybackEvents>) {
-        engine::start(
-            YouTube {
-                api: self.api.clone(),
-            },
-            config,
-        )
+        engine::start(self.clone(), config)
     }
-}
-
-struct YouTube {
-    api: Arc<YtMusic>,
 }
 
 impl Source for AudioStream {
@@ -76,7 +71,7 @@ impl Source for AudioStream {
 }
 
 #[async_trait]
-impl Fetch for YouTube {
+impl Fetch for Factory {
     type Loaded = Loaded;
     type Source = Trimmed<rodio::Decoder<Reader>>;
 
@@ -88,6 +83,17 @@ impl Fetch for YouTube {
     /// failing. Only a timeout is retried, since a refusal from the stream host is as final the
     /// second time.
     async fn load(&self, id: &str) -> Result<Loaded> {
+        if is_track_id(id) {
+            let (stream, hint, duration) = self.soundcloud.start_stream(id).await?;
+            return Ok(Loaded {
+                stream,
+                segments: None,
+                edit: None,
+                loudness_db: None,
+                duration: Some(duration),
+                hint: Some(hint),
+            });
+        }
         let mut attempt = 1;
         loop {
             match attempt_open(&self.api, id).await {
@@ -145,14 +151,17 @@ impl Fetch for YouTube {
             Some(entry) => loaded.stream.spliced(entry.head, entry.graft),
             None => loaded.stream.reader(),
         };
-        let decoder = match rodio::Decoder::builder()
+        let builder = rodio::Decoder::builder()
             .with_data(reader)
-            .with_seekable(false)
-            .build()
-        {
+            .with_seekable(false);
+        let builder = match loaded.hint {
+            Some(hint) => builder.with_hint(hint),
+            None => builder,
+        };
+        let decoder = match builder.build() {
             Ok(decoder) => decoder,
             Err(error) => {
-                log::warn!("playback: cannot decode the youtube track {id}: {error}");
+                log::warn!("playback: cannot decode track {id}: {error}");
                 return None;
             }
         };
@@ -206,5 +215,6 @@ async fn attempt_open(api: &Arc<YtMusic>, id: &str) -> Result<Loaded> {
         edit,
         loudness_db: format.loudness_db,
         duration: format.duration,
+        hint: None,
     })
 }
