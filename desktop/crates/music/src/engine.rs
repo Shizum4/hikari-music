@@ -833,6 +833,7 @@ impl<F: Fetch> Playing<F> {
         self.decoded = 0;
         self.skipped.store(0, Ordering::Relaxed);
         self.gate = self.gate.map(|_| Gate::new(self.rate));
+        self.fade = None;
     }
 }
 
