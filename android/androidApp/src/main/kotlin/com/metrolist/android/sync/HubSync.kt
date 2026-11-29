@@ -223,8 +223,9 @@ class HubSync(
             likedKeys += key
             if (shadowSongs[key]?.jsonObject?.isTombstone() != false) songs[key] = live(now, track)
         }
+        // Only keys the phone models can be unliked here: a PC SoundCloud like must pass through.
         for ((key, entry) in shadowSongs) {
-            if (key !in likedKeys && !entry.jsonObject.isTombstone()) songs[key] = tombstone(now)
+            if (key.startsWith("yt:") && key !in likedKeys && !entry.jsonObject.isTombstone()) songs[key] = tombstone(now)
         }
 
         // Downloads: the hold table keeps its own `at`, newer than the shadow means changed here.
