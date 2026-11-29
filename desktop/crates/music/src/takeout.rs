@@ -46,7 +46,11 @@ pub fn read(dir: &Path) -> Result<Takeout> {
     let mut titles: Vec<(String, String)> = Vec::new();
     let mut playlist_files = Vec::new();
     for path in files {
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+        let ext = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
         match ext.as_str() {
             "csv" => {
                 let text = std::fs::read_to_string(&path)
@@ -59,7 +63,10 @@ pub fn read(dir: &Path) -> Result<Takeout> {
                     titles.extend(playlist_titles(&rows));
                 } else if header.first().is_some_and(|h| h == "Video ID") {
                     playlist_files.push((path, rows));
-                } else if let Some(at) = rows.iter().position(|row| row.first().is_some_and(|c| c == "Video ID")) {
+                } else if let Some(at) = rows
+                    .iter()
+                    .position(|row| row.first().is_some_and(|c| c == "Video ID"))
+                {
                     // The older format puts playlist metadata above the video list.
                     playlist_files.push((path, rows[at..].to_vec()));
                 }
@@ -80,7 +87,10 @@ pub fn read(dir: &Path) -> Result<Takeout> {
         }
     }
     for (path, rows) in playlist_files {
-        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default();
         let stem = stem.strip_suffix("-videos").unwrap_or(stem);
         let title = titles
             .iter()
@@ -121,7 +131,10 @@ fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) -> Result<()> {
 }
 
 fn is_video_id(id: &str) -> bool {
-    id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// Takeout replaces characters a file name cannot hold with `_`.
@@ -214,21 +227,35 @@ fn history_html(text: &str) -> Vec<Play> {
     const LINK: &str = "<a href=\"https://music.youtube.com/watch?v=";
     let mut plays = Vec::new();
     for cell in text.split("<div class=\"outer-cell") {
-        let Some(start) = cell.find(LINK) else { continue };
+        let Some(start) = cell.find(LINK) else {
+            continue;
+        };
         let rest = &cell[start + LINK.len()..];
-        let Some(id) = rest.get(..11).filter(|id| is_video_id(id)) else { continue };
-        let Some((title, rest)) = rest.split_once("\">").and_then(|(_, r)| r.split_once("</a><br>")) else {
+        let Some(id) = rest.get(..11).filter(|id| is_video_id(id)) else {
+            continue;
+        };
+        let Some((title, rest)) = rest
+            .split_once("\">")
+            .and_then(|(_, r)| r.split_once("</a><br>"))
+        else {
             continue;
         };
         let (artist, rest) = match rest.strip_prefix("<a href=\"") {
-            Some(r) => match r.split_once("\">").and_then(|(_, r)| r.split_once("</a><br>")) {
+            Some(r) => match r
+                .split_once("\">")
+                .and_then(|(_, r)| r.split_once("</a><br>"))
+            {
                 Some((artist, rest)) => (artist, rest),
                 None => continue,
             },
             None => ("", rest),
         };
-        let Some((when, _)) = rest.split_once("<br>") else { continue };
-        let Some(at) = parse_when(&unescape(when)) else { continue };
+        let Some((when, _)) = rest.split_once("<br>") else {
+            continue;
+        };
+        let Some(at) = parse_when(&unescape(when)) else {
+            continue;
+        };
         plays.push(Play {
             song: Song {
                 id: id.to_owned(),
@@ -248,13 +275,26 @@ fn history_json(text: &str) -> Result<Vec<Play>> {
         .iter()
         .filter_map(|item| {
             let url = item["titleUrl"].as_str()?;
-            let id = url.split("watch?v=").nth(1)?.get(..11).filter(|id| is_video_id(id))?;
+            let id = url
+                .split("watch?v=")
+                .nth(1)?
+                .get(..11)
+                .filter(|id| is_video_id(id))?;
             let title = item["title"].as_str()?;
             let title = title.split_once(' ').map_or(title, |(_, t)| t);
             let artist = item["subtitles"][0]["name"].as_str().unwrap_or_default();
-            let at = time::OffsetDateTime::parse(item["time"].as_str()?, &time::format_description::well_known::Rfc3339).ok()?;
+            let at = time::OffsetDateTime::parse(
+                item["time"].as_str()?,
+                &time::format_description::well_known::Rfc3339,
+            )
+            .ok()?;
             Some(Play {
-                song: Song { id: id.to_owned(), title: title.to_owned(), artist: topic(artist), album: String::new() },
+                song: Song {
+                    id: id.to_owned(),
+                    title: title.to_owned(),
+                    artist: topic(artist),
+                    album: String::new(),
+                },
                 at: (at.unix_timestamp_nanos() / 1_000_000) as u64,
             })
         })
@@ -263,7 +303,10 @@ fn history_json(text: &str) -> Result<Vec<Play>> {
 
 /// `Artist - Topic` is YouTube's auto-generated artist channel.
 fn topic(channel: &str) -> String {
-    channel.strip_suffix(" - Topic").unwrap_or(channel).to_owned()
+    channel
+        .strip_suffix(" - Topic")
+        .unwrap_or(channel)
+        .to_owned()
 }
 
 fn unescape(text: &str) -> String {
@@ -281,7 +324,9 @@ fn parse_when(text: &str) -> Option<u64> {
     let [month, day, year, clock, meridiem, zone, ..] = parts.as_slice() else {
         return None;
     };
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
     let month = MONTHS.iter().position(|m| m == month)? as u8 + 1;
     let mut hms = clock.split(':').map(|p| p.parse::<u8>().ok());
     let (mut hour, minute, second) = (hms.next()??, hms.next()??, hms.next()?.unwrap_or(0));
@@ -292,12 +337,29 @@ fn parse_when(text: &str) -> Option<u64> {
         _ => return None,
     }
     let offsets: HashMap<&str, i64> = [
-        ("UTC", 0), ("GMT", 0), ("EST", -5), ("EDT", -4), ("CST", -6), ("CDT", -5), ("MST", -7),
-        ("MDT", -6), ("PST", -8), ("PDT", -7), ("JST", 9), ("KST", 9), ("CET", 1), ("CEST", 2),
+        ("UTC", 0),
+        ("GMT", 0),
+        ("EST", -5),
+        ("EDT", -4),
+        ("CST", -6),
+        ("CDT", -5),
+        ("MST", -7),
+        ("MDT", -6),
+        ("PST", -8),
+        ("PDT", -7),
+        ("JST", 9),
+        ("KST", 9),
+        ("CET", 1),
+        ("CEST", 2),
     ]
     .into_iter()
     .collect();
-    let date = time::Date::from_calendar_date(year.parse().ok()?, time::Month::try_from(month).ok()?, day.parse().ok()?).ok()?;
+    let date = time::Date::from_calendar_date(
+        year.parse().ok()?,
+        time::Month::try_from(month).ok()?,
+        day.parse().ok()?,
+    )
+    .ok()?;
     let at = date.with_hms(hour, minute, second).ok()?.assume_utc();
     let seconds = at.unix_timestamp() - offsets.get(zone).copied().unwrap_or(0) * 3600;
     u64::try_from(seconds).ok().map(|s| s * 1000)
@@ -324,8 +386,16 @@ mod tests {
             "Playlist ID,Add new videos to top,Playlist Title (Original),Playlist Visibility\nPLa,False,I'm on speed,Public\nPLb,True,Watch later,Private\n\n\n",
         )
         .unwrap();
-        std::fs::write(yt.join("playlists/I_m on speed-videos.csv"), "Video ID,Playlist Video Creation Timestamp\nhGM00mCW4lY,2026-09-04T03:42:42+00:00\n").unwrap();
-        std::fs::write(yt.join("playlists/Watch later-videos.csv"), "Video ID,Playlist Video Creation Timestamp\ngE0oBIy6rMA,2026-11-28T01:25:25+00:00\n").unwrap();
+        std::fs::write(
+            yt.join("playlists/I_m on speed-videos.csv"),
+            "Video ID,Playlist Video Creation Timestamp\nhGM00mCW4lY,2026-09-04T03:42:42+00:00\n",
+        )
+        .unwrap();
+        std::fs::write(
+            yt.join("playlists/Watch later-videos.csv"),
+            "Video ID,Playlist Video Creation Timestamp\ngE0oBIy6rMA,2026-11-28T01:25:25+00:00\n",
+        )
+        .unwrap();
         std::fs::write(
             yt.join("history/watch-history.html"),
             "<div class=\"outer-cell x\"><p class=\"mdl-typography--title\">YouTube Music<br></p></div><div class=\"content-cell\">Watched\u{a0}<a href=\"https://music.youtube.com/watch?v=hGM00mCW4lY\">La Promesa &amp; Co</a><br><a href=\"https://www.youtube.com/channel/UC\">Calva Louise - Topic</a><br>Nov 28, 2026, 10:16:39\u{202f}PM EST<br></div>\
@@ -337,10 +407,19 @@ mod tests {
         assert_eq!(takeout.likes[1].id, "-AvYfjmM7ww");
         assert_eq!(takeout.likes[2].title, "Kiss, Me");
         assert_eq!(takeout.likes[2].artist, "Roy Bee, Julien");
-        assert_eq!(takeout.playlists, vec![Playlist { title: "I'm on speed".into(), ids: vec!["hGM00mCW4lY".into()] }]);
+        assert_eq!(
+            takeout.playlists,
+            vec![Playlist {
+                title: "I'm on speed".into(),
+                ids: vec!["hGM00mCW4lY".into()]
+            }]
+        );
         assert_eq!(takeout.plays.len(), 1);
         let play = &takeout.plays[0];
-        assert_eq!((play.song.title.as_str(), play.song.artist.as_str()), ("La Promesa & Co", "Calva Louise"));
+        assert_eq!(
+            (play.song.title.as_str(), play.song.artist.as_str()),
+            ("La Promesa & Co", "Calva Louise")
+        );
         // 2026-11-28 22:16:39 EST = 2026-11-29 03:16:39 UTC
         assert_eq!(play.at, 1795922199000);
     }

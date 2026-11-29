@@ -293,6 +293,9 @@ mod tests {
         assert_eq!(metadata.title, "A & B");
         assert_eq!(metadata.query(), "A & B An Artist");
         assert!(extract(Kind::Track, "").is_err());
-        assert_eq!(unescape("Caf&#233; &#x2665; &bogus; & x"), "Café ♥ &bogus; & x");
+        assert_eq!(
+            unescape("Caf&#233; &#x2665; &bogus; & x"),
+            "Café ♥ &bogus; & x"
+        );
     }
 }

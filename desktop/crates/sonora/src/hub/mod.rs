@@ -35,7 +35,10 @@ pub fn run() -> Result<()> {
     let schema = Arc::new(protocol::validator()?);
     let dir = profile_vault::state_root()?.join("library");
     let hub = Hub {
-        store: Arc::new(VaultStore { dir, schema: schema.clone() }),
+        store: Arc::new(VaultStore {
+            dir,
+            schema: schema.clone(),
+        }),
         schema,
         rooms: together::Rooms::default(),
     };
@@ -93,11 +96,16 @@ fn error(status: StatusCode, reason: &str) -> Response {
 
 fn failed(err: anyhow::Error) -> Response {
     log::error!("hub: {err:#}");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "the PC could not read its library")
+    error(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "the PC could not read its library",
+    )
 }
 
 /// The store does blocking file I/O under a file lock.
-async fn blocking<T: Send + 'static>(job: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+async fn blocking<T: Send + 'static>(
+    job: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
     tokio::task::spawn_blocking(job).await?
 }
 
@@ -123,7 +131,11 @@ async fn profile(State(hub): State<Hub>, Path(id): Path<String>) -> Response {
     }
 }
 
-async fn merge(State(hub): State<Hub>, Path(id): Path<String>, body: axum::body::Bytes) -> Response {
+async fn merge(
+    State(hub): State<Hub>,
+    Path(id): Path<String>,
+    body: axum::body::Bytes,
+) -> Response {
     let Ok(doc) = serde_json::from_slice::<Value>(&body) else {
         return error(StatusCode::BAD_REQUEST, "the body is not JSON");
     };
@@ -131,7 +143,10 @@ async fn merge(State(hub): State<Hub>, Path(id): Path<String>, body: axum::body:
         return error(StatusCode::BAD_REQUEST, "not a valid profile document");
     }
     if protocol::profile_id(&doc) != Some(id.as_str()) {
-        return error(StatusCode::BAD_REQUEST, "the document is for another profile");
+        return error(
+            StatusCode::BAD_REQUEST,
+            "the document is for another profile",
+        );
     }
     match blocking(move || hub.store.update(&id, doc)).await {
         Ok(merged) => answer(merged),
@@ -151,17 +166,39 @@ mod tests {
     use tower::ServiceExt as _;
 
     fn fixture(name: &str) -> Value {
-        let path = format!("{}/../../../protocol/fixtures/valid/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        let path = format!(
+            "{}/../../../protocol/fixtures/valid/{name}.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 
-    async fn call(app: &Router, method: &str, uri: &str, body: Option<&Value>) -> (StatusCode, Value) {
-        let request = Request::builder().method(method).uri(uri).header("content-type", "application/json");
-        let body = body.map_or(Body::empty(), |body| Body::from(serde_json::to_vec(body).unwrap()));
-        let response = app.clone().oneshot(request.body(body).unwrap()).await.unwrap();
+    async fn call(
+        app: &Router,
+        method: &str,
+        uri: &str,
+        body: Option<&Value>,
+    ) -> (StatusCode, Value) {
+        let request = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("content-type", "application/json");
+        let body = body.map_or(Body::empty(), |body| {
+            Body::from(serde_json::to_vec(body).unwrap())
+        });
+        let response = app
+            .clone()
+            .oneshot(request.body(body).unwrap())
+            .await
+            .unwrap();
         let status = response.status();
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
     }
 
     #[tokio::test]
@@ -169,7 +206,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let schema = Arc::new(protocol::validator().unwrap());
         let app = router(Hub {
-            store: Arc::new(VaultStore { dir: dir.path().to_owned(), schema: schema.clone() }),
+            store: Arc::new(VaultStore {
+                dir: dir.path().to_owned(),
+                schema: schema.clone(),
+            }),
             schema,
             rooms: together::Rooms::default(),
         });
@@ -177,10 +217,24 @@ mod tests {
         let id = doc["profile"]["id"].as_str().unwrap().to_owned();
 
         let (status, health) = call(&app, "GET", "/api/health", None).await;
-        assert_eq!((status, health["app"].as_str()), (StatusCode::OK, Some("hikari-music")));
-        assert_eq!(call(&app, "GET", &format!("/api/profiles/{id}"), None).await.0, StatusCode::NOT_FOUND);
+        assert_eq!(
+            (status, health["app"].as_str()),
+            (StatusCode::OK, Some("hikari-music"))
+        );
+        assert_eq!(
+            call(&app, "GET", &format!("/api/profiles/{id}"), None)
+                .await
+                .0,
+            StatusCode::NOT_FOUND
+        );
 
-        let (status, merged) = call(&app, "POST", &format!("/api/profiles/{id}/merge"), Some(&doc)).await;
+        let (status, merged) = call(
+            &app,
+            "POST",
+            &format!("/api/profiles/{id}/merge"),
+            Some(&doc),
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(merged["doc"], protocol::merge(&doc, &doc));
 
@@ -192,32 +246,72 @@ mod tests {
         assert_eq!((status, &got["rev"]), (StatusCode::OK, &merged["rev"]));
 
         let other = "00000000-0000-4000-8000-000000000000";
-        assert_eq!(call(&app, "POST", &format!("/api/profiles/{other}/merge"), Some(&doc)).await.0, StatusCode::BAD_REQUEST);
-        assert_eq!(call(&app, "POST", &format!("/api/profiles/{id}/merge"), Some(&json!({"v": 1}))).await.0, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            call(
+                &app,
+                "POST",
+                &format!("/api/profiles/{other}/merge"),
+                Some(&doc)
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            call(
+                &app,
+                "POST",
+                &format!("/api/profiles/{id}/merge"),
+                Some(&json!({"v": 1}))
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
     }
 
     #[test]
     fn documents_the_window_writes_pass_the_hub_schema() {
-        use state::vault::doc::{DocTrack, DocRef};
+        use state::vault::doc::{DocRef, DocTrack};
         use state::vault::store::{Store, app_track};
         let dir = tempfile::tempdir().unwrap();
         let mut store = Store::load(dir.path().join("library"), dir.path().join("music"));
         let song = app_track(&DocTrack {
-            source: "yt".into(), id: "dQw4w9WgXcQ".into(), title: "Song".into(),
-            artist: "Artist".into(), album: Some("Album".into()), duration: 213, cover: None,
+            source: "yt".into(),
+            id: "dQw4w9WgXcQ".into(),
+            title: "Song".into(),
+            artist: "Artist".into(),
+            album: Some("Album".into()),
+            duration: 213,
+            cover: None,
         });
         store.like_track("local", &song);
         let list = store.create_playlist("local", "Mix", None);
         store.add_to_playlist("local", &list, &[song.clone()]);
-        store.like_collection("local", "album", DocRef {
-            source: "yt".into(), id: "MPREb_abc".into(), title: "Album".into(), subtitle: None, cover: None,
-        });
+        store.like_collection(
+            "local",
+            "album",
+            DocRef {
+                source: "yt".into(),
+                id: "MPREb_abc".into(),
+                title: "Album".into(),
+                subtitle: None,
+                cover: None,
+            },
+        );
         store.played("local", &song);
         store.set_keeps_on_unlike("local", true);
         store.unlike_track("local", "dQw4w9WgXcQ");
         let text = std::fs::read_to_string(dir.path().join("library/local.json")).unwrap();
         let doc: Value = serde_json::from_str(&text).unwrap();
         let schema = protocol::validator().unwrap();
-        assert!(protocol::valid_doc(&schema, &doc), "{:#?}", schema.iter_errors(&doc).map(|e| e.to_string()).collect::<Vec<_>>());
+        assert!(
+            protocol::valid_doc(&schema, &doc),
+            "{:#?}",
+            schema
+                .iter_errors(&doc)
+                .map(|e| e.to_string())
+                .collect::<Vec<_>>()
+        );
     }
 }

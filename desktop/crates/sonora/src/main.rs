@@ -55,12 +55,15 @@ fn main() {
         && flag == "--like-playlist"
     {
         logging::init();
-        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build();
         let outcome = runtime.map_err(anyhow::Error::from).and_then(|runtime| {
             runtime.block_on(async {
-                let session = music::MusicProvider::restore(&music::youtube::YouTubeProvider::new())
-                    .await?
-                    .ok_or_else(|| anyhow::anyhow!("YouTube Music is unavailable"))?;
+                let session =
+                    music::MusicProvider::restore(&music::youtube::YouTubeProvider::new())
+                        .await?
+                        .ok_or_else(|| anyhow::anyhow!("YouTube Music is unavailable"))?;
                 state::vault::like_playlist_headless(playlist, session.api).await
             })
         });
@@ -79,7 +82,9 @@ fn main() {
         && flag == "--import-takeout"
     {
         logging::init();
-        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build();
         let outcome = runtime.map_err(anyhow::Error::from).and_then(|runtime| {
             runtime.block_on(async {
                 let client = music::MusicProvider::restore(&music::youtube::YouTubeProvider::new())
@@ -108,7 +113,9 @@ fn main() {
         match state::vault::import_folder(std::path::Path::new(folder)) {
             Ok((count, 0)) => println!("hikari-music: imported {count} files"),
             Ok((count, left)) => {
-                println!("hikari-music: imported {count} files, {left} sources could not be removed")
+                println!(
+                    "hikari-music: imported {count} files, {left} sources could not be removed"
+                )
             }
             Err(error) => {
                 eprintln!("hikari-music --import: {error:#}");
@@ -347,7 +354,9 @@ fn follow(items: &[String], cx: &mut App) {
 fn resolve_soundcloud(link: String, cx: &mut App) {
     // shortcut: a fresh client re-reads the public client_id once per link, share the provider's if links get frequent.
     let task = state::Io::global(cx).spawn(async move {
-        music::soundcloud::SoundCloudClient::new().resolve(&link).await
+        music::soundcloud::SoundCloudClient::new()
+            .resolve(&link)
+            .await
     });
     cx.spawn(async move |cx| {
         let outcome = task.await;
@@ -371,9 +380,11 @@ fn resolve_spotify(url: reqwest::Url, cx: &mut App) {
                 let playback = Sonora::global(cx).playback.clone();
                 let id = track.id.clone().unwrap_or_default();
                 // A SoundCloud match has no YouTube radio to start from.
-                playback.update(cx, |playback, cx| match music::soundcloud::is_track_id(&id) {
-                    true => playback.start(vec![track], 0, None, cx),
-                    false => playback.play_origin(state::Origin::radio(id), cx),
+                playback.update(cx, |playback, cx| {
+                    match music::soundcloud::is_track_id(&id) {
+                        true => playback.start(vec![track], 0, None, cx),
+                        false => playback.play_origin(state::Origin::radio(id), cx),
+                    }
                 });
             }
             Ok(Ok(spotify::Match::Album(id))) => {

@@ -617,11 +617,21 @@ impl Vault {
                         this.fetch(fetch, cx);
                         let count = takeout.likes.len()
                             + takeout.playlists.iter().map(|p| p.ids.len()).sum::<usize>();
-                        Toasts::about(Outcome::Done, "toast-takeout-imported", count.to_string(), cx);
+                        Toasts::about(
+                            Outcome::Done,
+                            "toast-takeout-imported",
+                            count.to_string(),
+                            cx,
+                        );
                     }
                     Ok(Err(error)) => {
                         log::warn!("vault: takeout import failed: {error:#}");
-                        Toasts::about(Outcome::Failed, "toast-import-failed", format!("{error:#}"), cx);
+                        Toasts::about(
+                            Outcome::Failed,
+                            "toast-import-failed",
+                            format!("{error:#}"),
+                            cx,
+                        );
                     }
                     Err(error) => log::warn!("vault: takeout task failed: {error}"),
                 }
@@ -649,7 +659,8 @@ impl Vault {
                         moved
                             .into_iter()
                             .map(|moved| {
-                                let track = imported_track(&moved.to, local.track_from_path(&moved.to));
+                                let track =
+                                    imported_track(&moved.to, local.track_from_path(&moved.to));
                                 (track, moved.to, moved.removed_source)
                             })
                             .collect::<Vec<_>>(),
@@ -948,7 +959,10 @@ pub fn apply_takeout(
     known: &std::collections::HashMap<String, Track>,
 ) -> Vec<Track> {
     let track = |song: &music::takeout::Song| {
-        known.get(&song.id).cloned().unwrap_or_else(|| takeout_track(song))
+        known
+            .get(&song.id)
+            .cloned()
+            .unwrap_or_else(|| takeout_track(song))
     };
     store.defer();
     let mut fetch = Vec::new();
@@ -987,7 +1001,13 @@ pub fn apply_takeout(
     let plays = takeout
         .plays
         .iter()
-        .map(|play| (format!("takeout-{}-{}", play.song.id, play.at), play.at, track(&play.song)))
+        .map(|play| {
+            (
+                format!("takeout-{}-{}", play.song.id, play.at),
+                play.at,
+                track(&play.song),
+            )
+        })
         .collect();
     store.add_plays(profile, plays);
     store.flush();
@@ -1010,7 +1030,12 @@ pub async fn import_takeout_headless(
     let profile = crate::Profiles::load(state.clone()).current_id().to_owned();
     let mut store = Store::load(state.join("library"), music::downloads::music_dir());
     let fetch = apply_takeout(&mut store, &profile, &takeout, &known);
-    Ok((takeout.likes.len(), takeout.playlists.len(), takeout.plays.len(), fetch.len()))
+    Ok((
+        takeout.likes.len(),
+        takeout.playlists.len(),
+        takeout.plays.len(),
+        fetch.len(),
+    ))
 }
 
 fn takeout_track(song: &music::takeout::Song) -> Track {

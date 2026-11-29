@@ -6,7 +6,8 @@ use gpui::{App, Font, FontFallbacks, SharedString, font, prelude::*};
 use gpui::{Window, div};
 use input::{
     CloseWindow, MinimizeWindow, NavigateBack, NavigateForward, OpenFilter, OpenSearch,
-    OpenSettings, ToggleFullscreen, ToggleLyrics, ToggleQueue, ToggleWindowFullscreen, ZoomWindow,
+    OpenSettings, ToggleFullscreen, ToggleLyrics, ToggleQueue, ToggleWindowFullscreen, ZoomIn,
+    ZoomOut, ZoomReset, ZoomWindow,
 };
 use router::{Destination, NavigationEvent, Screen, SettingsTab, back, forward, navigate};
 use state::{
@@ -736,12 +737,45 @@ fn update_focus_for_wake(window: &Window, cx: &mut App) {
     wake.update(cx, |wake, cx| wake.set_focused(focused, cx));
 }
 
-fn zoom_catch(cx: &mut App) -> impl IntoElement {
+#[derive(Clone, Copy)]
+enum Zoom {
+    In,
+    Out,
+    Reset,
+}
+
+/// Zooms the whole UI by changing the body text size, which every metric follows.
+fn zoom(step: Zoom, cx: &mut App) {
     let settings = Sonora::global(cx).settings.clone();
+    let look = settings.read(cx).look();
+    let overrides = settings.read(cx).theme_overrides();
+    let wanted = match step {
+        Zoom::In => look.font + 1.,
+        Zoom::Out => look.font - 1.,
+        Zoom::Reset => ZOOM_DEFAULT,
+    }
+    .clamp(ui::MIN_FONT, ui::MAX_FONT);
+    if wanted == look.font {
+        return;
+    }
+    settings.update(cx, |settings, cx| settings.set_font_size(wanted, cx));
+    ui::Theme::set(
+        ui::Look {
+            font: wanted,
+            ..look
+        },
+        &overrides,
+        cx,
+    );
+}
+
+/// The body size Ctrl+0 returns to (state's default font size).
+const ZOOM_DEFAULT: f32 = 14.;
+
+fn zoom_catch(_cx: &mut App) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |_, _, window, _| {
-            let settings = settings.clone();
             window.on_mouse_event(move |event: &ScrollWheelEvent, phase, window, cx| {
                 if phase != DispatchPhase::Capture || !event.modifiers.control {
                     return;
@@ -751,23 +785,11 @@ fn zoom_catch(cx: &mut App) -> impl IntoElement {
                 if delta == gpui::Pixels::ZERO {
                     return;
                 }
-                let look = settings.read(cx).look();
-                let overrides = settings.read(cx).theme_overrides();
-                let step = match delta > gpui::Pixels::ZERO {
-                    true => 1.,
-                    false => -1.,
-                };
-                let wanted = (look.font + step).clamp(ui::MIN_FONT, ui::MAX_FONT);
-                if wanted == look.font {
-                    return;
-                }
-                settings.update(cx, |settings, cx| settings.set_font_size(wanted, cx));
-                ui::Theme::set(
-                    ui::Look {
-                        font: wanted,
-                        ..look
+                zoom(
+                    match delta > gpui::Pixels::ZERO {
+                        true => Zoom::In,
+                        false => Zoom::Out,
                     },
-                    &overrides,
                     cx,
                 );
             });
@@ -938,6 +960,9 @@ impl Render for Root {
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .on_action(|_: &MinimizeWindow, window, _| window.minimize_window())
             .on_action(|_: &ZoomWindow, window, _| window.zoom_window())
+            .on_action(|_: &ZoomIn, _, cx| zoom(Zoom::In, cx))
+            .on_action(|_: &ZoomOut, _, cx| zoom(Zoom::Out, cx))
+            .on_action(|_: &ZoomReset, _, cx| zoom(Zoom::Reset, cx))
             .on_action(|_: &ToggleWindowFullscreen, window, _| window.toggle_fullscreen())
             .on_action(cx.listener(|this, _: &Dismiss, _, cx| this.dismiss(cx)))
             .on_action(

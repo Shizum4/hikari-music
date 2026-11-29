@@ -371,7 +371,11 @@ impl Store {
             if let Some(item) = doc_track(&track)
                 && !known.contains(&id)
             {
-                history.push(Play { id, at, track: item });
+                history.push(Play {
+                    id,
+                    at,
+                    track: item,
+                });
             }
         }
         history.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| b.id.cmp(&a.id)));
@@ -640,7 +644,9 @@ impl Store {
             .map(serde_json::to_value)
             .transpose()?;
         let merged = match &disk {
-            Some(disk) if self.written.get(profile) != Some(disk) => profile_vault::merge(disk, &mine),
+            Some(disk) if self.written.get(profile) != Some(disk) => {
+                profile_vault::merge(disk, &mine)
+            }
             _ => mine.clone(),
         };
         if disk.as_ref() != Some(&merged) {
@@ -1026,7 +1032,11 @@ mod tests {
         assert_eq!(fetch[0].id.as_deref(), Some("bbbbbbbbbbb"));
         assert!(store.liked("a", "aaaaaaaaaaa"), "the local like survives");
         assert_eq!(store.held_for("a", LIKE).len(), 2);
-        assert_eq!(store.refresh("a"), (false, Vec::new()), "a second refresh is quiet");
+        assert_eq!(
+            store.refresh("a"),
+            (false, Vec::new()),
+            "a second refresh is quiet"
+        );
 
         // The phone unlikes it later.
         let mut disk: serde_json::Value =
@@ -1042,10 +1052,18 @@ mod tests {
     fn soundcloud_songs_map_to_sc_keys_and_back() {
         let song = track("soundcloud:1234567890", "Cloud");
         let item = doc_track(&song).expect("SoundCloud songs are synced");
-        assert_eq!((item.source.as_str(), item.id.as_str()), ("sc", "1234567890"));
+        assert_eq!(
+            (item.source.as_str(), item.id.as_str()),
+            ("sc", "1234567890")
+        );
         assert_eq!(item.key(), key_of("soundcloud:1234567890"));
-        assert_eq!(app_track(&item).id.as_deref(), Some("soundcloud:1234567890"));
-        assert!(music::soundcloud::is_track_id(app_track(&item).id.as_deref().unwrap()));
+        assert_eq!(
+            app_track(&item).id.as_deref(),
+            Some("soundcloud:1234567890")
+        );
+        assert!(music::soundcloud::is_track_id(
+            app_track(&item).id.as_deref().unwrap()
+        ));
         let (_dir, mut store) = fixture();
         assert!(store.like_track("a", &song), "liking downloads it");
         assert!(store.liked("a", "soundcloud:1234567890"));

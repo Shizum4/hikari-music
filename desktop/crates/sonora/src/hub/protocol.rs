@@ -11,7 +11,10 @@ pub(super) fn validator() -> Result<jsonschema::Validator> {
     let common: Value = serde_json::from_str(COMMON_SCHEMA)?;
     let profile: Value = serde_json::from_str(PROFILE_SCHEMA)?;
     let registry = jsonschema::Registry::new()
-        .add("https://protocol.hikari-music.invalid/schema/common.json", common)?
+        .add(
+            "https://protocol.hikari-music.invalid/schema/common.json",
+            common,
+        )?
         .prepare()?;
     jsonschema::draft202012::options()
         .with_registry(&registry)
@@ -29,7 +32,10 @@ pub(super) fn valid_id(id: &str) -> bool {
 }
 
 pub(super) fn profile_id(doc: &Value) -> Option<&str> {
-    doc.get("profile")?.get("id")?.as_str().filter(|id| valid_id(id))
+    doc.get("profile")?
+        .get("id")?
+        .as_str()
+        .filter(|id| valid_id(id))
 }
 
 pub(super) fn valid_doc(validator: &jsonschema::Validator, doc: &Value) -> bool {
@@ -42,9 +48,10 @@ pub(super) fn valid_doc(validator: &jsonschema::Validator, doc: &Value) -> bool 
             .all(|map| {
                 map.as_object().unwrap().iter().all(|(key, entry)| {
                     entry.get("item").is_none_or(|item| {
-                        item["source"].as_str().zip(item["id"].as_str()).is_some_and(
-                            |(source, id)| key.split_once(':') == Some((source, id)),
-                        )
+                        item["source"]
+                            .as_str()
+                            .zip(item["id"].as_str())
+                            .is_some_and(|(source, id)| key.split_once(':') == Some((source, id)))
                     })
                 })
             })

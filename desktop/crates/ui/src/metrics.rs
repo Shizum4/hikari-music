@@ -77,25 +77,27 @@ impl Default for Metrics {
 }
 
 impl Metrics {
+    /// Every size follows the body text size, so zooming (Ctrl +/-, Ctrl scroll) scales the whole
+    /// layout; at the default 14 px these are the design's own values.
     pub fn new(base: Pixels) -> Self {
-        let text = base / px(1.);
-        let roomy = |step: f32, lines: f32| px(step.max((text * lines).round()));
-        let row = roomy(42., 2.4);
+        let k = base / px(14.);
+        let scaled = |value: f32| px((value * k).round());
+        let row = scaled(42.);
 
         Self {
             row,
             header: px((row / px(1.) * HEADER).round()),
-            pad: px(8.),
-            inset: px(24.),
-            control: roomy(32., 2.),
-            control_small: roomy(26., 1.7),
-            field: roomy(40., 2.6),
-            title_bar: roomy(36., 2.4),
-            player_bar: roomy(76., 5.),
-            list_row: roomy(52., 3.2),
-            thumb: px(34.),
+            pad: scaled(8.),
+            inset: scaled(24.),
+            control: scaled(32.),
+            control_small: scaled(26.),
+            field: scaled(40.),
+            title_bar: scaled(36.),
+            player_bar: scaled(76.),
+            list_row: scaled(52.),
+            thumb: scaled(34.),
             thumb_large: px(((row / px(1.)) * 1.75 - 4.).round()),
-            cover: px(140.),
+            cover: scaled(140.),
         }
     }
 }
