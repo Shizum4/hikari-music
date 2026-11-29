@@ -489,6 +489,7 @@ fn open_window(cx: &mut App) {
         updates: _,
         vault: _,
         wake: _,
+        together: _,
     } = Sonora::global(cx);
     let (session, library, playback, queue) = (
         session.clone(),
