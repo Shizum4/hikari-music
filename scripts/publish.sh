@@ -50,6 +50,7 @@ latest() { # apk url, linux url, linux sha256 -> latest.json (Android reads the 
 base="https://github.com/$release_repo/releases/download/v$new"
 asset="hikari-music-$new.apk"
 linux="hikari-music-linux-$new.tar.gz"
+source="hikari-music-source-$new.tar.gz"
 echo "Hikari Music $old -> $new (versionCode $code)"
 if (( dry )); then
   tmp="$(mktemp -d)"
@@ -58,13 +59,23 @@ if (( dry )); then
   bump "$tmp/b"
   (cd "$tmp" && diff -ru a b) || true
   echo "would run: cd desktop && cargo build --release -p sonora (a failure stops here, version restored)"
-  echo "would pack: $linux = hikari-music + desktop/assets/linux (.desktop, svg, icons/)"
+  echo "would pack: $linux = hikari-music + desktop/assets/linux (.desktop, svg, icons/) + installer + hub unit"
   echo "would run: scripts/android.sh (release, signed with ~/.local/share/hikari-music-keys/release.jks)"
-  echo "would upload: $asset and $linux to $release_repo, release v$new, then download both and check sha256"
+  echo "would upload: $asset, $linux and $source to $release_repo, release v$new, then download all three and check sha256"
   echo "would write to gist $gist:"
   latest "$base/$asset" "$base/$linux" "<sha256>"
   echo "would commit 'Release $new' (${files[*]} desktop/Cargo.lock) and git push"
   exit 0
+fi
+
+cd "$root"
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  echo "Commit all tracked changes before publishing so the source archive matches the build." >&2
+  exit 1
+fi
+if git ls-files --stage | awk '$1 == 160000 { found=1 } END { exit !found }'; then
+  echo "Vendor git submodules before publishing the source archive." >&2
+  exit 1
 fi
 
 [[ "$(gh repo view "$release_repo" --json visibility --jq .visibility)" == PUBLIC ]] || {
@@ -87,9 +98,19 @@ trap 'rm -rf -- "$dir" "$bak"' EXIT
 cp "$root/android/androidApp/build/outputs/apk/release/androidApp-release.apk" "$dir/$asset"
 # flat layout: scripts/install-linux.sh DIR installs an extracted tarball, the PC updater swaps hikari-music
 tar -czf "$dir/$linux" -C "$root/desktop/assets/linux" hikari-music.desktop hikari-music.svg icons \
-  -C "$root/desktop/target/release" hikari-music
+  -C "$root/desktop/target/release" hikari-music \
+  -C "$root" scripts/install-linux.sh deploy/hikari-music-hub.service
+# Snapshot HEAD with the exact version files used by the build, using a separate index.
+export GIT_INDEX_FILE="$dir/source-index"
+git read-tree HEAD
+git add -- "${files[@]}" desktop/Cargo.lock
+# Local planning and handoff notes are unrelated to rebuilding the apps.
+git rm --cached --ignore-unmatch -q -- docs/AGENT_BRIEF.md docs/HANDOFF.md docs/PLAN.md desktop/HANDSOFF.md
+git archive --format=tar.gz --mtime="$(git show -s --format=%cI HEAD)" \
+  --prefix="hikari-music-$new/" -o "$dir/$source" "$(git write-tree)"
+unset GIT_INDEX_FILE
 if ! gh release view "v$new" --repo "$release_repo" >/dev/null 2>&1; then
-  gh release create "v$new" "$dir/$asset" "$dir/$linux" --repo "$release_repo" --title "Hikari Music $new" --notes "$notes"
+  gh release create "v$new" "$dir/$asset" "$dir/$linux" "$dir/$source" --repo "$release_repo" --title "Hikari Music $new" --notes "$notes"
 fi
 check() { # local file, published url: the download must be byte for byte what was built
   local actual
@@ -98,6 +119,7 @@ check() { # local file, published url: the download must be byte for byte what w
 }
 check "$dir/$asset" "$base/$asset"
 check "$dir/$linux" "$base/$linux"
+check "$dir/$source" "$base/$source"
 latest "$base/$asset" "$base/$linux" "$(sha256sum "$dir/$linux" | cut -d ' ' -f 1)" > "$dir/latest.json"
 gh gist edit "$gist" --filename latest.json "$dir/latest.json"
 trap - ERR

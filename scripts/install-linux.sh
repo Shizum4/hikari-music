@@ -24,7 +24,9 @@ for png in "$assets"/icons/hicolor/*/apps/hikari-music.png; do
   install -Dm644 "$png" "$data/icons/hicolor/$size/apps/hikari-music.png"
 done
 install -Dm644 "$assets/hikari-music.svg" "$data/icons/hicolor/scalable/apps/hikari-music.svg"
-command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications"
+if command -v update-desktop-database >/dev/null; then
+  update-desktop-database "$data/applications"
+fi
 # TODO(Phase 5): register as the https handler for music.youtube.com links (xdg-mime default hikari-music.desktop x-scheme-handler/https)
 
 install -Dm644 "$root/deploy/hikari-music-hub.service" "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/hikari-music-hub.service"

@@ -32,8 +32,9 @@ The build refreshes `desktop/Cargo.lock`, which goes into the release commit too
 2. It runs `scripts/android.sh` (release). The APK is signed with the release key and checked with
    `apksigner` against that key's certificate.
 3. It uploads `hikari-music-x.y.z.apk` and `hikari-music-linux-x.y.z.tar.gz` to a public GitHub release
-   `vx.y.z` in `Shizum4/hikari-music-updates`, downloads both without credentials and checks each
-   SHA-256 against the local build.
+   `vx.y.z` in `Shizum4/hikari-music-updates`, alongside the matching `hikari-music-source-x.y.z.tar.gz`. The source archive
+   includes both apps, their license notices and build scripts. The publisher downloads all three
+   assets without credentials and verifies their SHA-256 hashes.
 4. It writes `latest.json` to the secret gist with `gh gist edit`:
    `{version, versionCode, url, notes, date, linux: {url, sha256}}`. Android reads the top fields, the
    PC app reads `linux`.
@@ -41,12 +42,12 @@ The build refreshes `desktop/Cargo.lock`, which goes into the release commit too
 
 ## Linux PC
 
-- The tarball is flat: `hikari-music`, `hikari-music.desktop`, `hikari-music.svg`, `icons/hicolor/*/apps/`.
+- The tarball is flat: `hikari-music`, `hikari-music.desktop`, `hikari-music.svg`, `icons/hicolor/*/apps/`. It also includes `scripts/install-linux.sh` and the hub unit.
 - The desktop app reads the feed itself, checks the sha256, swaps `~/.local/bin/hikari-music` (old one kept
   as `.bak`), runs `systemctl --user try-restart hikari-music-hub`, then offers "Restart now". A build not
   running from `~/.local/bin` (a dev run from `target/`) says "Running from source" and never updates.
 - First install: `scripts/install-linux.sh` (from the repo after a build) or
-  `scripts/install-linux.sh DIR` (an extracted tarball). It uses `install -m755` (plain cp fails with
+  run `scripts/install-linux.sh .` from the extracted tarball directory. It uses `install -m755` (plain cp fails with
   "Text file busy" while the app runs), adds the .desktop file and icons, and installs
   `deploy/hikari-music-hub.service` without enabling it.
 
