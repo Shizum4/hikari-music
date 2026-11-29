@@ -12,6 +12,7 @@ import com.metrolist.android.playback.ExoPlaybackBenchmarkPlayer
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.profiles.HikariLibrary
+import com.metrolist.android.soundcloud.NewPipeSoundCloud
 import com.metrolist.android.sync.HubSync
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.PlaylistWidgetManager
@@ -28,6 +29,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.getDatabaseBuilder
+import com.metrolist.shared.soundcloud.SoundCloudSource
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkEnvironment
 import com.metrolist.shared.youtube.benchmark.PlaybackBenchmarkRunner
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
@@ -76,6 +78,8 @@ val appModule =
                 database = get(),
             )
         }
+
+        single<SoundCloudSource> { NewPipeSoundCloud() }
 
         single { HikariLibrary(get(), get()) }
         single { HubSync(androidContext(), get(), get()) }

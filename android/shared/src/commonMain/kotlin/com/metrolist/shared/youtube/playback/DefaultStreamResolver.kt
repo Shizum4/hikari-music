@@ -36,6 +36,8 @@ import com.metrolist.shared.playback.PlaybackFailureCategory
 import com.metrolist.shared.playback.PlaybackFailureClassifier
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.targetHeight
+import com.metrolist.shared.soundcloud.SoundCloudSource
+import com.metrolist.shared.soundcloud.isSoundCloudId
 import com.metrolist.shared.youtube.logging.YtLogger
 import com.metrolist.shared.youtube.strategy.ClientHealthTracker
 import io.ktor.client.HttpClient
@@ -83,6 +85,7 @@ class DefaultStreamResolver(
     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
     networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
     private val localAudioSource: LocalAudioSource? = null,
+    private val soundCloudSource: SoundCloudSource? = null,
     private val elapsedMs: () -> Long = ::playbackElapsedMs,
     private val liveHttpClientFactory: () -> HttpClient = ::createHttpClient,
     resolveDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -400,6 +403,12 @@ class DefaultStreamResolver(
         val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
         if (preferLocal && (!hints.wantVideo || !networkState().connected) && hints.playbackClientOverrideId == null) {
             localAudioSource?.resolve(videoId, sourceSong)?.let { return it }
+        }
+        if (isSoundCloudId(videoId)) {
+            return soundCloudSource?.stream(videoId) ?: throw StreamResolveException(
+                reason = StreamResolveException.Reason.UNAVAILABLE,
+                message = "SoundCloud is not available.",
+            )
         }
         val sessionFingerprint = playbackSessionFingerprint()
         val sessionIdentityFingerprint = playbackSessionIdentityFingerprint()

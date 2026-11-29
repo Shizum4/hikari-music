@@ -488,6 +488,7 @@ dependencies {
     implementation(libs.ktor.client.websockets)
     implementation(libs.okhttp)
     implementation(libs.jsoup)
+    implementation(libs.newpipe.extractor)
     implementation(libs.splashscreen)
 
     androidTestImplementation(libs.androidx.test.runner)
