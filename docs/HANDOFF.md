@@ -1,45 +1,31 @@
 # Hikari Music: Handoff
 
-Updated 2026-11-30 03:00 (work stopped on Shizu's request). PLAN.md is the source of truth. One
-folder: everything lives in `~/Documents/oCode/HikariMusic`. Worktrees only in
-`HikariMusic/.worktrees/` (gitignored), screenshots in `docs/screens/`.
+Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
+`~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
 
 ## Where things are right now
 
-- `main` (pushed up to the 0.1.1 release; newer commits are local, not pushed): everything below
-  marked "on main".
-- **Unmerged branch `p5-desktop-rest`** (worktree `.worktrees/desk-p5`): crossfade + skip silence,
-  local-taste Home, Listen Together client + dialog. Written by an agent, stopped before its final
-  report. Needs: review, `cargo test -j4 -p music -p state -p views -p sonora`, release build,
-  merge into main.
-- **Unmerged branch `p5-android-rest`** (worktree `.worktrees/android-p5`): SoundCloud via
-  NewPipeExtractor (search, play, download, like, links, `sc:` hub sync), Listen Together over the
-  hub, local-taste Home. The agent was stopped while building/testing its last commit (Home), so
-  that commit is **unbuilt**. Needs: `:androidApp:testDebugUnitTest :androidApp:assembleDebug`
-  (`--max-workers=2`), fixes, merge, emulator check.
-- Installed on the PC: 0.1.1 (`~/.local/bin/hikari-music`), hub service running. The PC does not
-  have the icon/zoom/Takeout/likes-playlist changes yet (they ship with the next release).
-- POCO: 0.1.1 installed by adb. Quest: Shizu sends the APK from the phone.
+- Both Phase 5 branches are merged into `main`. Desktop has crossfade, skip silence, profile-based
+  Home shelves and Listen Together. Android has SoundCloud, Home shelves and Listen Together through the hub.
+- Android Home now reads profile likes. SoundCloud playback resolves the public track URL before
+  handing it to NewPipe. The Android room form accepts six-character Hikari hub codes.
+- Verified 272 desktop tests, an optimized Linux build, 55 Android unit tests and 36 protocol
+  fixtures. The desktop test window rendered the new icon and scaled with Ctrl+plus. The emulator
+  imported a Takeout ZIP, synced its playlist and like to an isolated PC hub, and played a SoundCloud
+  search result. The emulator joined a desktop room and both clients displayed the two participants.
+  Playback alignment across both clients and Android HLS downloads still need a final retest.
+- Workspace formatting checks reported existing Rust and Kotlin violations.
+- The next release is 0.1.2. Quest installation is handled by Shizu from the phone.
 
 ## Next steps (in order)
 
-1. **Android branch** `p5-android-rest` (`.worktrees/android-p5`): build and test the unbuilt last
-   commit (`:androidApp:testDebugUnitTest :androidApp:assembleDebug --max-workers=2`), fix what
-   breaks, review SoundCloud + Listen Together + Home, merge into main.
-2. **PC branch** `p5-desktop-rest` (`.worktrees/desk-p5`): review, `cargo test -j4 -p music -p state
-   -p views -p sonora`, release build, merge into main.
-3. **Check on devices**: emulator pass for Takeout zip import, playlist sync, SoundCloud and Listen
-   Together (phone <-> PC hub room); on the PC, a screenshot check of zoom (Ctrl +/-) and the icon.
-4. **Release**: `scripts/publish.sh -n "..."` (bumps 0.1.1 -> 0.1.2), then install on the PC from
-   the release tarball (keep `~/.config/hikari-music/novpn-slice` so the launcher stays in the
-   slice) and on the POCO by adb (Wi-Fi adb 192.168.100.155:5555, tap HyperOS "Install"). Shizu
-   sends it to the Quest. Push main.
-5. **PC song recognition** (bead oyc): port Metrolist's Shazam-style recognition
-   (`android/shared/src/commonMain/.../recognition`) to Rust, one tap to like/download.
-6. **PC in-app video + canvas** (bead 3p0): libmpv rendered into GPUI, song/video switch in now
-   playing. Multi-day.
-7. Optional: SoundCloud fallback for the ~780 songs YouTube refuses in Shizu's region; install
-   Cloudflare WARP (Shizu's preferred VPN switch); list "add as new" hub profiles in the PC window.
+1. **Release 0.1.2** with `scripts/publish.sh`. Install the tarball on the PC with the existing
+   `novpn-slice` setting. Add the loopback address to the hub configuration, restart it and check health.
+   Install the signed APK on the POCO by adb. Shizu sends it to the Quest.
+2. **PC song recognition** (bead oyc). Port Android's recognition flow to Rust with one-tap likes and downloads.
+3. **PC in-app video and canvas** (bead 3p0). Render libmpv into GPUI and add the song/video switch.
+4. Optional. Add a SoundCloud fallback for tracks YouTube refuses, install WARP, and show hub-only
+   profiles in the PC profile picker.
 
 ## Where each phase stands
 
@@ -48,9 +34,9 @@ folder: everything lives in `~/Documents/oCode/HikariMusic`. Worktrees only in
 | 0 Bootstrap | Done |
 | 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
 | 2 Download-first core | Done on both |
-| 3 Sync + hub | Done on main: PC hub (`hikari-music --hub`, unit enabled, ufw 8797 LAN + tailscale0, `~/.config/hikari-music/hub.env`), phone client `sync/HubSync.kt` (likes, downloads, history, own playlists, unlike setting, profile name). Listen Together UI: on the two unmerged branches |
+| 3 Sync + hub | Done on main: PC hub (`hikari-music --hub`, unit enabled, ufw 8797 LAN + tailscale0, `~/.config/hikari-music/hub.env`), phone client `sync/HubSync.kt` (likes, downloads, history, own playlists, unlike setting, profile name). Listen Together UI on both platforms |
 | 4 Updates | Done, 0.1.1 published 2026-11-29 |
-| 5 Features | On main: PC SoundCloud + Spotify links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). On branches: see above. **Not started: PC song recognition, PC in-app video + canvas (libmpv in GPUI, multi-day)** |
+| 5 Features | On main: PC SoundCloud + Spotify links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). Desktop crossfade and skip silence, profile-based Home and Listen Together are merged. Pending PC song recognition and in-app video plus canvas. |
 | 6 Replace Sonora | Done 2026-11-29: 6683 files imported, Sonora deleted |
 
 ## Shizu's library on the PC (2026-11-30)
