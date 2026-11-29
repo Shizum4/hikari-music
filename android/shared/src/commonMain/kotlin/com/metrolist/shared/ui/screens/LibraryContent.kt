@@ -128,6 +128,7 @@ import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.ReorderMenu
+import com.metrolist.shared.ui.components.SongLikeButton
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryArtwork
 import com.metrolist.shared.ui.components.libraryCover
@@ -1056,6 +1057,9 @@ private fun LibraryItem(
                     isCurrent = isCurrent,
                     isPlaying = isPlaying,
                 )
+            }
+            if (item is SongItem && !item.isLocal && !item.isPodcast) {
+                SongLikeButton(item, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))
             reorderHandle?.invoke(Modifier)
