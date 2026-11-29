@@ -324,12 +324,11 @@ fn shift(playback: &mut Playback, target: Duration, cx: &mut Context<Playback>) 
 
 /// The video id of a YouTube Music or YouTube song link (`music.youtube.com/watch?v=`,
 /// `youtube.com/watch?v=`, `youtu.be/`), which is what `OpenUri` accepts.
-#[cfg(any(target_os = "linux", target_os = "freebsd"))]
-pub(crate) fn video_id(uri: &str) -> Option<String> {
-    let rest = uri
-        .trim()
-        .split_once("://")
-        .map_or(uri.trim(), |(_, rest)| rest);
+pub fn video_id(uri: &str) -> Option<String> {
+    let (scheme, rest) = uri.trim().split_once("://")?;
+    if !matches!(scheme, "https" | "http") {
+        return None;
+    }
     let rest = rest.strip_prefix("www.").unwrap_or(rest);
     let id = match rest.split_once('/') {
         Some(("youtu.be", path)) => path.split(['?', '#', '/']).next()?,
@@ -348,7 +347,7 @@ pub(crate) fn video_id(uri: &str) -> Option<String> {
     .then(|| id.to_owned())
 }
 
-#[cfg(all(test, any(target_os = "linux", target_os = "freebsd")))]
+#[cfg(test)]
 mod tests {
     use super::video_id;
 
@@ -365,6 +364,14 @@ mod tests {
         );
         assert_eq!(video_id("https://youtu.be/dQw4w9WgXcQ?si=abc"), id);
         assert_eq!(video_id("https://example.com/watch?v=dQw4w9WgXcQ"), None);
+        assert_eq!(
+            video_id("file://music.youtube.com/watch?v=dQw4w9WgXcQ"),
+            None
+        );
+        assert_eq!(
+            video_id("https://music.youtube.com@example.com/watch?v=dQw4w9WgXcQ"),
+            None
+        );
         assert_eq!(
             video_id("https://music.youtube.com/playlist?list=PL1"),
             None

@@ -50,7 +50,7 @@ pub use playback::{Origin, Playback, PlaybackState, Repeat, Sleep, Whence};
 pub use profile::Profile;
 pub use profiles::{ProfileEntry, Profiles};
 pub use queue::{Named, Queue, Resume, Stub};
-pub use remote::{Remote, attach as attach_remote};
+pub use remote::{Remote, attach as attach_remote, video_id as youtube_video_id};
 pub use scan::Scan;
 pub use scrobble::{ScrobbleRow, ScrobbleState, Scrobbling};
 pub use search::{AlbumHit, ArtistHit, Hit, Kind, PlaylistHit, Search};

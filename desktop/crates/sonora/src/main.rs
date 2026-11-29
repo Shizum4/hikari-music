@@ -208,8 +208,13 @@ fn debug_page() -> Option<router::Destination> {
 fn follow(items: &[String], cx: &mut App) {
     show_window(cx);
     let mut destination = None;
+    let mut youtube_id = None;
     let mut paths: Vec<PathBuf> = Vec::new();
     for item in items {
+        if let Some(id) = state::youtube_video_id(item) {
+            youtube_id = Some(id);
+            continue;
+        }
         match router::destination(item) {
             Some(found) => destination = Some(found),
             None => paths.extend(local_path_from_arg(item)),
@@ -218,7 +223,12 @@ fn follow(items: &[String], cx: &mut App) {
     if let Some(destination) = destination {
         router::navigate(destination, cx);
     }
-    if !paths.is_empty() {
+    if let Some(id) = youtube_id {
+        let playback = Sonora::global(cx).playback.clone();
+        playback.update(cx, |playback, cx| {
+            playback.play_origin(state::Origin::radio(id), cx)
+        });
+    } else if !paths.is_empty() {
         let playback = Sonora::global(cx).playback.clone();
         playback.update(cx, |playback, cx| playback.open_paths(paths, cx));
     }
