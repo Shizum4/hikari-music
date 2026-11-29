@@ -318,6 +318,7 @@ impl ArtistView {
                 .from(self.playing_from(cx)),
             )
             .children(self.favorite_button(cx))
+            .children(self.download_button(cx))
             .children(overflow);
 
         let cover = artist.and_then(|artist| artist.cover_large.clone());
@@ -349,6 +350,21 @@ impl ArtistView {
             cover: artist.cover_large.clone(),
             added_at: None,
         })
+    }
+
+    /// Downloads every album and single the artist lists, plus their top songs.
+    fn download_button(&self, cx: &App) -> Option<Button> {
+        let target = self.saved_artist(cx)?;
+        let vault = Sonora::global(cx).vault.clone();
+        Some(
+            Button::new("artist-download")
+                .outline()
+                .icon("icons/download.svg")
+                .tooltip("menu-download")
+                .on_click(move |_, _, cx| {
+                    vault.update(cx, |vault, cx| vault.download_artist(target.id.clone(), cx));
+                }),
+        )
     }
 
     fn favorite_button(&self, cx: &App) -> Option<Button> {

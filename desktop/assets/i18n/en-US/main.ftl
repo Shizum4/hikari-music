@@ -48,9 +48,9 @@ library-no-local-songs = No imported songs found
 library-no-local-albums = No imported albums found
 library-no-local-artists = No imported artists found
 library-no-local-playlists = No local playlists yet
-library-no-catalog-songs = No songs found
-library-no-catalog-albums = No albums found
-library-no-catalog-artists = No artists found
+library-no-catalog-songs = Liked songs and songs you add to a playlist download here
+library-no-catalog-albums = Downloaded albums show here
+library-no-catalog-artists = Artists from your downloads show here
 library-no-matches = No matches
 library-not-loaded = Your library did not load
 library-scanning = Looking through your folders…
@@ -151,6 +151,10 @@ menu-go-to-artist = Go to artist
 menu-view-details = View details
 menu-copy-link = Share
 menu-download = Download
+menu-remove-download = Remove from Library
+menu-move-up = Move up
+menu-move-down = Move down
+detail-keep-in-sync = Keep in sync
 menu-download-tracks = { $count ->
     [one] Download { $count } track
    *[other] Download { $count } tracks
@@ -218,6 +222,12 @@ confirm-remove-playlists = { $count ->
     [one] Remove this playlist from your library?
    *[other] Remove { $count } playlists from your library?
 }
+confirm-import-title = Import and move these files?
+confirm-import-detail = { $count ->
+    [one] Move 1 audio file from { $folder } into your Hikari Music folder. The original is deleted only after its copy is verified.
+   *[other] Move { $count } audio files from { $folder } into your Hikari Music folder. The originals are deleted only after every copy is verified.
+}
+confirm-import-action = Import and move
 confirm-delete-track-files-title = Delete track files?
 confirm-delete-track-files = The file(s) will be permanently deleted from disk. This cannot be undone.
 
@@ -701,6 +711,15 @@ settings-advanced = Advanced
 settings-group-window = Window
 settings-group-accounts = Accounts
 settings-group-library = Library
+settings-group-downloads = Downloads
+settings-unlike = When unliked or removed
+settings-unlike-detail = Delete takes the song off this profile's Library and deletes the file once nothing else holds it
+settings-unlike-delete = Delete
+settings-unlike-keep = Keep
+settings-import = Import folder
+settings-import-detail = Moves a folder's audio files into ~/Music/Hikari by their tags, verified before the originals are deleted
+settings-import-pick = Choose folder...
+settings-importing = Importing...
 settings-group-text = Text
 settings-group-motion = Motion
 settings-group-fullscreen = Fullscreen
@@ -837,6 +856,9 @@ toast-downloaded = { $name } downloaded
 toast-download-failed = { $name } could not be downloaded
 toast-downloaded-many = Tracks downloaded
 toast-download-failed-many = Some tracks could not be downloaded
+toast-imported = Imported { $name } files into Hikari Music
+toast-import-cleanup = Files were imported, but { $name } originals could not be deleted
+toast-import-failed = Import stopped. { $name }
 downloading-empty = Nothing here yet. Downloads you start will queue here.
 shelf-see-all = See all
 shelf-show-less = Show less

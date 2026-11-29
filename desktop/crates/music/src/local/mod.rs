@@ -9,6 +9,7 @@ mod tags;
 mod wire;
 
 pub use lyrics::LocalLyrics;
+pub use wire::{album_from_tracks, album_id, artist_ref, shared_artists};
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

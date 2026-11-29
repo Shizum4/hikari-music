@@ -135,12 +135,6 @@ impl Root {
                         settings.set_startup(Screen::Home.id(), cx);
                     });
                 }
-                if matches!(
-                    router::trail(cx).read(cx).current(),
-                    Destination::Library(_)
-                ) {
-                    navigate(Destination::Home, cx);
-                }
             }
         })
         .detach();

@@ -24,9 +24,8 @@ use state::{
 };
 use ui::{
     ActiveTheme as _, Button, Card, Deck, FilterChange, LEADING, Mode, Pinnable, Popovers, Popup,
-    Scrollbar, Scroller, Sort, SortAxis, TabBar, TableDelegate, TableEvent, TableSource,
-    TableState, Text, Toggle, Vacancy, Viewport, heading, quantize, runtime, scrolled, snapped,
-    table,
+    Scrollbar, Scroller, Sort, SortAxis, TableDelegate, TableEvent, TableSource, TableState, Text,
+    Toggle, Vacancy, Viewport, heading, quantize, runtime, scrolled, snapped, table,
 };
 
 use crate::shared::album_grid::{AlbumGrid, CardGrid};
@@ -658,21 +657,26 @@ impl LibraryView {
             .into_any_element()
     }
 
-    /// Albums, playlists and artists as a tab row of their own, so the page filters
-    /// without the sidebar. Songs stay out: they live under the service's Likes.
-    fn tabs(&self) -> AnyElement {
-        const TABS: [(Section, LibraryTab, &str, &str); 3] = [
-            (
-                Section::Albums,
-                LibraryTab::Albums,
-                "library-tab-albums",
-                "nav-albums",
-            ),
+    /// Playlists, Songs, Albums and Artists share the Library's filter chips.
+    fn tabs(&self, cx: &App) -> AnyElement {
+        const TABS: [(Section, LibraryTab, &str, &str); 4] = [
             (
                 Section::Playlists,
                 LibraryTab::Playlists,
                 "library-tab-playlists",
                 "nav-playlists",
+            ),
+            (
+                Section::Songs,
+                LibraryTab::Songs,
+                "library-tab-songs",
+                "nav-songs",
+            ),
+            (
+                Section::Albums,
+                LibraryTab::Albums,
+                "library-tab-albums",
+                "nav-albums",
             ),
             (
                 Section::Artists,
@@ -681,13 +685,29 @@ impl LibraryView {
                 "nav-artists",
             ),
         ];
-        TabBar::new("library-tabs")
-            .items(TABS.into_iter().map(|(section, tab, id, key)| {
-                Button::new(id)
-                    .ghost()
+        let theme = *cx.theme();
+        let shelf = self.shelf;
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .children(TABS.into_iter().map(|(section, tab, id, key)| {
+                let chip = Button::new(id)
                     .label(i18n::lookup(key, None))
-                    .selected(self.section == section)
-                    .on_click(move |_, _, cx| navigate(Destination::Library(tab), cx))
+                    .rounded_full();
+                match self.section == section {
+                    true => chip
+                        .fill(theme.foreground, theme.foreground)
+                        .tint(theme.background),
+                    false => chip.secondary(),
+                }
+                .on_click(move |_, _, cx| {
+                    let to = match shelf {
+                        Shelf::Streaming => Destination::Library(tab),
+                        Shelf::Local => Destination::Local(tab),
+                    };
+                    navigate(to, cx)
+                })
             }))
             .into_any_element()
     }
@@ -1173,7 +1193,7 @@ impl Render for LibraryView {
                     cx.notify();
                 });
             })
-            .child(div().px(inset).pt(inset).child(self.tabs()))
+            .child(div().px(inset).pt(inset).child(self.tabs(cx)))
             .child(content)
             .when_some(context_menu, |this, menu| this.child(menu))
     }

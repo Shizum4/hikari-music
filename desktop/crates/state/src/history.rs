@@ -151,6 +151,7 @@ impl Store {
 pub struct History {
     session: Entity<Session>,
     playback: Entity<Playback>,
+    profiles: Entity<crate::Profiles>,
     store: Store,
     io: Io,
     state: HistoryState,
@@ -158,16 +159,27 @@ pub struct History {
     pending: Vec<Track>,
     active: Option<(String, String)>,
     task: Option<Task<()>>,
+    /// The scope the rows were loaded under.
+    loaded: Option<String>,
 }
 
 impl History {
     pub fn new(
         session: Entity<Session>,
         playback: Entity<Playback>,
+        profiles: Entity<crate::Profiles>,
         database: Database,
         io: Io,
         cx: &mut Context<Self>,
     ) -> Self {
+        // Each profile has its own history: a switch reloads it under the new scope.
+        cx.observe(&profiles, |this, _, cx| {
+            if this.scope(cx) != this.loaded {
+                this.reset(cx);
+                this.refresh(cx);
+            }
+        })
+        .detach();
         cx.subscribe(&session, |this, _, event, cx| match event {
             SessionEvent::SignedIn | SessionEvent::Reconnected => this.refresh(cx),
             SessionEvent::SignedOut => this.reset(cx),
@@ -184,6 +196,7 @@ impl History {
         let mut history = Self {
             session,
             playback,
+            profiles,
             store: Store::new(database),
             io,
             state: HistoryState::Ready,
@@ -191,6 +204,7 @@ impl History {
             pending: Vec::new(),
             active: None,
             task: None,
+            loaded: None,
         };
         history.refresh(cx);
         history
@@ -255,6 +269,7 @@ impl History {
         let Some(scope) = self.scope(cx) else {
             return self.reset(cx);
         };
+        self.loaded = Some(scope.clone());
         let store = self.store.clone();
         let io = self.io.clone();
         // The provider's own cross-device recently played folds in here.
@@ -366,7 +381,8 @@ impl History {
             return None;
         };
         let provider = session.provider_slug()?;
-        Some(format!("{provider}:{}", profile.id))
+        let local = self.profiles.read(cx).current_id();
+        Some(format!("{provider}:{}:{local}", profile.id))
     }
 
     fn reset(&mut self, cx: &mut Context<Self>) {

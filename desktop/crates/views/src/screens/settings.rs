@@ -61,6 +61,7 @@ const TYPEFACE_GUESS: usize = 24;
 const TYPEFACE_BATCH: usize = 3;
 const STARTUP: &str = "startup";
 const ENTRIES: &str = "entries";
+const UNLIKE: &str = "unlike-action";
 const DISCORD_NAME: &str = "discord-name";
 const DISCORD_BUTTONS: &str = "discord-buttons";
 const MOTION: &str = "motion";
@@ -113,6 +114,8 @@ enum Slot {
     Tray,
     TrayIcon,
     LocalFolder,
+    UnlikeAction,
+    ImportFolder,
     Visualizer,
     VisualizerAbsolute,
     Icons,
@@ -272,6 +275,8 @@ impl SettingsView {
     ) -> Self {
         let settings = Sonora::global(cx).settings.clone();
         let scrobbling = Sonora::global(cx).scrobbling.clone();
+        cx.observe(&Sonora::global(cx).vault.clone(), |_, _, cx| cx.notify())
+            .detach();
         cx.observe(&session, |_, _, cx| cx.notify()).detach();
         cx.observe(&scrobbling, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
@@ -457,6 +462,9 @@ impl SettingsView {
                 Slot::Title("settings-group-window"),
                 Slot::Tray,
                 Slot::TrayIcon,
+                Slot::Title("settings-group-downloads"),
+                Slot::UnlikeAction,
+                Slot::ImportFolder,
                 Slot::Title("settings-group-library"),
                 Slot::LocalFolder,
             ],
@@ -559,6 +567,8 @@ impl SettingsView {
                 t!("settings-close-to-tray-detail"),
             ),
             Slot::TrayIcon => (t!("settings-tray-icon"), t!("settings-tray-icon-detail")),
+            Slot::UnlikeAction => (t!("settings-unlike"), t!("settings-unlike-detail")),
+            Slot::ImportFolder => (t!("settings-import"), t!("settings-import-detail")),
             Slot::LocalFolder => (
                 t!("settings-local-folder"),
                 match self.session.read(cx).local_paths().is_empty() {
@@ -766,6 +776,8 @@ impl SettingsView {
             Slot::Tray => self.tray_row(cx).element,
             Slot::TrayIcon => self.tray_icon_row(cx).element,
             Slot::LocalFolder => self.local_folder_row(cx).element,
+            Slot::UnlikeAction => self.unlike_row(cx).element,
+            Slot::ImportFolder => self.import_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
             Slot::VisualizerAbsolute => self.visualizer_absolute_row(cx).element,
             Slot::Icons => self.icons_row(cx).element,
@@ -888,6 +900,69 @@ impl SettingsView {
             muted,
             small,
             picker.into_any_element(),
+        )
+    }
+
+    /// Settings > Downloads > When unliked or removed: Delete (default) or Keep, per profile.
+    fn unlike_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let muted = theme.muted_foreground;
+        let small = theme.text(Text::Small);
+        let vault = Sonora::global(cx).vault.clone();
+        let keep = vault.update(cx, |vault, cx| vault.keeps_on_unlike(cx));
+        let label = |keep: bool| match keep {
+            true => t!("settings-unlike-keep"),
+            false => t!("settings-unlike-delete"),
+        };
+        let picker = Picker::new(UNLIKE, &self.popovers, label(keep))
+            .width(Picker::NARROW)
+            .items([false, true].map(|choice| {
+                let vault = vault.clone();
+                MenuItem::new(
+                    match choice {
+                        true => "unlike-keep",
+                        false => "unlike-delete",
+                    },
+                    label(choice),
+                )
+                .selected(choice == keep)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    vault.update(cx, |vault, cx| vault.set_keeps_on_unlike(choice, cx));
+                    cx.notify();
+                }))
+            }));
+        self.row(
+            t!("settings-unlike"),
+            t!("settings-unlike-detail"),
+            muted,
+            small,
+            picker.into_any_element(),
+        )
+    }
+
+    /// Settings > Downloads > Import folder: pick a folder, confirm, then move its audio files
+    /// into the music folder (verified before anything is deleted).
+    fn import_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let muted = theme.muted_foreground;
+        let small = theme.text(Text::Small);
+        let importing = Sonora::global(cx).vault.read(cx).importing();
+        let button = Button::new("import-folder")
+            .label(match importing {
+                true => t!("settings-importing"),
+                false => t!("settings-import-pick"),
+            })
+            .icon("icons/folder-plus.svg")
+            .small()
+            .outline()
+            .disabled(importing)
+            .on_click(|_, _, cx| import_folder(cx));
+        self.row(
+            t!("settings-import"),
+            t!("settings-import-detail"),
+            muted,
+            small,
+            button.into_any_element(),
         )
     }
 
@@ -3297,4 +3372,56 @@ fn hertz(frequency: f32) -> SharedString {
         ),
         false => t!("settings-equalizer-hertz", hz = frequency.round() as i64),
     }
+}
+
+/// Asks for a folder, counts its audio files, and imports it once the listener confirms the
+/// folder and the count.
+fn import_folder(cx: &mut App) {
+    let profile = Sonora::global(cx).vault.read(cx).profile(cx);
+    let executor = cx.background_executor().clone();
+    let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: None,
+    });
+    cx.spawn(async move |cx| {
+        let Ok(Ok(Some(paths))) = receiver.await else {
+            return;
+        };
+        let Some(folder) = paths.into_iter().next() else {
+            return;
+        };
+        let plan = executor
+            .spawn(async move { music::import::ImportPlan::prepare(&folder) })
+            .await;
+        cx.update(|cx| {
+            let plan = match plan {
+                Ok(plan) => plan,
+                Err(error) => {
+                    state::Toasts::about(
+                        state::Outcome::Failed,
+                        "toast-import-failed",
+                        format!("{error:#}"),
+                        cx,
+                    );
+                    return;
+                }
+            };
+            let shown = plan.source.display().to_string().into();
+            let count = plan.len();
+            crate::shared::confirm::Confirm::ask(
+                crate::shared::confirm::Kind::Import {
+                    folder: shown,
+                    count,
+                },
+                move |cx| {
+                    let vault = Sonora::global(cx).vault.clone();
+                    vault.update(cx, |vault, cx| vault.import(plan, profile, cx));
+                },
+                cx,
+            );
+        });
+    })
+    .detach();
 }

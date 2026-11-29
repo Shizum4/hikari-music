@@ -79,16 +79,22 @@ pub fn album(source: ytmusic::Album) -> Album {
 }
 
 pub fn album_detail(source: ytmusic::AlbumDetail) -> AlbumDetail {
+    let album = album(source.album);
     let tracks = source
         .tracks
         .into_iter()
         .enumerate()
-        .map(|(index, item)| track(item, index as u32))
+        .map(|(index, item)| {
+            let mut track = track(item, index as u32);
+            track.album.clone_from(&album.name);
+            track.album_id = Some(album.id.clone());
+            if track.cover.is_none() {
+                track.cover.clone_from(&album.cover);
+            }
+            track
+        })
         .collect();
-    AlbumDetail {
-        album: album(source.album),
-        tracks,
-    }
+    AlbumDetail { album, tracks }
 }
 
 pub fn playlist(source: ytmusic::Playlist, owned: bool, public: bool) -> Playlist {

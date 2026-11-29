@@ -140,6 +140,16 @@ impl ArtistDetail {
         self.clear();
         self.id = Some(id.to_owned());
 
+        if (music::is_local_id(id)
+            || crate::Network::lost(cx)
+            || self.session.read(cx).client().is_none())
+            && let Some(artist) = crate::Sonora::global(cx).library.read(cx).disk_artist(id)
+        {
+            self.artist = Some(Arc::new(artist));
+            cx.notify();
+            return;
+        }
+
         let Some(catalog) = self.session.read(cx).catalog(id) else {
             cx.notify();
             return;
@@ -194,7 +204,15 @@ impl ArtistDetail {
                         this.clear();
                         cx.emit(ArtistDetailEvent::Gone(id));
                     }
-                    Err(reason) => this.error = Some(reason),
+                    Err(reason) => {
+                        if let Some(artist) =
+                            crate::Sonora::global(cx).library.read(cx).disk_artist(&id)
+                        {
+                            this.artist = Some(Arc::new(artist));
+                        } else {
+                            this.error = Some(reason);
+                        }
+                    }
                 }
                 cx.notify();
             })

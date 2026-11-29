@@ -360,6 +360,7 @@ pub struct Playback {
     position: Duration,
     clock: LiveClock,
     track: Option<Track>,
+    source_id: Option<String>,
     engine: Option<Box<dyn Player>>,
     local_engine: Option<Box<dyn Player>>,
     session: Entity<Session>,
@@ -429,6 +430,37 @@ pub struct Playback {
     open: Option<Task<()>>,
 }
 
+fn own_playlist_tracks(id: &str, cx: &mut App) -> Option<Vec<Track>> {
+    let vault = crate::Sonora::global(cx).vault.clone();
+    vault.update(cx, |vault, cx| vault.playlist_tracks(id, cx))
+}
+
+fn disk_album_tracks(id: &str, cx: &App) -> Option<Vec<Track>> {
+    if !music::is_local_id(id) && !Network::lost(cx) {
+        return None;
+    }
+    Some(
+        crate::Sonora::global(cx)
+            .library
+            .read(cx)
+            .disk_album(id)?
+            .tracks,
+    )
+}
+
+fn disk_artist_tracks(id: &str, cx: &App) -> Option<Vec<Track>> {
+    if !music::is_local_id(id) && !Network::lost(cx) {
+        return None;
+    }
+    Some(
+        crate::Sonora::global(cx)
+            .library
+            .read(cx)
+            .disk_artist(id)?
+            .top_tracks,
+    )
+}
+
 impl EventEmitter<PlaybackEvent> for Playback {}
 
 impl Playback {
@@ -483,6 +515,7 @@ impl Playback {
             position: Duration::ZERO,
             clock: LiveClock::new(),
             track: None,
+            source_id: None,
             engine: None,
             local_engine: None,
             session,
@@ -545,8 +578,8 @@ impl Playback {
     }
 
     fn active_engine(&self) -> Option<&dyn Player> {
-        let id = self.track.as_ref()?.id.as_deref()?;
-        self.engine_for(id)
+        self.track.as_ref()?;
+        self.engine_for(self.source_id.as_deref()?)
     }
 
     /// The playing engine's spectrum, set to hear the track before or after the volume as the
@@ -570,38 +603,43 @@ impl Playback {
 
     /// Fetches a track ahead, as when the pointer rests on its row, so playing it starts at
     /// once. Asked once per track; the current track is never preloaded.
-    pub fn preload(&mut self, track: &Track) {
-        self.preload_internal(track, false);
+    pub fn preload(&mut self, track: &Track, cx: &App) {
+        self.preload_internal(track, false, cx);
     }
 
-    fn preload_internal(&mut self, track: &Track, segue: bool) {
+    fn preload_internal(&mut self, track: &Track, segue: bool, cx: &App) {
         let Some(id) = track.id.as_deref() else {
             return;
         };
-        if self.engine_for(id).is_none() {
-            return;
-        }
-        if !track.playable || self.track.as_ref().and_then(|track| track.id.as_deref()) == Some(id)
+        let source = crate::vault::downloaded_source(id, cx);
+        let resolved = source.as_deref().unwrap_or(id);
+        if (!track.playable && source.is_none())
+            || self.source_id.as_deref() == Some(resolved)
+            || (segue && music::is_local_id(resolved) != self.local_active())
         {
             return;
         }
         if self
             .preloaded
             .as_ref()
-            .is_some_and(|held| held.id == id && (held.segue || !segue))
+            .is_some_and(|held| held.id == resolved && (held.segue || !segue))
         {
             return;
         }
-        self.preloaded = Some(Preloaded {
-            id: id.to_owned(),
-            segue,
-        });
-        let Some(engine) = self.engine_for(id) else {
+        let Some(engine) = self.engine_for(resolved) else {
             return;
         };
-        if let Err(error) = engine.preload(id, segue) {
-            self.preloaded = None;
-            log::warn!("playback: cannot preload {}: {error:#}", track.name);
+        match engine.preload(resolved, segue) {
+            Ok(()) => {
+                self.preloaded = Some(Preloaded {
+                    id: resolved.to_owned(),
+                    segue,
+                })
+            }
+            Err(error) => {
+                self.preloaded = None;
+                log::warn!("playback: cannot preload {}: {error:#}", track.name);
+            }
         }
     }
 
@@ -616,6 +654,9 @@ impl Playback {
         let Some(id) = track.id.clone() else {
             return self.failed(format!("{} has no track id", track.name), cx);
         };
+        let source = crate::vault::downloaded_source(&id, cx);
+        let downloaded = source.is_some();
+        let id = source.unwrap_or(id);
         let is_local = music::is_local_id(&id);
         if !is_local {
             match self.refused {
@@ -624,7 +665,7 @@ impl Playback {
                 None => {}
             }
         }
-        if !track.playable {
+        if !track.playable && !downloaded {
             return self.failed(format!("{} is not available to stream", track.name), cx);
         }
         if !is_local && Network::lost(cx) {
@@ -633,6 +674,8 @@ impl Playback {
         if self.engine_for(&id).is_none() {
             return;
         }
+        let previous_local = self.source_id.as_deref().is_some_and(music::is_local_id);
+        let segue = start == Start::Segue && previous_local == is_local;
         self.silence_other(&id);
         if !matches!(start, Start::Segue | Start::Retry) {
             self.failures = 0;
@@ -642,6 +685,7 @@ impl Playback {
         }
 
         self.track = Some(track.clone());
+        self.source_id = Some(id.clone());
         self.state = PlaybackState::Loading;
         self.position = at;
         self.clock.reset(at, false);
@@ -669,7 +713,7 @@ impl Playback {
                 let Some(engine) = this.engine_for(&id) else {
                     return;
                 };
-                if let Err(error) = engine.load(&id, at, start == Start::Segue) {
+                if let Err(error) = engine.load(&id, at, segue) {
                     let reason = crate::blamed(&error, cx);
                     this.failed(reason, cx);
                 }
@@ -959,6 +1003,12 @@ impl Playback {
             }
             PinKind::Playlist => {
                 let playlist = id.clone();
+                if crate::vault::is_own_playlist(&id) {
+                    if let Some(tracks) = own_playlist_tracks(&id, cx) {
+                        self.enqueue_collection_tracks(tracks, origin, placement, cx);
+                    }
+                    return;
+                }
                 self.enqueue_from("playlist", &id, origin, placement, cx, move |client| {
                     Box::pin(async move { client.playlist_tracks(&playlist).await })
                 });
@@ -992,6 +1042,10 @@ impl Playback {
         placement: QueuePlacement,
         cx: &mut Context<Self>,
     ) {
+        if let Some(tracks) = disk_album_tracks(&origin.id, cx) {
+            self.enqueue_collection_tracks(tracks, Some(origin), placement, cx);
+            return;
+        }
         let id = origin.id.clone();
         let album = origin.id.clone();
         self.enqueue_from("album", &id, Some(origin), placement, cx, move |client| {
@@ -1000,6 +1054,10 @@ impl Playback {
     }
 
     fn play_album_of(&mut self, origin: Origin, cx: &mut Context<Self>) {
+        if let Some(tracks) = disk_album_tracks(&origin.id, cx) {
+            self.start_any(tracks, Some(origin), cx);
+            return;
+        }
         let album = origin.id.clone();
         self.gather(origin, cx, move |client| {
             Box::pin(async move {
@@ -1012,6 +1070,10 @@ impl Playback {
     }
 
     fn play_artist_of(&mut self, origin: Origin, cx: &mut Context<Self>) {
+        if let Some(tracks) = disk_artist_tracks(&origin.id, cx) {
+            self.start_any(tracks, Some(origin), cx);
+            return;
+        }
         let artist = origin.id.clone();
         self.gather(origin, cx, move |client| {
             Box::pin(async move {
@@ -1041,6 +1103,10 @@ impl Playback {
         placement: QueuePlacement,
         cx: &mut Context<Self>,
     ) {
+        if let Some(tracks) = disk_artist_tracks(&origin.id, cx) {
+            self.enqueue_collection_tracks(tracks, Some(origin), placement, cx);
+            return;
+        }
         let id = origin.id.clone();
         let artist = origin.id.clone();
         self.enqueue_from("artist", &id, Some(origin), placement, cx, move |client| {
@@ -1066,6 +1132,12 @@ impl Playback {
         placement: QueuePlacement,
         cx: &mut Context<Self>,
     ) {
+        if crate::vault::is_own_playlist(&origin.id) {
+            if let Some(tracks) = own_playlist_tracks(&origin.id, cx) {
+                self.enqueue_collection_tracks(tracks, Some(origin), placement, cx);
+            }
+            return;
+        }
         let id = origin.id.clone();
         let playlist = origin.id.clone();
         self.enqueue_from(
@@ -1078,8 +1150,29 @@ impl Playback {
         );
     }
 
+    fn enqueue_collection_tracks(
+        &mut self,
+        tracks: Vec<Track>,
+        origin: Option<Origin>,
+        placement: QueuePlacement,
+        cx: &mut Context<Self>,
+    ) {
+        match placement {
+            QueuePlacement::Next => self.play_next_all(tracks, origin, cx),
+            QueuePlacement::End => self.enqueue_all(tracks, origin, cx),
+            QueuePlacement::Last => self.play_last_all(tracks, origin, cx),
+            QueuePlacement::Gap(gap) => self.insert_all(tracks, gap, origin, cx),
+        }
+    }
+
     fn play_playlist_of(&mut self, origin: Origin, cx: &mut Context<Self>) {
         let playlist = origin.id.clone();
+        if crate::vault::is_own_playlist(&playlist) {
+            if let Some(tracks) = own_playlist_tracks(&playlist, cx) {
+                self.start_any(tracks, Some(origin), cx);
+            }
+            return;
+        }
         self.gather(origin, cx, move |client| {
             Box::pin(async move {
                 client
@@ -1301,7 +1394,7 @@ impl Playback {
             return;
         };
 
-        self.preload_internal(&next, segue);
+        self.preload_internal(&next, segue, cx);
     }
 
     pub fn radio(&self) -> bool {
@@ -1710,10 +1803,12 @@ impl Playback {
         let Some(id) = track.id.as_deref().filter(|_| track.playable) else {
             return;
         };
-        let Some(engine) = self.engine_for(id) else {
+        let id = crate::vault::downloaded_source(id, cx).unwrap_or_else(|| id.to_owned());
+        self.source_id = Some(id.clone());
+        let Some(engine) = self.engine_for(&id) else {
             return;
         };
-        match engine.load_paused_at(id, at) {
+        match engine.load_paused_at(&id, at) {
             Ok(()) => {
                 self.resume_ready = true;
                 self.state = PlaybackState::Paused;
@@ -1827,6 +1922,7 @@ impl Playback {
     fn hold_next(&mut self, cx: &mut Context<Self>) {
         self.fetch = None;
         self.track = self.playable_next(cx);
+        self.source_id = None;
         if self.track.is_some() {
             self.hold(Duration::ZERO, cx);
             self.remember(true, cx);
@@ -2084,10 +2180,7 @@ impl Playback {
 
     /// Whether the current track plays through the local engine.
     fn local_active(&self) -> bool {
-        self.track
-            .as_ref()
-            .and_then(|track| track.id.as_deref())
-            .is_some_and(music::is_local_id)
+        self.track.is_some() && self.source_id.as_deref().is_some_and(music::is_local_id)
     }
 
     /// Rebuilds the streaming engine after a setting it was configured with changed, resuming
@@ -2113,11 +2206,8 @@ impl Playback {
         let Some(track) = self.track.clone() else {
             return;
         };
-        let Some(id) = track.id.as_deref() else {
-            return;
-        };
         let at = self.live_position();
-        let local = music::is_local_id(id);
+        let local = self.local_active();
         let playback = match local {
             true => self.session.read(cx).local_playback(),
             false => self.session.read(cx).playback(),
@@ -2236,7 +2326,7 @@ impl Playback {
         if local != self.local_active() {
             return;
         }
-        let current_id = self.track.as_ref().and_then(|track| track.id.as_deref());
+        let current_id = self.track.as_ref().and(self.source_id.as_deref());
         if let Some(event_id) = event.id()
             && current_id != Some(event_id)
         {
@@ -2353,7 +2443,7 @@ impl Playback {
                 }
             }
             BackendEvent::Throttled { .. } => self.throttled(cx),
-            BackendEvent::Unavailable { .. } if self.ask_for_reconnect(cx) => {
+            BackendEvent::Unavailable { .. } if !local && self.ask_for_reconnect(cx) => {
                 self.state = PlaybackState::Loading;
                 log::warn!("playback: the provider went stale, waiting for a reconnect");
             }

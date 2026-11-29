@@ -29,13 +29,14 @@ mod song;
 mod tags;
 mod toast;
 mod updates;
+pub mod vault;
 mod wake;
 mod window_shape;
 
 pub use artist::{ArtistDetail, ArtistDetailEvent};
 pub use cover::Cover;
 pub use detail::{Collection, Detail, Header};
-pub use downloads::Downloads;
+pub use downloads::{DownloadEvent, Downloads};
 pub use genre::{GenreDetails, Genres};
 pub use history::{History, HistoryState};
 pub use home::Home;
@@ -63,6 +64,7 @@ pub use song::SongDetail;
 pub use tags::{TagState, Tags};
 pub use toast::{Outcome, Target, Toast, Toasts};
 pub use updates::{Release, UpdateState, Updates};
+pub use vault::Vault;
 pub use wake::Wake;
 pub use window_shape::{apply_window_rounding, install_rounded_window_hook};
 
@@ -178,6 +180,8 @@ pub struct Sonora {
     pub scrobbling: Entity<Scrobbling>,
     pub settings: Entity<AppSettings>,
     pub updates: Entity<Updates>,
+    /// The per-profile library on disk: likes, own playlists, downloads, imports.
+    pub vault: Entity<Vault>,
     pub wake: Entity<Wake>,
 }
 
@@ -215,14 +219,27 @@ pub fn init(
         })
         .detach();
     });
-    let cache = storage::Cache::standard();
-    let library = cx.new(|cx| Library::new(session.clone(), io.clone(), cache, cx));
     let queue = cx.new(|cx| Queue::new(session.clone(), settings.clone(), cx));
     let playback = cx.new(|cx| Playback::new(session.clone(), queue.clone(), settings.clone(), cx));
+    let profiles = cx.new(|_| Profiles::standard());
+    let downloads = cx.new(|cx| Downloads::new(session.clone(), lyrics_providers.clone(), cx));
+    let vault = cx.new(|cx| {
+        Vault::new(
+            profiles.clone(),
+            session.clone(),
+            downloads.clone(),
+            playback.clone(),
+            io.clone(),
+            cx,
+        )
+    });
+    let cache = storage::Cache::standard();
+    let library = cx.new(|cx| Library::new(session.clone(), vault.clone(), io.clone(), cache, cx));
     let history = cx.new(|cx| {
         History::new(
             session.clone(),
             playback.clone(),
+            profiles.clone(),
             database.clone(),
             io.clone(),
             cx,
@@ -250,10 +267,9 @@ pub fn init(
         )
     });
     let cover = cx.new(|cx| Cover::new(session.clone(), playback.clone(), io.clone(), cx));
-    let downloads = cx.new(|cx| Downloads::new(session.clone(), cx));
     let updates = cx.new(|cx| Updates::new(settings.clone(), io.clone(), cx));
     let pins = cx.new(|cx| Pins::new(settings.clone(), library.clone(), session.clone(), cx));
-    let profiles = cx.new(|_| Profiles::standard());
+    debug_like(&playback, &library, cx);
     let wake = cx.new(|cx| Wake::new(settings.clone(), playback.clone(), io.clone(), cx));
     discord::attach(
         playback.clone(),
@@ -280,6 +296,29 @@ pub fn init(
         scrobbling,
         settings,
         updates,
+        vault,
         wake,
     });
+}
+
+/// `HIKARI_MUSIC_DEBUG_LIKE=like|unlike` likes or unlikes each track as it starts, through the
+/// same `Library` path the heart button takes, so the like-to-download flow can be checked
+/// without synthetic input. Does nothing without the variable.
+fn debug_like(playback: &Entity<Playback>, library: &Entity<Library>, cx: &mut App) {
+    let Ok(action) = std::env::var("HIKARI_MUSIC_DEBUG_LIKE") else {
+        return;
+    };
+    let saved = action != "unlike";
+    let library = library.clone();
+    cx.subscribe(playback, move |playback, event, cx| {
+        if let playback::PlaybackEvent::StartedPlayback = event
+            && let Some(track) = playback.read(cx).track().cloned()
+        {
+            log::info!("debug: {action} {:?}", track.id);
+            library.update(cx, |library, cx| {
+                library.save_tracks(vec![track], saved, cx)
+            });
+        }
+    })
+    .detach();
 }

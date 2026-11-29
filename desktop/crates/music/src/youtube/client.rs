@@ -8,9 +8,9 @@ use ytmusic::YtMusic;
 
 use crate::youtube::{genres, radio, subscriptions, wire};
 use crate::{
-    Album, AlbumCatalogue, AlbumDetail, Artist, ArtistProfile, Feed, Genre, GenreDetail, HomeFeed,
-    MediaKind, MusicApi, Playlist, PlaylistDetail, SUGGESTIONS, SavedArtist, Track, UserProfile,
-    escape,
+    Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, Feed, Genre,
+    GenreDetail, HomeFeed, MediaKind, MusicApi, Playlist, PlaylistDetail, SUGGESTIONS, SavedArtist,
+    Track, UserProfile, escape,
 };
 
 const PORTRAIT_LIMIT: usize = 24;
@@ -54,6 +54,48 @@ impl YouTubeClient {
     }
 }
 
+impl YouTubeClient {
+    /// The guest (visionOS) player's highest-bitrate Opus stream with a direct url, if any.
+    /// `ytmusic::YtMusic::load_audio` always prefers AAC, so downloads ask for Opus here.
+    async fn best_opus(&self, track_id: &str) -> Result<Option<ytmusic::AudioFormat>> {
+        let client = ytmusic::Client::VisionOs;
+        let response = self.api.player_response(track_id, client).await?;
+        let formats = response
+            .pointer("/streamingData/adaptiveFormats")
+            .and_then(serde_json::Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let best = formats
+            .iter()
+            .filter(|format| {
+                format
+                    .get("mimeType")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|mime| mime.starts_with("audio/webm") && mime.contains("opus"))
+            })
+            .filter_map(|format| {
+                let number = |key: &str| {
+                    format
+                        .get(key)
+                        .and_then(|value| value.as_u64().or_else(|| value.as_str()?.parse().ok()))
+                };
+                Some(ytmusic::AudioFormat {
+                    itag: number("itag")? as u32,
+                    url: format.get("url")?.as_str()?.to_owned(),
+                    mime: format.get("mimeType")?.as_str()?.to_owned(),
+                    codec: "opus".to_owned(),
+                    bitrate: number("bitrate").unwrap_or(0) as u32,
+                    duration: None,
+                    content_length: number("contentLength"),
+                    loudness_db: None,
+                    user_agent: client.user_agent(),
+                })
+            })
+            .max_by_key(|format| format.bitrate);
+        Ok(best)
+    }
+}
+
 #[async_trait]
 impl MusicApi for YouTubeClient {
     fn share_url(&self, kind: MediaKind, id: &str) -> Option<String> {
@@ -75,6 +117,20 @@ impl MusicApi for YouTubeClient {
         let mut artist = self.api.artist(artist_id).await?;
         self.hydrate_durations(&mut artist.top_tracks).await;
         Ok(wire::artist(artist))
+    }
+
+    async fn artist_catalogue(&self, artist_id: &str, _known: &[Track]) -> Result<ArtistCatalogue> {
+        let albums = self
+            .api
+            .discography(artist_id)
+            .await?
+            .into_iter()
+            .map(wire::album)
+            .collect();
+        Ok(ArtistCatalogue {
+            albums,
+            ..ArtistCatalogue::default()
+        })
     }
 
     async fn artist_profile(&self, artist_id: &str) -> Result<ArtistProfile> {
@@ -115,9 +171,23 @@ impl MusicApi for YouTubeClient {
         self.api.rate_track(track_id, saved).await
     }
 
-    /// Downloads the whole stream the player would play, preferring AAC the way a signed
-    /// session does, so the file is MP4 the local library reads.
+    /// Downloads the best original stream: the guest player's highest-bitrate Opus when it
+    /// serves one (stored as Ogg Opus after a remux), else what the player would play, which
+    /// is AAC.
     async fn download(&self, track_id: &str) -> Result<crate::downloads::Download> {
+        match self.best_opus(track_id).await {
+            Ok(Some(format)) => match self.api.download(&format).await {
+                Ok(bytes) => {
+                    return Ok(crate::downloads::Download {
+                        bytes,
+                        extension: "webm",
+                    });
+                }
+                Err(error) => log::debug!("youtube: opus stream refused, falling back: {error:#}"),
+            },
+            Ok(None) => {}
+            Err(error) => log::debug!("youtube: no opus stream for {track_id}: {error:#}"),
+        }
         let (format, bytes) = self.api.load_audio(track_id).await?;
         let extension = match format.mime.split(';').next().unwrap_or_default() {
             "audio/mp4" => "m4a",
