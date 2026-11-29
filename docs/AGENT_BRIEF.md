@@ -4,7 +4,8 @@ Read docs/PLAN.md (source of truth, overrides android/CLAUDE.md, android/AGENTS.
 desktop/CLAUDE.md, desktop/AGENTS.md, desktop/HANDSOFF.md) and docs/HANDOFF.md (state, build
 commands) first.
 
-- Work only in the git worktree and directory you were given. Small focused commits, author is
+- Work only in the git worktree and directory you were given. Worktrees live in
+  `HikariMusic/.worktrees/<name>` (gitignored), never as siblings in oCode. Screenshots go in `docs/screens/`. Small focused commits, author is
   configured. End each commit message with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
   Do not push or merge, the coordinator (agent CalmTurtle) does that.
 - Beads: claim your issue (`bd update <id> --claim`, run from ~/Documents/oCode/HikariMusic), close it when done.
