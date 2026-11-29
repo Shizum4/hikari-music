@@ -328,6 +328,7 @@ impl Render for Workspace {
             .child(self.playlist_editor.clone())
             .child(self.confirm.clone())
             .child(crate::chrome::profiles::ProfileEditor::entity(cx))
+            .child(crate::chrome::together::TogetherDialog::entity(cx))
             .child(self.notice.clone())
     }
 }

@@ -51,6 +51,8 @@ impl PlayerBar {
         cx.observe(&queue, |_, _, cx| cx.notify()).detach();
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        cx.observe(&Sonora::global(cx).together.clone(), |_, _, cx| cx.notify())
+            .detach();
         cx.observe(&router::trail(cx), |_, _, cx| cx.notify())
             .detach();
 
@@ -255,6 +257,26 @@ impl PlayerBar {
                 true => router::back(cx),
                 false => navigate(Destination::NowPlaying, cx),
             })
+    }
+
+    /// Opens the Listen Together dialog, lit while this window is in a room.
+    fn together_button(&self, cx: &Context<Self>) -> Button {
+        let theme = cx.theme();
+        let joined = matches!(
+            Sonora::global(cx).together.read(cx).room(),
+            state::TogetherRoom::In { .. }
+        );
+        Button::new("player-together")
+            .ghost()
+            .small()
+            .icon("icons/radio.svg")
+            .tooltip_above("together-title")
+            .selected(joined)
+            .tint(match joined {
+                true => theme.progress_bar,
+                false => theme.muted_foreground,
+            })
+            .on_click(|_, window, cx| crate::chrome::together::TogetherDialog::open(window, cx))
     }
 
     /// Shown only while downloads run: YouTube Music has no Downloading tab, so progress
@@ -528,6 +550,7 @@ impl Render for PlayerBar {
                         .child(div().flex_1().min_w_0().child(seek))
                         .children(sides)
                         .child(self.sound(px(VOLUME_TIGHT), cx))
+                        .child(self.together_button(cx))
                         .child(self.fullscreen_button(cx)),
                 ),
             // YouTube Music: progress line on top, transport and time left, the track in the
@@ -574,6 +597,7 @@ impl Render for PlayerBar {
                         .min_w_0()
                         .child(self.sound(px(VOLUME_WIDTH), cx))
                         .children(self.downloads_button(cx))
+                        .child(self.together_button(cx))
                         .children(sides)
                         .child(self.fullscreen_button(cx)),
                 ),

@@ -974,6 +974,19 @@ profile-add-title = New profile
 profile-edit-title = Edit profile
 profile-name-placeholder = Name
 profile-photo-choose = Choose photo
+together-title = Listen together
+together-detail = Play in step with others on your PC's hub. Start a room and share its code, or type a friend's code to join
+together-code-placeholder = Room code
+together-join = Join
+together-start = Start a room
+together-joining = Connecting to the hub…
+together-share = Share this code
+together-members = { $count ->
+    [one] 1 listening
+   *[other] { $count } listening
+}
+together-leave = Leave room
+together-done = Done
 side-tab-up-next = Up next
 side-tab-lyrics = Lyrics
 side-tab-related = Related
