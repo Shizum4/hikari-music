@@ -21,6 +21,26 @@ folder: everything lives in `~/Documents/oCode/HikariMusic`. Worktrees only in
   have the icon/zoom/Takeout/likes-playlist changes yet (they ship with the next release).
 - POCO: 0.1.1 installed by adb. Quest: Shizu sends the APK from the phone.
 
+## Next steps (in order)
+
+1. **Android branch** `p5-android-rest` (`.worktrees/android-p5`): build and test the unbuilt last
+   commit (`:androidApp:testDebugUnitTest :androidApp:assembleDebug --max-workers=2`), fix what
+   breaks, review SoundCloud + Listen Together + Home, merge into main.
+2. **PC branch** `p5-desktop-rest` (`.worktrees/desk-p5`): review, `cargo test -j4 -p music -p state
+   -p views -p sonora`, release build, merge into main.
+3. **Check on devices**: emulator pass for Takeout zip import, playlist sync, SoundCloud and Listen
+   Together (phone <-> PC hub room); on the PC, a screenshot check of zoom (Ctrl +/-) and the icon.
+4. **Release**: `scripts/publish.sh -n "..."` (bumps 0.1.1 -> 0.1.2), then install on the PC from
+   the release tarball (keep `~/.config/hikari-music/novpn-slice` so the launcher stays in the
+   slice) and on the POCO by adb (Wi-Fi adb 192.168.100.155:5555, tap HyperOS "Install"). Shizu
+   sends it to the Quest. Push main.
+5. **PC song recognition** (bead oyc): port Metrolist's Shazam-style recognition
+   (`android/shared/src/commonMain/.../recognition`) to Rust, one tap to like/download.
+6. **PC in-app video + canvas** (bead 3p0): libmpv rendered into GPUI, song/video switch in now
+   playing. Multi-day.
+7. Optional: SoundCloud fallback for the ~780 songs YouTube refuses in Shizu's region; install
+   Cloudflare WARP (Shizu's preferred VPN switch); list "add as new" hub profiles in the PC window.
+
 ## Where each phase stands
 
 | Phase | State |
