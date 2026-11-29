@@ -8,8 +8,8 @@ use anyhow::Result;
 use gpui::{App, Context, Entity, EventEmitter, SharedString, Task};
 use music::equalizer::{Equalizer, Gains};
 use music::{
-    MusicApi, PlaybackConfig, PlaybackEvent as BackendEvent, PlaybackEvents, PlaybackFactory,
-    Player, Spectrum, Track,
+    Blend, MusicApi, PlaybackConfig, PlaybackEvent as BackendEvent, PlaybackEvents,
+    PlaybackFactory, Player, Spectrum, Track,
 };
 use ui::{Pin, PinKind};
 
@@ -371,6 +371,8 @@ pub struct Playback {
     gapless: bool,
     /// Shared with every engine started here, so a change reaches the output without a restart.
     equalizer: Equalizer,
+    /// Crossfade and skip silence, shared the same way.
+    blend: Blend,
     repeat: Repeat,
     radio: bool,
     /// The track the current similar-tracks suggestions were drawn from.
@@ -507,6 +509,10 @@ impl Playback {
             settings.read(cx).equalizer(),
             &settings.read(cx).equalizer_gains(),
         );
+        let blend = Blend::new(
+            settings.read(cx).crossfade(),
+            settings.read(cx).skip_silence(),
+        );
         let repeat = settings.read(cx).repeat();
         let radio = settings.read(cx).radio();
 
@@ -525,6 +531,7 @@ impl Playback {
             normalisation,
             gapless,
             equalizer,
+            blend,
             repeat,
             radio,
             seeded: None,
@@ -1375,7 +1382,7 @@ impl Playback {
         };
         if duration.is_zero()
             || self.state != PlaybackState::Playing
-            || duration.saturating_sub(position) > PRELOAD_BEFORE_END
+            || duration.saturating_sub(position) > PRELOAD_BEFORE_END + self.blend.crossfade()
         {
             return;
         }
@@ -2158,6 +2165,32 @@ impl Playback {
         self.set_equalizer_gains(&gains, cx);
     }
 
+    /// Crossfade length in seconds, 0 for off.
+    pub fn crossfade(&self) -> u32 {
+        self.blend.crossfade_secs()
+    }
+
+    /// Sets the crossfade, which applies from the next track change without a restart.
+    pub fn set_crossfade(&mut self, secs: u32, cx: &mut Context<Self>) {
+        self.blend.set_crossfade(secs);
+        let secs = self.blend.crossfade_secs();
+        self.settings
+            .update(cx, |settings, cx| settings.set_crossfade(secs, cx));
+        cx.notify();
+    }
+
+    pub fn skip_silence(&self) -> bool {
+        self.blend.skip_silence()
+    }
+
+    /// Turns skip silence on or off, from the next track or seek on.
+    pub fn set_skip_silence(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.blend.set_skip_silence(on);
+        self.settings
+            .update(cx, |settings, cx| settings.set_skip_silence(on, cx));
+        cx.notify();
+    }
+
     pub fn set_gapless(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.gapless == on {
             return;
@@ -2271,6 +2304,7 @@ impl Playback {
             position_interval: POSITION_INTERVAL,
             gain: gain(self.level),
             equalizer: self.equalizer.clone(),
+            blend: self.blend.clone(),
         };
         let (engine, events) = playback.start(config);
 
@@ -2293,6 +2327,7 @@ impl Playback {
             position_interval: POSITION_INTERVAL,
             gain: gain(self.level),
             equalizer: self.equalizer.clone(),
+            blend: self.blend.clone(),
         };
         let (engine, events) = playback.start(config);
 

@@ -615,6 +615,14 @@ settings-normalisation = Normalize loudness
 settings-normalisation-detail = Keeps tracks at a consistent volume
 settings-gapless = Gapless playback
 settings-gapless-detail = Runs one track into the next without a pause, the way an album was sequenced
+settings-crossfade = Crossfade
+settings-crossfade-detail = Fades the end of a track into the start of the next one. Skipping a track never crossfades
+settings-crossfade-value = { $seconds ->
+    [0] Off
+   *[other] { $seconds } s
+}
+settings-skip-silence = Skip silence
+settings-skip-silence-detail = Leaves out silence at the start and end of tracks and any pause longer than a moment
 settings-sleep = Sleep timer
 settings-sleep-detail = Lets the music stop on its own after a set time, so it can play you to sleep
 settings-stay-awake = Stay awake during playback

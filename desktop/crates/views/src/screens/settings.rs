@@ -141,6 +141,8 @@ enum Slot {
     WindowRounding,
     Normalisation,
     Gapless,
+    Crossfade,
+    SkipSilence,
     Sleep,
     StayAwake,
     Equalizer,
@@ -513,6 +515,8 @@ impl SettingsView {
                     Slot::Title("settings-tab-general"),
                     Slot::Normalisation,
                     Slot::Gapless,
+                    Slot::Crossfade,
+                    Slot::SkipSilence,
                     Slot::Sleep,
                     Slot::StayAwake,
                 ];
@@ -659,6 +663,11 @@ impl SettingsView {
                 t!("settings-normalisation-detail"),
             ),
             Slot::Gapless => (t!("settings-gapless"), t!("settings-gapless-detail")),
+            Slot::Crossfade => (t!("settings-crossfade"), t!("settings-crossfade-detail")),
+            Slot::SkipSilence => (
+                t!("settings-skip-silence"),
+                t!("settings-skip-silence-detail"),
+            ),
             Slot::Sleep => (t!("settings-sleep"), t!("settings-sleep-detail")),
             Slot::StayAwake => (t!("settings-stay-awake"), t!("settings-stay-awake-detail")),
             Slot::Equalizer => (t!("settings-equalizer"), t!("settings-equalizer-detail")),
@@ -829,6 +838,8 @@ impl SettingsView {
             Slot::WindowRounding => self.window_rounding_row(cx).element,
             Slot::Normalisation => self.playback_row(cx).element,
             Slot::Gapless => self.gapless_row(cx).element,
+            Slot::Crossfade => self.crossfade_row(cx).element,
+            Slot::SkipSilence => self.skip_silence_row(cx).element,
             Slot::Sleep => self.sleep_row(cx).element,
             Slot::StayAwake => self.stay_awake_row(cx).element,
             Slot::Equalizer => self.equalizer_row(cx).element,
@@ -1805,6 +1816,67 @@ impl SettingsView {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.playback
                         .update(cx, |playback, cx| playback.set_gapless(!on, cx));
+                }))
+                .into_any_element(),
+        )
+    }
+
+    /// A stepper from off to `MAX_CROSSFADE` seconds, shaped like the lyrics size row.
+    fn crossfade_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let muted = theme.muted_foreground;
+        let small = theme.text(Text::Small);
+        let secs = self.playback.read(cx).crossfade();
+
+        let step = move |suffix: &'static str, label: &'static str, wanted: u32| {
+            Button::new(SharedString::from(format!("crossfade-{suffix}")))
+                .label(label)
+                .small()
+                .outline()
+                .disabled(wanted == secs)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.playback
+                        .update(cx, |playback, cx| playback.set_crossfade(wanted, cx));
+                    cx.notify();
+                }))
+        };
+
+        let actions = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(step("shorter", "\u{2212}", secs.saturating_sub(1)))
+            .child(div().child(t!("settings-crossfade-value", seconds = i64::from(secs))))
+            .child(step(
+                "longer",
+                "+",
+                (secs + 1).min(music::blend::MAX_CROSSFADE),
+            ));
+
+        self.row(
+            t!("settings-crossfade"),
+            t!("settings-crossfade-detail"),
+            muted,
+            small,
+            actions.into_any_element(),
+        )
+    }
+
+    fn skip_silence_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let muted = theme.muted_foreground;
+        let small = theme.text(Text::Small);
+        let on = self.playback.read(cx).skip_silence();
+
+        self.row(
+            t!("settings-skip-silence"),
+            t!("settings-skip-silence-detail"),
+            muted,
+            small,
+            Switch::new("skip-silence", on)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.playback
+                        .update(cx, |playback, cx| playback.set_skip_silence(!on, cx));
                 }))
                 .into_any_element(),
         )
