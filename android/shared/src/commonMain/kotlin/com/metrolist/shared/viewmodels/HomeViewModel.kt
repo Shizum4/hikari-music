@@ -45,6 +45,7 @@ import com.metrolist.shared.settings.HomeContentFilter
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.components.AUTO_PLAYLIST_ICON_LIKED
 import com.metrolist.shared.ui.screens.HomeShelfCache
 import com.metrolist.shared.utils.Logger
@@ -295,13 +296,17 @@ class HomeViewModel(
     private val quickPicksRebuildMutex = Mutex()
 
     /** Local taste (PLAN.md Home): a radio from a recent like; SoundCloud likes cannot seed a YouTube radio. */
-    private suspend fun likesRadio(shuffleSeed: Boolean): List<SongItem> {
-        val liked = database.dao().newestLikedSongIds(LIKES_RADIO_SEEDS).filter(YOUTUBE_VIDEO_ID::matches)
-        val seed = (if (shuffleSeed) liked.randomOrNull() else liked.firstOrNull()) ?: return emptyList()
+    private suspend fun likesRadio(
+        liked: List<SongItem>,
+        shuffleSeed: Boolean,
+    ): List<SongItem> {
+        val likedIds = liked.mapTo(hashSetOf(), SongItem::id)
+        val seeds = liked.asSequence().map(SongItem::id).filter(YOUTUBE_VIDEO_ID::matches).take(LIKES_RADIO_SEEDS).toList()
+        val seed = (if (shuffleSeed) seeds.randomOrNull() else seeds.firstOrNull()) ?: return emptyList()
         return try {
             GlobalYouTubeRepository.instance
                 .startRadio(seed)
-                .filterNot { it.id in liked || it.isPodcast || it.isNonMusicalVideo }
+                .filterNot { it.id in likedIds || it.isPodcast || it.isNonMusicalVideo }
                 .distinctBy(::canonicalHomeItemId)
                 .take(HOME_LOCAL_SHELF_ITEMS)
         } catch (e: CancellationException) {
@@ -814,16 +819,26 @@ class HomeViewModel(
                                         ).first()
                                 }
                             }
-                        val likesRadioDeferred = async { if (isFiltered) emptyList() else likesRadio(isRefresh) }
+                        val localLikes =
+                            if (isFiltered) {
+                                emptyList()
+                            } else {
+                                val likes = SongLikeState.likedSongs.associateBy(SongItem::id)
+                                SongLikeState.likedSongRecency.mapNotNull(likes::get)
+                            }
+                        val likesRadioDeferred = async { likesRadio(localLikes, isRefresh) }
                         val likedNotLatelyDeferred =
                             async {
-                                if (isFiltered) {
+                                if (localLikes.isEmpty()) {
                                     emptyList()
                                 } else {
-                                    database
-                                        .dao()
-                                        .likedNotPlayedSince(getCurrentTimeMillis() - 86400000L * NOT_LATELY_DAYS, HOME_LOCAL_SHELF_ITEMS)
-                                        .map { it.toSongItem() }
+                                    val since = getCurrentTimeMillis() - 86400000L * NOT_LATELY_DAYS
+                                    val played = database.dao().songIdsPlayedSince(since).toHashSet()
+                                    BlockedContent.filterSongs(localLikes, BlockedContent.snapshot())
+                                        .asSequence()
+                                        .filterNot { it.id in played }
+                                        .take(HOME_LOCAL_SHELF_ITEMS)
+                                        .toList()
                                 }
                             }
                         val homePageData = homePageDataDeferred.await().getOrThrow()
