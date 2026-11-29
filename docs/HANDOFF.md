@@ -1,8 +1,25 @@
 # Hikari Music: Handoff
 
-Updated 2026-11-29 evening. PLAN.md is the source of truth. One folder: everything lives in
-`~/Documents/oCode/HikariMusic` on `main`. Parallel worktrees, if ever needed again, go in
+Updated 2026-11-30 03:00 (work stopped on Shizu's request). PLAN.md is the source of truth. One
+folder: everything lives in `~/Documents/oCode/HikariMusic`. Worktrees only in
 `HikariMusic/.worktrees/` (gitignored), screenshots in `docs/screens/`.
+
+## Where things are right now
+
+- `main` (pushed up to the 0.1.1 release; newer commits are local, not pushed): everything below
+  marked "on main".
+- **Unmerged branch `p5-desktop-rest`** (worktree `.worktrees/desk-p5`): crossfade + skip silence,
+  local-taste Home, Listen Together client + dialog. Written by an agent, stopped before its final
+  report. Needs: review, `cargo test -j4 -p music -p state -p views -p sonora`, release build,
+  merge into main.
+- **Unmerged branch `p5-android-rest`** (worktree `.worktrees/android-p5`): SoundCloud via
+  NewPipeExtractor (search, play, download, like, links, `sc:` hub sync), Listen Together over the
+  hub, local-taste Home. The agent was stopped while building/testing its last commit (Home), so
+  that commit is **unbuilt**. Needs: `:androidApp:testDebugUnitTest :androidApp:assembleDebug`
+  (`--max-workers=2`), fixes, merge, emulator check.
+- Installed on the PC: 0.1.1 (`~/.local/bin/hikari-music`), hub service running. The PC does not
+  have the icon/zoom/Takeout/likes-playlist changes yet (they ship with the next release).
+- POCO: 0.1.1 installed by adb. Quest: Shizu sends the APK from the phone.
 
 ## Where each phase stands
 
@@ -10,11 +27,41 @@ Updated 2026-11-29 evening. PLAN.md is the source of truth. One folder: everythi
 |---|---|
 | 0 Bootstrap | Done |
 | 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
-| 2 Download-first core | Done on both. PC: per-profile vault (`desktop/crates/state/src/vault`), Opus remux, .lrc, verified import, keep-in-sync. Android: per-profile holds (`hikari_download`, profile stash swap, DB v69), Music/Hikari via MediaStore, import, KeepInSyncWorker |
-| 3 Sync + hub | PC done: `hikari-music --hub` (`desktop/crates/sonora/src/hub`), merge in `crates/profile-vault`, the window re-reads its profile every 5 s and downloads what other devices liked. Smoke-tested over real HTTP. Android: `sync/HubSync.kt` + Settings > Storage > Sync with your PC (song likes, downloads, history, unlike setting, profile name; playlists and album/artist likes pass through unchanged). Verified on the emulator against a local hub. Phone also syncs own playlists. **Missing: Listen Together UI on both apps** |
-| 4 Updates | Done. 0.1.1 published 2026-11-29, PC installed from the release tarball (`~/.local/bin/hikari-music`, hub unit enabled, ufw 8797 LAN + tailscale0), POCO installed by adb. Quest: Shizu sends it from the phone |
-| 5 Features | PC: SoundCloud provider + links, Spotify links (YT, then SoundCloud). Android: Spotify links. Most audio/lyrics/scrobble/Discord/stats/Auto/canvas features already ship from Metrolist. **Missing: Android SoundCloud, Listen Together over the hub, Takeout import, PC crossfade/skip silence/recognition, PC in-app video (libmpv), local-taste Home** |
-| 6 Replace Sonora | Done 2026-11-29 (Shizu said Y): `hikari-music --import ~/Music/Sonora` moved 6683 verified files into ~/Music/Hikari, then the Sonora project, app, settings, launcher entry and icons were deleted |
+| 2 Download-first core | Done on both |
+| 3 Sync + hub | Done on main: PC hub (`hikari-music --hub`, unit enabled, ufw 8797 LAN + tailscale0, `~/.config/hikari-music/hub.env`), phone client `sync/HubSync.kt` (likes, downloads, history, own playlists, unlike setting, profile name). Listen Together UI: on the two unmerged branches |
+| 4 Updates | Done, 0.1.1 published 2026-11-29 |
+| 5 Features | On main: PC SoundCloud + Spotify links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). On branches: see above. **Not started: PC song recognition, PC in-app video + canvas (libmpv in GPUI, multi-day)** |
+| 6 Replace Sonora | Done 2026-11-29: 6683 files imported, Sonora deleted |
+
+## Shizu's library on the PC (2026-11-30)
+
+- Takeout `~/Downloads/Programs/Takeout` imported: 1244 library songs as likes, 5 playlists
+  (Watch later skipped), newest 5000 of 6636 YouTube Music plays. Google's Takeout has no "Liked
+  music" list, so Shizu shared it as playlist PLWiGFP9RhG2c, imported with `--like-playlist`:
+  2004 songs, 2358 likes in total. State backups from before: `/tmp/hm/state-backup-before-takeout`,
+  `/tmp/hm/state-before-likes` (tmp, may vanish).
+- Downloads: 780 of 9097 file entries still without a file. The retries fail with YouTube
+  "UNPLAYABLE / This video is not available", and yt-dlp on the same line agrees: most are blocked
+  in Shizu's region (home line is Total Play, Mexico) or deleted. Idea not built: fall back to a
+  SoundCloud match for songs YouTube refuses.
+
+## Network: VPN split tunnel (machine setup, outside the repo)
+
+The PC's traffic exits through ProtonVPN (M247 datacenter IPs), which YouTube bot-checks (403 PO
+token, "Sign in to confirm you're not a bot"). Shizu chose a custom split tunnel that keeps
+Proton's kill switch:
+
+- `~/.config/systemd/user/novpn.slice` and `novpn-anchor.service` (sleep, keeps the slice's cgroup
+  alive).
+- Root `/etc/systemd/system/hikari-novpn.service` runs `/usr/local/sbin/hikari-novpn`: fwmark
+  0x1717 -> table 1717 (default via the LAN gateway on enp6s0), nft `inet hikari_novpn` marks
+  sockets of `novpn.slice` and masquerades them on enp6s0.
+- `~/.config/hikari-music/novpn-slice` = `novpn.slice`; `scripts/install-linux.sh` then writes
+  `Exec=systemd-run --user --scope --quiet --slice=novpn.slice hikari-music %U` into the launcher.
+- Start the app by hand with `setsid -f systemd-run --user --scope --quiet --slice=novpn.slice
+  ~/.local/bin/hikari-music </dev/null` (without `</dev/null` it got stopped by the terminal after
+  a few hours, downloads froze). Plain `hikari-music` from a terminal goes through Proton.
+- Shizu: next time switch the VPN with WARP, not Proton profiles (WARP is not installed yet).
 
 ## Integration notes (2026-11-29)
 
