@@ -16,6 +16,7 @@ internal data class AudioExportMetadata(
     val artist: String,
     val album: String?,
     val artwork: AudioExportArtwork? = null,
+    val trackNumber: Int? = null,
 )
 
 internal data class AudioExportArtwork(
@@ -111,12 +112,13 @@ internal fun exportWebmOpus(
     }.getOrDefault(false)
 
 internal fun opusTagsPacket(metadata: AudioExportMetadata): ByteArray {
-    val vendor = "Metrolist".encodeToByteArray()
+    val vendor = "Hikari Music".encodeToByteArray()
     val comments =
         buildList {
             add("TITLE=${metadata.title}")
             add("ARTIST=${metadata.artist}")
             metadata.album?.takeIf(String::isNotBlank)?.let { add("ALBUM=$it") }
+            metadata.trackNumber?.takeIf { it > 0 }?.let { add("TRACKNUMBER=$it") }
             metadata.artwork?.let { artwork ->
                 val picture = ByteArrayOutputStream()
                 DataOutputStream(picture).use { output ->

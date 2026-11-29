@@ -23,8 +23,10 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IncompleteAudioDownloadException
+import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.DownloadedPlaylists
@@ -46,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.koin.mp.KoinPlatform
 import timber.log.Timber
 import java.net.SocketException
 import java.net.SocketTimeoutException
@@ -65,6 +68,7 @@ class SongDownloadManager(
     private val requestState = MutableStateFlow<List<DownloadRequest>>(emptyList())
     internal val requests = requestState.asStateFlow()
     private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    private val lyricsScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
     private val persistence =
         DownloadQueuePersistence(workerScope) { requests ->
             Settings.shared.downloadQueueJson = if (requests.isEmpty()) "" else json.encodeToString(requests)
@@ -281,6 +285,7 @@ class SongDownloadManager(
                         audioCacheManager.downloadSong(song = song, resource = resource, control = task.control, onProgress = onProgress)
                     }
                 }
+                saveLyricsBeside(song)
                 synchronized(queueLock) {
                     if (!task.control.isCancelled) {
                         updateRequestLocked(song.id) {
@@ -460,6 +465,33 @@ class SongDownloadManager(
             Timber.tag(TAG).w(e, "cached audio could not be saved as a download songId=%s", song.id)
             false
         }
+
+    // Best effort and off the queue: a missing lyrics source never fails or delays the download.
+    private fun saveLyricsBeside(song: SongItem) {
+        lyricsScope.launch {
+            try {
+                val path =
+                    database
+                        .dao()
+                        .cachedAudio(song.id)
+                        ?.takeIf { it.kind == KIND_DOWNLOAD }
+                        ?.filePath ?: return@launch
+                val lyrics =
+                    KoinPlatform.getKoin().get<LyricsRepository>().getLyrics(
+                        videoId = song.id,
+                        title = song.title,
+                        artist = song.artists.joinToString(", ") { it.name },
+                        duration = song.duration,
+                        album = song.album?.name,
+                    ) ?: return@launch
+                LyricsSidecar.write(context, path, lyrics.lyrics)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag(TAG).w(e, "lyrics not saved songId=%s", song.id)
+            }
+        }
+    }
 
     private suspend fun resolvePlaybackResource(
         song: SongItem,

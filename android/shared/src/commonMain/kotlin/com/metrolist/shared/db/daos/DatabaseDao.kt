@@ -9,4 +9,5 @@ interface DatabaseDao :
     SongDao,
     PlaylistDao,
     HistoryDao,
-    CacheDao
+    CacheDao,
+    HikariDao

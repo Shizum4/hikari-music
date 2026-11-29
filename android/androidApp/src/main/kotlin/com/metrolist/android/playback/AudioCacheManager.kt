@@ -129,6 +129,46 @@ internal fun moveAudioToDirectory(
     }
 }
 
+/** One folder or file name, cleaned like the PC app's `downloads.rs` so both devices build the same tree. */
+internal fun hikariPathSegment(name: String): String {
+    val cleaned =
+        name
+            .filterNot { it in "<>:\"/\\|?*" || it.isISOControl() }
+            .trim()
+            .trim('.')
+            .trim()
+    var end = 0
+    var bytes = 0
+    while (end < cleaned.length) {
+        val codePoint = cleaned.codePointAt(end)
+        val byteCount = String(Character.toChars(codePoint)).encodeToByteArray().size
+        if (bytes + byteCount > HIKARI_NAME_BUDGET) break
+        end += Character.charCount(codePoint)
+        bytes += byteCount
+    }
+    return cleaned
+        .substring(0, end)
+        .trim()
+        .trim('.')
+        .trim()
+        .ifEmpty { "Unknown" }
+}
+
+/** `Artist/Album` (or `Artist` without an album) under Music/Hikari, and the file name without extension: `NN - Title` or `Title`. */
+internal fun hikariDownloadPath(
+    artists: String,
+    album: String?,
+    title: String,
+    trackNumber: Int?,
+): Pair<String, String> {
+    val artist = hikariPathSegment(artists.split(',').first())
+    val directory = album?.takeIf(String::isNotBlank)?.let { "$artist/${hikariPathSegment(it)}" } ?: artist
+    val name = hikariPathSegment(title)
+    return directory to if (trackNumber != null && trackNumber > 0) "%02d - %s".format(trackNumber, name) else name
+}
+
+private const val HIKARI_NAME_BUDGET = 200
+
 internal fun downloadFileBaseName(song: SongItem): String =
     downloadFileBaseName(song.artists.joinToString(", ") { it.name }.trim(), song.title.trim(), song.id)
 
@@ -797,7 +837,8 @@ class AudioCacheManager(
                                     (!isContentUri(entry.filePath) && File(entry.filePath).parentFile == internalDirectory(KIND_DOWNLOAD))
                             }
                         }
-                    if (alreadyMigrated) return@forEach
+                    // MediaStore refuses non-audio types under Music/, so such entries stay where they are.
+                    if (alreadyMigrated || (targetShared && entry.mimeType?.startsWith("audio/") != true)) return@forEach
 
                     val safeId = entry.songId.replace(Regex("[^A-Za-z0-9._-]"), "_")
                     val tempDir = File(context.cacheDir, "download-export").also(File::mkdirs)
@@ -829,9 +870,11 @@ class AudioCacheManager(
                                 }
 
                                 targetShared -> {
+                                    val (subDirectory, hikariName) = hikariDownloadPath(entry.artist, entry.album, entry.title, null)
                                     publishSharedAudio(
                                         sourceFile,
-                                        "$baseName$extension",
+                                        subDirectory,
+                                        "$hikariName$extension",
                                         mimeType,
                                         entry.title,
                                         entry.artist,
@@ -1009,6 +1052,11 @@ class AudioCacheManager(
                     throw DownloadTransferException(e)
                 }
 
+            val trackNumber =
+                song.trackNumber ?: song.album
+                    ?.id
+                    ?.let { database.dao().albumTrackIndex(song.id, it) }
+                    ?.plus(1)
             val (sourceFile, storedMimeType) =
                 prepareStoredAudio(
                     tempFile,
@@ -1020,6 +1068,7 @@ class AudioCacheManager(
                             song.artists.joinToString(", ") { it.name },
                             song.album?.name,
                             artwork = if (isShared(kind) || isCustom(kind)) downloadedArtwork.exportArtwork(song.thumbnail) else null,
+                            trackNumber = trackNumber,
                         ),
                 )
 
@@ -1029,13 +1078,16 @@ class AudioCacheManager(
             val sourceBytes = sourceFile.length()
             val publish: suspend () -> String = {
                 val extension = extensionForMimeType(storedMimeType)
+                val (subDirectory, hikariName) =
+                    hikariDownloadPath(song.artists.joinToString(", ") { it.name }, song.album?.name, song.title, trackNumber)
                 val baseName = if (kind == KIND_DOWNLOAD && (isShared(kind) || isCustom(kind))) downloadFileBaseName(song) else safeId
                 val storedPath =
                     publishStoredAudio(existing, {
                         if (kind == KIND_DOWNLOAD && isShared(kind)) {
                             publishSharedAudio(
                                 sourceFile,
-                                "$baseName$extension",
+                                subDirectory,
+                                "$hikariName$extension",
                                 storedMimeType,
                                 song.title,
                                 song.artists.joinToString(", ") {
@@ -1553,8 +1605,9 @@ class AudioCacheManager(
         }
     }
 
-    private fun publishSharedAudio(
+    internal fun publishSharedAudio(
         source: File,
+        subDirectory: String,
         fileName: String,
         mimeType: String?,
         title: String,
@@ -1562,13 +1615,13 @@ class AudioCacheManager(
         album: String?,
     ): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return moveAudioToDirectory(source, sharedMediaDirectory(KIND_DOWNLOAD), fileName)
+            return moveAudioToDirectory(source, File(sharedMediaDirectory(KIND_DOWNLOAD), subDirectory), fileName)
         }
         val values =
             ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Audio.Media.MIME_TYPE, mimeType ?: "application/octet-stream")
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$SHARED_DOWNLOAD_RELATIVE_DIR")
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$SHARED_DOWNLOAD_RELATIVE_DIR/$subDirectory")
                 put(MediaStore.Audio.Media.TITLE, title)
                 artist.takeIf(String::isNotBlank)?.let { put(MediaStore.Audio.Media.ARTIST, it) }
                 album?.takeIf(String::isNotBlank)?.let { put(MediaStore.Audio.Media.ALBUM, it) }
@@ -1675,6 +1728,7 @@ class AudioCacheManager(
                 deleted
             } else if (isContentUri(path)) {
                 val uri = path.toUri()
+                LyricsSidecar.delete(context, path)
                 if (DocumentsContract.isDocumentUri(context, uri)) {
                     DocumentsContract.deleteDocument(context.contentResolver, uri)
                 } else {
@@ -1682,6 +1736,7 @@ class AudioCacheManager(
                 }
             } else {
                 val file = File(path)
+                if (!file.startsWith(context.filesDir) && !file.startsWith(context.cacheDir)) LyricsSidecar.delete(context, path)
                 !file.exists() || file.delete()
             }
         }.getOrDefault(false) || audioAbsent(path)
@@ -1764,7 +1819,7 @@ class AudioCacheManager(
                 }
             }.getOrDefault(uriString)
 
-        private const val SHARED_DOWNLOAD_RELATIVE_DIR = "Metrolist/Downloads"
+        private const val SHARED_DOWNLOAD_RELATIVE_DIR = "Hikari"
         private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
         private const val MIN_RANGE_CHUNK_BYTES = 1024 * 1024L
         private const val PARALLEL_RANGE_DOWNLOADS = 4

@@ -112,6 +112,7 @@ import com.metrolist.shared.constants.HideRecentSearchesKey
 import com.metrolist.shared.constants.HideShortSongsKey
 import com.metrolist.shared.constants.HikariCurrentProfileIdKey
 import com.metrolist.shared.constants.HikariProfilesJsonKey
+import com.metrolist.shared.constants.HikariUnlikeActionKey
 import com.metrolist.shared.constants.HistoryPlaylistsEnabledKey
 import com.metrolist.shared.constants.IosCustomFontFileKey
 import com.metrolist.shared.constants.IosCustomFontNameKey
@@ -662,10 +663,27 @@ class Settings(
     var cacheWholeSongWhilePlaying by preference(CacheWholeSongWhilePlayingKey, false)
     var maxImageCacheSize by preference(512)
     var audioCacheLocation by preference("INTERNAL")
-    var downloadLocation by preference("INTERNAL")
-    var customDownloadPath by preference("")
-    var autoDownloadOnLike by preference(false)
-    var autoDownloadSavedCollections by preference(false)
+    private var storedDownloadLocation by preference("downloadLocation", "INTERNAL")
+    private var storedCustomDownloadPath by preference("customDownloadPath", "")
+    private var storedAutoDownloadOnLike by preference("autoDownloadOnLike", false)
+    private var storedAutoDownloadSavedCollections by preference("autoDownloadSavedCollections", false)
+
+    // Hikari Music: downloads are the library, always in /sdcard/Music/Hikari, and likes always download.
+    var downloadLocation: String
+        get() = "SHARED_MEDIA"
+        set(_) {}
+    var customDownloadPath: String
+        get() = ""
+        set(_) {}
+    var autoDownloadOnLike: Boolean
+        get() = true
+        set(_) {}
+    var autoDownloadSavedCollections: Boolean
+        get() = true
+        set(_) {}
+
+    /** "delete" or "keep": what unliking or removing from a playlist does to the download. Per profile (swapped on switch). */
+    var hikariUnlikeAction by preference(HikariUnlikeActionKey, "delete")
     var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
     var desktopStoppedDownloadIdsJson by preference(DesktopStoppedDownloadIdsJsonKey, "")
     var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
