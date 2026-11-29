@@ -354,8 +354,16 @@ impl Detail {
             self.load(kind, id.to_owned(), cx);
             return true;
         }
-        let Some(catalog) = self.session.read(cx).catalog(id) else {
+        if kind == Collection::Album
+            && (music::is_local_id(id) || crate::Network::lost(cx))
+            && let Some(detail) = self.library.read(cx).disk_album(id)
+        {
+            self.adopt(Loaded::Album(Arc::new(detail)), cx);
             cx.notify();
+            return true;
+        }
+        let Some(catalog) = self.session.read(cx).catalog(id) else {
+            self.load(kind, id.to_owned(), cx);
             return true;
         };
         let cached = match kind {
@@ -377,6 +385,11 @@ impl Detail {
             return self.load_own(id, cx);
         }
         let Some(catalog) = self.session.read(cx).catalog(&id) else {
+            if kind == Collection::Album
+                && let Some(detail) = self.library.read(cx).disk_album(&id)
+            {
+                self.adopt(Loaded::Album(Arc::new(detail)), cx);
+            }
             cx.notify();
             return;
         };
@@ -404,7 +417,15 @@ impl Detail {
                 this.request = None;
                 match crate::settled(loaded, cx) {
                     Ok(detail) => this.adopt(detail, cx),
-                    Err(reason) => this.error = Some(reason),
+                    Err(reason) => {
+                        if kind == Collection::Album
+                            && let Some(detail) = this.library.read(cx).disk_album(&id)
+                        {
+                            this.adopt(Loaded::Album(Arc::new(detail)), cx);
+                        } else {
+                            this.error = Some(reason);
+                        }
+                    }
                 }
                 cx.notify();
             })

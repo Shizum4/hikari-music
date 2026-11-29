@@ -222,8 +222,7 @@ pub fn init(
     let queue = cx.new(|cx| Queue::new(session.clone(), settings.clone(), cx));
     let playback = cx.new(|cx| Playback::new(session.clone(), queue.clone(), settings.clone(), cx));
     let profiles = cx.new(|_| Profiles::standard());
-    let downloads =
-        cx.new(|cx| Downloads::new(session.clone(), lyrics_providers.clone(), cx));
+    let downloads = cx.new(|cx| Downloads::new(session.clone(), lyrics_providers.clone(), cx));
     let vault = cx.new(|cx| {
         Vault::new(
             profiles.clone(),
@@ -235,8 +234,7 @@ pub fn init(
         )
     });
     let cache = storage::Cache::standard();
-    let library =
-        cx.new(|cx| Library::new(session.clone(), vault.clone(), io.clone(), cache, cx));
+    let library = cx.new(|cx| Library::new(session.clone(), vault.clone(), io.clone(), cache, cx));
     let history = cx.new(|cx| {
         History::new(
             session.clone(),
@@ -271,6 +269,7 @@ pub fn init(
     let cover = cx.new(|cx| Cover::new(session.clone(), playback.clone(), io.clone(), cx));
     let updates = cx.new(|cx| Updates::new(settings.clone(), io.clone(), cx));
     let pins = cx.new(|cx| Pins::new(settings.clone(), library.clone(), session.clone(), cx));
+    debug_like(&playback, &library, cx);
     let wake = cx.new(|cx| Wake::new(settings.clone(), playback.clone(), io.clone(), cx));
     discord::attach(
         playback.clone(),
@@ -300,4 +299,26 @@ pub fn init(
         vault,
         wake,
     });
+}
+
+/// `HIKARI_MUSIC_DEBUG_LIKE=like|unlike` likes or unlikes each track as it starts, through the
+/// same `Library` path the heart button takes, so the like-to-download flow can be checked
+/// without synthetic input. Does nothing without the variable.
+fn debug_like(playback: &Entity<Playback>, library: &Entity<Library>, cx: &mut App) {
+    let Ok(action) = std::env::var("HIKARI_MUSIC_DEBUG_LIKE") else {
+        return;
+    };
+    let saved = action != "unlike";
+    let library = library.clone();
+    cx.subscribe(playback, move |playback, event, cx| {
+        if let playback::PlaybackEvent::StartedPlayback = event
+            && let Some(track) = playback.read(cx).track().cloned()
+        {
+            log::info!("debug: {action} {:?}", track.id);
+            library.update(cx, |library, cx| {
+                library.save_tracks(vec![track], saved, cx)
+            });
+        }
+    })
+    .detach();
 }

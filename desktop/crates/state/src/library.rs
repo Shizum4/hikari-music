@@ -426,6 +426,81 @@ fn holds_pin(items: &[music::PinTarget], uri: &str) -> bool {
     items.iter().any(|item| item.uri == uri && item.pinned)
 }
 
+fn album_key(track: &Track) -> Option<String> {
+    if track.album.trim().is_empty() {
+        return None;
+    }
+    Some(
+        track
+            .album_id
+            .clone()
+            .unwrap_or_else(|| music::local::album_id(&track.artists, &track.album)),
+    )
+}
+
+fn artist_credits(track: &Track) -> Vec<music::ArtistRef> {
+    if track.artist_refs.is_empty() {
+        return track
+            .artists
+            .split(',')
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(music::local::artist_ref)
+            .collect();
+    }
+    track
+        .artist_refs
+        .iter()
+        .map(|artist| {
+            if artist.id.is_some() {
+                artist.clone()
+            } else {
+                music::local::artist_ref(&artist.name)
+            }
+        })
+        .collect()
+}
+
+fn disk_collections(tracks: &[Track]) -> (Vec<Album>, Vec<SavedArtist>) {
+    use std::collections::BTreeMap;
+
+    let mut album_tracks: BTreeMap<String, Vec<Track>> = BTreeMap::new();
+    let mut artists = BTreeMap::new();
+    for track in tracks {
+        if let Some(id) = album_key(track) {
+            album_tracks.entry(id).or_default().push(track.clone());
+        }
+        for credit in artist_credits(track) {
+            if let Some(id) = credit.id {
+                artists.entry(id.clone()).or_insert_with(|| SavedArtist {
+                    id,
+                    name: credit.name,
+                    cover: track.cover.clone(),
+                    added_at: None,
+                });
+            }
+        }
+    }
+    let albums = album_tracks
+        .into_iter()
+        .map(|(id, tracks)| {
+            let mut artists = music::local::shared_artists(&tracks);
+            if artists.is_empty() {
+                artists = artist_credits(&tracks[0]);
+            }
+            music::local::album_from_tracks(
+                &id,
+                &tracks[0].album,
+                &artists,
+                &tracks,
+                0,
+                music::ReleaseType::Album,
+            )
+        })
+        .collect();
+    (albums, artists.into_values().collect())
+}
+
 impl Library {
     /// Whether `shelf` is the guest streaming shelf, which the vault owns.
     fn guest(&self, shelf: Shelf, cx: &App) -> bool {
@@ -472,9 +547,10 @@ impl Library {
         held.expected.clear();
         held.starred = Starred {
             tracks: liked,
-            albums: albums.clone(),
-            artists: artists.clone(),
+            albums,
+            artists,
         };
+        let (albums, artists) = disk_collections(&tracks);
         held.state = LibraryState::Ready(Ready {
             tracks,
             playlists,
@@ -483,6 +559,53 @@ impl Library {
             problems: Vec::new(),
         });
         cx.notify();
+    }
+
+    /// Tracks from an album already present in this profile's file-backed library.
+    pub(crate) fn disk_album(&self, id: &str) -> Option<music::AlbumDetail> {
+        let shelf = &self.held(Shelf::Streaming).state;
+        let album = shelf.albums().iter().find(|album| album.id == id)?.clone();
+        let mut tracks: Vec<_> = shelf
+            .tracks()
+            .iter()
+            .filter(|track| album_key(track).as_deref() == Some(id))
+            .cloned()
+            .collect();
+        tracks.sort_by_key(|track| (track.disc_number, track.track_number));
+        Some(music::AlbumDetail { album, tracks })
+    }
+
+    pub(crate) fn disk_artist(&self, id: &str) -> Option<music::Artist> {
+        let shelf = &self.held(Shelf::Streaming).state;
+        let artist = shelf.artists().iter().find(|artist| artist.id == id)?;
+        let top_tracks: Vec<_> = shelf
+            .tracks()
+            .iter()
+            .filter(|track| {
+                artist_credits(track)
+                    .iter()
+                    .any(|artist| artist.id.as_deref() == Some(id))
+            })
+            .cloned()
+            .collect();
+        let albums = shelf
+            .albums()
+            .iter()
+            .filter(|album| {
+                top_tracks
+                    .iter()
+                    .any(|track| album_key(track).as_deref() == Some(album.id.as_str()))
+            })
+            .cloned()
+            .collect();
+        Some(music::Artist {
+            name: artist.name.clone(),
+            cover_large: artist.cover.clone(),
+            biography: None,
+            monthly_listeners: None,
+            top_tracks,
+            albums,
+        })
     }
 
     fn toggle_saved<S: Savable>(&mut self, mut item: S, cx: &mut Context<Self>) {
@@ -1568,12 +1691,7 @@ impl Library {
         );
     }
 
-    pub fn add_to_playlist(
-        &mut self,
-        playlist_id: String,
-        track: Track,
-        cx: &mut Context<Self>,
-    ) {
+    pub fn add_to_playlist(&mut self, playlist_id: String, track: Track, cx: &mut Context<Self>) {
         self.add_tracks_to_playlist(playlist_id, Addition::Tracks(vec![track]), cx);
     }
 
@@ -1717,7 +1835,8 @@ impl Library {
 
     pub fn delete_playlist(&mut self, id: String, cx: &mut Context<Self>) {
         if is_own_playlist(&id) {
-            self.vault.update(cx, |vault, cx| vault.delete_playlist(&id, cx));
+            self.vault
+                .update(cx, |vault, cx| vault.delete_playlist(&id, cx));
             cx.emit(LibraryEvent::PlaylistGone(id));
             Toasts::show(Outcome::Done, "toast-playlist-deleted", cx);
             return;
@@ -1763,10 +1882,11 @@ impl Library {
 
     pub fn remove_playlist_from_library(&mut self, id: String, cx: &mut Context<Self>) {
         if self.guest(Shelf::of(&id), cx) {
-            self.vault.update(cx, |vault, cx| match is_own_playlist(&id) {
-                true => vault.delete_playlist(&id, cx),
-                false => vault.unlike_playlist(&id, cx),
-            });
+            self.vault
+                .update(cx, |vault, cx| match is_own_playlist(&id) {
+                    true => vault.delete_playlist(&id, cx),
+                    false => vault.unlike_playlist(&id, cx),
+                });
             cx.emit(LibraryEvent::PlaylistGone(id));
             Toasts::show(Outcome::Done, "toast-playlist-removed", cx);
             return;

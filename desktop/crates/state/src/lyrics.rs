@@ -264,7 +264,8 @@ impl Lyrics {
     }
 
     fn reads_file(&self, id: &str, cx: &Context<Self>) -> bool {
-        music::is_local_id(id) && self.settings.read(cx).lyrics_provider_enabled(LOCAL)
+        self.settings.read(cx).lyrics_provider_enabled(LOCAL)
+            && (music::is_local_id(id) || crate::vault::downloaded_source(id, cx).is_some())
     }
 
     /// Ends a lookup's bookkeeping; true when it was for the track on screen.
@@ -350,6 +351,15 @@ impl Lyrics {
                 id: id.clone(),
             });
         let query = query_for(&track, key);
+        let local_query = crate::vault::downloaded_source(&id, cx).map(|id| {
+            query_for(
+                &track,
+                Some(TrackKey {
+                    provider: "local",
+                    id,
+                }),
+            )
+        });
         let io = self.io.clone();
         cx.spawn(async move |this, cx| {
             let cached = match stored {
@@ -396,7 +406,7 @@ impl Lyrics {
                     .position(|provider| provider.name() == LOCAL)
             {
                 let local = providers.remove(index);
-                let asked = query.clone();
+                let asked = local_query.as_ref().unwrap_or(&query).clone();
                 let read = io.spawn(async move { local.search(&asked).await });
                 let hits = match join(read).await {
                     Ok(found) => ordered(&query, found),
@@ -425,7 +435,8 @@ impl Lyrics {
 
             let (sender, mut incoming) = tokio::sync::mpsc::unbounded_channel();
             let ranking = query.clone();
-            let worker = io.spawn(async move { gather(providers, query, sender).await });
+            let worker =
+                io.spawn(async move { gather(providers, query, local_query, sender).await });
             let Found {
                 mut hits,
                 instrumental: cached_instrumental,
@@ -690,11 +701,16 @@ fn query_for(track: &Track, key: Option<TrackKey>) -> LyricsQuery {
 async fn gather(
     providers: Vec<Arc<dyn LyricsProvider>>,
     query: LyricsQuery,
+    local_query: Option<LyricsQuery>,
     sender: tokio::sync::mpsc::UnboundedSender<Vec<LyricsHit>>,
 ) -> anyhow::Result<()> {
     let mut tasks = JoinSet::new();
     for provider in providers {
-        let query = query.clone();
+        let query = match provider.name() {
+            LOCAL => local_query.as_ref().unwrap_or(&query),
+            _ => &query,
+        }
+        .clone();
         tasks.spawn(async move {
             provider
                 .search(&query)

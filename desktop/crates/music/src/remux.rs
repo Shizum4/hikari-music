@@ -95,7 +95,14 @@ fn samples(packet: &[u8]) -> u64 {
 }
 
 /// Writes one Ogg page holding `packets` whole.
-fn page(out: &mut Vec<u8>, serial: u32, sequence: &mut u32, flags: u8, granule: u64, packets: &[&[u8]]) {
+fn page(
+    out: &mut Vec<u8>,
+    serial: u32,
+    sequence: &mut u32,
+    flags: u8,
+    granule: u64,
+    packets: &[&[u8]],
+) {
     let mut lacing = Vec::new();
     for packet in packets {
         lacing.extend(std::iter::repeat_n(255u8, packet.len() / 255));
@@ -164,7 +171,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let webm = dir.path().join("in.webm");
         let made = std::process::Command::new("ffmpeg")
-            .args(["-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=7.3"])
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=7.3",
+            ])
             .args(["-c:a", "libopus", "-b:a", "96k"])
             .arg(&webm)
             .status();
@@ -177,7 +191,14 @@ mod tests {
         std::fs::write(&out, ogg).unwrap();
         let probe = |path: &std::path::Path, entry: &str| {
             let output = std::process::Command::new("ffprobe")
-                .args(["-v", "error", "-select_streams", "a:0", "-show_entries", entry])
+                .args([
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "a:0",
+                    "-show_entries",
+                    entry,
+                ])
                 .args(["-of", "default=nw=1:nk=1"])
                 .arg(path)
                 .output()
@@ -193,7 +214,10 @@ mod tests {
             .args(["-f", "null", "-"])
             .output()
             .unwrap();
-        assert!(decoded.status.success() && decoded.stderr.is_empty(), "{decoded:?}");
+        assert!(
+            decoded.status.success() && decoded.stderr.is_empty(),
+            "{decoded:?}"
+        );
     }
 
     /// Remuxes the WebM named by `HM_REMUX_SAMPLE` to `<name>.opus`, for checking a real

@@ -54,7 +54,7 @@ impl LyricsProvider for LocalLyrics {
 }
 
 /// The `.lrc` file of the same name wins, since someone put it there for this track; the tags are
-/// the fallback when there is none, or when it holds no timed line.
+/// the fallback when the sidecar is missing or empty.
 fn read(path: &Path) -> Result<Option<Lyrics>> {
     match sidecar(path) {
         Some(lyrics) => Ok(Some(lyrics)),
@@ -62,13 +62,12 @@ fn read(path: &Path) -> Result<Option<Lyrics>> {
     }
 }
 
-/// Timed lyrics from `Song.lrc` beside `Song.flac`. A file that cannot be read or has no valid
-/// line is logged and skipped rather than failing the lookup, so the tags still get their turn.
+/// Timed or plain lyrics from the file next to the audio.
 fn sidecar(path: &Path) -> Option<Lyrics> {
-    let (lrc_path, text) = SIDECARS.iter().find_map(|extension| {
+    let text = SIDECARS.iter().find_map(|extension| {
         let lrc_path = path.with_extension(extension);
         match fs::read_to_string(&lrc_path) {
-            Ok(text) => Some((lrc_path, text)),
+            Ok(text) => Some(text),
             Err(error) if error.kind() == ErrorKind::NotFound => None,
             Err(error) => {
                 log::warn!("lyrics: cannot read {}: {error}", lrc_path.display());
@@ -76,12 +75,47 @@ fn sidecar(path: &Path) -> Option<Lyrics> {
             }
         }
     })?;
-    let lines = lrc::parse(text.trim_start_matches('\u{feff}'));
+    let text = text.trim_start_matches('\u{feff}').trim();
+    let lines = lrc::parse(text);
     if lines.is_empty() {
-        log::warn!("lyrics: {} holds no valid LRC line", lrc_path.display());
-        return None;
+        return (!text.is_empty()).then(|| Lyrics::plain(text));
     }
     Some(Lyrics::Synced {
         lines: lines.into(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn reads_plain_and_timed_download_sidecars() {
+        let dir = tempfile::tempdir().unwrap();
+        let audio = dir.path().join("song.opus");
+        let plain = Lyrics::plain("Sample lyric");
+        assert!(crate::downloads::write_lrc(&audio, &plain).is_ok());
+        assert_eq!(sidecar(&audio), Some(plain));
+        let timed = Lyrics::Synced {
+            lines: vec![crate::LyricsLine {
+                start: Duration::from_millis(1230),
+                text: "Sample lyric".to_owned(),
+                end: None,
+                romanized: None,
+                words: None,
+                secondary: Vec::new(),
+                voice: crate::Voice::Lead,
+            }]
+            .into(),
+        };
+        let sidecar_path = crate::downloads::write_lrc(&audio, &timed).unwrap();
+        assert_eq!(
+            fs::read_to_string(sidecar_path).unwrap(),
+            "[00:01.23]Sample lyric\n"
+        );
+        assert!(
+            matches!(sidecar(&audio), Some(Lyrics::Synced { lines }) if lines[0].start == Duration::from_millis(1230))
+        );
+    }
 }

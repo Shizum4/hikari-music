@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{Context, Entity, Task};
+use music::import::ImportPlan;
 use music::{Album, MusicApi, Playlist, ReleaseType, SavedArtist, Track};
 
 use crate::downloads::DownloadEvent;
@@ -23,6 +24,7 @@ pub use store::FileEntry;
 
 /// How often followed playlists are checked for new songs while the app runs.
 const SYNC_EVERY: Duration = Duration::from_secs(3 * 60 * 60);
+static ALBUM_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
 
 pub struct Vault {
     store: Store,
@@ -30,8 +32,7 @@ pub struct Vault {
     session: Entity<Session>,
     downloads: Entity<Downloads>,
     io: Io,
-    last_played: Option<String>,
-    tasks: Vec<Task<()>>,
+    last_played: Option<(String, String)>,
     importing: Option<Task<()>>,
     _sync: Task<()>,
 }
@@ -60,12 +61,18 @@ impl Vault {
         .detach();
         cx.subscribe(&playback, |this, playback, event, cx| {
             if let PlaybackEvent::StartedPlayback = event
-                && let Some(track) = playback.read(cx).track().cloned()
-                && this.last_played != track.id
+                && let Some(track) = playback.read(cx).track()
+                && let Some(id) = track.id.clone()
             {
-                this.last_played = track.id.clone();
                 let profile = this.profile(cx);
-                this.store.played(&profile, &track);
+                if this
+                    .last_played
+                    .as_ref()
+                    .is_none_or(|last| last.0 != profile || last.1 != id)
+                {
+                    this.store.played(&profile, track);
+                    this.last_played = Some((profile, id));
+                }
             }
         })
         .detach();
@@ -98,7 +105,6 @@ impl Vault {
             downloads,
             io,
             last_played: None,
-            tasks: Vec::new(),
             importing: None,
             _sync,
         };
@@ -118,13 +124,18 @@ impl Vault {
 
     // What the Library shows.
 
-    /// The current profile's songs on disk or on their way, newest first.
+    /// The current profile's songs with a file on disk.
     pub fn tracks(&self, cx: &gpui::App) -> Vec<Track> {
         let profile = self.profile(cx);
         let mut rows: Vec<Track> = self
             .store
             .library(&profile)
             .into_iter()
+            .filter(|entry| {
+                self.store
+                    .absolute(entry)
+                    .is_some_and(|path| path.is_file())
+            })
             .map(|entry| entry.track.clone())
             .collect();
         rows.reverse();
@@ -132,8 +143,14 @@ impl Vault {
     }
 
     /// The file a song of the current Library is kept in, once downloaded.
-    pub fn file(&self, track_id: &str) -> Option<PathBuf> {
+    pub fn file(&self, track_id: &str, cx: &gpui::App) -> Option<PathBuf> {
         let entry = self.store.entry(track_id)?;
+        if !entry
+            .holders
+            .contains_key(self.profiles.read(cx).current_id())
+        {
+            return None;
+        }
         self.store.absolute(entry).filter(|path| path.is_file())
     }
 
@@ -155,7 +172,11 @@ impl Vault {
     pub fn liked_albums(&mut self, cx: &gpui::App) -> Vec<Album> {
         let profile = self.profile(cx);
         let likes = &self.store.doc(&profile).likes.albums;
-        likes.values().filter_map(|entry| entry.live()).map(album_of).collect()
+        likes
+            .values()
+            .filter_map(|entry| entry.live())
+            .map(album_of)
+            .collect()
     }
 
     pub fn liked_artists(&mut self, cx: &gpui::App) -> Vec<SavedArtist> {
@@ -201,7 +222,10 @@ impl Vault {
             })
             .collect();
         playlists.sort_by(|a, b| b.0.cmp(&a.0));
-        playlists.into_iter().map(|(_, playlist)| playlist).collect()
+        playlists
+            .into_iter()
+            .map(|(_, playlist)| playlist)
+            .collect()
     }
 
     /// An own playlist's songs, with full metadata where the file table has it.
@@ -265,7 +289,13 @@ impl Vault {
         let key = item.key();
         self.store.like_collection(&profile, "album", item);
         cx.notify();
-        self.hold_album(album.id, collection_reason("album", &key), cx);
+        self.hold_album(
+            profile,
+            album.id,
+            collection_reason("album", &key),
+            Some(key),
+            cx,
+        );
     }
 
     pub fn unlike_album(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -283,19 +313,26 @@ impl Vault {
 
     pub fn unlike_artist(&mut self, id: &str, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
-        self.store.unlike_collection(&profile, "artist", &key_of(id));
+        self.store
+            .unlike_collection(&profile, "artist", &key_of(id));
         cx.notify();
     }
 
     pub fn liked_playlist(&mut self, id: &str, cx: &gpui::App) -> bool {
         let profile = self.profile(cx);
-        self.store.liked_collection(&profile, "playlist", &key_of(id))
+        self.store
+            .liked_collection(&profile, "playlist", &key_of(id))
     }
 
     /// Likes a remote playlist: it is followed as an own copy and downloaded whole.
     pub fn like_playlist(&mut self, playlist: Playlist, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
-        let item = ref_of(&playlist.id, &playlist.name, &playlist.owner, playlist.cover.clone());
+        let item = ref_of(
+            &playlist.id,
+            &playlist.name,
+            &playlist.owner,
+            playlist.cover.clone(),
+        );
         self.store.like_collection(&profile, "playlist", item);
         self.download_playlist(playlist, cx);
     }
@@ -318,43 +355,64 @@ impl Vault {
     /// Downloads `tracks` into the current profile's Library without liking them.
     pub fn download(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
+        self.download_for(&profile, tracks, cx);
+    }
+
+    fn download_for(&mut self, profile: &str, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let wanted: Vec<Track> = tracks
             .into_iter()
             .map(single)
-            .filter(|track| self.store.hold(&profile, track, DOWNLOADED))
+            .filter(|track| self.store.hold(profile, track, DOWNLOADED))
             .collect();
         self.fetch(wanted, cx);
         cx.notify();
     }
 
     pub fn download_album(&mut self, album_id: String, cx: &mut Context<Self>) {
-        self.hold_album(album_id, DOWNLOADED.to_owned(), cx);
+        self.hold_album(self.profile(cx), album_id, DOWNLOADED.to_owned(), None, cx);
     }
 
-    /// Downloads every album and single an artist lists, plus their top songs.
+    /// Downloads the artist's discography and their top songs.
     pub fn download_artist(&mut self, artist_id: String, cx: &mut Context<Self>) {
         let Some(client) = self.client(cx) else {
             return;
         };
+        let profile = self.profile(cx);
         let io = self.io.clone();
-        let task = cx.spawn(async move |this, cx| {
-            let artist = join(io.spawn({
-                let client = client.clone();
-                async move { client.artist(&artist_id).await }
+        cx.spawn(async move |this, cx| {
+            let result = join(io.spawn(async move {
+                let (artist, catalogue) = tokio::join!(
+                    client.artist(&artist_id),
+                    client.artist_catalogue(&artist_id, &[]),
+                );
+                let mut albums = Vec::new();
+                let mut songs = Vec::new();
+                let artist = artist
+                    .inspect_err(|error| log::warn!("vault: cannot read the artist: {error:#}"));
+                if let Ok(artist) = artist {
+                    songs = artist.top_tracks;
+                    albums = artist.albums;
+                }
+                match catalogue {
+                    Ok(catalogue) => albums.extend(catalogue.albums),
+                    Err(error) => log::warn!("vault: cannot read the full discography: {error:#}"),
+                }
+                let mut seen = std::collections::HashSet::new();
+                albums.retain(|album| seen.insert(album.id.clone()));
+                Ok((songs, albums))
             }))
             .await;
-            let Ok(artist) = artist.inspect_err(|error| log::warn!("vault: cannot read the artist: {error:#}")) else {
-                return;
-            };
-            this.update(cx, |this, cx| {
-                this.download(artist.top_tracks.clone(), cx);
-                for album in &artist.albums {
-                    this.download_album(album.id.clone(), cx);
-                }
-            })
-            .ok();
-        });
-        self.tasks.push(task);
+            if let Ok((songs, albums)) = result {
+                this.update(cx, |this, cx| {
+                    this.download_for(&profile, songs, cx);
+                    for album in albums {
+                        this.hold_album(profile.clone(), album.id, DOWNLOADED.to_owned(), None, cx);
+                    }
+                })
+                .ok();
+            }
+        })
+        .detach();
     }
 
     /// Downloads a remote playlist as an own copy that follows it.
@@ -367,10 +425,12 @@ impl Vault {
             .into_iter()
             .find(|(_, own)| own.source_id.as_deref() == Some(source.as_str()))
             .map(|(id, _)| id);
-        let own = existing
-            .unwrap_or_else(|| self.store.create_playlist(&profile, &playlist.name, Some(source)));
+        let own = existing.unwrap_or_else(|| {
+            self.store
+                .create_playlist(&profile, &playlist.name, Some(source))
+        });
         cx.notify();
-        self.refresh_copy(own, playlist.id, cx);
+        self.refresh_copy(profile, own, playlist.id, cx);
     }
 
     /// Turns "Keep in sync" on or off for an own copy of a remote playlist.
@@ -385,16 +445,29 @@ impl Vault {
 
     /// Fetches the songs added to every followed playlist kept in sync, for every profile.
     pub fn sync_playlists(&mut self, cx: &mut Context<Self>) {
-        let profile = self.profile(cx);
-        for (own, playlist) in self.store.playlists(&profile) {
-            if let (true, Some(source)) = (playlist.keep_in_sync, playlist.source_id) {
-                let remote = source.split_once(':').map_or(source.clone(), |(_, id)| id.to_owned());
-                self.refresh_copy(own, remote, cx);
+        let profiles: Vec<String> = self
+            .profiles
+            .read(cx)
+            .all()
+            .iter()
+            .map(|p| p.id.clone())
+            .collect();
+        for profile in profiles {
+            for (own, playlist) in self.store.playlists(&profile) {
+                if let (true, Some(source)) = (playlist.keep_in_sync, playlist.source_id) {
+                    let remote = source.split_once(':').map_or(source.as_str(), |(_, id)| id);
+                    self.refresh_copy(profile.clone(), own, remote.to_owned(), cx);
+                }
             }
         }
     }
 
-    /// Drops a song from the current profile's Library whatever held it there.
+    pub fn can_forget(&self, track_id: &str, cx: &gpui::App) -> bool {
+        self.store
+            .can_forget(self.profiles.read(cx).current_id(), &key_of(track_id))
+    }
+
+    /// Removes direct holds and preserves playlist or album membership.
     pub fn forget(&mut self, track_id: &str, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         self.store.forget(&profile, &key_of(track_id));
@@ -403,7 +476,12 @@ impl Vault {
 
     // Own playlists.
 
-    pub fn create_playlist(&mut self, name: &str, tracks: Vec<Track>, cx: &mut Context<Self>) -> String {
+    pub fn create_playlist(
+        &mut self,
+        name: &str,
+        tracks: Vec<Track>,
+        cx: &mut Context<Self>,
+    ) -> String {
         let profile = self.profile(cx);
         let id = self.store.create_playlist(&profile, name, None);
         self.add_to_playlist(&id, tracks, cx);
@@ -420,7 +498,11 @@ impl Vault {
     pub fn add_to_playlist(&mut self, id: &str, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         let tracks: Vec<Track> = tracks.into_iter().map(single).collect();
-        let wanted = self.store.add_to_playlist(&profile, id, &tracks);
+        self.add_for(&profile, id, &tracks, cx);
+    }
+
+    fn add_for(&mut self, profile: &str, id: &str, tracks: &[Track], cx: &mut Context<Self>) {
+        let wanted = self.store.add_to_playlist(profile, id, tracks);
         self.fetch(wanted, cx);
         cx.notify();
     }
@@ -430,17 +512,19 @@ impl Vault {
         let Some(client) = self.client(cx) else {
             return;
         };
+        let profile = self.profile(cx);
         let io = self.io.clone();
         let task = cx.spawn(async move |this, cx| {
             let tracks = join(io.spawn(async move { client.album_tracks(&album_id).await })).await;
             match tracks {
                 Ok(tracks) => {
-                    this.update(cx, |this, cx| this.add_to_playlist(&id, tracks, cx)).ok();
+                    this.update(cx, |this, cx| this.add_for(&profile, &id, &tracks, cx))
+                        .ok();
                 }
                 Err(error) => log::warn!("vault: cannot read the album: {error:#}"),
             }
         });
-        self.tasks.push(task);
+        task.detach();
     }
 
     pub fn remove_from_playlist(&mut self, id: &str, track_ids: &[String], cx: &mut Context<Self>) {
@@ -457,6 +541,13 @@ impl Vault {
 
     pub fn delete_playlist(&mut self, id: &str, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
+        if let Some(source) = self
+            .store
+            .playlist(&profile, id)
+            .and_then(|list| list.source_id)
+        {
+            self.store.unlike_collection(&profile, "playlist", &source);
+        }
         self.store.delete_playlist(&profile, id);
         cx.notify();
     }
@@ -482,7 +573,7 @@ impl Vault {
 
     /// Moves the audio files under `source` into the music folder (see `music::import`) and
     /// puts them in the current profile's Library. The caller has already confirmed.
-    pub fn import(&mut self, source: PathBuf, cx: &mut Context<Self>) {
+    pub fn import(&mut self, plan: ImportPlan, profile: String, cx: &mut Context<Self>) {
         if self.importing.is_some() {
             return;
         }
@@ -492,7 +583,7 @@ impl Vault {
         self.importing = Some(cx.spawn(async move |this, cx| {
             let result = io
                 .spawn_blocking(move || {
-                    let moved = music::import::import(&source, &root)?;
+                    let moved = plan.execute(&root)?;
                     Ok::<_, anyhow::Error>(
                         moved
                             .into_iter()
@@ -501,16 +592,24 @@ impl Vault {
                                     let mut track = store::app_track(&doc::DocTrack {
                                         source: String::new(),
                                         id: String::new(),
-                                        title: moved.to.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default(),
+                                        title: moved
+                                            .to
+                                            .file_stem()
+                                            .map(|stem| stem.to_string_lossy().into_owned())
+                                            .unwrap_or_default(),
                                         artist: String::new(),
                                         album: None,
                                         duration: 0,
                                         cover: None,
                                     });
-                                    track.id = Some(format!("{}{}", music::LOCAL_TRACK_PREFIX, moved.to.display()));
+                                    track.id = Some(format!(
+                                        "{}{}",
+                                        music::LOCAL_TRACK_PREFIX,
+                                        moved.to.display()
+                                    ));
                                     track
                                 });
-                                (track, moved.to)
+                                (track, moved.to, moved.removed_source)
                             })
                             .collect::<Vec<_>>(),
                     )
@@ -518,21 +617,36 @@ impl Vault {
                 .await;
             this.update(cx, |this, cx| {
                 this.importing = None;
-                let profile = this.profile(cx);
                 match result {
                     Ok(Ok(moved)) => {
                         let count = moved.len();
-                        for (track, path) in moved {
+                        let mut remaining = 0;
+                        for (track, path, removed_source) in moved {
+                            remaining += usize::from(!removed_source);
                             this.store.hold(&profile, &track, IMPORTED);
                             if let Some(id) = track.id.as_deref() {
                                 this.store.placed(id, &path);
                             }
                         }
-                        Toasts::about(Outcome::Done, "toast-imported", count.to_string(), cx);
+                        if remaining == 0 {
+                            Toasts::about(Outcome::Done, "toast-imported", count.to_string(), cx);
+                        } else {
+                            Toasts::about(
+                                Outcome::Failed,
+                                "toast-import-cleanup",
+                                remaining.to_string(),
+                                cx,
+                            );
+                        }
                     }
                     Ok(Err(error)) => {
                         log::warn!("vault: import failed: {error:#}");
-                        Toasts::about(Outcome::Failed, "toast-import-failed", format!("{error:#}"), cx);
+                        Toasts::about(
+                            Outcome::Failed,
+                            "toast-import-failed",
+                            format!("{error:#}"),
+                            cx,
+                        );
                     }
                     Err(error) => log::warn!("vault: import task failed: {error}"),
                 }
@@ -563,24 +677,46 @@ impl Vault {
             .store
             .unfinished()
             .into_iter()
-            .filter(|track| track.id.as_deref().is_some_and(|id| !music::is_local_id(id)))
+            .filter(|track| {
+                track
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| !music::is_local_id(id))
+            })
             .collect();
         self.fetch(unfinished, cx);
     }
 
     /// Reads an album's songs and holds them for `reason`, numbered as the album numbers them.
-    fn hold_album(&mut self, album_id: String, reason: String, cx: &mut Context<Self>) {
+    fn hold_album(
+        &mut self,
+        profile: String,
+        album_id: String,
+        reason: String,
+        liked_key: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(client) = self.client(cx) else {
             return;
         };
         let io = self.io.clone();
         let task = cx.spawn(async move |this, cx| {
-            let tracks = join(io.spawn(async move { client.album_tracks(&album_id).await })).await;
-            let Ok(tracks) = tracks.inspect_err(|error| log::warn!("vault: cannot read the album: {error:#}")) else {
+            let tracks = join(io.spawn(async move {
+                let _slot = ALBUM_SLOTS.acquire().await?;
+                client.album_tracks(&album_id).await
+            }))
+            .await;
+            let Ok(tracks) =
+                tracks.inspect_err(|error| log::warn!("vault: cannot read the album: {error:#}"))
+            else {
                 return;
             };
             this.update(cx, |this, cx| {
-                let profile = this.profile(cx);
+                if let Some(key) = liked_key
+                    && !this.store.liked_collection(&profile, "album", &key)
+                {
+                    return;
+                }
                 let wanted: Vec<Track> = tracks
                     .into_iter()
                     .filter(|track| this.store.hold(&profile, track, &reason))
@@ -590,40 +726,65 @@ impl Vault {
             })
             .ok();
         });
-        self.tasks.push(task);
+        task.detach();
     }
 
     /// Reads remote playlist `remote` and adds what own copy `own` is missing.
-    fn refresh_copy(&mut self, own: String, remote: String, cx: &mut Context<Self>) {
+    fn refresh_copy(
+        &mut self,
+        profile: String,
+        own: String,
+        remote: String,
+        cx: &mut Context<Self>,
+    ) {
         let Some(client) = self.client(cx) else {
             return;
         };
         let io = self.io.clone();
         let task = cx.spawn(async move |this, cx| {
             let tracks = join(io.spawn(async move { client.playlist_tracks(&remote).await })).await;
-            let Ok(tracks) = tracks.inspect_err(|error| log::warn!("vault: cannot read the playlist: {error:#}")) else {
+            let Ok(tracks) = tracks
+                .inspect_err(|error| log::warn!("vault: cannot read the playlist: {error:#}"))
+            else {
                 return;
             };
             this.update(cx, |this, cx| {
-                let profile = this.profile(cx);
-                let have: Vec<String> = this
+                let mut have: std::collections::HashSet<String> = this
                     .store
                     .playlist(&profile, &own)
                     .map(|playlist| playlist.items.into_iter().map(|item| item.id).collect())
                     .unwrap_or_default();
                 let new: Vec<Track> = tracks
                     .into_iter()
-                    .filter(|track| track.playable && track.id.as_ref().is_some_and(|id| !have.contains(id)))
+                    .filter(|track| {
+                        track.playable
+                            && track.id.as_ref().is_some_and(|id| have.insert(id.clone()))
+                    })
                     .collect();
                 if !new.is_empty() {
                     log::info!("vault: {} new songs for playlist {own}", new.len());
-                    this.add_to_playlist(&own, new, cx);
+                    this.add_for(
+                        &profile,
+                        &own,
+                        &new.into_iter().map(single).collect::<Vec<_>>(),
+                        cx,
+                    );
                 }
             })
             .ok();
         });
-        self.tasks.push(task);
+        task.detach();
     }
+}
+
+/// Resolves a remote song to the local engine's source id while preserving the queue's id.
+pub(crate) fn downloaded_source(id: &str, cx: &gpui::App) -> Option<String> {
+    let path = cx
+        .try_global::<crate::Sonora>()?
+        .vault
+        .read(cx)
+        .file(id, cx)?;
+    Some(format!("{}{}", music::LOCAL_TRACK_PREFIX, path.display()))
 }
 
 /// Whether `id` names one of the profile's own playlists rather than a YouTube one.

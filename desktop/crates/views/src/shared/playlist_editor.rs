@@ -8,10 +8,16 @@ use ui::{Dismiss, FORM_CONTEXT, Input, Submit};
 
 #[derive(Clone)]
 pub(crate) enum Edit {
-    Create { addition: Addition, shelf: Shelf },
+    Create {
+        addition: Addition,
+        shelf: Shelf,
+    },
     Rename(Playlist),
     Delete(Playlist),
-    Again { playlist: Playlist, track: Box<music::Track> },
+    Again {
+        playlist: Playlist,
+        track: Box<music::Track>,
+    },
 }
 
 pub(crate) struct PlaylistEditor {

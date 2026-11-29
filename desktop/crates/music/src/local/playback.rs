@@ -131,3 +131,48 @@ fn decode(id: &str) -> Result<rodio::Decoder<BufReader<Audio>>> {
     }
     builder.build().context("cannot decode audio")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plays_downloaded_ogg_opus_through_the_local_decoder() {
+        let temp = tempfile::tempdir().unwrap();
+        let input = temp.path().join("fixture.webm");
+        let generated = std::process::Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=duration=1",
+                "-c:a",
+                "libopus",
+            ])
+            .arg(&input)
+            .status();
+        if generated
+            .as_ref()
+            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+        {
+            eprintln!("ffmpeg is unavailable");
+            return;
+        }
+        assert!(generated.unwrap().success());
+        let opus = crate::remux::webm_to_ogg_opus(&std::fs::read(input).unwrap()).unwrap();
+        let path = temp.path().join("fixture.opus");
+        std::fs::write(&path, opus).unwrap();
+        let id = format!("{}{}", crate::LOCAL_TRACK_PREFIX, path.display());
+        let mut source = decode(&id).unwrap();
+        assert!(
+            source
+                .by_ref()
+                .take(4_800)
+                .any(|sample| sample.abs() > 0.01)
+        );
+        assert!(source.try_seek(Duration::from_millis(500)).is_ok());
+        assert!(source.take(4_800).any(|sample| sample.abs() > 0.01));
+    }
+}

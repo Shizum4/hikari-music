@@ -117,6 +117,7 @@ impl ItemMenu {
     ) -> Menu {
         let ids: Vec<String> = tracks.iter().filter_map(|track| track.id.clone()).collect();
         let count = tracks.len();
+        let reorder = own_playlist_moves(tracks, &detail, cx);
         let remove = match ids.is_empty() {
             true => MenuItem::new(
                 "remove-from-playlist",
@@ -141,7 +142,11 @@ impl ItemMenu {
                 Confirm::playlist_songs(ids.clone(), detail.clone(), count, cx)
             }),
         };
-        self.build(tracks, Some(remove), None, None, columns, cx)
+        let mut menu = self.build(tracks, Some(remove), None, None, columns, cx);
+        for item in reorder {
+            menu = menu.item(item);
+        }
+        menu
     }
 
     pub fn for_history_tracks(
@@ -274,7 +279,10 @@ impl ItemMenu {
                                     .iter()
                                     .filter(|track| {
                                         track.id.as_deref().is_some_and(|id| {
-                                            !library.read(cx).holds(&playlist_id, id).unwrap_or(false)
+                                            !library
+                                                .read(cx)
+                                                .holds(&playlist_id, id)
+                                                .unwrap_or(false)
                                         })
                                     })
                                     .cloned()
@@ -514,29 +522,49 @@ fn download_item(tracks: &[Track], cx: &App) -> MenuItem {
     let vault = Sonora::global(cx).vault.clone();
     let streaming: Vec<&Track> = tracks
         .iter()
-        .filter(|track| track.id.as_deref().is_some_and(|id| !music::is_local_id(id)))
+        .filter(|track| {
+            track
+                .id
+                .as_deref()
+                .is_some_and(|id| !music::is_local_id(id))
+        })
         .collect();
     let actionable: Vec<Track> = streaming
         .iter()
         .filter(|track| {
             track.playable
-                && track
-                    .id
-                    .as_deref()
-                    .is_some_and(|id| !vault.read(cx).holds(id, cx))
+                && track.id.as_deref().is_some_and(|id| {
+                    vault.read(cx).file(id, cx).is_none() && !vault.read(cx).is_downloading(id, cx)
+                })
         })
         .map(|track| (*track).clone())
         .collect();
-    if actionable.is_empty() && !streaming.is_empty() {
-        let ids: Vec<String> = streaming.iter().filter_map(|track| track.id.clone()).collect();
+    let removable: Vec<String> = tracks
+        .iter()
+        .filter_map(|track| track.id.as_ref())
+        .filter(|id| vault.read(cx).can_forget(id, cx))
+        .cloned()
+        .collect();
+    if actionable.is_empty() && !removable.is_empty() {
         return MenuItem::new("remove-download", t!("menu-remove-download"))
             .icon("icons/trash-2.svg")
             .on_click(move |_, _, cx| {
-                vault.update(cx, |vault, cx| {
-                    for id in &ids {
-                        vault.forget(id, cx);
-                    }
-                });
+                let vault = vault.clone();
+                let ids = removable.clone();
+                let profile = vault.read(cx).profile(cx);
+                Confirm::ask(
+                    crate::shared::confirm::Kind::LibrarySongs(ids.len()),
+                    move |cx| {
+                        vault.update(cx, |vault, cx| {
+                            if vault.profile(cx) == profile {
+                                for id in &ids {
+                                    vault.forget(id, cx);
+                                }
+                            }
+                        });
+                    },
+                    cx,
+                );
             });
     }
     let item = MenuItem::new(
@@ -550,11 +578,9 @@ fn download_item(tracks: &[Track], cx: &App) -> MenuItem {
     .icon("icons/download.svg");
     match actionable.is_empty() {
         true => item.disabled(),
-        false => {
-            item.on_click(move |_, _, cx| {
-                vault.update(cx, |vault, cx| vault.download(actionable.clone(), cx));
-            })
-        }
+        false => item.on_click(move |_, _, cx| {
+            vault.update(cx, |vault, cx| vault.download(actionable.clone(), cx));
+        }),
     }
 }
 
@@ -986,4 +1012,48 @@ pub(crate) fn new_playlist_menu(
             .icon("icons/plus.svg")
             .on_click(on_create),
     )
+}
+
+/// "Move up" and "Move down" for one song of the profile's own playlist on screen.
+fn own_playlist_moves(tracks: &[Track], detail: &Entity<Detail>, cx: &App) -> Vec<MenuItem> {
+    let [track] = tracks else {
+        return Vec::new();
+    };
+    let shown = detail.read(cx);
+    let Some(id) = shown.id().filter(|id| state::vault::is_own_playlist(id)) else {
+        return Vec::new();
+    };
+    let Some(from) = shown.tracks().iter().position(|row| row.id == track.id) else {
+        return Vec::new();
+    };
+    let last = shown.tracks().len().saturating_sub(1);
+    [
+        (
+            "move-up",
+            "menu-move-up",
+            "icons/chevron-up.svg",
+            from.checked_sub(1),
+        ),
+        (
+            "move-down",
+            "menu-move-down",
+            "icons/chevron-down.svg",
+            (from < last).then_some(from + 1),
+        ),
+    ]
+    .into_iter()
+    .map(|(item, key, icon, to)| {
+        let entry = MenuItem::new(item, i18n::lookup(key, None)).icon(icon);
+        match to {
+            None => entry.disabled(),
+            Some(to) => {
+                let id = id.to_owned();
+                entry.on_click(move |_, _, cx| {
+                    let vault = Sonora::global(cx).vault.clone();
+                    vault.update(cx, |vault, cx| vault.move_in_playlist(&id, from, to, cx));
+                })
+            }
+        }
+    })
+    .collect()
 }

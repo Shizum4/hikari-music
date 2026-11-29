@@ -426,7 +426,7 @@ impl TrackSource {
                     let Some(track) = source.tracks(cx).get(at).cloned() else {
                         return;
                     };
-                    playback.update(cx, |playback, _| playback.preload(&track));
+                    playback.update(cx, |playback, cx| playback.preload(&track, cx));
                 }));
                 let provider = self.provider.clone();
                 let table = self.table.clone();
@@ -602,7 +602,7 @@ impl TrackSource {
         if state.is_downloading(id) {
             return Some(status_icon(true, self.roomy, cx));
         }
-        match state.is_downloaded(track) {
+        match Sonora::global(cx).vault.read(cx).file(id, cx).is_some() {
             true => Some(status_icon(false, self.roomy, cx)),
             false => None,
         }

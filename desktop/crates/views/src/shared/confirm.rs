@@ -5,7 +5,7 @@ use music::{Album, SavedArtist, Shape, Track};
 use state::{Detail, History, Shelf, Sonora};
 use ui::{Button, Dismiss, FORM_CONTEXT, Modal, Submit};
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum Kind {
     LibrarySongs(usize),
     PlaylistSongs(usize),
@@ -13,6 +13,11 @@ pub(crate) enum Kind {
     Albums(usize),
     Artists(usize),
     Playlists(usize),
+    /// Moving a folder's audio files into the music folder: the folder and the file count.
+    Import {
+        folder: gpui::SharedString,
+        count: usize,
+    },
 }
 
 impl Kind {
@@ -20,23 +25,34 @@ impl Kind {
         match self {
             Self::PlaylistSongs(_) => t!("confirm-remove-playlist-title"),
             Self::History(_) => t!("confirm-remove-history-title"),
+            Self::Import { .. } => t!("confirm-import-title"),
             _ => t!("confirm-remove-library-title"),
         }
     }
 
     fn detail(&self) -> gpui::SharedString {
-        match *self {
+        match self.clone() {
             Self::LibrarySongs(count) => t!("confirm-remove-songs", count = count),
             Self::PlaylistSongs(count) => t!("confirm-remove-playlist-songs", count = count),
             Self::History(count) => t!("confirm-remove-history-songs", count = count),
             Self::Albums(count) => t!("confirm-remove-albums", count = count),
             Self::Artists(count) => t!("confirm-remove-artists", count = count),
             Self::Playlists(count) => t!("confirm-remove-playlists", count = count),
+            Self::Import { folder, count } => {
+                t!(
+                    "confirm-import-detail",
+                    folder = folder.to_string(),
+                    count = count
+                )
+            }
         }
     }
 
     fn action(&self) -> gpui::SharedString {
-        t!("common-delete")
+        match self {
+            Self::Import { .. } => t!("confirm-import-action"),
+            _ => t!("common-delete"),
+        }
     }
 }
 

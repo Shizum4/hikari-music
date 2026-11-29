@@ -83,7 +83,9 @@ impl Store {
                 .ok()
                 .and_then(|text| {
                     serde_json::from_str(&text)
-                        .inspect_err(|error| log::warn!("vault: {} unreadable: {error}", path.display()))
+                        .inspect_err(|error| {
+                            log::warn!("vault: {} unreadable: {error}", path.display())
+                        })
                         .ok()
                 })
                 .unwrap_or_else(|| ProfileDoc::new(profile, now()))
@@ -144,14 +146,20 @@ impl Store {
         let Some(item) = doc_track(track) else {
             return false;
         };
-        self.doc(profile).likes.songs.insert(item.key(), Entry::Live { at: now(), item });
+        self.doc(profile)
+            .likes
+            .songs
+            .insert(item.key(), Entry::Live { at: now(), item });
         self.hold(profile, track, LIKE)
     }
 
     /// Unlikes the song; returns the files that were deleted.
     pub fn unlike_track(&mut self, profile: &str, track_id: &str) -> Vec<PathBuf> {
         let key = key_of(track_id);
-        self.doc(profile).likes.songs.insert(key.clone(), Entry::tombstone(now()));
+        self.doc(profile)
+            .likes
+            .songs
+            .insert(key.clone(), Entry::tombstone(now()));
         self.let_go(profile, &key, LIKE)
     }
 
@@ -199,13 +207,20 @@ impl Store {
 
     /// Creates a playlist and returns its id.
     pub fn create_playlist(&mut self, profile: &str, name: &str, source: Option<String>) -> String {
-        let id = format!("{OWN_PLAYLIST}{:012x}", fastrand::u64(..) & 0xffff_ffff_ffff);
+        let id = format!(
+            "{OWN_PLAYLIST}{:012x}",
+            fastrand::u64(..) & 0xffff_ffff_ffff
+        );
         let name: String = name.trim().chars().take(200).collect();
         self.doc(profile).playlists.insert(
             id.clone(),
             PlaylistEntry::Live(DocPlaylist {
                 at: now(),
-                name: if name.is_empty() { "Playlist".to_owned() } else { name },
+                name: if name.is_empty() {
+                    "Playlist".to_owned()
+                } else {
+                    name
+                },
                 items: Vec::new(),
                 keep_in_sync: false,
                 source_id: source,
@@ -229,7 +244,9 @@ impl Store {
     }
 
     pub fn rename_playlist(&mut self, profile: &str, id: &str, name: &str) {
-        self.edit_playlist(profile, id, |playlist| playlist.name = name.trim().chars().take(200).collect());
+        self.edit_playlist(profile, id, |playlist| {
+            playlist.name = name.trim().chars().take(200).collect()
+        });
     }
 
     pub fn set_keep_in_sync(&mut self, profile: &str, id: &str, keep: bool) {
@@ -251,10 +268,17 @@ impl Store {
     }
 
     /// Removes the songs with `track_ids` from a playlist; returns the files deleted.
-    pub fn remove_from_playlist(&mut self, profile: &str, id: &str, track_ids: &[String]) -> Vec<PathBuf> {
+    pub fn remove_from_playlist(
+        &mut self,
+        profile: &str,
+        id: &str,
+        track_ids: &[String],
+    ) -> Vec<PathBuf> {
         let ids: BTreeSet<&str> = track_ids.iter().map(String::as_str).collect();
         if !self.edit_playlist(profile, id, |playlist| {
-            playlist.items.retain(|item| !ids.contains(item.id.as_str()))
+            playlist
+                .items
+                .retain(|item| !ids.contains(item.id.as_str()))
         }) {
             return Vec::new();
         }
@@ -276,9 +300,13 @@ impl Store {
     }
 
     pub fn delete_playlist(&mut self, profile: &str, id: &str) -> Vec<PathBuf> {
-        self.doc(profile)
-            .playlists
-            .insert(id.to_owned(), PlaylistEntry::Gone(super::doc::Tombstone { at: now(), deleted: true }));
+        self.doc(profile).playlists.insert(
+            id.to_owned(),
+            PlaylistEntry::Gone(super::doc::Tombstone {
+                at: now(),
+                deleted: true,
+            }),
+        );
         self.save(profile);
         let reason = own_reason(id);
         let keys = self.held_for(profile, &reason);
@@ -287,7 +315,12 @@ impl Store {
             .collect()
     }
 
-    fn edit_playlist(&mut self, profile: &str, id: &str, edit: impl FnOnce(&mut DocPlaylist)) -> bool {
+    fn edit_playlist(
+        &mut self,
+        profile: &str,
+        id: &str,
+        edit: impl FnOnce(&mut DocPlaylist),
+    ) -> bool {
         let Some(playlist) = self
             .doc(profile)
             .playlists
@@ -335,23 +368,31 @@ impl Store {
             return false;
         };
         let key = key_of(id);
-        let entry = self.files.entries.entry(key.clone()).or_insert_with(|| FileEntry {
-            track: track.clone(),
-            path: None,
-            holders: BTreeMap::new(),
-        });
+        let entry = self
+            .files
+            .entries
+            .entry(key.clone())
+            .or_insert_with(|| FileEntry {
+                track: track.clone(),
+                path: None,
+                holders: BTreeMap::new(),
+            });
         entry
             .holders
             .entry(profile.to_owned())
             .or_default()
             .insert(reason.to_owned());
-        let missing = entry
-            .path
-            .as_ref()
-            .is_none_or(|path| !self.root.join(path).is_file());
+        let missing = entry.path.as_ref().is_none_or(|path| {
+            let file = self.root.join(path);
+            music::downloads::check_parent(&self.root, &file).is_err()
+                || !file.symlink_metadata().is_ok_and(|info| info.is_file())
+        });
         if let Some(item) = doc_track(track) {
             let downloads = &mut self.doc(profile).downloads;
-            if downloads.get(&key).is_none_or(|entry| entry.live().is_none()) {
+            if downloads
+                .get(&key)
+                .is_none_or(|entry| entry.live().is_none())
+            {
                 downloads.insert(key, Entry::Live { at: now(), item });
             }
         }
@@ -362,9 +403,28 @@ impl Store {
     /// Records where a downloaded or imported song now lives.
     pub fn placed(&mut self, track_id: &str, path: &Path) {
         let key = key_of(track_id);
+        let relative = path
+            .strip_prefix(&self.root)
+            .ok()
+            .map(Path::to_owned)
+            .or_else(|| {
+                let root = self.root.canonicalize().ok()?;
+                Some(path.strip_prefix(root).ok()?.to_owned())
+            });
+        let Some(relative) = relative else {
+            return;
+        };
         if let Some(entry) = self.files.entries.get_mut(&key) {
-            entry.path = Some(path.strip_prefix(&self.root).unwrap_or(path).to_owned());
+            entry.path = Some(relative);
             self.save_files();
+        } else if !self
+            .files
+            .entries
+            .values()
+            .any(|entry| entry.path.as_ref() == Some(&relative))
+        {
+            // The last holder was removed while the download was still in flight.
+            self.delete_file(&relative);
         }
     }
 
@@ -393,14 +453,22 @@ impl Store {
         let gone_for_profile = !entry.holders.contains_key(profile);
         let orphan = entry.holders.is_empty();
         let downloads = &mut self.doc(profile).downloads;
-        if gone_for_profile && downloads.get(key).is_some_and(|entry| entry.live().is_some()) {
+        if gone_for_profile
+            && downloads
+                .get(key)
+                .is_some_and(|entry| entry.live().is_some())
+        {
             downloads.insert(key.to_owned(), Entry::tombstone(now()));
         }
         let mut deleted = Vec::new();
         if orphan {
             let entry = self.files.entries.remove(key);
             if let Some(path) = entry.and_then(|entry| entry.path)
-                && !self.files.entries.values().any(|other| other.path.as_ref() == Some(&path))
+                && !self
+                    .files
+                    .entries
+                    .values()
+                    .any(|other| other.path.as_ref() == Some(&path))
             {
                 deleted = self.delete_file(&path);
             }
@@ -409,20 +477,34 @@ impl Store {
         deleted
     }
 
-    /// Lets go of everything `profile` holds `key` for: "remove from Library".
+    pub fn can_forget(&self, profile: &str, key: &str) -> bool {
+        self.files
+            .entries
+            .get(key)
+            .and_then(|entry| entry.holders.get(profile))
+            .is_some_and(|reasons| {
+                [LIKE, DOWNLOADED, KEPT, IMPORTED]
+                    .iter()
+                    .any(|reason| reasons.contains(*reason))
+            })
+    }
+
+    /// Releases direct holds. A playlist or album still using this file keeps it.
     pub fn forget(&mut self, profile: &str, key: &str) -> Vec<PathBuf> {
-        let reasons: Vec<String> = self
+        if self
             .files
             .entries
             .get(key)
             .and_then(|entry| entry.holders.get(profile))
-            .map(|reasons| reasons.iter().cloned().collect())
-            .unwrap_or_default();
-        if reasons.iter().any(|reason| reason == LIKE) {
-            self.doc(profile).likes.songs.insert(key.to_owned(), Entry::tombstone(now()));
+            .is_some_and(|reasons| reasons.contains(LIKE))
+        {
+            self.doc(profile)
+                .likes
+                .songs
+                .insert(key.to_owned(), Entry::tombstone(now()));
         }
-        reasons
-            .iter()
+        [LIKE, DOWNLOADED, KEPT, IMPORTED]
+            .into_iter()
             .flat_map(|reason| self.release(profile, key, reason, false))
             .collect()
     }
@@ -432,7 +514,12 @@ impl Store {
         self.files
             .entries
             .iter()
-            .filter(|(_, entry)| entry.holders.get(profile).is_some_and(|reasons| reasons.contains(reason)))
+            .filter(|(_, entry)| {
+                entry
+                    .holders
+                    .get(profile)
+                    .is_some_and(|reasons| reasons.contains(reason))
+            })
             .map(|(key, _)| key.clone())
             .collect()
     }
@@ -451,7 +538,7 @@ impl Store {
         self.files
             .entries
             .values()
-            .filter(|entry| entry.path.as_ref().is_none_or(|path| !self.root.join(path).is_file()))
+            .filter(|entry| self.absolute(entry).is_none())
             .map(|entry| entry.track.clone())
             .collect()
     }
@@ -461,14 +548,19 @@ impl Store {
     }
 
     pub fn absolute(&self, entry: &FileEntry) -> Option<PathBuf> {
-        entry.path.as_ref().map(|path| self.root.join(path))
+        let path = self.root.join(entry.path.as_ref()?);
+        music::downloads::check_parent(&self.root, &path).ok()?;
+        path.symlink_metadata().ok()?.is_file().then_some(path)
     }
 
     /// Deletes a file under the root, its `.lrc`, and the folders that leaves empty.
     fn delete_file(&self, relative: &Path) -> Vec<PathBuf> {
         let path = self.root.join(relative);
-        if !path.starts_with(&self.root) || relative.is_absolute() {
-            log::warn!("vault: refusing to delete {} outside the music root", path.display());
+        if music::downloads::check_parent(&self.root, &path).is_err() || relative.is_absolute() {
+            log::warn!(
+                "vault: refusing to delete {} outside the music root",
+                path.display()
+            );
             return Vec::new();
         }
         let mut deleted = Vec::new();
@@ -623,9 +715,16 @@ mod tests {
         let deleted = store.unlike_track("a", "dQw4w9WgXcQ");
         assert_eq!(deleted.len(), 2, "audio and lrc");
         assert!(!path.exists());
-        assert!(!store.root().join("Artist").exists(), "empty folders pruned");
+        assert!(
+            !store.root().join("Artist").exists(),
+            "empty folders pruned"
+        );
         assert!(store.library("a").is_empty());
-        assert!(store.doc("a").likes.songs["yt:dQw4w9WgXcQ"].live().is_none());
+        assert!(
+            store.doc("a").likes.songs["yt:dQw4w9WgXcQ"]
+                .live()
+                .is_none()
+        );
         assert!(store.doc("a").downloads["yt:dQw4w9WgXcQ"].live().is_none());
     }
 
@@ -635,7 +734,10 @@ mod tests {
         let song = track("dQw4w9WgXcQ", "Song");
         assert!(store.like_track("a", &song));
         let path = download(&mut store, &song);
-        assert!(!store.like_track("b", &song), "b reuses a's file without a download");
+        assert!(
+            !store.like_track("b", &song),
+            "b reuses a's file without a download"
+        );
         assert!(store.unlike_track("a", "dQw4w9WgXcQ").is_empty());
         assert!(path.exists(), "b still holds it");
         assert_eq!(store.library("b").len(), 1);
@@ -658,6 +760,19 @@ mod tests {
     }
 
     #[test]
+    fn an_in_flight_download_is_removed_if_the_last_hold_was_released() {
+        let (_dir, mut store) = fixture();
+        let song = track("dQw4w9WgXcQ", "Song");
+        assert!(store.like_track("a", &song));
+        assert!(store.unlike_track("a", "dQw4w9WgXcQ").is_empty());
+        let path = store.root().join("song.opus");
+        std::fs::write(&path, b"audio").unwrap();
+        store.placed("dQw4w9WgXcQ", &path);
+        assert!(!path.exists());
+        assert!(store.library("a").is_empty());
+    }
+
+    #[test]
     fn a_liked_song_in_a_playlist_survives_its_removal() {
         let (_dir, mut store) = fixture();
         let song = track("dQw4w9WgXcQ", "Song");
@@ -665,7 +780,11 @@ mod tests {
         assert_eq!(store.add_to_playlist("a", &id, &[song.clone()]).len(), 1);
         store.like_track("a", &song);
         let path = download(&mut store, &song);
-        assert!(store.remove_from_playlist("a", &id, &["dQw4w9WgXcQ".to_owned()]).is_empty());
+        assert!(
+            store
+                .remove_from_playlist("a", &id, &["dQw4w9WgXcQ".to_owned()])
+                .is_empty()
+        );
         assert!(path.exists());
         assert!(store.playlist("a", &id).unwrap().items.is_empty());
     }
@@ -704,7 +823,10 @@ mod tests {
             download(&mut store, song);
         }
         assert_eq!(store.library("a").len(), 2);
-        assert_eq!(store.unlike_collection("a", "album", "yt:MPREb_abc").len(), 4);
+        assert_eq!(
+            store.unlike_collection("a", "album", "yt:MPREb_abc").len(),
+            4
+        );
         assert!(store.library("a").is_empty());
     }
 
