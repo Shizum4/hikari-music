@@ -34,6 +34,7 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.SoundCloudGoPlusContentException
+import org.schabi.newpipe.extractor.linkhandler.LinkHandler
 import org.schabi.newpipe.extractor.services.soundcloud.SoundcloudParsingHelper
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
@@ -80,8 +81,18 @@ class NewPipeSoundCloud(
             require(isSoundCloudId(songId))
             val extractor =
                 try {
-                    withClientIdRetry {
-                        ServiceList.SoundCloud.getStreamExtractor(API_TRACK_URL + soundCloudTrackId(songId) + "/").also { it.fetchPage() }
+                    withClientIdRetry { clientId ->
+                        val id = soundCloudTrackId(songId)
+                        val lookup = (API_TRACK_URL + id).toHttpUrl().newBuilder().addQueryParameter("client_id", clientId).build()
+                        val body = NewPipe.getDownloader().get(lookup.toString()).ensureSuccessResponseCode().responseBody()
+                        val permalink = json.parseToJsonElement(body).jsonObject.str("permalink_url")
+                        if (permalink == null || !isSoundCloudLink(permalink)) {
+                            throw StreamResolveException(
+                                reason = StreamResolveException.Reason.UNAVAILABLE,
+                                message = "SoundCloud track has no permalink",
+                            )
+                        }
+                        ServiceList.SoundCloud.getStreamExtractor(LinkHandler(permalink, permalink, id)).also { it.fetchPage() }
                     }
                 } catch (e: SoundCloudGoPlusContentException) {
                     throw StreamResolveException(reason = StreamResolveException.Reason.UNAVAILABLE, message = "SoundCloud Go+ only", cause = e)

@@ -15,8 +15,13 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import androidx.annotation.OptIn as AndroidXOptIn
 import androidx.core.net.toUri
+import androidx.media3.common.C
 import androidx.media3.common.ParserException
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
 import androidx.media3.exoplayer.offline.Download
 import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.BlackholeDecoder
@@ -40,6 +45,7 @@ import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.soundcloud.isSoundCloudId
 import com.metrolist.shared.storage.audioCacheBudget
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
@@ -62,6 +68,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import okhttp3.Call
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -78,6 +86,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
+import kotlin.math.abs
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -223,10 +232,13 @@ internal fun playbackCaptureBudgetBytes(cacheSizeMb: Int): Long = if (cacheSizeM
 
 internal fun requireDownloadableAudioResource(resource: PlaybackResource) {
     if (resource.isSabr) return
-    if (!resource.isDirectFile || !resource.url.startsWith("https://", ignoreCase = true)) {
+    if ((!resource.isDirectFile && !resource.isSoundCloudHls()) || !resource.url.startsWith("https://", ignoreCase = true)) {
         throw DownloadTransferException(IllegalArgumentException("Resolved audio is not a downloadable file"))
     }
 }
+
+private fun PlaybackResource.isSoundCloudHls(): Boolean =
+    isSoundCloudId(videoId) && clientName == "soundcloud" && mimeType.equals("application/x-mpegURL", ignoreCase = true)
 
 internal suspend fun <T> withSabrDownloadControl(
     control: AudioDownloadControl?,
@@ -1026,6 +1038,8 @@ class AudioCacheManager(
                                 )
                             }
                             checkNotNull(resource.sabrBootstrap).mimeType.substringBefore(';')
+                        } else if (kind == KIND_DOWNLOAD && resource.isSoundCloudHls()) {
+                            downloadSoundCloudHls(resource, tempFile, control, onProgress, maxBytes)
                         } else {
                             downloadWithRangeFallback(
                                 control = control,
@@ -1302,6 +1316,79 @@ class AudioCacheManager(
             }
             body.contentType()?.toString()?.substringBefore(';') ?: "application/octet-stream"
         }
+    }
+
+    @AndroidXOptIn(UnstableApi::class)
+    @SuppressLint("UsableSpace")
+    private suspend fun downloadSoundCloudHls(
+        resource: PlaybackResource,
+        tempFile: File,
+        control: AudioDownloadControl?,
+        onProgress: (Long, Long?) -> Unit,
+        maxBytes: Long,
+    ): String {
+        val manifest = resource.url.toHttpUrl()
+        val cdn = client.newBuilder().followRedirects(false).build()
+        fun call(url: HttpUrl): Call {
+            check(
+                url.isHttps && url.port == 443 && url.username.isEmpty() && url.password.isEmpty() && url.host in SOUNDCLOUD_AUDIO_HOSTS,
+            ) {
+                "Invalid SoundCloud audio URL"
+            }
+            check(!url.encodedPath.contains("preview", ignoreCase = true)) { "SoundCloud returned a preview" }
+            return cdn.newCall(Request.Builder().url(url).build())
+        }
+        val playlist =
+            withCancellableAudioCall(call(manifest), control) { response ->
+                check(response.code == 200) { "HTTP ${response.code}" }
+                val source = response.body.source()
+                check(!source.request(1_048_577)) { "SoundCloud audio playlist is too large" }
+                HlsPlaylistParser().parse(manifest.toString().toUri(), source.inputStream()) as? HlsMediaPlaylist
+            }
+        check(playlist != null && playlist.hasEndTag && playlist.segments.size in 1..4096) { "Incomplete SoundCloud audio playlist" }
+        val durationSeconds = checkNotNull(resource.durationSeconds)
+        check(abs(playlist.durationUs / 1_000_000.0 - durationSeconds) <= 2.0) { "SoundCloud audio playlist is not full-length" }
+        val init = checkNotNull(playlist.segments.first().initializationSegment) { "SoundCloud audio is not fragmented MP4" }
+        val segments = listOf(init) + playlist.segments
+        check(
+            segments.all { segment ->
+                segment.drmInitData == null && segment.fullSegmentEncryptionKeyUri == null &&
+                    segment.byteRangeLength == C.LENGTH_UNSET.toLong() && !segment.hasGapTag &&
+                    (segment === init || (segment.relativeDiscontinuitySequence == 0 && segment.initializationSegment === init))
+            },
+        ) { "Unsupported SoundCloud audio playlist" }
+
+        val spaceBudget = DownloadSpaceBudget(MIN_FREE_SPACE_BYTES) { tempFile.parentFile?.usableSpace ?: 0L }
+        var downloaded = 0L
+        tempFile.outputStream().use { output ->
+            val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+            for (segment in segments) {
+                val url = checkNotNull(manifest.resolve(segment.url))
+                withCancellableAudioCall(call(url), control) { response ->
+                    check(response.code == 200) { "HTTP ${response.code}" }
+                    val body = response.body
+                    val start = downloaded
+                    body.byteStream().use { input ->
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            control?.awaitIfPaused()
+                            check(control?.isCancelled != true) { "Download cancelled" }
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            check(downloaded + read <= maxBytes) { "Audio exceeds cache budget" }
+                            spaceBudget.beforeWrite(read)
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                        }
+                    }
+                    check(downloaded > start) { "Empty SoundCloud audio segment" }
+                    verifyAudioLength(downloaded - start, body.contentLength().takeIf { it >= 0 })
+                    onProgress(downloaded, null)
+                }
+            }
+        }
+        onProgress(downloaded, downloaded)
+        return "audio/mp4"
     }
 
     @SuppressLint("UsableSpace")
@@ -1821,6 +1908,14 @@ class AudioCacheManager(
 
         private const val SHARED_DOWNLOAD_RELATIVE_DIR = "Hikari"
         private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
+        private val SOUNDCLOUD_AUDIO_HOSTS =
+            setOf(
+                "playback.media-streaming.soundcloud.cloud",
+                "cf-hls-media.sndcdn.com",
+                "ec-hls-media.sndcdn.com",
+                "cf-media.sndcdn.com",
+                "ec-media.sndcdn.com",
+            )
         private const val MIN_RANGE_CHUNK_BYTES = 1024 * 1024L
         private const val PARALLEL_RANGE_DOWNLOADS = 4
         private const val MAX_RANGE_ATTEMPTS = 3
