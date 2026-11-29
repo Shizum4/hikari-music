@@ -14,6 +14,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use ytmusic::YtMusic;
 
+use crate::soundcloud::SoundCloudClient;
 use crate::youtube::playback::Factory;
 
 use crate::{
@@ -41,13 +42,20 @@ impl ytmusic::Minter for Minter {
 /// is the anonymous guest client and there is nothing stored to restore or forget.
 pub struct YouTubeProvider {
     player: PathBuf,
+    soundcloud: Arc<SoundCloudClient>,
 }
 
 impl YouTubeProvider {
     pub fn new() -> Self {
         Self {
             player: credentials::dir("youtube").join("player.json"),
+            soundcloud: Arc::new(SoundCloudClient::new()),
         }
+    }
+
+    pub fn with_soundcloud(mut self, client: Arc<SoundCloudClient>) -> Self {
+        self.soundcloud = client;
+        self
     }
 
     fn guest_session(&self) -> ProviderSession {
@@ -62,8 +70,8 @@ impl YouTubeProvider {
                 display_name: "YouTube Music".to_string(),
                 avatar: None,
             },
-            api: Arc::new(YouTubeClient::new(api.clone())),
-            playback: Arc::new(Factory::new(api)),
+            api: Arc::new(YouTubeClient::new(api.clone()).with_soundcloud(self.soundcloud.clone())),
+            playback: Arc::new(Factory::new(api, self.soundcloud.clone())),
             shape: Shape::Saved,
             authenticated: false,
             capabilities: Capabilities {

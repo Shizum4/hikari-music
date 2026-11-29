@@ -969,3 +969,4 @@ player-queue = Queue
 
 spotify-no-match = No match found
 spotify-link-unavailable = Could not read this Spotify link
+soundcloud-link-unavailable = Could not open this SoundCloud link

@@ -101,7 +101,7 @@ async fn fetch(url: Url) -> Result<Metadata> {
 }
 
 pub enum Match {
-    Song(String),
+    Song(music::Track),
     Album(String),
     Playlist(String),
     Search(String),
@@ -120,9 +120,10 @@ pub async fn resolve(url: Url) -> Result<Match> {
             tracks
                 .into_iter()
                 .find(|track| {
-                    track.playable && matches_credit(&metadata, &track.name, &track.artists)
+                    track.playable
+                        && track.id.is_some()
+                        && matches_credit(&metadata, &track.name, &track.artists)
                 })
-                .and_then(|track| track.id)
                 .map(Match::Song)
         }),
         Kind::Album => youtube.search_albums(&query).await.ok().and_then(|albums| {

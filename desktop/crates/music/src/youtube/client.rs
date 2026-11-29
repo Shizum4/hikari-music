@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use tokio::task::JoinSet;
 use ytmusic::YtMusic;
 
+use crate::soundcloud::{SoundCloudClient, is_track_id};
 use crate::youtube::{genres, radio, subscriptions, wire};
 use crate::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, Feed, Genre,
@@ -19,6 +20,7 @@ const EPISODES: &str = "SE";
 pub struct YouTubeClient {
     api: Arc<YtMusic>,
     account: String,
+    soundcloud: Option<Arc<SoundCloudClient>>,
 }
 
 impl YouTubeClient {
@@ -26,7 +28,24 @@ impl YouTubeClient {
         Self {
             api,
             account: String::new(),
+            soundcloud: None,
         }
+    }
+
+    pub(super) fn with_soundcloud(mut self, client: Arc<SoundCloudClient>) -> Self {
+        self.soundcloud = Some(client);
+        self
+    }
+
+    async fn search_youtube(&self, query: &str) -> Result<Vec<Track>> {
+        Ok(self
+            .api
+            .search_songs(query)
+            .await?
+            .into_iter()
+            .enumerate()
+            .map(|(index, track)| wire::track(track, index as u32))
+            .collect())
     }
 
     pub fn owned_by(mut self, account: impl Into<String>) -> Self {
@@ -99,6 +118,9 @@ impl YouTubeClient {
 #[async_trait]
 impl MusicApi for YouTubeClient {
     fn share_url(&self, kind: MediaKind, id: &str) -> Option<String> {
+        if kind == MediaKind::Track && is_track_id(id) {
+            return self.soundcloud.as_ref()?.share_url(id);
+        }
         let id = escape::component(id);
         let url = match kind {
             MediaKind::Track => format!("https://music.youtube.com/watch?v={id}"),
@@ -168,6 +190,10 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn set_track_saved(&self, track_id: &str, saved: bool) -> Result<()> {
+        anyhow::ensure!(
+            !is_track_id(track_id),
+            "SoundCloud likes belong to the local library"
+        );
         self.api.rate_track(track_id, saved).await
     }
 
@@ -175,6 +201,14 @@ impl MusicApi for YouTubeClient {
     /// serves one (stored as Ogg Opus after a remux), else what the player would play, which
     /// is AAC.
     async fn download(&self, track_id: &str) -> Result<crate::downloads::Download> {
+        if is_track_id(track_id) {
+            return self
+                .soundcloud
+                .as_ref()
+                .context("SoundCloud is unavailable")?
+                .download(track_id)
+                .await;
+        }
         match self.best_opus(track_id).await {
             Ok(Some(format)) => match self.api.download(&format).await {
                 Ok(bytes) => {
@@ -198,6 +232,14 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn track(&self, track_id: &str) -> Result<Track> {
+        if is_track_id(track_id) {
+            return self
+                .soundcloud
+                .as_ref()
+                .context("SoundCloud is unavailable")?
+                .track(track_id)
+                .await;
+        }
         let response = self
             .api
             .player_response(track_id, ytmusic::Client::Music)
@@ -422,18 +464,30 @@ impl MusicApi for YouTubeClient {
         track_id: &str,
         from: Option<&str>,
     ) -> Result<(Vec<Track>, Option<String>)> {
+        if is_track_id(track_id) {
+            return Ok((Vec::new(), None));
+        }
         radio::station(&self.api, track_id, from).await
     }
 
     async fn search(&self, query: &str) -> Result<Vec<Track>> {
-        Ok(self
-            .api
-            .search_songs(query)
-            .await?
-            .into_iter()
-            .enumerate()
-            .map(|(index, track)| wire::track(track, index as u32))
-            .collect())
+        let Some(soundcloud) = &self.soundcloud else {
+            return self.search_youtube(query).await;
+        };
+        let (youtube, soundcloud) =
+            tokio::join!(self.search_youtube(query), soundcloud.search(query));
+        match (youtube, soundcloud) {
+            (Ok(mut tracks), Ok(public)) => {
+                tracks.extend(public);
+                Ok(tracks)
+            }
+            (Ok(tracks), Err(error)) => {
+                log::debug!("SoundCloud search unavailable: {error:#}");
+                Ok(tracks)
+            }
+            (Err(_), Ok(public)) if !public.is_empty() => Ok(public),
+            (Err(error), _) => Err(error),
+        }
     }
 
     async fn search_albums(&self, query: &str) -> Result<Vec<Album>> {

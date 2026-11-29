@@ -77,7 +77,12 @@ fn main() {
     // Only a lone spotify:/web link overrides the startup screen; one or more file paths from
     // an "Open With" launch are handled after state exists, once the window loop is running.
     let opened_start = match args.as_slice() {
-        [single] if spotify::supported_link(single).is_none() => router::destination(single),
+        [single]
+            if spotify::supported_link(single).is_none()
+                && !music::soundcloud::is_public_link(single) =>
+        {
+            router::destination(single)
+        }
         _ => None,
     };
 
@@ -234,10 +239,15 @@ fn follow(items: &[String], cx: &mut App) {
     let mut destination = None;
     let mut youtube_id = None;
     let mut spotify_url = None;
+    let mut soundcloud_link = None;
     let mut paths: Vec<PathBuf> = Vec::new();
     for item in items {
         if let Some(url) = spotify::supported_link(item) {
             spotify_url = Some(url);
+            continue;
+        }
+        if music::soundcloud::is_public_link(item) {
+            soundcloud_link = Some(item.clone());
             continue;
         }
         if let Some(id) = state::youtube_video_id(item) {
@@ -254,6 +264,8 @@ fn follow(items: &[String], cx: &mut App) {
     }
     if let Some(url) = spotify_url {
         resolve_spotify(url, cx);
+    } else if let Some(link) = soundcloud_link {
+        resolve_soundcloud(link, cx);
     } else if let Some(id) = youtube_id {
         let playback = Sonora::global(cx).playback.clone();
         playback.update(cx, |playback, cx| {
@@ -265,15 +277,36 @@ fn follow(items: &[String], cx: &mut App) {
     }
 }
 
+fn resolve_soundcloud(link: String, cx: &mut App) {
+    // shortcut: a fresh client re-reads the public client_id once per link, share the provider's if links get frequent.
+    let task = state::Io::global(cx).spawn(async move {
+        music::soundcloud::SoundCloudClient::new().resolve(&link).await
+    });
+    cx.spawn(async move |cx| {
+        let outcome = task.await;
+        cx.update(|cx| match outcome {
+            Ok(Ok(track)) => {
+                let playback = Sonora::global(cx).playback.clone();
+                playback.update(cx, |playback, cx| playback.start(vec![track], 0, None, cx));
+            }
+            _ => state::Toasts::show(state::Outcome::Failed, "soundcloud-link-unavailable", cx),
+        });
+    })
+    .detach();
+}
+
 fn resolve_spotify(url: reqwest::Url, cx: &mut App) {
     let task = state::Io::global(cx).spawn(spotify::resolve(url));
     cx.spawn(async move |cx| {
         let outcome = task.await;
         cx.update(|cx| match outcome {
-            Ok(Ok(spotify::Match::Song(id))) => {
+            Ok(Ok(spotify::Match::Song(track))) => {
                 let playback = Sonora::global(cx).playback.clone();
-                playback.update(cx, |playback, cx| {
-                    playback.play_origin(state::Origin::radio(id), cx)
+                let id = track.id.clone().unwrap_or_default();
+                // A SoundCloud match has no YouTube radio to start from.
+                playback.update(cx, |playback, cx| match music::soundcloud::is_track_id(&id) {
+                    true => playback.start(vec![track], 0, None, cx),
+                    false => playback.play_origin(state::Origin::radio(id), cx),
                 });
             }
             Ok(Ok(spotify::Match::Album(id))) => {

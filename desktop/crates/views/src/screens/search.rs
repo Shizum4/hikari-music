@@ -441,6 +441,9 @@ impl SearchView {
                             .text_size(theme.text(Text::Small))
                             .text_color(theme.muted_foreground)
                             .font_features(tabular())
+                            .when(soundcloud_track(track), |label| {
+                                label.child("SoundCloud · ")
+                            })
                             .child(clock(track.duration)),
                     )
                     .press(pressed(Press::Song(Box::new(track.clone())), me))
@@ -550,7 +553,10 @@ impl SearchView {
             .art(theme.metrics.cover * 0.45)
             .cover(cover(hit).clone())
             .when(matches!(kind, Kind::Artist), Card::circle)
-            .eyebrow(noun(kind))
+            .eyebrow(match hit {
+                Hit::Song(track) if soundcloud_track(track) => "SoundCloud".into(),
+                _ => noun(kind),
+            })
             .size(Text::Title)
             .weight(FontWeight::BOLD)
             .bare_meta(
@@ -977,6 +983,13 @@ fn artist_of(hit: &ArtistHit, cx: &App) -> SavedArtist {
             cover: hit.cover.clone(),
             added_at: None,
         })
+}
+
+fn soundcloud_track(track: &Track) -> bool {
+    track
+        .id
+        .as_deref()
+        .is_some_and(music::soundcloud::is_track_id)
 }
 
 fn cover(hit: &Hit) -> Option<String> {
