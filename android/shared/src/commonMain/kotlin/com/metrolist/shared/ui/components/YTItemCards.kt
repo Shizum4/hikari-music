@@ -79,6 +79,7 @@ import com.metrolist.shared.constants.GridCaptionSafeSpace
 import com.metrolist.shared.constants.ThumbnailCornerRadius
 import com.metrolist.shared.constants.currentGridThumbnailHeight
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.album_type
 import com.metrolist.shared.generated.resources.artist
 import com.metrolist.shared.generated.resources.artist_type
@@ -91,6 +92,7 @@ import com.metrolist.shared.generated.resources.n_track
 import com.metrolist.shared.generated.resources.playlist
 import com.metrolist.shared.generated.resources.podcast
 import com.metrolist.shared.generated.resources.song_type
+import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.generated.resources.video_type
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
@@ -111,6 +113,7 @@ import com.metrolist.shared.model.thumbnailAspectRatio
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
+import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -410,6 +413,7 @@ fun SongListItem(
         if (trailingContent != null) {
             trailingContent()
         } else {
+            if (!song.isLocal && !song.isPodcast) SongLikeButton(song, tint = if (isCurrent) contentColor else LocalContentColor.current)
             IconButton(modifier = Modifier.navigationPopupSource(), onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
@@ -959,6 +963,7 @@ fun YTListItem(
         if (trailingContent != null) {
             trailingContent()
         } else if (onShowMenu != null) {
+            if (item is SongItem && !item.isLocal && !item.isPodcast) SongLikeButton(item, tint = contentColor)
             IconButton(modifier = Modifier.navigationPopupSource(), onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     MetrolistIcons.Default.MoreVert,
@@ -1241,3 +1246,19 @@ fun Artwork(
 @Composable
 fun carouselArtworkShape(item: YTItem): Shape =
     if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(CarouselItemCornerRadius)
+
+/** Hikari Music: likes are on every song row (the song menu's like action, one tap) */
+@Composable
+fun SongLikeButton(
+    song: SongItem,
+    tint: Color,
+) {
+    val liked = SongLikeState.isLiked(song.id)
+    IconButton(onClick = { SongLikeState.toggleLike(song) }, shapes = IconButtonDefaults.shapes()) {
+        Icon(
+            if (liked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+            contentDescription = stringResource(if (liked) Res.string.unlike else Res.string.action_like),
+            tint = if (liked) MaterialTheme.colorScheme.secondary else tint,
+        )
+    }
+}

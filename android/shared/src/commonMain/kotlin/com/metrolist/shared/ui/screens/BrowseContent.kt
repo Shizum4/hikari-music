@@ -111,6 +111,8 @@ fun BrowseContent(
     isItemEnabled: (YTItem) -> Boolean = { true },
     headerContent: (@Composable () -> Unit)? = null,
     songContainer: @Composable (SongItem, @Composable () -> Unit) -> Unit = { _, content -> content() },
+    // false under the app's own top bar (the Explore tab)
+    showTopBar: Boolean = true,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
@@ -119,38 +121,40 @@ fun BrowseContent(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TwoRowsTopAppBar(
-                expandedHeight = 128.dp,
-                title = { expanded ->
-                    Text(
-                        title.orEmpty().ifBlank { stringResource(Res.string.browse) },
-                        style =
-                            if (expanded) {
-                                MaterialTheme.typography.headlineMediumEmphasized
-                            } else {
-                                MaterialTheme.typography.titleLargeEmphasized
-                            },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier =
-                            if (expanded) {
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = if (categoriesOnly) 6.dp else 0.dp, vertical = 16.dp)
-                            } else {
-                                Modifier
-                            },
-                    )
-                },
-                navigationIcon = {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+            if (showTopBar) {
+                TwoRowsTopAppBar(
+                    expandedHeight = 128.dp,
+                    title = { expanded ->
+                        Text(
+                            title.orEmpty().ifBlank { stringResource(Res.string.browse) },
+                            style =
+                                if (expanded) {
+                                    MaterialTheme.typography.headlineMediumEmphasized
+                                } else {
+                                    MaterialTheme.typography.titleLargeEmphasized
+                                },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier =
+                                if (expanded) {
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = if (categoriesOnly) 6.dp else 0.dp, vertical = 16.dp)
+                                } else {
+                                    Modifier
+                                },
+                        )
+                    },
+                    navigationIcon = {
+                        if (onBackClick != null) {
+                            IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
+                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            }
                         }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
     ) { scaffoldPadding ->
         val padding =

@@ -110,6 +110,8 @@ import com.metrolist.shared.constants.HideNonMusicalVideosKey
 import com.metrolist.shared.constants.HidePlaylistRecommendationsKey
 import com.metrolist.shared.constants.HideRecentSearchesKey
 import com.metrolist.shared.constants.HideShortSongsKey
+import com.metrolist.shared.constants.HikariCurrentProfileIdKey
+import com.metrolist.shared.constants.HikariProfilesJsonKey
 import com.metrolist.shared.constants.HistoryPlaylistsEnabledKey
 import com.metrolist.shared.constants.IosCustomFontFileKey
 import com.metrolist.shared.constants.IosCustomFontNameKey
@@ -349,6 +351,10 @@ class Settings(
     var aiSlopBlocklistUpdatedAt by preference(AiSlopBlocklistUpdatedAtKey, 0L)
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
+
+    // Hikari Music profiles (see profiles/Profiles.kt). Phase 2 scopes likes and history by currentProfileId.
+    var hikariProfilesJson by preference(HikariProfilesJsonKey, "")
+    var currentProfileId by preference(HikariCurrentProfileIdKey, "")
 
     var uiEnhancements by preference(true)
 
@@ -1457,6 +1463,9 @@ class Settings(
                     CarLightsDeviceNameKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",
+                    // photo paths are this device's files; profiles travel through the hub sync (Phase 3)
+                    HikariProfilesJsonKey,
+                    HikariCurrentProfileIdKey,
                     "desktopOnboardingComplete",
                     "desktopOnboardingInitialized",
                     "desktopPendingOnboardingSentryConsent",

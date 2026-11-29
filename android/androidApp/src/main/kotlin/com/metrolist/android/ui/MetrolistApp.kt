@@ -124,6 +124,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -189,6 +190,7 @@ import com.metrolist.android.ui.components.AccountMenu
 import com.metrolist.android.ui.components.DesktopCaptionBar
 import com.metrolist.android.ui.components.DesktopMiniPlayerHeight
 import com.metrolist.android.ui.components.MiniPlayer
+import com.metrolist.android.ui.components.ProfileEditDialog
 import com.metrolist.android.ui.components.calculateMiniPlayerInsets
 import com.metrolist.android.ui.components.calculateNavigationContentInset
 import com.metrolist.android.ui.components.shouldUseDesktopCaption
@@ -265,6 +267,7 @@ import com.metrolist.shared.generated.resources.continue_playback_title
 import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error
+import com.metrolist.shared.generated.resources.explore
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
@@ -281,6 +284,10 @@ import com.metrolist.shared.generated.resources.mysterious_fourth_tab_descriptio
 import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
+import com.metrolist.shared.generated.resources.profile_button_description
+import com.metrolist.shared.generated.resources.profile_default_name
+import com.metrolist.shared.generated.resources.related
+import com.metrolist.shared.generated.resources.related_unavailable
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.update_pending
@@ -300,6 +307,8 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.playlistimport.PlaylistImportProgressCard
 import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
+import com.metrolist.shared.profiles.Profile
+import com.metrolist.shared.profiles.Profiles
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
@@ -319,6 +328,7 @@ import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.components.ProfileAvatar
 import com.metrolist.shared.ui.components.UnavailableSongSnackbar
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsTranslationSnackbar
@@ -366,7 +376,6 @@ import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
-import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
 import com.metrolist.shared.utils.BlockScreenshots
@@ -390,6 +399,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -409,7 +419,6 @@ fun MetrolistApp(
     onExitApp: () -> Unit = {},
     onIncomingIntentConsumed: (Intent) -> Unit = {},
 ) {
-    val hasDynamicColorSdk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val context = LocalContext.current
     val directionToNavigationRail = if (LocalLayoutDirection.current == LayoutDirection.Ltr) FocusDirection.Left else FocusDirection.Right
     val stopPlaybackLabel = stringResource(Res.string.menu_stop)
@@ -420,9 +429,6 @@ fun MetrolistApp(
         App.instance.playbackNetworkMonitor.refresh()
         onStopOrDispose { }
     }
-
-    val materialYouEnabled = Settings.shared.materialYouEnabled
-    val songArtworkColorsEnabled = materialYouEnabled && Settings.shared.dynamicTheme
 
     Settings.shared.systemInDarkTheme = isSystemInDarkTheme()
     val darkTheme = Settings.shared.getCurrentThemeIsDark()
@@ -458,23 +464,7 @@ fun MetrolistApp(
         BlockScreenshots()
     }
 
-    val artworkSeedColor =
-        playbackViewModel.seedColor
-            .collectAsState()
-            .value
-            .takeIf { songArtworkColorsEnabled }
-    MetrolistTheme(
-        darkTheme = darkTheme,
-        dynamicColor = materialYouEnabled && hasDynamicColorSdk && artworkSeedColor == null,
-        themeColor =
-            resolveThemeSeedColor(
-                materialYouEnabled = materialYouEnabled,
-                songArtworkColorsEnabled = songArtworkColorsEnabled,
-                selectedThemeColor = Settings.shared.selectedThemeColor,
-                artworkSeedColor = artworkSeedColor,
-            ),
-        pureBlack = pureBlack,
-    ) {
+    MetrolistTheme(darkTheme = darkTheme) {
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
@@ -485,7 +475,7 @@ fun MetrolistApp(
             onRejectPairing = AndroidDeviceConnect.manager::rejectPairing,
         )
         val initialStartRoute = remember { resolveAndPersistStartupScreen() }
-        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg) }
+        val topLevelRoutes = remember { setOf(Screen.Home, Screen.Search, Screen.Explore, Screen.Library, Screen.EasterEgg) }
         val navigationState =
             key(navigationSaveKey) {
                 rememberNavigationState(
@@ -788,7 +778,8 @@ fun MetrolistApp(
         val hasDesktopCaption = shouldUseDesktopCaption(Build.VERSION.SDK_INT, captionHeight, useDesktopLayout, statusBarHeight)
         val shouldShowNavigationBar =
             (useDesktopUi || currentRoute in topLevelRoutes) &&
-                !(currentRoute == Screen.Search && searchResultsVisible)
+                // YT Music: search covers the screen on a phone
+                !(currentRoute == Screen.Search && (searchResultsVisible || !useDesktopUi))
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
         val navigationSuiteType =
             when {
@@ -816,7 +807,7 @@ fun MetrolistApp(
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
-        val topLevelScreens = remember { setOf(Screen.Home, Screen.Library, Screen.EasterEgg) }
+        val topLevelScreens = remember { setOf(Screen.Home, Screen.Explore, Screen.Library, Screen.EasterEgg) }
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
@@ -967,6 +958,12 @@ fun MetrolistApp(
             LocalMouseScrollFactors provides rememberMouseScrollFactors(),
             LocalPlaylistAdder provides addToPlaylist,
         ) {
+            val defaultProfileName = stringResource(Res.string.profile_default_name)
+            LaunchedEffect(Unit) { Profiles.ensureDefault(defaultProfileName) }
+            var editingProfile by remember { mutableStateOf<Pair<Profile, Boolean>?>(null) }
+            editingProfile?.let { (profile, isNew) ->
+                ProfileEditDialog(profile = profile, isNew = isNew, onDismiss = { editingProfile = null })
+            }
             val appAccountButton: @Composable (Modifier) -> Unit = { buttonModifier ->
                 var showAccountMenu by remember { mutableStateOf(false) }
                 val updatePending = stringResource(Res.string.update_pending)
@@ -992,15 +989,12 @@ fun MetrolistApp(
                     if (showAccountMenu) {
                         AccountMenu(
                             onClose = { showAccountMenu = false },
-                            onNavigateToHistory =
-                                if (navigationState.topLevelRoute == Screen.Library) {
-                                    { navigator.navigate(Screen.History) }
-                                } else {
-                                    null
-                                },
+                            onNavigateToHistory = { navigator.navigate(Screen.History) },
                             onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
+                            onNavigateToListenTogether = { navigator.navigate(Screen.ListenTogether) },
+                            onEditProfile = { profile, isNew -> editingProfile = profile to isNew },
                         )
                     }
                 }
@@ -1470,6 +1464,10 @@ fun MetrolistApp(
                                                                     stringResource(Res.string.filter_library)
                                                                 }
 
+                                                                Screen.Explore -> {
+                                                                    stringResource(Res.string.explore)
+                                                                }
+
                                                                 Screen.EasterEgg -> {
                                                                     stringResource(Res.string.mysterious_fourth_tab)
                                                                 }
@@ -1488,33 +1486,23 @@ fun MetrolistApp(
                                                         Text(stringResource(Res.string.offline_mode))
                                                     }
                                                 }
-                                                // The desktop rail already lists these destinations, so the app bar must not repeat them.
-                                                val railScreens =
-                                                    if (useDesktopUi) {
-                                                        visibleSidebarScreens(
-                                                            Settings.shared.sidebarNavItems,
-                                                        )
-                                                    } else {
-                                                        emptyList()
-                                                    }
                                                 val topBarActions: @Composable RowScope.() -> Unit = {
-                                                    if (navigationState.topLevelRoute == Screen.Home && Screen.History !in railScreens) {
-                                                        TopBarIconButton(
-                                                            floating = useFloatingTopBar,
-                                                            onClick = { navigator.navigate(Screen.History) },
-                                                            modifier =
-                                                                Modifier.tvFocusHighlight(
-                                                                    CircleShape,
-                                                                    scale = 1.08f,
-                                                                    bringIntoView = false,
-                                                                ),
-                                                        ) {
-                                                            Icon(
-                                                                MetrolistIcons.Outlined.MusicHistory,
-                                                                contentDescription = stringResource(Res.string.menu_history),
-                                                                modifier = Modifier.size(24.dp),
-                                                            )
-                                                        }
+                                                    // YT Music: search in the top bar, the profile picture at the end
+                                                    TopBarIconButton(
+                                                        floating = useFloatingTopBar,
+                                                        onClick = { navigator.navigateToRoot(Screen.Search) },
+                                                        modifier =
+                                                            Modifier.tvFocusHighlight(
+                                                                CircleShape,
+                                                                scale = 1.08f,
+                                                                bringIntoView = false,
+                                                            ),
+                                                    ) {
+                                                        Icon(
+                                                            MetrolistIcons.Outlined.Search,
+                                                            contentDescription = stringResource(Res.string.search),
+                                                            modifier = Modifier.size(24.dp),
+                                                        )
                                                     }
                                                     if (navigationState.topLevelRoute == Screen.Library &&
                                                         downloadRequests.any { it.state.isRunnable }
@@ -1543,24 +1531,6 @@ fun MetrolistApp(
                                                             Icon(
                                                                 MetrolistIcons.Outlined.Settings,
                                                                 contentDescription = stringResource(Res.string.devtools_title),
-                                                                modifier = Modifier.size(24.dp),
-                                                            )
-                                                        }
-                                                    }
-                                                    if (Settings.shared.listenTogetherEnabled && Screen.ListenTogether !in railScreens) {
-                                                        TopBarIconButton(
-                                                            floating = useFloatingTopBar,
-                                                            onClick = { navigator.navigate(Screen.ListenTogether) },
-                                                            modifier =
-                                                                Modifier.tvFocusHighlight(
-                                                                    CircleShape,
-                                                                    scale = 1.08f,
-                                                                    bringIntoView = false,
-                                                                ),
-                                                        ) {
-                                                            Icon(
-                                                                MetrolistIcons.Outlined.Group,
-                                                                contentDescription = stringResource(Res.string.listen_together),
                                                                 modifier = Modifier.size(24.dp),
                                                             )
                                                         }
@@ -1928,6 +1898,17 @@ fun MetrolistApp(
                                     playerBottomSheetState.collapseSoft()
                                     navigator.navigate(Screen.Integrations)
                                 },
+                                onNavigateToRelated = { videoId ->
+                                    coroutineScope.launch {
+                                        val browseId = GlobalYouTubeRepository.instance.getRelatedBrowseId(videoId)
+                                        if (browseId == null) {
+                                            snackbarHostState.showSnackbar(getString(Res.string.related_unavailable))
+                                        } else {
+                                            playerBottomSheetState.collapseSoft()
+                                            navigator.navigate(Screen.Browse(browseId, null, getString(Res.string.related)))
+                                        }
+                                    }
+                                },
                             )
                         }
                     }
@@ -2093,12 +2074,19 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
 @Composable
 private fun TopBarProfileAvatar(hasPendingUpdate: Boolean) {
     Box(modifier = Modifier.size(30.dp)) {
-        // Signed-out only: the menu button no longer shows a YouTube account picture.
-        Icon(
-            MetrolistIcons.Outlined.Settings,
-            contentDescription = stringResource(Res.string.settings),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.Center).size(24.dp),
+        // Hikari's profile picture: the current profile's photo or initial
+        val profile =
+            Profiles.decode(Settings.shared.hikariProfilesJson).orEmpty().let { list ->
+                list.firstOrNull { it.id == Settings.shared.currentProfileId } ?: list.firstOrNull()
+            }
+        val description = stringResource(Res.string.profile_button_description, profile?.name.orEmpty())
+        ProfileAvatar(
+            profile = profile,
+            size = 30.dp,
+            modifier =
+                Modifier.align(Alignment.Center).semantics {
+                    contentDescription = description
+                },
         )
         if (hasPendingUpdate) {
             Box(
@@ -2375,7 +2363,7 @@ fun resolveAndPersistStartupScreen(): Screen {
 
 fun NavKey.isVisibleNavigationScreen(): Boolean =
     when (this) {
-        Screen.Home, Screen.Search, Screen.Library, Screen.EasterEgg -> true
+        Screen.Home, Screen.Search, Screen.Explore, Screen.Library, Screen.EasterEgg -> true
         else -> false
     }
 
@@ -2418,6 +2406,22 @@ fun getEntryProvider(
                     navigator.navigate(Screen.HomeSection(shelf.pageKey, shelf.title, shelf.toHomeSection()))
                 },
                 scrollToTopEvents = homeScrollToTopEvents,
+            )
+        }
+
+        entry<Screen.Explore>(metadata = navTabMetadata) {
+            // YT Music's Explore page (new releases, charts, moods and genres) under the shared top bar
+            BrowseScreen(
+                browseId = "FEmusic_explore",
+                onBackClick = null,
+                showTopBar = false,
+                onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
+                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
+                onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
+                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
+                onNavigateToBrowse = { browseId, params, title ->
+                    navigator.navigate(Screen.Browse(browseId, params, title))
+                },
             )
         }
 

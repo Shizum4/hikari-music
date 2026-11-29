@@ -240,10 +240,8 @@ sentry {
     autoInstallation {
         enabled.set(false)
     }
-    ignoredBuildTypes.set(setOf("debug", "benchmark", "izzy"))
+    ignoredBuildTypes.set(setOf("debug", "release", "benchmark", "izzy"))
     tracingInstrumentation.enabled.set(false)
-    org.set("metrolistgroup")
-    projectName.set("metrolist-kmp")
     authToken.set(sentryAuthToken)
 }
 
@@ -350,10 +348,12 @@ android {
                 .get()
                 .asFile.absolutePath
         getByName("benchmark") {
-            kotlin.directories += "src/release/kotlin"
+            kotlin.directories += "src/debug/kotlin"
             manifest.srcFile("src/benchmark/AndroidManifest.xml")
         }
-        // The debug source set holds the no-op Sentry reporters.
+        // The debug source set holds the no-op crash reporters. Hikari Music never sends reports
+        // (Metrolist's Sentry project is not ours), so every shipped build uses them.
+        getByName("release").kotlin.directories += "src/debug/kotlin"
         getByName("izzy").kotlin.directories += "src/debug/kotlin"
     }
 
@@ -486,8 +486,6 @@ dependencies {
     implementation(libs.ktor.client.websockets)
     implementation(libs.okhttp)
     implementation(libs.splashscreen)
-
-    releaseImplementation(libs.sentry.android.ndk)
 
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.junit4)

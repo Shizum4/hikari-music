@@ -246,8 +246,9 @@ fun LibraryScreen(
                         LibraryFilter.ALBUMS
                     }
 
+                    // podcasts have no chip in Hikari Music: a stored Podcasts filter opens the whole Library
                     LibraryFilterType.PODCASTS -> {
-                        LibraryFilter.PODCASTS
+                        null
                     }
                 },
             )

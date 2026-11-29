@@ -128,6 +128,7 @@ import com.metrolist.shared.ui.components.ExpandableSearchBar
 import com.metrolist.shared.ui.components.GridCard
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.ReorderMenu
+import com.metrolist.shared.ui.components.SongLikeButton
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.libraryArtwork
 import com.metrolist.shared.ui.components.libraryCover
@@ -158,11 +159,12 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ScrollMoveMode
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
+// YT Music's order: Playlists, Songs, Albums, Artists (podcasts get no chip in Hikari Music)
 enum class LibraryFilter {
-    TRACKS,
     PLAYLISTS,
-    ARTISTS,
+    TRACKS,
     ALBUMS,
+    ARTISTS,
     PODCASTS,
 }
 
@@ -273,7 +275,7 @@ fun LibraryContent(
     val useDesktopUi = LocalUseDesktopUi.current
     val pinchColumns = if (useGridItemSize && !useDesktopUi) Settings.shared.libraryPinchColumns else 0
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
-    val effectiveFilter = selectedFilter.takeUnless { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts }
+    val effectiveFilter = selectedFilter.takeUnless { it == LibraryFilter.PODCASTS }
     val effectiveSortType = sortType.takeIf { it.isAvailableFor(effectiveFilter) } ?: LibrarySortType.RECENTLY_ADDED
     val orderableItems =
         remember(items, effectiveSortType) {
@@ -680,7 +682,7 @@ private fun LibraryHeader(
     val ascending = sorting.direction == SortDirection.ASCENDING
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChipShelf(
-            options = LibraryFilter.entries.filterNot { it == LibraryFilter.PODCASTS && Settings.shared.hidePodcasts },
+            options = LibraryFilter.entries.filterNot { it == LibraryFilter.PODCASTS },
             selectedOption = selectedFilter,
             onSelectionChange = onFilterChange,
             label = { text.filterLabels.getValue(it) },
@@ -1055,6 +1057,9 @@ private fun LibraryItem(
                     isCurrent = isCurrent,
                     isPlaying = isPlaying,
                 )
+            }
+            if (item is SongItem && !item.isLocal && !item.isPodcast) {
+                SongLikeButton(item, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (isDownloaded) DownloadedCollectionIcon(Modifier.padding(horizontal = 8.dp))
             reorderHandle?.invoke(Modifier)

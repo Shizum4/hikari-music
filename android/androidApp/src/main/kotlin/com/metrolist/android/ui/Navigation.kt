@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.explore
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.listen_together
@@ -71,6 +72,7 @@ val Screen.labelRes: StringResource?
             Screen.Home -> Res.string.home
             Screen.Library -> Res.string.filter_library
             Screen.Search -> Res.string.search
+            Screen.Explore -> Res.string.explore
             Screen.EasterEgg -> Res.string.mysterious_fourth_tab
             Screen.Settings -> Res.string.settings
             Screen.History -> Res.string.menu_history
@@ -85,6 +87,7 @@ val Screen.icon: ImageVector?
             Screen.Home -> MetrolistIcons.Outlined.Home
             Screen.Library -> MetrolistIcons.Outlined.LibraryMusic
             Screen.Search -> MetrolistIcons.Outlined.Search
+            Screen.Explore -> MetrolistIcons.Outlined.Explore
             Screen.Settings -> MetrolistIcons.Outlined.Settings
             Screen.History -> MetrolistIcons.Outlined.History
             Screen.Statistics -> MetrolistIcons.Outlined.SsidChart
@@ -98,6 +101,7 @@ val Screen.iconFilled: ImageVector?
             Screen.Home -> MetrolistIcons.Filled.Home
             Screen.Library -> MetrolistIcons.Filled.LibraryMusic
             Screen.Search -> MetrolistIcons.Filled.Search
+            Screen.Explore -> MetrolistIcons.Filled.Explore
             Screen.EasterEgg -> MetrolistIcons.Filled.QuestionMark
             Screen.Settings -> MetrolistIcons.Filled.Settings
             Screen.History -> MetrolistIcons.Filled.History
@@ -250,21 +254,10 @@ fun MetrolistNavigationScaffold(
     )
 }
 
-private fun floatingNavigationItems(): List<Screen> =
-    buildList {
-        if (Settings.shared.showBottomNavHome) add(Screen.Home)
-        if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
-        if (Settings.shared.showBottomNavSearch) add(Screen.Search)
-        if (isEmpty()) add(Screen.EasterEgg)
-    }
+// YT Music's tabs, fixed: search lives in the top bar and the downloads are the Library.
+private fun floatingNavigationItems(): List<Screen> = visibleNavigationItems()
 
-private fun visibleNavigationItems(): List<Screen> =
-    buildList {
-        if (Settings.shared.showBottomNavHome) add(Screen.Home)
-        if (Settings.shared.showBottomNavSearch) add(Screen.Search)
-        if (Settings.shared.showBottomNavLibrary) add(Screen.Library)
-        if (isEmpty()) add(Screen.EasterEgg)
-    }
+private fun visibleNavigationItems(): List<Screen> = listOf(Screen.Home, Screen.Explore, Screen.Library)
 
 private fun Modifier.navigationLongPress(
     onLongPress: () -> Unit,

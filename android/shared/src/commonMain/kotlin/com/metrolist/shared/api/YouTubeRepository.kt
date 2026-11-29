@@ -2703,6 +2703,37 @@ class YouTubeRepository(
         return resolved
     }
 
+    /** The browse id (MPTRt...) of YT Music's "Related" tab for a song, from the watch-next tabs; null when it has none. */
+    suspend fun getRelatedBrowseId(videoId: String): String? =
+        try {
+            nextResponse(videoId = videoId)["contents"]
+                ?.jsonObject
+                ?.get("singleColumnMusicWatchNextResultsRenderer")
+                ?.jsonObject
+                ?.get("tabbedRenderer")
+                ?.jsonObject
+                ?.get("watchNextTabbedResultsRenderer")
+                ?.jsonObject
+                ?.get("tabs")
+                ?.jsonArray
+                ?.firstNotNullOfOrNull { tab ->
+                    tab.jsonObject["tabRenderer"]
+                        ?.jsonObject
+                        ?.get("endpoint")
+                        ?.jsonObject
+                        ?.get("browseEndpoint")
+                        ?.jsonObject
+                        ?.get("browseId")
+                        ?.jsonPrimitive
+                        ?.contentOrNull
+                        ?.takeIf { it.startsWith("MPTRt") }
+                }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        }
+
     suspend fun getSongAlbum(videoId: String): AlbumTiny? {
         return try {
             val response = nextResponse(videoId = videoId)

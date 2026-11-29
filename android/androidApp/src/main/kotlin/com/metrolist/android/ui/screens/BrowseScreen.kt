@@ -10,10 +10,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.SwipeGestureHandler
+import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.ArtistMenu
@@ -46,7 +48,8 @@ fun BrowseScreen(
     params: String? = null,
     title: String? = null,
     startVideo: Boolean = false,
-    onBackClick: () -> Unit = {},
+    onBackClick: (() -> Unit)? = {},
+    showTopBar: Boolean = true,
     onNavigateToAlbum: (String) -> Unit = {},
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPlaylist: (String, String?) -> Unit = { _, _ -> },
@@ -85,6 +88,7 @@ fun BrowseScreen(
         error = stringResource(Res.string.error).takeIf { viewModel.loadFailed },
         onRetry = viewModel::load,
         onBackClick = onBackClick,
+        showTopBar = showTopBar,
         onItemClick = { item, songs ->
             handleItemClick(
                 item,
@@ -108,7 +112,12 @@ fun BrowseScreen(
         loadMoreError = stringResource(Res.string.error).takeIf { viewModel.loadMoreFailed },
         onLoadMore = viewModel::loadMore,
         onLoadMoreRetry = viewModel::loadMore,
-        contentPadding = PaddingValues(bottom = LocalMiniPlayerBottomInset.current),
+        // without its own bar the page sits under the app's tab top bar
+        contentPadding =
+            PaddingValues(
+                top = if (showTopBar) 0.dp else TabTopBarHeight,
+                bottom = LocalMiniPlayerBottomInset.current,
+            ),
         currentSongId = remember(currentSong) { derivedStateOf { currentSong.value?.id } },
         isPlaying = isPlaying,
         songContainer = { song, content ->
