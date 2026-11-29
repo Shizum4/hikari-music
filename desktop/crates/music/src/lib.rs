@@ -5,6 +5,7 @@ pub mod downloads;
 pub mod engine;
 pub mod equalizer;
 pub mod escape;
+pub mod import;
 pub mod kugou;
 pub mod local;
 pub mod lrclib;

@@ -103,6 +103,16 @@ pub fn existing_in(root: &std::path::Path, track: &crate::Track) -> Option<PathB
         .find(|path| path.is_file())
 }
 
+/// Removes `from` and its parents while they are empty, stopping below `root`.
+pub fn prune_empty(root: &std::path::Path, mut from: Option<&std::path::Path>) {
+    while let Some(dir) = from {
+        if dir == root || !dir.starts_with(root) || std::fs::remove_dir(dir).is_err() {
+            break;
+        }
+        from = dir.parent();
+    }
+}
+
 /// Fetches the cover art at `url`. Tiny responses are placeholders rather than art, the
 /// way YouTube's 120x90 fallback is, so they are skipped.
 pub async fn fetch_cover(url: &str) -> Option<Vec<u8>> {

@@ -29,6 +29,7 @@ mod song;
 mod tags;
 mod toast;
 mod updates;
+pub mod vault;
 mod wake;
 mod window_shape;
 
