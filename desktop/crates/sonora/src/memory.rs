@@ -31,6 +31,62 @@ pub fn tune() {
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 pub fn tune() {}
 
+const NVIDIA_ICD: &str = "/usr/share/vulkan/icd.d/nvidia_icd.json";
+const NVIDIA_EGL: &str = "/usr/share/glvnd/egl_vendor.d/10_nvidia.json";
+
+/// On a machine whose only GPU runs the NVIDIA driver, points the Vulkan loader and glvnd at
+/// NVIDIA alone. GPUI asks for Vulkan and GL adapters, so otherwise every installed ICD is
+/// loaded too: Mesa's radeon ICD maps libLLVM (~25 MiB) and Mesa EGL maps libgallium, for
+/// adapters that can never be picked. A user-set value always wins. Call it before any thread
+/// exists.
+/// shortcut: hybrid laptops (iGPU + NVIDIA) are left alone, the compositor may run on the iGPU.
+#[cfg(target_os = "linux")]
+pub fn only_gpu_driver() {
+    if !nvidia_only(std::path::Path::new("/sys/class/drm")) {
+        return;
+    }
+    for (key, file) in [
+        ("VK_DRIVER_FILES", NVIDIA_ICD),
+        ("VK_ICD_FILENAMES", NVIDIA_ICD),
+        ("__EGL_VENDOR_LIBRARY_FILENAMES", NVIDIA_EGL),
+    ] {
+        if std::env::var_os(key).is_none() && std::path::Path::new(file).exists() {
+            // Safe: called first thing in main, before any other thread reads the environment.
+            unsafe { std::env::set_var(key, file) };
+        }
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn only_gpu_driver() {}
+
+/// Whether every `card*` under `drm` is bound to the `nvidia` driver, and there is one.
+#[cfg(target_os = "linux")]
+fn nvidia_only(drm: &std::path::Path) -> bool {
+    let Ok(entries) = std::fs::read_dir(drm) else {
+        return false;
+    };
+    let drivers: Vec<String> = entries
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.strip_prefix("card")
+                .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()))
+        })
+        .map(|entry| {
+            std::fs::read_link(entry.path().join("device/driver"))
+                .ok()
+                .and_then(|link| {
+                    link.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                })
+                .unwrap_or_default()
+        })
+        .collect();
+    !drivers.is_empty() && drivers.iter().all(|driver| driver == "nvidia")
+}
+
 /// Gives freed heap and clean file pages back to the kernel every `INTERVAL`, but only while
 /// nobody is watching the window. A trim holds a malloc arena locked while it walks the heap and
 /// every page it returns faults back in on the next allocation, so a trim under an animating
@@ -199,6 +255,27 @@ Rss:                 128 kB
         assert_eq!(footprint.heap, (512 + 2048 + 128) * 1024);
         assert_eq!(footprint.gpu, (4096 + 1024) * 1024);
         assert_eq!(footprint.file, 256 * 1024);
+    }
+
+    #[test]
+    fn only_a_lone_nvidia_gpu_counts() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let card = |name: &str, driver: &str| {
+            let device = root.path().join(name).join("device");
+            std::fs::create_dir_all(&device).unwrap();
+            symlink(
+                format!("/sys/bus/pci/drivers/{driver}"),
+                device.join("driver"),
+            )
+            .unwrap();
+        };
+        assert!(!super::nvidia_only(root.path()));
+        card("card1", "nvidia");
+        std::fs::create_dir_all(root.path().join("card1-DP-3")).unwrap();
+        assert!(super::nvidia_only(root.path()));
+        card("card0", "i915");
+        assert!(!super::nvidia_only(root.path()));
     }
 
     #[test]

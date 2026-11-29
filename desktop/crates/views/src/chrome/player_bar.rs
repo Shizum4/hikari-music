@@ -9,7 +9,7 @@ use gpui::{
 };
 use gpui::{Window, div, px};
 use i18n::t;
-use input::{ToggleFullscreen, ToggleLyrics, ToggleQueue};
+use input::{ToggleLyrics, ToggleQueue};
 use state::{AppSettings, Playback, Queue, SideTab, Sonora};
 use ui::{
     Artwork, Button, ExplicitBadge, InlineLink, InlineLinks, Popup, Room, Scrollbar, Scrubber,
@@ -25,6 +25,8 @@ const VOLUME_WIDTH: f32 = 110.;
 const VOLUME_TIGHT: f32 = 72.;
 const CLOCK_SHORT: f32 = 3.4;
 const CLOCK_LONG: f32 = 5.4;
+/// How far the progress line sits above the bar, so its middle lands on the bar's top edge.
+const LINE_LIFT: Pixels = px(8.);
 
 pub(crate) struct PlayerBar {
     playback: Entity<Playback>,
@@ -49,6 +51,8 @@ impl PlayerBar {
         cx.observe(&queue, |_, _, cx| cx.notify()).detach();
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        cx.observe(&router::trail(cx), |_, _, cx| cx.notify())
+            .detach();
 
         let me = cx.entity_id();
         let playlist_scrollbar = cx.new(|_| Scrollbar::inset().watching(me));
@@ -232,13 +236,39 @@ impl PlayerBar {
             .into_any_element()
     }
 
-    fn fullscreen_button(&self) -> Button {
+    /// Opens YouTube Music's now playing page, or goes back from it.
+    fn fullscreen_button(&self, cx: &Context<Self>) -> Button {
+        let open = router::trail(cx).read(cx).current() == Destination::NowPlaying;
         Button::new("toggle-fullscreen")
             .ghost()
             .small()
-            .icon("icons/maximize.svg")
-            .tooltip_above("player-fullscreen")
-            .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleFullscreen), cx))
+            .icon(match open {
+                true => "icons/chevron-down.svg",
+                false => "icons/chevron-up.svg",
+            })
+            .icon_large()
+            .tooltip_above(match open {
+                true => "player-collapse",
+                false => "player-expand",
+            })
+            .on_click(move |_, _, cx| match open {
+                true => router::back(cx),
+                false => navigate(Destination::NowPlaying, cx),
+            })
+    }
+
+    /// Shown only while downloads run: YouTube Music has no Downloading tab, so progress
+    /// lives here and opens the download queue.
+    fn downloads_button(&self, cx: &Context<Self>) -> Option<Button> {
+        Sonora::global(cx).downloads.read(cx).active().then(|| {
+            Button::new("player-downloads")
+                .ghost()
+                .small()
+                .icon("icons/download.svg")
+                .tint(cx.theme().progress_bar)
+                .tooltip_above("nav-downloads")
+                .on_click(|_, _, cx| navigate(Destination::Downloading, cx))
+        })
     }
 
     fn now_playing(&self, room: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -404,6 +434,26 @@ impl Render for PlayerBar {
                 .when_else(align_end, |this| this.text_right(), |this| this.text_left())
         };
 
+        // YouTube Music's thin progress line across the whole top edge of the bar.
+        let line = Scrubber::new(&self.seek, progress)
+            .colors(theme.progress_bar, empty, theme.foreground)
+            .enabled(seekable)
+            .when_some(seek_bubble.clone(), |this, (at, text)| {
+                this.bubble(at, text)
+            })
+            .on_move(cx.listener(|this, fraction: &f32, _, cx| {
+                this.pending = Some(*fraction);
+                cx.notify();
+            }))
+            .on_release(cx.listener(|this, _: &MouseUpEvent, _, cx| this.commit_seek(cx)));
+        let times = div()
+            .flex_none()
+            .whitespace_nowrap()
+            .text_size(clock_text)
+            .font_features(tabular())
+            .text_color(muted)
+            .child(format!("{} / {}", clock(elapsed), clock(total)));
+
         let seek = div()
             .flex()
             .items_center()
@@ -478,23 +528,41 @@ impl Render for PlayerBar {
                         .child(div().flex_1().min_w_0().child(seek))
                         .children(sides)
                         .child(self.sound(px(VOLUME_TIGHT), cx))
-                        .child(self.fullscreen_button()),
+                        .child(self.fullscreen_button(cx)),
                 ),
+            // YouTube Music: progress line on top, transport and time left, the track in the
+            // middle, volume, side panels and expand on the right.
             false => base
+                .relative()
                 .items_center()
                 .gap_4()
-                .child(self.now_playing(show_track, window, cx))
+                .border_t_0()
+                .child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(-LINE_LIFT)
+                        .child(line),
+                )
                 .child(
                     div()
                         .flex()
-                        .flex_col()
                         .items_center()
-                        .gap_1()
+                        .gap_3()
+                        .flex_1()
+                        .min_w_0()
+                        .child(transport(&self.playback, &self.queue, false, cx))
+                        .child(times),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .justify_center()
                         .flex_1()
                         .min_w_0()
                         .max_w(px(SEEK_MAX))
-                        .child(transport(&self.playback, &self.queue, false, cx))
-                        .child(seek),
+                        .child(self.now_playing(show_track, window, cx)),
                 )
                 .child(
                     div()
@@ -504,9 +572,10 @@ impl Render for PlayerBar {
                         .gap_2()
                         .flex_1()
                         .min_w_0()
-                        .children(sides)
                         .child(self.sound(px(VOLUME_WIDTH), cx))
-                        .child(self.fullscreen_button()),
+                        .children(self.downloads_button(cx))
+                        .children(sides)
+                        .child(self.fullscreen_button(cx)),
                 ),
         };
 

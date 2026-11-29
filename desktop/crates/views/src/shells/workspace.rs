@@ -70,10 +70,6 @@ impl Workspace {
         self.sidebar.update(cx, |sidebar, cx| sidebar.toggle(cx));
     }
 
-    pub fn toggle_sidebar_right(&self, cx: &mut Context<Self>) {
-        self.sidebar_right.update(cx, |panel, cx| panel.toggle(cx));
-    }
-
     pub fn show_side(&self, tab: SideTab, cx: &mut Context<Self>) {
         self.sidebar_right
             .update(cx, |panel, cx| panel.show(tab, cx));
@@ -331,6 +327,7 @@ impl Render for Workspace {
             .child(self.card_menu.clone())
             .child(self.playlist_editor.clone())
             .child(self.confirm.clone())
+            .child(crate::chrome::profiles::ProfileEditor::entity(cx))
             .child(self.notice.clone())
     }
 }

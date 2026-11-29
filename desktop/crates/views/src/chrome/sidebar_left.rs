@@ -5,33 +5,31 @@ use gpui::{
 };
 use gpui::{Window, div, px};
 use music::Playlist;
-use router::{
-    Destination, LibraryTab, NavEntry, Navigation, NavigationEvent, SettingsTab, navigate,
-};
-use state::{AppSettings, Library, ProviderInfo, Session, Shelf, Sonora};
+
+use crate::shared::playlist_editor::{Edit, PlaylistEditor};
+use router::{Destination, LibraryTab, NavEntry, Navigation, NavigationEvent, navigate};
+use state::{Addition, AppSettings, Library, Shelf, Sonora};
 use ui::{ActiveTheme as _, Button, Panel, SNUG, Scroller, Shield, Side};
 
-const NAV: [(NavEntry, &str, Destination); 4] = [
+/// YouTube Music's three sections. Library is what is on disk, so it opens the local shelf.
+const NAV: [(NavEntry, &str, Destination); 3] = [
     (NavEntry::Home, "icons/house.svg", Destination::Home),
     (NavEntry::Explore, "icons/compass.svg", Destination::Search),
     (
         NavEntry::Library,
         "icons/library-big.svg",
-        Destination::Library(LibraryTab::Albums),
-    ),
-    (
-        NavEntry::Downloads,
-        "icons/download.svg",
-        Destination::Downloading,
+        Destination::Local(LibraryTab::Playlists),
     ),
 ];
+/// The height of a section row, as on YouTube Music's sidebar.
+const NAV_ROW: Pixels = px(48.);
 
-const MIN_WIDTH: Pixels = px(160.);
+/// Wide enough for the menu button and the logo in the top bar above it.
+const MIN_WIDTH: Pixels = px(220.);
 const MAX_WIDTH: Pixels = px(400.);
 
 pub(crate) struct SidebarLeft {
     settings: Entity<AppSettings>,
-    session: Entity<Session>,
     trail: Entity<Navigation>,
     at: Destination,
     width: Pixels,
@@ -67,7 +65,6 @@ impl SidebarLeft {
 
         Self {
             settings,
-            session,
             trail,
             at,
             width,
@@ -154,104 +151,49 @@ impl SidebarLeft {
 
     /// The navigation entries.
     fn navigation(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        // A shelf with rows on it belongs in the sidebar even before the session has restored,
-        // since a snapshot fills it while the provider is still answering.
-        let stocked = self.session.read(cx).authenticated()
-            || self.library.read(cx).stocked(Shelf::Streaming);
         let mut rows = Vec::new();
-        for (index, (entry, _, destination)) in NAV.iter().enumerate() {
-            if !self.settings.read(cx).nav_shown(entry.id()) {
-                continue;
+        for (index, (entry, _, _)) in NAV.iter().enumerate() {
+            if self.settings.read(cx).nav_shown(entry.id()) {
+                rows.push(self.nav(index, cx));
             }
-            if matches!(destination, Destination::Library(_)) && !stocked {
-                continue;
-            }
-            rows.push(self.nav(index, cx));
         }
         rows
     }
 
-    /// The linked services: the active provider's playlists under its name, and every
-    /// other linked account as a row that switches to it. Nothing shows while no
-    /// account is linked, since there is no service to list.
-    fn services(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let connected: Vec<ProviderInfo> = self
-            .session
-            .read(cx)
-            .connected()
-            .filter(|info| !info.guest)
-            .collect();
-        if connected.is_empty() {
-            return Vec::new();
-        }
-        let mut rows = Vec::new();
-        if let Some(active) = connected.iter().find(|info| info.active) {
-            rows.push(service_header(active.name, cx));
-            rows.push(self.likes_row(active.slug, true, cx));
-            let playlists: Vec<Playlist> = self
-                .library
-                .read(cx)
-                .state(Shelf::Streaming)
-                .playlists()
-                .to_vec();
-            rows.extend(
-                playlists
-                    .iter()
-                    .map(|playlist| self.playlist_row(playlist, cx)),
-            );
-        }
-        let session = self.session.clone();
-        for info in connected.iter().filter(|info| !info.active) {
-            let id = format!("service-switch-{}", info.slug);
-            let slug = info.slug.to_owned();
-            let switch = {
-                let session = session.clone();
-                move |_: &gpui::ClickEvent, _: &mut Window, cx: &mut App| {
-                    session.update(cx, |session, cx| session.switch(&slug, cx));
-                }
-            };
-            rows.push(service_row(id, info.name, cx, switch));
-            rows.push(self.likes_row(info.slug, false, cx));
-        }
-        rows
-    }
-
-    /// The service's liked songs, always first: its own likes playlist where it keeps
-    /// one, the library's favorites everywhere else. A linked service switches first.
-    fn likes_row(&self, slug: &'static str, active: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// The "New playlist" pill and every playlist of the profile, local shelf first.
+    fn playlists(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = *cx.theme();
-        let accent = theme.sidebar_accent;
-        let destination = match self.session.read(cx).likes_playlist(slug) {
-            Some(id) => Destination::Playlist(id.into()),
-            None => Destination::Library(LibraryTab::Songs),
-        };
-        let current = active && destination == self.trail.read(cx).current();
-        let tint = match current {
-            true => theme.foreground,
-            false => theme.muted_foreground,
-        };
-        let session = self.session.clone();
-
-        Button::new(match active {
-            true => "service-likes".to_owned(),
-            false => format!("service-likes-{slug}"),
-        })
-        .ghost()
-        .label(i18n::lookup("service-likes", None))
-        .icon("icons/heart.svg")
-        .tint(tint)
-        .gap_2p5()
-        .justify_start()
-        .hover(move |style| style.bg(accent))
-        .active(move |style| style.bg(accent))
-        .when(current, |button| button.bg(accent))
-        .on_click(move |_, _, cx| {
-            if !active {
-                session.update(cx, |session, cx| session.switch(slug, cx));
-            }
-            navigate(destination.clone(), cx);
-        })
-        .into_any_element()
+        let library = self.library.read(cx);
+        let playlists: Vec<Playlist> = [Shelf::Local, Shelf::Streaming]
+            .into_iter()
+            .flat_map(|shelf| library.state(shelf).playlists().to_vec())
+            .collect();
+        let mut rows = vec![
+            Button::new("sidebar-new-playlist")
+                .label(i18n::lookup("nav-new-playlist", None))
+                .icon("icons/plus.svg")
+                .fill(theme.muted, theme.secondary_hover)
+                .rounded_full()
+                .h(theme.metrics.field)
+                .my_2()
+                .on_click(|_, window, cx| {
+                    PlaylistEditor::open(
+                        Edit::Create {
+                            addition: Addition::Tracks(Vec::new()),
+                            shelf: Shelf::Local,
+                        },
+                        window,
+                        cx,
+                    )
+                })
+                .into_any_element(),
+        ];
+        rows.extend(
+            playlists
+                .iter()
+                .map(|playlist| self.playlist_row(playlist, cx)),
+        );
+        rows
     }
 
     /// One of the active provider's playlists.
@@ -279,24 +221,6 @@ impl SidebarLeft {
             .into_any_element()
     }
 
-    /// The settings entry, always last so it stays at the end of the scroll.
-    fn settings_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = *cx.theme();
-        let accent = theme.sidebar_accent;
-        let destination = Destination::Settings(SettingsTab::General);
-        let active = destination.same_section(&self.trail.read(cx).current());
-        let tint = match active {
-            true => theme.foreground,
-            false => theme.muted_foreground,
-        };
-
-        nav_row("settings", "nav-settings", tint, accent)
-            .icon("icons/settings.svg")
-            .when(active, |button| button.bg(accent))
-            .on_click(move |_, _, cx| navigate(destination.clone(), cx))
-            .into_any_element()
-    }
-
     /// One navigation entry, lit while its section is current.
     fn nav(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = *cx.theme();
@@ -311,8 +235,20 @@ impl SidebarLeft {
 
         nav_row(index, entry.key(), tint, accent)
             .icon(icon)
+            .icon_large()
+            .h(NAV_ROW)
+            .px_4()
+            .gap_5()
             .when(active, |button| button.bg(accent))
-            .on_click(move |_, _, cx| navigate(destination.clone(), cx))
+            .on_click(move |_, _, cx| {
+                // Explore is the search page with nothing asked, so it drops a leftover query.
+                if destination == Destination::Search
+                    && let Some(field) = crate::screens::search::SearchField::get(cx)
+                {
+                    field.update(cx, |input, cx| input.set_text("", cx));
+                }
+                navigate(destination.clone(), cx)
+            })
             .into_any_element()
     }
 
@@ -335,13 +271,8 @@ impl Render for SidebarLeft {
         self.adapt(super::Chrome::reserved_right(cx), window, cx);
 
         let mut rows = self.navigation(cx);
-        let services = self.services(cx);
-        if !services.is_empty() {
-            rows.push(separator(cx));
-            rows.extend(services);
-            rows.push(separator(cx));
-        }
-        rows.push(self.settings_row(cx));
+        rows.push(separator(cx));
+        rows.extend(self.playlists(cx));
 
         let overlaid = self.overlays();
         let panel = Panel::new("sidebar-left", Side::Left, self.width)
@@ -409,50 +340,6 @@ impl Render for SidebarLeft {
     }
 }
 
-/// A row that switches to a linked service. The label is the provider's own name, so it
-/// is passed through rather than looked up.
-fn service_row(
-    id: String,
-    name: &'static str,
-    cx: &mut Context<SidebarLeft>,
-    on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
-) -> AnyElement {
-    let theme = *cx.theme();
-    let accent = theme.sidebar_accent;
-
-    Button::new(id)
-        .ghost()
-        .label(name.to_owned())
-        .icon("icons/arrow-up-down.svg")
-        .tint(theme.muted_foreground)
-        .gap_2p5()
-        .justify_start()
-        .hover(move |style| style.bg(accent))
-        .active(move |style| style.bg(accent))
-        .trailing(chevron(false))
-        .on_click(on_click)
-        .into_any_element()
-}
-
-/// The name of a service section.
-fn service_header(name: &str, cx: &App) -> AnyElement {
-    let theme = *cx.theme();
-
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .w_full()
-        .min_w_0()
-        .h(theme.metrics.control_small)
-        .pl_2()
-        .pr_1()
-        .mt(theme.metrics.pad)
-        .mb(px(2.))
-        .child(ui::eyebrow(name.to_owned(), cx).min_w_0().truncate())
-        .into_any_element()
-}
-
 /// A hairline between the navigation, the services and the settings.
 fn separator(cx: &App) -> AnyElement {
     div()
@@ -462,13 +349,6 @@ fn separator(cx: &App) -> AnyElement {
         .bg(cx.theme().sidebar_border)
         .my_1()
         .into_any_element()
-}
-
-fn chevron(open: bool) -> &'static str {
-    match open {
-        true => "icons/chevron-down.svg",
-        false => "icons/chevron-right.svg",
-    }
 }
 
 fn nav_row(id: impl Into<ElementId>, key: &'static str, tint: Hsla, accent: Hsla) -> Button {

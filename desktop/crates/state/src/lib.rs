@@ -15,6 +15,7 @@ mod network;
 mod pins;
 mod playback;
 mod profile;
+mod profiles;
 mod queue;
 mod remote;
 mod scan;
@@ -47,6 +48,7 @@ pub use network::{Network, Reconnected};
 pub use pins::{PinSort, Pins};
 pub use playback::{Origin, Playback, PlaybackState, Repeat, Sleep, Whence};
 pub use profile::Profile;
+pub use profiles::{ProfileEntry, Profiles};
 pub use queue::{Named, Queue, Resume, Stub};
 pub use remote::{Remote, attach as attach_remote};
 pub use scan::Scan;
@@ -168,6 +170,8 @@ pub struct Sonora {
     pub lyrics: Entity<Lyrics>,
     pub network: Entity<Network>,
     pub pins: Entity<Pins>,
+    /// The local profiles; `profiles.read(cx).current_id()` is the current profile id.
+    pub profiles: Entity<Profiles>,
     pub playback: Entity<Playback>,
     pub queue: Entity<Queue>,
     pub scan: Entity<Scan>,
@@ -249,6 +253,7 @@ pub fn init(
     let downloads = cx.new(|cx| Downloads::new(session.clone(), cx));
     let updates = cx.new(|cx| Updates::new(settings.clone(), io.clone(), cx));
     let pins = cx.new(|cx| Pins::new(settings.clone(), library.clone(), session.clone(), cx));
+    let profiles = cx.new(|_| Profiles::standard());
     let wake = cx.new(|cx| Wake::new(settings.clone(), playback.clone(), io.clone(), cx));
     discord::attach(
         playback.clone(),
@@ -268,6 +273,7 @@ pub fn init(
         lyrics,
         network,
         pins,
+        profiles,
         playback,
         queue,
         scan,

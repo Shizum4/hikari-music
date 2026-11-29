@@ -10,10 +10,15 @@ use ui::TrafficLightControls;
 use ui::WindowControls;
 use ui::{ActiveTheme as _, Button};
 
-use crate::chrome::SidebarRight;
-use input::OpenSearch;
 use router::Navigation;
 use state::{AppSettings, Sonora};
+
+/// YouTube Music's top bar height, the room its logo zone takes, its search field's widest
+/// and the logo mark's size.
+const TOP_BAR: Pixels = px(64.);
+const LEFT_ZONE: Pixels = px(240.);
+const SEARCH_WIDTH: Pixels = px(480.);
+const LOGO: Pixels = px(28.);
 
 const SYSTEM_ZOOMS: bool = cfg!(target_os = "windows");
 
@@ -50,7 +55,6 @@ impl Default for TitleBarOptions {
 
 pub(crate) enum TitleBarEvent {
     ToggleSidebar,
-    ToggleSidebarRight,
 }
 
 pub(crate) struct TitleBar {
@@ -58,6 +62,8 @@ pub(crate) struct TitleBar {
     settings: Entity<AppSettings>,
     options: TitleBarOptions,
     grabbed: bool,
+    /// Where the profile menu opened, while it is open.
+    profile_menu: Option<gpui::Point<Pixels>>,
 }
 
 impl EventEmitter<TitleBarEvent> for TitleBar {}
@@ -69,11 +75,14 @@ impl TitleBar {
 
         cx.observe(&navigation, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
+        let profiles = Sonora::global(cx).profiles.clone();
+        cx.observe(&profiles, |_, _, cx| cx.notify()).detach();
         Self {
             navigation,
             settings,
             options: TitleBarOptions::default(),
             grabbed: false,
+            profile_menu: None,
         }
     }
 
@@ -133,50 +142,9 @@ impl TitleBar {
                         forward.update(cx, |navigation, cx| navigation.forward(cx))
                     }),
             )
-            .child(
-                Button::new("history-search")
-                    .ghost()
-                    .icon("icons/search.svg")
-                    .tooltip("nav-search")
-                    .size_8()
-                    .px_0()
-                    .hover(move |style| style.bg(hover))
-                    .active(move |style| style.bg(hover))
-                    .on_click(move |_, window, cx| {
-                        window.dispatch_action(Box::new(OpenSearch), cx)
-                    }),
-            )
-    }
-
-    fn lyrics_toggle(&self, open: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .occlude()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(
-                Button::new("sidebar-right-toggle")
-                    .ghost()
-                    .small()
-                    .icon(match open {
-                        true => "icons/panel-right-close.svg",
-                        false => "icons/panel-right-open.svg",
-                    })
-                    .tooltip("nav-sidebar-right")
-                    .selected(open)
-                    .on_click(
-                        cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::ToggleSidebarRight)),
-                    ),
-            )
     }
 
     fn toggle(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let icon = match self.options.sidebar_open {
-            true => "icons/panel-left-close.svg",
-            false => "icons/panel-left-open.svg",
-        };
-
         div()
             .flex()
             .flex_none()
@@ -188,17 +156,94 @@ impl TitleBar {
                     .ghost()
                     .flex()
                     .small()
-                    .icon(icon)
+                    .icon("icons/menu.svg")
+                    .icon_large()
+                    .size_10()
+                    .px_0()
+                    .rounded_full()
                     .tooltip("nav-sidebar")
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(TitleBarEvent::ToggleSidebar))),
             )
     }
 }
 
+impl TitleBar {
+    /// Hikari Music's mark and name, where YouTube Music has its logo.
+    fn logo(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1p5()
+            .child(
+                gpui::svg()
+                    .path(icons::path("icons/hikari-music.svg"))
+                    .size(LOGO)
+                    .text_color(theme.progress_bar),
+            )
+            .child(
+                div()
+                    .text_size(theme.text(ui::Text::Large))
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .text_color(theme.foreground)
+                    .child(i18n::t!("app-name")),
+            )
+    }
+
+    /// The search field, shared with the results page.
+    fn search(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let field = crate::screens::search::SearchField::get(cx)?;
+        Some(
+            div()
+                .flex()
+                .flex_1()
+                .max_w(SEARCH_WIDTH)
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(field),
+        )
+    }
+
+    /// The current profile's avatar; a click opens the profile menu under it.
+    fn avatar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let current = state::Sonora::global(cx)
+            .profiles
+            .read(cx)
+            .current()
+            .clone();
+        div()
+            .id("profile-avatar")
+            .flex_none()
+            .occlude()
+            .cursor_pointer()
+            .rounded_full()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    this.profile_menu = match this.profile_menu {
+                        Some(_) => None,
+                        None => Some(event.position),
+                    };
+                    cx.notify();
+                }),
+            )
+            .child(super::profiles::avatar(
+                &current,
+                super::profiles::AVATAR,
+                cx,
+            ))
+    }
+}
+
 impl Render for TitleBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let height = ui::snapped(theme.metrics.title_bar, window);
+        let height = match self.options.navigation {
+            true => ui::snapped(TOP_BAR, window),
+            false => ui::snapped(theme.metrics.title_bar, window),
+        };
         let navigation = self.options.navigation;
         let offset = match navigation {
             true => self.options.offset,
@@ -274,32 +319,44 @@ impl Render for TitleBar {
                         |this| this.pl(px(TITLE_BAR_LEFT_INSET)),
                     )
                     .pr_3()
-                    .gap_1()
-                    .when(offset > Pixels::ZERO, |this| this.w(offset))
+                    .gap_3()
+                    .when(navigation, |this| match offset > Pixels::ZERO {
+                        true => this.w(offset),
+                        false => this.min_w(LEFT_ZONE),
+                    })
                     .when(leading, |this| {
                         this.child(window_controls(true, traffic_light))
                     })
-                    .when(navigation, |this| this.child(self.toggle(cx))),
+                    .when(navigation, |this| {
+                        this.child(self.toggle(cx)).child(self.logo(cx))
+                    }),
             )
             .child(
                 div()
                     .flex()
                     .flex_1()
                     .min_w_0()
-                    .gap_1()
+                    .gap_2()
                     .items_center()
                     .when(navigation, |this| this.child(self.history(cx)))
+                    .when(navigation, |this| this.children(self.search(cx)))
+                    .child(div().flex_1())
                     .children(content)
                     .pr_3(),
             )
-            .when_some(
-                self.options
-                    .sidebar_right
-                    .filter(|_| SidebarRight::available(window)),
-                |this, open| {
-                    this.child(div().flex_none().pr_3().child(self.lyrics_toggle(open, cx)))
-                },
-            )
+            .when(navigation, |this| {
+                this.child(div().flex_none().pr_4().child(self.avatar(cx)))
+            })
+            .when_some(self.profile_menu.filter(|_| navigation), |this, at| {
+                this.child(
+                    ui::Popup::new(at, super::profiles::menu(cx)).on_close(cx.listener(
+                        |this, _, _, cx| {
+                            this.profile_menu = None;
+                            cx.notify();
+                        },
+                    )),
+                )
+            })
             .when(decorated && !leading, |this| {
                 this.child(
                     div()

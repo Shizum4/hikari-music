@@ -68,16 +68,6 @@ impl SidebarRight {
         }
     }
 
-    pub(crate) fn toggle(&mut self, cx: &mut Context<Self>) {
-        self.open = !self.open;
-        if self.open {
-            let tab = self.aside.read(cx).tab();
-            self.aside.update(cx, |aside, cx| aside.show(tab, cx));
-        }
-        self.remember(cx);
-        cx.notify();
-    }
-
     pub(crate) fn show(&mut self, tab: SideTab, cx: &mut Context<Self>) {
         if self.open && self.aside.read(cx).tab() == tab {
             self.close(cx);

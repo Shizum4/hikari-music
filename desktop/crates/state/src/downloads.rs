@@ -42,6 +42,11 @@ impl Downloads {
         self.downloading.contains(id)
     }
 
+    /// Whether anything is waiting or under way, which the player bar shows as a progress icon.
+    pub fn active(&self) -> bool {
+        !self.downloading.is_empty() || !self.queue.is_empty()
+    }
+
     /// Whether `track` is already kept as a file.
     pub fn is_downloaded(&self, track: &Track) -> bool {
         music::downloads::existing_path(track).is_some()

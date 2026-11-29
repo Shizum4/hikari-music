@@ -116,6 +116,7 @@ async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::
         .can_go_previous(true)
         .can_seek(true)
         .can_control(true)
+        .supported_uri_schemes(["https", "http"])
         .build()
         .await?;
 
@@ -175,6 +176,13 @@ async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::
     player.connect_set_shuffle({
         let send = send.clone();
         move |_, on| send(Command::Shuffle(on))
+    });
+    player.connect_open_uri({
+        let send = send.clone();
+        move |_, uri| match super::video_id(uri) {
+            Some(id) => send(Command::Open(id)),
+            None => log::warn!("remote: OpenUri is not a song link: {uri}"),
+        }
     });
     player.connect_set_loop_status(move |_, status| {
         send(Command::Repeat(match status {

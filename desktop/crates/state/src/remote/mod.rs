@@ -50,6 +50,9 @@ enum Command {
     Shuffle(bool),
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     Repeat(Repeat),
+    /// MPRIS `OpenUri` with a YouTube or YouTube Music link: plays that song (as a radio).
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    Open(String),
 }
 
 /// Publishes what plays to the system media controls and carries their requests back. The
@@ -161,6 +164,8 @@ impl Remote {
                 Command::Shuffle(on) => {
                     self.queue.update(cx, |queue, cx| queue.set_shuffle(on, cx))
                 }
+                #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+                Command::Open(id) => playback.play_origin(crate::Origin::radio(id), cx),
             });
     }
 
@@ -315,4 +320,54 @@ fn shift(playback: &mut Playback, target: Duration, cx: &mut Context<Playback>) 
         .map(|track| track.duration)
         .unwrap_or(target);
     playback.seek(target.min(end), cx);
+}
+
+/// The video id of a YouTube Music or YouTube song link (`music.youtube.com/watch?v=`,
+/// `youtube.com/watch?v=`, `youtu.be/`), which is what `OpenUri` accepts.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+pub(crate) fn video_id(uri: &str) -> Option<String> {
+    let rest = uri
+        .trim()
+        .split_once("://")
+        .map_or(uri.trim(), |(_, rest)| rest);
+    let rest = rest.strip_prefix("www.").unwrap_or(rest);
+    let id = match rest.split_once('/') {
+        Some(("youtu.be", path)) => path.split(['?', '#', '/']).next()?,
+        Some(("music.youtube.com" | "youtube.com" | "m.youtube.com", path)) => path
+            .strip_prefix("watch?")?
+            .split('&')
+            .find_map(|pair| pair.strip_prefix("v="))?
+            .split('#')
+            .next()?,
+        _ => return None,
+    };
+    (id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'))
+    .then(|| id.to_owned())
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "freebsd")))]
+mod tests {
+    use super::video_id;
+
+    #[test]
+    fn reads_song_links() {
+        let id = Some("dQw4w9WgXcQ".to_owned());
+        assert_eq!(
+            video_id("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=RD"),
+            id
+        );
+        assert_eq!(
+            video_id("https://www.youtube.com/watch?feature=x&v=dQw4w9WgXcQ"),
+            id
+        );
+        assert_eq!(video_id("https://youtu.be/dQw4w9WgXcQ?si=abc"), id);
+        assert_eq!(video_id("https://example.com/watch?v=dQw4w9WgXcQ"), None);
+        assert_eq!(
+            video_id("https://music.youtube.com/playlist?list=PL1"),
+            None
+        );
+    }
 }
