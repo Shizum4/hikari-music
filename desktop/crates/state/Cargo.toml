@@ -39,6 +39,12 @@ mpris-server.workspace = true
 [target.'cfg(not(any(target_os = "linux", target_os = "freebsd")))'.dependencies]
 souvlaki.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+flate2.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs"] }
+
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 

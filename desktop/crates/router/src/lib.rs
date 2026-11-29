@@ -140,16 +140,18 @@ pub enum SettingsTab {
     Playback,
     Privacy,
     Integrations,
+    Updates,
     About,
 }
 
 impl SettingsTab {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::General,
         Self::Appearance,
         Self::Playback,
         Self::Privacy,
         Self::Integrations,
+        Self::Updates,
         Self::About,
     ];
 
@@ -160,6 +162,7 @@ impl SettingsTab {
             Self::Playback => "playback",
             Self::Privacy => "privacy",
             Self::Integrations => "integrations",
+            Self::Updates => "updates",
             Self::About => "about",
         }
     }
@@ -172,6 +175,7 @@ impl SettingsTab {
             Self::Playback => "settings-tab-playback",
             Self::Privacy => "settings-tab-privacy",
             Self::Integrations => "settings-tab-integrations",
+            Self::Updates => "settings-tab-updates",
             Self::About => "settings-tab-about",
         }
     }
@@ -184,6 +188,7 @@ impl SettingsTab {
             Self::Playback => "icons/play.svg",
             Self::Privacy => "icons/lock.svg",
             Self::Integrations => "icons/link.svg",
+            Self::Updates => "icons/refresh-cw.svg",
             Self::About => "icons/info.svg",
         }
     }

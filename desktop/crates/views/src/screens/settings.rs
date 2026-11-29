@@ -21,7 +21,7 @@ use music::scrobble::{Link, Secret};
 use router::{Destination, NavEntry, Screen, SettingsTab, navigate};
 use state::{
     AppSettings, DiscordName, FullscreenControlsAutohide, Io, Playback, SYSTEM_FONT, Scan,
-    ScrobbleState, Scrobbling, Session, SessionState, Sleep, Sonora,
+    ScrobbleState, Scrobbling, Session, SessionState, Sleep, Sonora, UpdateState, Updates,
 };
 use ui::{ActiveTheme as _, Deck, LEADING, Scrollbar, Scroller, eyebrow, snapped};
 use ui::{
@@ -31,7 +31,6 @@ use ui::{
     VisualizerStyle,
 };
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// How wide the settings column, the search field and the category bar grow at most.
 const WIDTH: Pixels = px(640.);
 /// How much a query found in a setting's title counts over one found in its detail.
@@ -161,6 +160,9 @@ enum Slot {
     Scrobble(usize),
     Version,
     Updates,
+    AutoUpdates,
+    UpdateNotes,
+    RollbackUpdate,
     Log,
     License,
     Source,
@@ -230,6 +232,7 @@ pub struct SettingsView {
     session: Entity<Session>,
     playback: Entity<Playback>,
     settings: Entity<AppSettings>,
+    updates: Entity<Updates>,
     tab: SettingsTab,
     search: Entity<Input>,
     /// The search field's text, trimmed. Empty means the page shows one category.
@@ -277,6 +280,8 @@ impl SettingsView {
         let scrobbling = Sonora::global(cx).scrobbling.clone();
         cx.observe(&Sonora::global(cx).vault.clone(), |_, _, cx| cx.notify())
             .detach();
+        let updates = Sonora::global(cx).updates.clone();
+        cx.observe(&updates, |_, _, cx| cx.notify()).detach();
         cx.observe(&session, |_, _, cx| cx.notify()).detach();
         cx.observe(&scrobbling, |_, _, cx| cx.notify()).detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
@@ -321,6 +326,7 @@ impl SettingsView {
             session,
             playback,
             settings,
+            updates,
             tab: SettingsTab::General,
             search,
             query: String::new(),
@@ -538,10 +544,23 @@ impl SettingsView {
                 .chain([Slot::Title("settings-group-scrobbling")])
                 .chain(self.scrobble_slots(cx))
                 .collect(),
+            SettingsTab::Updates => {
+                let updates = self.updates.read(cx);
+                let mut slots = vec![Slot::Version, Slot::Updates];
+                if updates.installed() {
+                    if matches!(updates.state(), UpdateState::Offered(_)) {
+                        slots.push(Slot::UpdateNotes);
+                    }
+                    slots.push(Slot::AutoUpdates);
+                    if updates.can_rollback() {
+                        slots.push(Slot::RollbackUpdate);
+                    }
+                }
+                slots
+            }
             SettingsTab::About => vec![
                 Slot::Title("settings-tab-general"),
                 Slot::Version,
-                Slot::Updates,
                 Slot::Log,
                 Slot::Title("settings-group-project"),
                 Slot::License,
@@ -706,10 +725,13 @@ impl SettingsView {
                 (i18n::lookup(&format!("settings-{service}"), None), detail)
             }
             Slot::Version => (t!("settings-version"), t!("settings-version-detail")),
-            Slot::Updates => (
-                t!("settings-check-updates"),
-                t!("settings-check-updates-detail"),
+            Slot::Updates => (t!("settings-tab-updates"), t!("settings-check-updates")),
+            Slot::AutoUpdates => (
+                t!("settings-auto-updates"),
+                t!("settings-auto-updates-detail"),
             ),
+            Slot::UpdateNotes => (t!("update-notes"), t!("update-notes-detail")),
+            Slot::RollbackUpdate => (t!("update-rollback"), t!("update-rollback-detail")),
             Slot::Log => (t!("settings-log"), t!("settings-log-detail")),
             Slot::License => (t!("settings-license"), t!("settings-license-detail")),
             Slot::Source => (t!("settings-source"), t!("settings-source-detail")),
@@ -826,6 +848,9 @@ impl SettingsView {
             },
             Slot::Version => self.version_row(cx).element,
             Slot::Updates => self.updates_row(cx).element,
+            Slot::AutoUpdates => self.auto_updates_row(cx).element,
+            Slot::UpdateNotes => self.update_notes_row(cx).element,
+            Slot::RollbackUpdate => self.rollback_update_row(cx).element,
             Slot::Log => self.log_row(cx).element,
             Slot::License => self.license_row(cx).element,
             Slot::Source => self.source_row(cx).element,
@@ -1989,21 +2014,138 @@ impl SettingsView {
         MenuItem::new("sleep-dial", "").content(dial)
     }
 
+    /// Shows the current operation and its next available action.
     fn updates_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
-        let muted = theme.muted_foreground;
-        let small = theme.text(Text::Small);
+        let updates = self.updates.read(cx);
+        let (detail, label, action): (_, _, fn(&mut Updates, &mut Context<Updates>)) = match updates
+            .state()
+        {
+            _ if !cfg!(target_os = "linux") => (
+                t!("update-unsupported"),
+                t!("settings-check-updates"),
+                Updates::check,
+            ),
+            _ if !updates.installed() => (
+                t!("update-source"),
+                t!("settings-check-updates"),
+                Updates::check,
+            ),
+            UpdateState::Quiet => (
+                t!("update-idle"),
+                t!("settings-check-updates"),
+                Updates::check,
+            ),
+            UpdateState::Checking => (
+                t!("update-checking"),
+                t!("settings-check-updates"),
+                Updates::check,
+            ),
+            UpdateState::Current => (
+                t!("update-current"),
+                t!("settings-check-updates"),
+                Updates::check,
+            ),
+            UpdateState::Offered(release) => (
+                t!("update-available", version = release.version.as_str()),
+                t!("update-now"),
+                Updates::install,
+            ),
+            UpdateState::Installing => (t!("update-working"), t!("update-now"), Updates::install),
+            UpdateState::RollingBack => (
+                t!("update-restoring"),
+                t!("update-rollback-action"),
+                Updates::rollback,
+            ),
+            UpdateState::Ready { hub_restarted } => (
+                if *hub_restarted {
+                    t!("update-ready-detail")
+                } else {
+                    t!("update-hub-failed")
+                },
+                t!("update-restart"),
+                Updates::restart,
+            ),
+            UpdateState::Failed => (
+                t!("update-failed-detail"),
+                t!("settings-check-updates"),
+                Updates::check,
+            ),
+        };
+
+        self.row(
+            t!("settings-tab-updates"),
+            detail,
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Button::new("check-updates")
+                .label(label)
+                .small()
+                .outline()
+                .disabled(!updates.installed() || updates.state().busy())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.updates.update(cx, action);
+                }))
+                .into_any_element(),
+        )
+    }
+
+    fn auto_updates_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
         let on = self.settings.read(cx).check_updates();
 
         self.row(
-            t!("settings-check-updates"),
-            t!("settings-check-updates-detail"),
-            muted,
-            small,
-            Switch::new("check-updates", on)
+            t!("settings-auto-updates"),
+            t!("settings-auto-updates-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Switch::new("auto-updates", on)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.settings
                         .update(cx, |settings, cx| settings.set_check_updates(!on, cx));
+                }))
+                .into_any_element(),
+        )
+    }
+
+    fn update_notes_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let page = match self.updates.read(cx).state() {
+            UpdateState::Offered(release) => Some(release.page.clone()),
+            _ => None,
+        };
+        self.row(
+            t!("update-notes"),
+            t!("update-notes-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Button::new("release-notes")
+                .label(t!("update-notes-open"))
+                .small()
+                .outline()
+                .disabled(page.is_none())
+                .on_click(move |_, _, cx| {
+                    if let Some(page) = &page {
+                        cx.open_url(page);
+                    }
+                })
+                .into_any_element(),
+        )
+    }
+
+    fn rollback_update_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        self.row(
+            t!("update-rollback"),
+            t!("update-rollback-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Button::new("restore-backup")
+                .label(t!("update-rollback-action"))
+                .small()
+                .outline()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.updates.update(cx, Updates::rollback);
                 }))
                 .into_any_element(),
         )
@@ -2846,7 +2988,7 @@ impl SettingsView {
             t!("settings-version-detail"),
             theme.muted_foreground,
             theme.text(Text::Small),
-            div().child(VERSION).into_any_element(),
+            div().child(Updates::version()).into_any_element(),
         )
     }
 

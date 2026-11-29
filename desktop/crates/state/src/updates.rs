@@ -1,59 +1,84 @@
-use std::path::{Path, PathBuf};
-use std::process::Command;
+#[cfg(target_os = "linux")]
+mod linux;
 
-use anyhow::{Context as _, Result};
-use gpui::{Context, Entity, Task};
-use serde::Deserialize;
-use sha2::{Digest as _, Sha256};
+#[cfg(target_os = "linux")]
+use anyhow::Result;
+#[cfg(target_os = "linux")]
+use gpui::Task;
+use gpui::{Context, Entity};
+#[cfg(target_os = "linux")]
+use std::future::Future;
 
-use crate::{AppSettings, Io, join};
+use crate::{AppSettings, Io};
 
-const LATEST: &str = "https://api.github.com/repos/sonorahq/sonora/releases/latest";
-const INSTALLER: &str = match cfg!(target_arch = "aarch64") {
-    true => "Sonora-Setup-arm64.exe",
-    false => "Sonora-Setup.exe",
-};
-const SUMS: &str = "SHA256SUMS";
-const UNINSTALLER: &str = "unins000.exe";
-const RUNNING: &str = env!("CARGO_PKG_VERSION");
-const HIKARI_FEED: bool = false;
-const INSTALLABLE: bool = cfg!(target_os = "windows");
-const AGENT: &str = concat!("hikari-music/", env!("CARGO_PKG_VERSION"));
+const VERSION: &str = include_str!("../../../../scripts/VERSION");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub version: String,
     pub page: String,
-    installer: Option<String>,
-    sums: Option<String>,
+    #[cfg(target_os = "linux")]
+    linux: linux::LinuxAsset,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UpdateState {
     Quiet,
+    Checking,
+    Current,
     Offered(Release),
-    Fetching,
+    Installing,
+    RollingBack,
+    Ready { hub_restarted: bool },
     Failed,
 }
 
+impl UpdateState {
+    pub fn busy(&self) -> bool {
+        matches!(self, Self::Checking | Self::Installing | Self::RollingBack)
+    }
+}
+
+/// Owns the check and installation across navigation, including the restart prompt.
 pub struct Updates {
     state: UpdateState,
-    settings: Entity<AppSettings>,
-    http: reqwest::Client,
+    notice: bool,
+    #[cfg(target_os = "linux")]
+    installation: Option<linux::Installation>,
+    #[cfg(target_os = "linux")]
     io: Io,
+    #[cfg(target_os = "linux")]
     task: Option<Task<()>>,
 }
 
 impl Updates {
+    /// The release version shared by the publisher and both clients.
+    pub fn version() -> &'static str {
+        VERSION.trim()
+    }
+
     pub fn new(settings: Entity<AppSettings>, io: Io, cx: &mut Context<Self>) -> Self {
-        let mut updates = Self {
+        #[cfg(not(target_os = "linux"))]
+        let _ = (settings, io, cx);
+        let updates = Self {
             state: UpdateState::Quiet,
-            settings,
-            http: reqwest::Client::new(),
+            notice: false,
+            #[cfg(target_os = "linux")]
+            installation: linux::Installation::running(),
+            #[cfg(target_os = "linux")]
             io,
+            #[cfg(target_os = "linux")]
             task: None,
         };
-        updates.look(cx);
+        #[cfg(target_os = "linux")]
+        {
+            let mut updates = updates;
+            if settings.read(cx).check_updates() {
+                updates.check(cx);
+            }
+            updates
+        }
+        #[cfg(not(target_os = "linux"))]
         updates
     }
 
@@ -61,206 +86,118 @@ impl Updates {
         &self.state
     }
 
-    pub fn offered(&self) -> Option<&Release> {
-        match &self.state {
-            UpdateState::Offered(release) => Some(release),
-            _ => None,
-        }
+    pub fn notice(&self) -> bool {
+        self.notice
     }
 
-    pub fn installable(&self) -> bool {
-        INSTALLABLE
-            && installed()
+    pub fn installed(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self.installation.is_some();
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    pub fn can_rollback(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return !self.state.busy()
+            && !matches!(self.state, UpdateState::Ready { .. })
             && self
-                .offered()
-                .is_some_and(|release| release.installer.is_some() && release.sums.is_some())
+                .installation
+                .as_ref()
+                .is_some_and(linux::Installation::has_backup);
+        #[cfg(not(target_os = "linux"))]
+        false
     }
 
     pub fn dismiss(&mut self, cx: &mut Context<Self>) {
-        self.task = None;
-        self.state = UpdateState::Quiet;
+        self.notice = false;
         cx.notify();
+    }
+
+    pub fn check(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "linux")]
+        if self.installed()
+            && !self.state.busy()
+            && !matches!(self.state, UpdateState::Ready { .. })
+        {
+            self.run(UpdateState::Checking, cx, async {
+                Ok(match linux::latest().await? {
+                    Some(release) => UpdateState::Offered(release),
+                    None => UpdateState::Current,
+                })
+            });
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = cx;
     }
 
     pub fn install(&mut self, cx: &mut Context<Self>) {
-        let Some(release) = self.offered().cloned() else {
-            return;
-        };
-        let (Some(installer), Some(sums)) = (release.installer, release.sums) else {
-            return;
-        };
-        self.state = UpdateState::Fetching;
-        cx.notify();
-
-        let http = self.http.clone();
-        let io = self.io.clone();
-        let version = release.version;
-        self.task = Some(cx.spawn(async move |this, cx| {
-            let fetched =
-                join(io.spawn(async move { fetch(&http, &installer, &sums, &version).await }))
-                    .await;
-            let started = fetched.and_then(|installer| launch(&installer));
-            match started {
-                Ok(()) => {
-                    cx.update(|cx| cx.quit());
-                }
-                Err(error) => {
-                    log::warn!("updates: cannot install the new version: {error:#}");
-                    this.update(cx, |this, cx| {
-                        this.task = None;
-                        this.state = UpdateState::Failed;
-                        cx.notify();
-                    })
-                    .ok();
-                }
-            }
-        }));
+        #[cfg(target_os = "linux")]
+        if let (Some(installation), UpdateState::Offered(release)) =
+            (self.installation.clone(), self.state.clone())
+        {
+            self.run(UpdateState::Installing, cx, async move {
+                Ok(UpdateState::Ready {
+                    hub_restarted: installation.install(release).await?,
+                })
+            });
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = cx;
     }
 
-    fn look(&mut self, cx: &mut Context<Self>) {
-        // shortcut: this polls Sonora's GitHub releases, so it stays off until the Hikari Music
-        // updater lands (PLAN phase 4) and replaces it.
-        if !HIKARI_FEED || !self.settings.read(cx).check_updates() {
-            return;
+    pub fn rollback(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "linux")]
+        if self.can_rollback()
+            && let Some(installation) = self.installation.clone()
+        {
+            let rollback = self.io.spawn_blocking(move || installation.rollback());
+            self.run(UpdateState::RollingBack, cx, async {
+                Ok(UpdateState::Ready {
+                    hub_restarted: crate::join(rollback).await?,
+                })
+            });
         }
-        let http = self.http.clone();
-        let io = self.io.clone();
+        #[cfg(not(target_os = "linux"))]
+        let _ = cx;
+    }
+
+    pub fn restart(&mut self, cx: &mut Context<Self>) {
+        #[cfg(target_os = "linux")]
+        if let (Some(installation), UpdateState::Ready { .. }) = (&self.installation, &self.state) {
+            cx.set_restart_path(installation.target());
+            cx.restart();
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = cx;
+    }
+
+    #[cfg(target_os = "linux")]
+    fn run(
+        &mut self,
+        pending: UpdateState,
+        cx: &mut Context<Self>,
+        work: impl Future<Output = Result<UpdateState>> + Send + 'static,
+    ) {
+        self.state = pending;
+        self.notice = false;
+        cx.notify();
+        let task = self.io.spawn(work);
         self.task = Some(cx.spawn(async move |this, cx| {
-            let found = join(io.spawn(async move { latest(&http).await })).await;
+            let result = crate::join(task).await;
             this.update(cx, |this, cx| {
                 this.task = None;
-                match found {
-                    Ok(Some(release)) => {
-                        this.state = UpdateState::Offered(release);
-                        cx.notify();
-                    }
-                    Ok(None) => {}
-                    Err(error) => log::warn!("updates: cannot ask github: {error:#}"),
-                }
+                this.state = result.unwrap_or_else(|error| {
+                    log::warn!("updates: {error:#}");
+                    UpdateState::Failed
+                });
+                this.notice = matches!(
+                    this.state,
+                    UpdateState::Offered(_) | UpdateState::Ready { .. } | UpdateState::Failed
+                );
+                cx.notify();
             })
             .ok();
         }));
     }
-}
-
-#[derive(Deserialize)]
-struct Published {
-    tag_name: String,
-    html_url: String,
-    #[serde(default)]
-    assets: Vec<Asset>,
-}
-
-#[derive(Deserialize)]
-struct Asset {
-    name: String,
-    browser_download_url: String,
-}
-
-async fn latest(http: &reqwest::Client) -> Result<Option<Release>> {
-    let published: Published = http
-        .get(LATEST)
-        .header("User-Agent", AGENT)
-        .header("Accept", "application/vnd.github+json")
-        .send()
-        .await
-        .context("cannot reach github")?
-        .error_for_status()
-        .context("github refused the release request")?
-        .json()
-        .await
-        .context("cannot read the github release")?;
-
-    let version = published.tag_name.trim_start_matches('v').to_owned();
-    if !newer(&version, RUNNING) {
-        return Ok(None);
-    }
-    let asset = |wanted: &str| {
-        published
-            .assets
-            .iter()
-            .find(|asset| asset.name == wanted)
-            .map(|asset| asset.browser_download_url.clone())
-    };
-
-    Ok(Some(Release {
-        version,
-        page: published.html_url,
-        installer: asset(INSTALLER),
-        sums: asset(SUMS),
-    }))
-}
-
-async fn fetch(
-    http: &reqwest::Client,
-    installer: &str,
-    sums: &str,
-    version: &str,
-) -> Result<PathBuf> {
-    let listed = http
-        .get(sums)
-        .header("User-Agent", AGENT)
-        .send()
-        .await
-        .context("cannot reach the checksums")?
-        .error_for_status()
-        .context("the checksums are missing")?
-        .text()
-        .await
-        .context("cannot read the checksums")?;
-    let wanted = listed
-        .lines()
-        .filter_map(|line| line.split_once(char::is_whitespace))
-        .find(|(_, name)| name.trim() == INSTALLER)
-        .map(|(sum, _)| sum.trim().to_ascii_lowercase())
-        .context("the release lists no checksum for the installer")?;
-
-    let bytes = http
-        .get(installer)
-        .header("User-Agent", AGENT)
-        .send()
-        .await
-        .context("cannot reach the installer")?
-        .error_for_status()
-        .context("the installer is missing")?
-        .bytes()
-        .await
-        .context("cannot read the installer")?;
-
-    let sum = format!("{:x}", Sha256::digest(&bytes));
-    if sum != wanted {
-        anyhow::bail!("the installer does not match its checksum");
-    }
-
-    let path = std::env::temp_dir().join(format!("Sonora-Setup-{version}.exe"));
-    std::fs::write(&path, &bytes).context("cannot keep the installer")?;
-    Ok(path)
-}
-
-fn launch(installer: &Path) -> Result<()> {
-    Command::new(installer)
-        .args(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1"])
-        .spawn()
-        .context("cannot start the installer")?;
-    Ok(())
-}
-
-fn installed() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| Some(exe.parent()?.join(UNINSTALLER)))
-        .is_some_and(|uninstaller| uninstaller.exists())
-}
-
-fn newer(offered: &str, running: &str) -> bool {
-    match (numbered(offered), numbered(running)) {
-        (Some(offered), Some(running)) => offered > running,
-        _ => false,
-    }
-}
-
-fn numbered(version: &str) -> Option<(u64, u64, u64)> {
-    let core = version.trim().split(['-', '+']).next()?;
-    let mut parts = core.split('.').map(|part| part.parse::<u64>().ok());
-    Some((parts.next()??, parts.next()??, parts.next()??))
 }

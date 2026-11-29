@@ -17,7 +17,7 @@ these lines in place (`bump()` in the script fails the release if one is not fou
 
 | File | Line | Read by |
 |---|---|---|
-| `scripts/VERSION` | the whole file | `publish.sh` |
+| `scripts/VERSION` | the whole file | `publish.sh`, desktop updater and Settings |
 | `android/gradle.properties` | `appVersion=x.y.z` | `versionName = appVersion` in `androidApp/build.gradle.kts` |
 | `android/androidApp/build.gradle.kts` | `        versionCode = N` | Android, `N = major*1000000 + minor*1000 + patch` (0.1.1 gives 1001) |
 | `desktop/Cargo.toml` | first `version = "x.y.z"` (`[workspace.package]`) | `crates/sonora` (`version.workspace = true`), so `CARGO_PKG_VERSION` |
@@ -43,9 +43,16 @@ The build refreshes `desktop/Cargo.lock`, which goes into the release commit too
 ## Linux PC
 
 - The tarball is flat: `hikari-music`, `hikari-music.desktop`, `hikari-music.svg`, `icons/hicolor/*/apps/`. It also includes `scripts/install-linux.sh` and the hub unit.
-- The desktop app reads the feed itself, checks the sha256, swaps `~/.local/bin/hikari-music` (old one kept
-  as `.bak`), runs `systemctl --user try-restart hikari-music-hub`, then offers "Restart now". A build not
-  running from `~/.local/bin` (a dev run from `target/`) says "Running from source" and never updates.
+- In **Settings → Updates**, use **Check for updates** or leave the startup check enabled.
+  An update notice appears when a newer version is available. The updater checks the Hikari
+  Music release URL and SHA-256, then atomically replaces `~/.local/bin/hikari-music` and keeps
+  the previous binary as `hikari-music.bak`. It runs
+  `systemctl --user try-restart hikari-music-hub` and offers **Restart now**.
+- **Restore backup** swaps the two binaries. If the new app cannot start, the same backup is
+  available alongside the installed binary for manual recovery. Builds launched from a source
+  tree show **Running from source** and disable update actions.
+- Each Linux release contains one architecture. The updater checks that the downloaded binary
+  matches the architecture it is running on.
 - First install: `scripts/install-linux.sh` (from the repo after a build) or
   run `scripts/install-linux.sh .` from the extracted tarball directory. It uses `install -m755` (plain cp fails with
   "Text file busy" while the app runs), adds the .desktop file and icons, and installs

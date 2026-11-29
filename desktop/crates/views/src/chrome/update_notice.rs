@@ -1,12 +1,14 @@
 use gpui::prelude::*;
 use gpui::{Context, Entity, Pixels, Render, Window, div, px, svg};
 use i18n::t;
+use router::{Destination, SettingsTab, navigate};
 use state::{Sonora, UpdateState, Updates};
 use ui::{ActiveTheme as _, Button, Text};
 
 const ICON: Pixels = px(18.);
 const REACH: Pixels = px(340.);
 
+/// Surfaces the updater without taking over the current page.
 pub(crate) struct UpdateNotice {
     updates: Entity<Updates>,
 }
@@ -21,25 +23,47 @@ impl UpdateNotice {
 
 impl Render for UpdateNotice {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = *cx.theme();
-        let state = self.updates.read(cx).state().clone();
-        let installable = self.updates.read(cx).installable();
-        let (version, page) = match &state {
-            UpdateState::Offered(release) => (release.version.clone(), release.page.clone()),
-            _ => (String::new(), String::new()),
-        };
-        let working = matches!(state, UpdateState::Fetching);
-        let failed = matches!(state, UpdateState::Failed);
-        if matches!(state, UpdateState::Quiet) {
+        let updates = self.updates.read(cx);
+        if !updates.notice() {
             return div();
         }
 
-        let updates = self.updates.clone();
-        let dismiss = self.updates.clone();
-        let title = match failed {
-            true => t!("update-failed"),
-            false => t!("update-available", version = version.as_str()),
+        let (title, detail, action) = match updates.state() {
+            UpdateState::Offered(release) => (
+                t!("update-available", version = release.version.as_str()),
+                t!("update-detail", running = Updates::version()),
+                Button::new("update-now")
+                    .label(t!("update-now"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.updates.update(cx, |updates, cx| updates.install(cx));
+                    })),
+            ),
+            UpdateState::Ready { hub_restarted } => (
+                t!("update-ready"),
+                if *hub_restarted {
+                    t!("update-ready-detail")
+                } else {
+                    t!("update-hub-failed")
+                },
+                Button::new("update-restart")
+                    .label(t!("update-restart"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.updates.update(cx, |updates, cx| updates.restart(cx));
+                    })),
+            ),
+            UpdateState::Failed => (
+                t!("update-failed"),
+                t!("update-failed-detail"),
+                Button::new("update-settings")
+                    .label(t!("settings-tab-updates"))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.updates.update(cx, |updates, cx| updates.dismiss(cx));
+                        navigate(Destination::Settings(SettingsTab::Updates), cx);
+                    })),
+            ),
+            _ => return div(),
         };
+        let theme = *cx.theme();
 
         div()
             .absolute()
@@ -59,28 +83,20 @@ impl Render for UpdateNotice {
             .child(
                 div()
                     .flex()
-                    .items_start()
-                    .justify_between()
+                    .items_center()
                     .gap_2()
                     .child(
+                        svg()
+                            .path(icons::path("icons/refresh-cw.svg"))
+                            .size(ICON)
+                            .flex_none()
+                            .text_color(theme.primary),
+                    )
+                    .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .min_w_0()
-                            .child(
-                                svg()
-                                    .path(icons::path("icons/refresh-cw.svg"))
-                                    .size(ICON)
-                                    .flex_none()
-                                    .text_color(theme.primary),
-                            )
-                            .child(
-                                div()
-                                    .min_w_0()
-                                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                                    .child(title),
-                            ),
+                            .flex_1()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .child(title),
                     )
                     .child(
                         Button::new("update-dismiss")
@@ -88,63 +104,17 @@ impl Render for UpdateNotice {
                             .small()
                             .icon("icons/x.svg")
                             .tooltip("common-dismiss")
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                dismiss.update(cx, |updates, cx| updates.dismiss(cx));
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.updates.update(cx, |updates, cx| updates.dismiss(cx));
                             })),
                     ),
             )
-            .when(!failed, |this| {
-                this.child(
-                    div()
-                        .text_size(theme.text(Text::Small))
-                        .text_color(theme.muted_foreground)
-                        .child(match installable {
-                            true => t!("update-detail", running = env!("CARGO_PKG_VERSION")),
-                            false => {
-                                t!("update-detail-notes", running = env!("CARGO_PKG_VERSION"))
-                            }
-                        }),
-                )
-            })
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .gap_2()
-                    .when(!page.is_empty(), |this| {
-                        this.child(
-                            Button::new("update-notes")
-                                .ghost()
-                                .small()
-                                .label(t!("update-notes"))
-                                .on_click(move |_, _, cx| cx.open_url(&page)),
-                        )
-                    })
-                    .child(
-                        Button::new("update-later")
-                            .outline()
-                            .small()
-                            .label(t!("update-later"))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.updates.update(cx, |updates, cx| updates.dismiss(cx));
-                            })),
-                    )
-                    .when(installable && !failed, |this| {
-                        this.child(
-                            Button::new("update-now")
-                                .primary()
-                                .small()
-                                .disabled(working)
-                                .label(match working {
-                                    true => t!("update-working"),
-                                    false => t!("update-now"),
-                                })
-                                .on_click(cx.listener(move |_, _, _, cx| {
-                                    updates.update(cx, |updates, cx| updates.install(cx));
-                                })),
-                        )
-                    }),
+                    .text_size(theme.text(Text::Small))
+                    .text_color(theme.muted_foreground)
+                    .child(detail),
             )
+            .child(div().flex().justify_end().child(action.primary().small()))
     }
 }
