@@ -28,6 +28,8 @@ pub const LIKE: &str = "like";
 pub const KEPT: &str = "kept";
 pub const DOWNLOADED: &str = "dl";
 pub const IMPORTED: &str = "import";
+/// The app's SoundCloud track ids are `soundcloud:<number>`, the protocol's `sc:<number>`.
+const SOUNDCLOUD: &str = "soundcloud:";
 
 /// One song on disk, or on its way there.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -49,6 +51,8 @@ pub struct Store {
     dir: PathBuf,
     root: PathBuf,
     docs: HashMap<String, ProfileDoc>,
+    /// What this window last wrote per profile: a disk copy equal to it has no hub edits.
+    written: HashMap<String, serde_json::Value>,
     files: Files,
 }
 
@@ -67,6 +71,7 @@ impl Store {
             dir,
             root,
             docs: HashMap::new(),
+            written: HashMap::new(),
             files,
         }
     }
@@ -600,12 +605,13 @@ impl Store {
             .map(serde_json::to_value)
             .transpose()?;
         let merged = match &disk {
-            Some(disk) => profile_vault::merge(disk, &mine),
-            None => mine.clone(),
+            Some(disk) if self.written.get(profile) != Some(disk) => profile_vault::merge(disk, &mine),
+            _ => mine.clone(),
         };
         if disk.as_ref() != Some(&merged) {
             tx.write(profile, &merged)?;
         }
+        self.written.insert(profile.to_owned(), merged.clone());
         let changed = merged != mine;
         if changed {
             self.docs
@@ -699,6 +705,9 @@ impl Store {
 
 /// The table key of a track id: `yt:<id>` for YouTube, the id itself for local files.
 pub fn key_of(track_id: &str) -> String {
+    if let Some(number) = track_id.strip_prefix(SOUNDCLOUD) {
+        return format!("sc:{number}");
+    }
     match music::is_local_id(track_id) || track_id.contains(':') {
         true => track_id.to_owned(),
         false => format!("yt:{track_id}"),
@@ -718,11 +727,15 @@ pub fn own_reason(id: &str) -> String {
 /// The protocol track for a YouTube track; local files have none.
 pub fn doc_track(track: &Track) -> Option<DocTrack> {
     let id = track.id.as_deref()?;
-    if music::is_local_id(id) || id.len() != 11 {
-        return None;
-    }
+    let (source, id) = match id.strip_prefix(SOUNDCLOUD) {
+        Some(number) if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => {
+            ("sc", number)
+        }
+        None if !music::is_local_id(id) && id.len() == 11 => ("yt", id),
+        _ => return None,
+    };
     Some(DocTrack {
-        source: "yt".to_owned(),
+        source: source.to_owned(),
         id: id.to_owned(),
         title: track.name.chars().take(500).collect(),
         artist: track.artists.chars().take(500).collect(),
@@ -734,8 +747,12 @@ pub fn doc_track(track: &Track) -> Option<DocTrack> {
 
 /// The app's track for a protocol track.
 pub fn app_track(item: &DocTrack) -> Track {
+    let id = match item.source.as_str() {
+        "sc" => format!("{SOUNDCLOUD}{}", item.id),
+        _ => item.id.clone(),
+    };
     Track {
-        id: Some(item.id.clone()),
+        id: Some(id),
         name: item.title.clone(),
         playable: true,
         artists: item.artist.clone(),
@@ -984,5 +1001,18 @@ mod tests {
         std::fs::write(&file, serde_json::to_vec(&disk).unwrap()).unwrap();
         assert!(store.refresh("a").0);
         assert_eq!(store.held_for("a", LIKE), vec!["yt:aaaaaaaaaaa".to_owned()]);
+    }
+
+    #[test]
+    fn soundcloud_songs_map_to_sc_keys_and_back() {
+        let song = track("soundcloud:1234567890", "Cloud");
+        let item = doc_track(&song).expect("SoundCloud songs are synced");
+        assert_eq!((item.source.as_str(), item.id.as_str()), ("sc", "1234567890"));
+        assert_eq!(item.key(), key_of("soundcloud:1234567890"));
+        assert_eq!(app_track(&item).id.as_deref(), Some("soundcloud:1234567890"));
+        assert!(music::soundcloud::is_track_id(app_track(&item).id.as_deref().unwrap()));
+        let (_dir, mut store) = fixture();
+        assert!(store.like_track("a", &song), "liking downloads it");
+        assert!(store.liked("a", "soundcloud:1234567890"));
     }
 }
