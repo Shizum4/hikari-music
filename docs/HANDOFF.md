@@ -11,7 +11,7 @@ Updated 2026-11-29 evening. PLAN.md is the source of truth. One folder: everythi
 | 0 Bootstrap | Done |
 | 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
 | 2 Download-first core | Done on both. PC: per-profile vault (`desktop/crates/state/src/vault`), Opus remux, .lrc, verified import, keep-in-sync. Android: per-profile holds (`hikari_download`, profile stash swap, DB v69), Music/Hikari via MediaStore, import, KeepInSyncWorker |
-| 3 Sync + hub | PC done: `hikari-music --hub` (`desktop/crates/sonora/src/hub`), merge in `crates/profile-vault`, the window re-reads its profile every 5 s and downloads what other devices liked. Smoke-tested over real HTTP. **Missing: Android sync client + connect dialog, Listen Together UI on both apps, enabling the unit + ufw on the PC** |
+| 3 Sync + hub | PC done: `hikari-music --hub` (`desktop/crates/sonora/src/hub`), merge in `crates/profile-vault`, the window re-reads its profile every 5 s and downloads what other devices liked. Smoke-tested over real HTTP. Android: `sync/HubSync.kt` + Settings > Storage > Sync with your PC (song likes, downloads, history, unlike setting, profile name; playlists and album/artist likes pass through unchanged). Verified on the emulator against a local hub. **Missing: phone playlist sync, Listen Together UI on both apps, enabling the unit + ufw on the PC** |
 | 4 Updates | Scripts, updates repo, gist, key and both updaters are in. **Missing: first `publish.sh` (public release), first adb install on POCO/Quest** |
 | 5 Features | PC: SoundCloud provider + links, Spotify links (YT, then SoundCloud). Android: Spotify links. Most audio/lyrics/scrobble/Discord/stats/Auto/canvas features already ship from Metrolist. **Missing: Android SoundCloud, Listen Together over the hub, Takeout import, PC crossfade/skip silence/recognition, PC in-app video (libmpv), local-taste Home** |
 | 6 Replace Sonora | Not started. Needs Shizu's Y/N before anything is deleted |
@@ -33,6 +33,8 @@ Known gaps worth a look:
 - A profile the phone "adds as new" on the hub has a library document but no entry in the PC
   window's `profiles.json`, so the window does not list it yet.
 - The PC only downloads phone likes while the window runs (the hub never downloads).
+- Phone cleartext is allowed only for 100.116.121.87, 192.168.100.163, 127.0.0.1 and 10.0.2.2
+  (`network_security_config.xml`). A new PC address needs a line there.
 - Version is still Sonora's 0.42.2 in `desktop/Cargo.toml` until the first `publish.sh`.
 
 ## Build and run: Android
