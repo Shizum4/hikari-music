@@ -928,3 +928,6 @@ side-tab-related = Related
 player-expand = Open now playing
 player-collapse = Close now playing
 player-queue = Queue
+
+spotify-no-match = No match found
+spotify-link-unavailable = Could not read this Spotify link

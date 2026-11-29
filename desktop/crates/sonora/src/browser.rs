@@ -28,6 +28,7 @@ fn is_external_https(arg: &str) -> bool {
         && url.has_host()
         && state::youtube_video_id(arg).is_none()
         && router::youtube_destination(arg).is_none()
+        && crate::spotify::supported_link(arg).is_none()
 }
 
 fn open(url: &str) -> Result<()> {

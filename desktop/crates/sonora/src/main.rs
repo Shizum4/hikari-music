@@ -9,6 +9,7 @@ mod http;
 mod logging;
 mod memory;
 mod single;
+mod spotify;
 #[cfg(windows)]
 mod thumbbar;
 mod tray;
@@ -65,7 +66,7 @@ fn main() {
     // Only a lone spotify:/web link overrides the startup screen; one or more file paths from
     // an "Open With" launch are handled after state exists, once the window loop is running.
     let opened_start = match args.as_slice() {
-        [single] => router::destination(single),
+        [single] if spotify::supported_link(single).is_none() => router::destination(single),
         _ => None,
     };
 
@@ -221,8 +222,13 @@ fn follow(items: &[String], cx: &mut App) {
     show_window(cx);
     let mut destination = None;
     let mut youtube_id = None;
+    let mut spotify_url = None;
     let mut paths: Vec<PathBuf> = Vec::new();
     for item in items {
+        if let Some(url) = spotify::supported_link(item) {
+            spotify_url = Some(url);
+            continue;
+        }
         if let Some(id) = state::youtube_video_id(item) {
             youtube_id = Some(id);
             continue;
@@ -235,7 +241,9 @@ fn follow(items: &[String], cx: &mut App) {
     if let Some(destination) = destination {
         router::navigate(destination, cx);
     }
-    if let Some(id) = youtube_id {
+    if let Some(url) = spotify_url {
+        resolve_spotify(url, cx);
+    } else if let Some(id) = youtube_id {
         let playback = Sonora::global(cx).playback.clone();
         playback.update(cx, |playback, cx| {
             playback.play_origin(state::Origin::radio(id), cx)
@@ -244,6 +252,33 @@ fn follow(items: &[String], cx: &mut App) {
         let playback = Sonora::global(cx).playback.clone();
         playback.update(cx, |playback, cx| playback.open_paths(paths, cx));
     }
+}
+
+fn resolve_spotify(url: reqwest::Url, cx: &mut App) {
+    let task = state::Io::global(cx).spawn(spotify::resolve(url));
+    cx.spawn(async move |cx| {
+        let outcome = task.await;
+        cx.update(|cx| match outcome {
+            Ok(Ok(spotify::Match::Song(id))) => {
+                let playback = Sonora::global(cx).playback.clone();
+                playback.update(cx, |playback, cx| {
+                    playback.play_origin(state::Origin::radio(id), cx)
+                });
+            }
+            Ok(Ok(spotify::Match::Album(id))) => {
+                router::navigate(router::Destination::Album(id.into()), cx)
+            }
+            Ok(Ok(spotify::Match::Playlist(id))) => {
+                router::navigate(router::Destination::Playlist(id.into()), cx)
+            }
+            Ok(Ok(spotify::Match::Search(query))) => {
+                views::prefill_search(query, cx);
+                state::Toasts::show(state::Outcome::Failed, "spotify-no-match", cx);
+            }
+            _ => state::Toasts::show(state::Outcome::Failed, "spotify-link-unavailable", cx),
+        });
+    })
+    .detach();
 }
 
 /// A bare filesystem path, or a `file://` URI decoded back into one — the two shapes an "Open
