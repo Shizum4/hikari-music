@@ -83,6 +83,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.android.BuildConfig
 import com.metrolist.android.ui.screens.settings.UpdateDetailsScreen
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
@@ -413,7 +414,7 @@ private fun CrashScreen(
                     )
                 }
             }
-            CrashUpdateButton(onUpdate)
+            if (BuildConfig.UPDATER_ENABLED) CrashUpdateButton(onUpdate)
             CrashUploadStatus(
                 state = uploadState,
                 onRetry = onRetryUpload,

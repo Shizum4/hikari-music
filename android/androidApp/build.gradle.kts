@@ -262,7 +262,7 @@ android {
         applicationId = "io.github.shizum4.hikarimusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 155
+        versionCode = 1000
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -297,6 +297,7 @@ android {
 
     buildTypes {
         release {
+            buildConfigField("Boolean", "UPDATER_ENABLED", "true")
             isMinifyEnabled = true
             isShrinkResources = true
             ndk.debugSymbolLevel = "FULL"
@@ -309,6 +310,7 @@ android {
         }
         create("benchmark") {
             initWith(getByName("release"))
+            buildConfigField("Boolean", "UPDATER_ENABLED", "false")
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".benchmark"
             isDebuggable = false

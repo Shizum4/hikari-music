@@ -291,11 +291,7 @@ import com.metrolist.shared.generated.resources.related_unavailable
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.update_pending
-import com.metrolist.shared.generated.resources.updates_action
-import com.metrolist.shared.generated.resources.updates_available_message
 import com.metrolist.shared.generated.resources.updates_available_title
-import com.metrolist.shared.generated.resources.updates_changelog_preview
-import com.metrolist.shared.generated.resources.updates_pending_parenthetical
 import com.metrolist.shared.generated.resources.youtube_music
 import com.metrolist.shared.generated.resources.youtube_session_expired_message
 import com.metrolist.shared.generated.resources.youtube_session_expired_title
@@ -392,7 +388,6 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -544,136 +539,34 @@ fun MetrolistApp(
         var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
         var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
-        var updatePrompt by remember { mutableStateOf<GitHubRelease?>(null) }
         var installedReleaseNotes by remember { mutableStateOf<GitHubRelease?>(null) }
-        val updateScope = rememberCoroutineScope()
         val appUpdateState by AppUpdateManager.state.collectAsState()
-        val hasPendingUpdate =
+        val pendingUpdate =
             when (val state = appUpdateState) {
-                is AppUpdateState.Available,
-                is AppUpdateState.Downloading,
-                is AppUpdateState.Downloaded,
-                -> true
-
-                is AppUpdateState.Error -> state.release != null
-
-                else -> false
+                is AppUpdateState.Available -> state.release
+                is AppUpdateState.Downloading -> state.release
+                is AppUpdateState.Downloaded -> state.release
+                is AppUpdateState.Error -> state.release
+                else -> null
             }
+        val hasPendingUpdate = pendingUpdate != null
 
         LaunchedEffect(Unit) {
-            if (!App.claimStartupUpdateCheck()) return@LaunchedEffect
-            val previousVersion = Settings.shared.lastRunAppVersion
-            val wasUpdated = previousVersion.isNotBlank() && previousVersion != BuildConfig.VERSION_NAME
-            val available =
-                AppUpdateManager.checkAtStartup(
-                    context = context,
-                    networkEnabled = Settings.shared.checkForUpdates,
-                )
-            if (available == null) {
-                Settings.shared.updatePromptVersion = ""
-                Settings.shared.launchesSinceUpdatePrompt = 0
-            } else if (Settings.shared.autoInstallUpdates && AppUpdateManager.canInstallWithoutPrompt(context)) {
-                updateScope.launch {
-                    AppUpdateManager.autoInstall(
-                        context,
-                        available,
-                        playbackViewModel.playerConnection.playbackActive(),
-                    )
-                }
-            } else if (Settings.shared.updatePromptVersion != available.updateKey) {
-                Settings.shared.updatePromptVersion = available.updateKey
-                Settings.shared.launchesSinceUpdatePrompt = 0
-                updatePrompt = available
-            } else {
-                val launches = Settings.shared.launchesSinceUpdatePrompt + 1
-                if (launches >= 2) {
-                    updatePrompt = available
-                    Settings.shared.launchesSinceUpdatePrompt = 0
-                } else {
-                    Settings.shared.launchesSinceUpdatePrompt = launches
+            if (!BuildConfig.UPDATER_ENABLED) return@LaunchedEffect
+            AppUpdateManager.checkAtStartup(context, networkEnabled = Settings.shared.checkForUpdates)
+            if (App.claimStartupUpdateCheck()) {
+                if (Settings.shared.lastRunAppVersion != BuildConfig.VERSION_NAME) {
+                    installedReleaseNotes = AppUpdateManager.pendingReleaseForInstalledVersion()
+                    Settings.shared.lastRunAppVersion = BuildConfig.VERSION_NAME
                 }
             }
-            if (wasUpdated) {
-                installedReleaseNotes =
-                    AppUpdateManager.pendingReleaseForInstalledVersion()
-                        ?: AppUpdateManager.releaseForInstalledVersion()
-            }
-            if (!BuildConfig.UPDATER_ENABLED || !wasUpdated || installedReleaseNotes != null ||
-                AppUpdateManager.releases.value.isNotEmpty()
-            ) {
-                Settings.shared.lastRunAppVersion = BuildConfig.VERSION_NAME
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            // Recreating the activity cancels a pending automatic install; resume it instead of waiting for the next check.
-            val pending =
-                when (val state = AppUpdateManager.state.value) {
-                    is AppUpdateState.Downloading -> state.release
-                    is AppUpdateState.Downloaded -> state.release
-                    else -> null
-                }
-            if (pending != null && AppUpdateManager.isBackgroundUpdate(pending)) {
-                updateScope.launch {
-                    AppUpdateManager.autoInstall(context, pending, playbackViewModel.playerConnection.playbackActive())
-                }
-            }
-            // Hourly keeps nightly users current while staying far below GitHub's unauthenticated rate limit.
             while (true) {
                 delay(1.hours)
-                if (!Settings.shared.checkForUpdates) continue
-                AppUpdateManager.checkAtStartup(context, networkEnabled = true)?.let { release ->
-                    updateScope.launch {
-                        AppUpdateManager.autoInstall(
-                            context,
-                            release,
-                            playbackViewModel.playerConnection.playbackActive(),
-                        )
-                    }
-                }
+                if (Settings.shared.checkForUpdates) AppUpdateManager.checkAtStartup(context, networkEnabled = true)
             }
         }
 
         SupportPrompt()
-
-        PopupContent(updatePrompt) { release ->
-            AlertDialog(
-                onDismissRequest = { updatePrompt = null },
-                title = { Text(stringResource(Res.string.updates_available_title, release.version)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(Res.string.updates_available_message))
-                        Text(
-                            text = stringResource(Res.string.updates_changelog_preview),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = release.changelogSnippet(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 7,
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            updatePrompt = null
-                            navigator.navigate(Screen.UpdateDetails)
-                            updateScope.launch { AppUpdateManager.download(context, release) }
-                        },
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Text(stringResource(Res.string.updates_action))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { updatePrompt = null }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(Res.string.action_not_now))
-                    }
-                },
-            )
-        }
 
         val playerConnection = playbackViewModel.playerConnection
         val playbackController = remember(playerConnection) { AndroidPlaybackController(playerConnection, coroutineScope) }
@@ -1453,8 +1346,8 @@ fun MetrolistApp(
                                         topBar = {
                                             if (shouldShowTopBar) {
                                                 val topBarTitle: @Composable () -> Unit = {
-                                                    AppTitleWithUpdateWarning(
-                                                        title =
+                                                    Text(
+                                                        text =
                                                             when (navigationState.topLevelRoute) {
                                                                 Screen.Home -> {
                                                                     stringResource(Res.string.home)
@@ -1476,7 +1369,7 @@ fun MetrolistApp(
                                                                     ""
                                                                 }
                                                             },
-                                                        showWarning = hasPendingUpdate && navigationState.topLevelRoute == Screen.Home,
+                                                        style = MaterialTheme.typography.titleLargeEmphasized,
                                                     )
                                                 }
                                                 val topBarSubtitle: @Composable () -> Unit = {
@@ -1539,40 +1432,51 @@ fun MetrolistApp(
                                                         appAccountButton(if (useFloatingTopBar) Modifier.floatingBarCircle() else Modifier)
                                                     }
                                                 }
-                                                if (useFloatingTopBar) {
-                                                    FloatingTopAppBar(
-                                                        title = topBarTitle,
-                                                        subtitle = topBarSubtitle,
-                                                        actions = topBarActions,
-                                                    )
-                                                } else {
-                                                    TopAppBar(
-                                                        expandedHeight = TabTopBarHeight,
-                                                        navigationIcon = {
-                                                        },
-                                                        title = topBarTitle,
-                                                        subtitle = topBarSubtitle,
-                                                        actions = topBarActions,
-                                                        scrollBehavior = topAppBarScrollBehavior,
-                                                        colors =
-                                                            TopAppBarDefaults.topAppBarColors(
-                                                                containerColor =
-                                                                    if (pureBlack) {
-                                                                        Color.Black
-                                                                    } else {
-                                                                        MaterialTheme.colorScheme.surfaceContainer
-                                                                    },
-                                                                scrolledContainerColor =
-                                                                    if (pureBlack) {
-                                                                        Color.Black
-                                                                    } else {
-                                                                        MaterialTheme.colorScheme.surfaceContainer
-                                                                    },
-                                                                titleContentColor = MaterialTheme.colorScheme.onSurface,
-                                                                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                                navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            ),
-                                                    )
+                                                Column {
+                                                    if (useFloatingTopBar) {
+                                                        FloatingTopAppBar(
+                                                            title = topBarTitle,
+                                                            subtitle = topBarSubtitle,
+                                                            actions = topBarActions,
+                                                        )
+                                                    } else {
+                                                        TopAppBar(
+                                                            expandedHeight = TabTopBarHeight,
+                                                            navigationIcon = {
+                                                            },
+                                                            title = topBarTitle,
+                                                            subtitle = topBarSubtitle,
+                                                            actions = topBarActions,
+                                                            scrollBehavior = topAppBarScrollBehavior,
+                                                            colors =
+                                                                TopAppBarDefaults.topAppBarColors(
+                                                                    containerColor =
+                                                                        if (pureBlack) {
+                                                                            Color.Black
+                                                                        } else {
+                                                                            MaterialTheme.colorScheme.surfaceContainer
+                                                                        },
+                                                                    scrolledContainerColor =
+                                                                        if (pureBlack) {
+                                                                            Color.Black
+                                                                        } else {
+                                                                            MaterialTheme.colorScheme.surfaceContainer
+                                                                        },
+                                                                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                                                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                    navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                ),
+                                                        )
+                                                    }
+                                                    if (currentRoute == Screen.Home && pendingUpdate != null) {
+                                                        TextButton(
+                                                            onClick = { navigator.navigate(Screen.UpdateDetails) },
+                                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                                            shapes = ButtonDefaults.shapes(),
+                                                        ) {
+                                                            Text(stringResource(Res.string.updates_available_title, pendingUpdate.version))
+                                                        }
+                                                    }
                                                 }
                                             }
                                         },
@@ -2106,56 +2010,6 @@ private fun TopBarProfileAvatar(hasPendingUpdate: Boolean) {
             }
         }
     }
-}
-
-@Composable
-private fun AppTitleWithUpdateWarning(
-    title: String,
-    showWarning: Boolean,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLargeEmphasized,
-        )
-        if (showWarning) {
-            Text(
-                text = stringResource(Res.string.updates_pending_parenthetical),
-                modifier = Modifier.padding(start = 8.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-private fun GitHubRelease.changelogSnippet(): String {
-    val lines =
-        body
-            .orEmpty()
-            .lineSequence()
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .toList()
-    val versionHeading =
-        lines.indexOfFirst { line ->
-            line.trimStart('#', ' ').startsWith("Version $version", ignoreCase = true)
-        }
-    val firstChangesHeading =
-        lines.indexOfFirst { line ->
-            line.startsWith('#') && !line.contains("maintenance mode", ignoreCase = true)
-        }
-    val startIndex =
-        when {
-            versionHeading >= 0 -> versionHeading + 1
-            firstChangesHeading >= 0 -> firstChangesHeading
-            else -> 0
-        }
-    return lines
-        .subList(startIndex, lines.size)
-        .take(15)
-        .joinToString("\n")
 }
 
 val navTabMetadata: Map<String, Any> = mapOf("nav_tab" to true)
@@ -2805,7 +2659,3 @@ private fun NavigationContentProvider(
 }
 
 val LocalImmersiveContent = staticCompositionLocalOf<MutableState<Boolean>> { mutableStateOf(false) }
-
-// The local intent stays true while buffering, and a Cast session holds the install even while paused because installing ends it.
-private fun PlayerConnection.playbackActive() =
-    combine(wantsPlaybackState, isPlaying, castState) { wants, playing, cast -> wants || playing || cast.isConnected }

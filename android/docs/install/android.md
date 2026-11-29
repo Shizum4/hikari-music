@@ -2,17 +2,16 @@
 
 ## Requirements and download
 
-Use Android 7 or later, API 24. Download the universal APK through [the project channels](README.md#get-the-package). The release app ID is `com.metrolist.music`, so it updates the original 13.x app in place; debug uses `com.metrolist.music.debug`.
-
-Metrolist is also listed on [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/MetrolistGroup/Metrolist/), [IzzyOnDroid](https://apt.izzysoft.de/fdroid/index/apk/com.metrolist.music) and [OpenAPK](https://www.openapk.net/metrolist/com.metrolist.music/). The [nightly prerelease](https://github.com/MetrolistGroup/Metrolist/releases/tag/nightly) ships `Metrolist.apk` built from `main` and may be unstable.
+Use Android 7 or later (API 24). Use the signed universal APK from
+[Hikari Music releases](https://github.com/Shizum4/hikari-music-updates/releases).
+The release app ID is `io.github.shizum4.hikarimusic`. Debug builds use the `.debug` suffix.
 
 ## Install and verify
 
-1. [Verify the APK checksum](README.md#verify-a-download).
-2. Open the APK and allow installation from that browser or file manager when Android prompts.
-3. Install, then remove that installation permission if no longer needed.
-4. Complete onboarding and check the version in settings.
-5. Play audio, lock the screen and check system controls. If signing in, verify the account after reopening.
+1. Open the APK and allow installation from that browser or file manager when Android prompts.
+2. Install, then remove that installation permission if no longer needed.
+3. Complete onboarding and check the version in Settings.
+4. Play audio, lock the screen and check the system playback controls.
 
 ## Android Auto
 
@@ -24,7 +23,14 @@ If the app is missing, report the phone/OS, Android Auto and app versions, packa
 
 [Export a backup](README.md#before-updating-or-uninstalling). Install an APK with the same app ID and signing key over the existing app. Debug and release builds do not update each other.
 
-The in-app updater, which the IzzyOnDroid build leaves out, installs through the Android package installer by default. In Settings > Updates, **Install updates with** can switch to root or [Shizuku](https://shizuku.rikka.app/). Both stream the verified APK into `pm install -i com.metrolist.music`, so no prompt appears, and choosing either runs `pm set-installer` to record Metrolist as its own installer. On Android 12 and newer the package installer also updates Metrolist without a prompt once it may install apps, using `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, unless another app has claimed update ownership on Android 14 and newer. **Install updates automatically** downloads each update found by the startup or hourly check and installs it once playback is paused or stopped. After a failed automatic install it waits for the next launch. It needs one of those prompt-free paths. Installing closes Metrolist, which does not reopen by itself.
+Open **Settings > Updates** or tap the update banner on Home. Download the update, tap **Install**,
+and confirm in the Android package installer. Android may first ask you to allow installs from Hikari
+Music. Check the version in Settings after reopening the app.
+
+Release builds read the [Hikari Music feed](../../../docs/UPDATES.md). Before offering installation,
+the updater checks the version and release URL, verifies the download against GitHub's published APK
+size and SHA-256, and checks the package ID, version code and signer against the installed app.
+Debug, benchmark and Izzy builds leave the in-app updater disabled.
 
 Uninstalling removes private settings, library and downloads. Exported shared-storage files can remain. Preserve those files and backups before deleting data.
 

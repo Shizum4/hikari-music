@@ -6,7 +6,6 @@ import android.Manifest
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.icu.text.RelativeDateTimeFormatter
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -42,14 +41,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,10 +57,7 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.update.AppUpdateManager
 import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
-import com.metrolist.android.update.PrivilegedAccess
 import com.metrolist.android.update.UpdateFailure
-import com.metrolist.android.update.UpdateInstallMethod
-import com.metrolist.android.update.formatReleaseAge
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.back
@@ -84,7 +77,6 @@ import com.metrolist.shared.generated.resources.crash_updates_date
 import com.metrolist.shared.generated.resources.crash_updates_digest_failed
 import com.metrolist.shared.generated.resources.crash_updates_download_failed
 import com.metrolist.shared.generated.resources.crash_updates_error
-import com.metrolist.shared.generated.resources.crash_updates_force_install
 import com.metrolist.shared.generated.resources.crash_updates_install
 import com.metrolist.shared.generated.resources.crash_updates_installer_failed
 import com.metrolist.shared.generated.resources.crash_updates_installing_description
@@ -92,7 +84,6 @@ import com.metrolist.shared.generated.resources.crash_updates_installing_title
 import com.metrolist.shared.generated.resources.crash_updates_last_check
 import com.metrolist.shared.generated.resources.crash_updates_no_updates
 import com.metrolist.shared.generated.resources.crash_updates_pending_title
-import com.metrolist.shared.generated.resources.crash_updates_release_unavailable
 import com.metrolist.shared.generated.resources.crash_updates_retry
 import com.metrolist.shared.generated.resources.crash_updates_size
 import com.metrolist.shared.generated.resources.crash_updates_version
@@ -102,42 +93,26 @@ import com.metrolist.shared.generated.resources.settings_release_overview
 import com.metrolist.shared.generated.resources.settings_share_apk_summary
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_auto_check
-import com.metrolist.shared.generated.resources.updates_auto_install
-import com.metrolist.shared.generated.resources.updates_auto_install_desc
 import com.metrolist.shared.generated.resources.updates_changelog
-import com.metrolist.shared.generated.resources.updates_changelogs
 import com.metrolist.shared.generated.resources.updates_check
 import com.metrolist.shared.generated.resources.updates_checking
 import com.metrolist.shared.generated.resources.updates_date
 import com.metrolist.shared.generated.resources.updates_digest_failed
 import com.metrolist.shared.generated.resources.updates_download_failed
 import com.metrolist.shared.generated.resources.updates_error
-import com.metrolist.shared.generated.resources.updates_force_install
 import com.metrolist.shared.generated.resources.updates_install
-import com.metrolist.shared.generated.resources.updates_install_method
-import com.metrolist.shared.generated.resources.updates_install_method_desc
-import com.metrolist.shared.generated.resources.updates_install_method_root
-import com.metrolist.shared.generated.resources.updates_install_method_shizuku
-import com.metrolist.shared.generated.resources.updates_install_method_system
 import com.metrolist.shared.generated.resources.updates_installer_failed
 import com.metrolist.shared.generated.resources.updates_installing_description
 import com.metrolist.shared.generated.resources.updates_installing_title
 import com.metrolist.shared.generated.resources.updates_last_check
-import com.metrolist.shared.generated.resources.updates_nightly_builds
-import com.metrolist.shared.generated.resources.updates_nightly_builds_desc
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.generated.resources.updates_notification_settings
 import com.metrolist.shared.generated.resources.updates_notifications
 import com.metrolist.shared.generated.resources.updates_pending_title
-import com.metrolist.shared.generated.resources.updates_release_date_age
-import com.metrolist.shared.generated.resources.updates_release_unavailable
 import com.metrolist.shared.generated.resources.updates_retry
-import com.metrolist.shared.generated.resources.updates_root_unavailable
 import com.metrolist.shared.generated.resources.updates_share_apk
 import com.metrolist.shared.generated.resources.updates_share_apk_error
 import com.metrolist.shared.generated.resources.updates_share_app
-import com.metrolist.shared.generated.resources.updates_shizuku_denied
-import com.metrolist.shared.generated.resources.updates_shizuku_unavailable
 import com.metrolist.shared.generated.resources.updates_size
 import com.metrolist.shared.generated.resources.updates_status_current
 import com.metrolist.shared.generated.resources.updates_title
@@ -145,26 +120,19 @@ import com.metrolist.shared.generated.resources.updates_version
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.settings.settingsPageSubtitle
-import com.metrolist.shared.ui.update.GitHubMarkdown
 import com.metrolist.shared.ui.update.UpdateInfo
 import com.metrolist.shared.ui.utils.rememberFileSizeFormatter
-import com.metrolist.shared.update.UPDATE_CHANNEL_NIGHTLY
-import com.metrolist.shared.update.UPDATE_CHANNEL_STABLE
-import com.metrolist.shared.update.followsNightlyUpdates
 import com.metrolist.shared.utils.FileSizeUnits
 import com.metrolist.shared.utils.formatFileSize
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import java.io.File
 import java.text.DateFormat
-import java.time.Instant
 import java.util.Date
-import com.metrolist.shared.settings.Settings as AppSettings
 
 @Composable
 fun UpdatesScreen(
@@ -173,36 +141,20 @@ fun UpdatesScreen(
 ) {
     val context = LocalContext.current
     val state by AppUpdateManager.state.collectAsState()
-    val releases by AppUpdateManager.releases.collectAsState()
     val scope = rememberCoroutineScope()
     val shareApkError = stringResource(Res.string.updates_share_apk_error)
-    var expandedRelease by remember { mutableStateOf<GitHubRelease?>(null) }
-
     var notificationsAllowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
-    var installMethod by remember { mutableStateOf(AppUpdateManager.installMethod()) }
-    var autoInstall by remember { mutableStateOf(AppSettings.shared.autoInstallUpdates) }
-    var canAutoInstall by remember { mutableStateOf(AppUpdateManager.canInstallWithoutPrompt(context)) }
     LifecycleResumeEffect(context) {
         notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
-        canAutoInstall = AppUpdateManager.canInstallWithoutPrompt(context)
         onPauseOrDispose { }
     }
-    val rootDenied = stringResource(Res.string.updates_root_unavailable)
-    val shizukuMissing = stringResource(Res.string.updates_shizuku_unavailable)
-    val shizukuDenied = stringResource(Res.string.updates_shizuku_denied)
-
     val notificationPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             AppSettings.shared.updateNotifications = granted
             notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
         }
 
-    var nightlyBuilds by remember {
-        mutableStateOf(followsNightlyUpdates(AppSettings.shared.updateChannel, AppUpdateManager.currentVersion))
-    }
-
     LaunchedEffect(Unit) {
-        AppUpdateManager.loadReleaseHistory()
         if (state is AppUpdateState.Idle) AppUpdateManager.check(context)
     }
 
@@ -221,62 +173,6 @@ fun UpdatesScreen(
                         wrapTitle = true,
                         checked = AppSettings.shared.checkForUpdates,
                         onCheckedChange = { AppSettings.shared.checkForUpdates = it },
-                    ),
-                    switchSettingsItem(
-                        title = stringResource(Res.string.updates_nightly_builds),
-                        description = stringResource(Res.string.updates_nightly_builds_desc),
-                        wrapTitle = true,
-                        checked = nightlyBuilds,
-                        onCheckedChange = { enabled ->
-                            AppSettings.shared.updateChannel = if (enabled) UPDATE_CHANNEL_NIGHTLY else UPDATE_CHANNEL_STABLE
-                            nightlyBuilds = enabled
-                            scope.launch { AppUpdateManager.check(context) }
-                        },
-                    ),
-                    listChooserSettingsItem(
-                        title = stringResource(Res.string.updates_install_method),
-                        description = stringResource(Res.string.updates_install_method_desc),
-                        options = UpdateInstallMethod.entries,
-                        selectedOption = installMethod,
-                        optionToString = { method ->
-                            stringResource(
-                                when (method) {
-                                    UpdateInstallMethod.SYSTEM -> Res.string.updates_install_method_system
-                                    UpdateInstallMethod.ROOT -> Res.string.updates_install_method_root
-                                    UpdateInstallMethod.SHIZUKU -> Res.string.updates_install_method_shizuku
-                                },
-                            )
-                        },
-                        onOptionSelected = { method ->
-                            scope.launch {
-                                when (AppUpdateManager.selectInstallMethod(context, method)) {
-                                    PrivilegedAccess.GRANTED -> {
-                                        installMethod = method
-                                    }
-
-                                    PrivilegedAccess.UNAVAILABLE -> {
-                                        Toast.makeText(context, shizukuMissing, Toast.LENGTH_SHORT).show()
-                                    }
-
-                                    PrivilegedAccess.DENIED -> {
-                                        val message = if (method == UpdateInstallMethod.ROOT) rootDenied else shizukuDenied
-                                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                                canAutoInstall = AppUpdateManager.canInstallWithoutPrompt(context)
-                            }
-                        },
-                    ),
-                    switchSettingsItem(
-                        title = stringResource(Res.string.updates_auto_install),
-                        description = stringResource(Res.string.updates_auto_install_desc),
-                        wrapTitle = true,
-                        checked = autoInstall && canAutoInstall,
-                        enabled = canAutoInstall,
-                        onCheckedChange = { enabled ->
-                            AppSettings.shared.autoInstallUpdates = enabled
-                            autoInstall = enabled
-                        },
                     ),
                     switchSettingsItem(
                         title = stringResource(Res.string.updates_notifications),
@@ -326,40 +222,6 @@ fun UpdatesScreen(
                 ),
         )
 
-        if (releases.isNotEmpty()) {
-            val locale = LocalConfiguration.current.locales[0]
-            val formatter = remember(locale) { RelativeDateTimeFormatter.getInstance(locale) }
-            val now by produceState(Instant.now()) {
-                while (true) {
-                    delay(60_000)
-                    value = Instant.now()
-                }
-            }
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.updates_changelogs),
-                items =
-                    releases.map { release ->
-                        SettingsSubScreenItem(
-                            title = release.version,
-                            description =
-                                settingsPageSubtitle(
-                                    stringResource(Res.string.settings_release_overview),
-                                    release.publishedAt?.let { publishedAt ->
-                                        val date = publishedAt.substringBefore('T')
-                                        val age = formatReleaseAge(publishedAt, now, formatter)
-                                        if (age == null) date else stringResource(Res.string.updates_release_date_age, date, age)
-                                    },
-                                ),
-                            onClick = { expandedRelease = release },
-                        )
-                    },
-            )
-        }
-    }
-
-    expandedRelease?.let { release ->
-        ReleaseNotesSheet(release = release, onDismiss = { expandedRelease = null })
-    }
 }
 
 private suspend fun shareInstalledApk(context: Context) {
@@ -464,22 +326,20 @@ fun UpdateDetailsScreen(
     val scope = rememberCoroutineScope()
     val state by AppUpdateManager.state.collectAsState()
     var installAfterPermission by remember { mutableStateOf<AppUpdateState.Downloaded?>(null) }
-    var autoInstallHandled by rememberSaveable { mutableStateOf(false) }
     var installerError by remember { mutableStateOf(false) }
 
     val installPermissionLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            installAfterPermission?.let { downloaded ->
-                if (AppUpdateManager.canInstallPackages(context, crashRecovery)) {
-                    scope.launch { installerError = !AppUpdateManager.install(context, downloaded, crashRecovery) }
-                    installAfterPermission = null
-                }
+            val downloaded = installAfterPermission
+            installAfterPermission = null
+            if (downloaded != null && AppUpdateManager.canInstallPackages(context)) {
+                scope.launch { installerError = !AppUpdateManager.install(context, downloaded, crashRecovery) }
             }
         }
 
     fun install(downloaded: AppUpdateState.Downloaded) {
         installerError = false
-        if (AppUpdateManager.canInstallPackages(context, crashRecovery)) {
+        if (AppUpdateManager.canInstallPackages(context)) {
             scope.launch { installerError = !AppUpdateManager.install(context, downloaded, crashRecovery) }
         } else {
             installAfterPermission = downloaded
@@ -488,20 +348,8 @@ fun UpdateDetailsScreen(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     "package:${context.packageName}".toUri(),
                 )
-            installerError =
-                runCatching {
-                    check(permissionIntent.resolveActivity(context.packageManager) != null)
-                    installPermissionLauncher.launch(permissionIntent)
-                }.isFailure
-        }
-    }
-
-    LaunchedEffect(state) {
-        val downloaded = state as? AppUpdateState.Downloaded ?: return@LaunchedEffect
-        // A background download installs only once playback stops, so opening this screen must not install it.
-        if (!autoInstallHandled && !downloaded.installing && !AppUpdateManager.isBackgroundUpdate(downloaded.release)) {
-            autoInstallHandled = true
-            install(downloaded)
+            installerError = runCatching { installPermissionLauncher.launch(permissionIntent) }.isFailure
+            if (installerError) installAfterPermission = null
         }
     }
 
@@ -512,12 +360,6 @@ fun UpdateDetailsScreen(
         when {
             current is AppUpdateState.Error -> {
                 when (current.failure) {
-                    UpdateFailure.NO_APK -> {
-                        stringResource(
-                            if (crashRecovery) Res.string.crash_updates_release_unavailable else Res.string.updates_release_unavailable,
-                        )
-                    }
-
                     UpdateFailure.DIGEST -> {
                         stringResource(
                             if (crashRecovery) Res.string.crash_updates_digest_failed else Res.string.updates_digest_failed,
@@ -527,12 +369,6 @@ fun UpdateDetailsScreen(
                     UpdateFailure.DOWNLOAD -> {
                         stringResource(
                             if (crashRecovery) Res.string.crash_updates_download_failed else Res.string.updates_download_failed,
-                        )
-                    }
-
-                    UpdateFailure.INSTALL -> {
-                        stringResource(
-                            if (crashRecovery) Res.string.crash_updates_installer_failed else Res.string.updates_installer_failed,
                         )
                     }
 
@@ -618,48 +454,20 @@ fun UpdateDetailsScreen(
                 }
 
                 current is AppUpdateState.Error -> {
-                    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                        if (release != null && current.failure == UpdateFailure.DIGEST) {
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        AppUpdateManager.download(
-                                            context,
-                                            release,
-                                            crashRecovery,
-                                            skipVerification = true,
-                                        )
-                                    }
-                                },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
-                                        .heightIn(min = 56.dp),
-                                shapes = ButtonDefaults.shapes(),
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (crashRecovery) Res.string.crash_updates_force_install else Res.string.updates_force_install,
-                                    ),
-                                )
-                            }
-                        }
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    if (release == null || current.failure != UpdateFailure.DOWNLOAD) {
-                                        AppUpdateManager.check(context, crashRecovery = crashRecovery)
-                                    } else {
-                                        AppUpdateManager.download(context, release, crashRecovery)
-                                    }
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                if (release != null && current.failure == UpdateFailure.DOWNLOAD) {
+                                    AppUpdateManager.download(context, release, crashRecovery)
+                                } else {
+                                    AppUpdateManager.check(context, crashRecovery = crashRecovery)
                                 }
-                            },
-                            modifier = buttonModifier,
-                            shapes = ButtonDefaults.shapes(),
-                        ) {
-                            Text(stringResource(if (crashRecovery) Res.string.crash_updates_retry else Res.string.updates_retry))
-                        }
+                            }
+                        },
+                        modifier = buttonModifier,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(if (crashRecovery) Res.string.crash_updates_retry else Res.string.updates_retry))
                     }
                 }
 
@@ -753,19 +561,16 @@ fun UpdateDetailsScreen(
                         details =
                             listOf(
                                 stringResource(if (crashRecovery) Res.string.crash_updates_size else Res.string.updates_size) to
-                                    release.apk
-                                        ?.size
-                                        ?.let(fileSizeFormatter)
-                                        .orEmpty(),
+                                    fileSizeFormatter(release.apk.size),
                                 stringResource(if (crashRecovery) Res.string.crash_updates_date else Res.string.updates_date) to
-                                    release.publishedAt?.substringBefore('T').orEmpty(),
+                                    release.publishedAt.substringBefore('T'),
                             ),
                     )
                     Text(
                         stringResource(if (crashRecovery) Res.string.crash_updates_changelog else Res.string.updates_changelog),
                         style = MaterialTheme.typography.headlineLarge,
                     )
-                    GitHubMarkdown(release.body.orEmpty())
+                    Text(release.body)
                 }
             }
         }
