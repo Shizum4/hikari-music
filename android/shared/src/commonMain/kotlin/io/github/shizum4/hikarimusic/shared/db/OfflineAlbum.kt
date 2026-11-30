@@ -1,0 +1,79 @@
+package io.github.shizum4.hikarimusic.shared.db
+
+import io.github.shizum4.hikarimusic.shared.db.entities.Album
+import io.github.shizum4.hikarimusic.shared.db.entities.Song
+import io.github.shizum4.hikarimusic.shared.db.entities.toSongItem
+import io.github.shizum4.hikarimusic.shared.model.AlbumItem
+import io.github.shizum4.hikarimusic.shared.model.AlbumPage
+import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+
+suspend fun MusicDatabase.loadOfflineAlbum(
+    albumId: String,
+    availableSongIds: Set<String>? = null,
+    requireComplete: Boolean = false,
+): AlbumPage? {
+    val dao = dao()
+    val stored = dao.album(albumId).first()
+    val storedSongs = dao.storedAlbumSongs(albumId).first()
+    val songs = storedSongs.filter { it.isAvailableOffline(availableSongIds) }
+    // Partial saves merge pages, so only a save that finished pagination proves the track list; null otherVersions predates header caching.
+    if (requireComplete &&
+        (
+            stored?.album?.tracksComplete != true ||
+                stored.album.otherVersions == null ||
+                songs.size != storedSongs.size ||
+                songs.size != stored.album.songCount
+        )
+    ) {
+        return null
+    }
+    val album = offlineAlbumHeader(albumId, stored, songs) ?: return null
+    return AlbumPage(
+        album = album,
+        songs = songs.map { it.toSongItem() },
+        otherVersions = stored?.album?.otherVersions.orEmpty(),
+        description = stored?.album?.description,
+    )
+}
+
+internal suspend fun MusicDatabase.loadOfflineAlbumHeader(
+    albumId: String,
+    availableSongIds: Set<String>?,
+): AlbumItem? =
+    withContext(Dispatchers.Default) {
+        val dao = dao()
+        val stored = dao.album(albumId).first()
+        val songs = dao.storedAlbumSongs(albumId).first().filter { it.isAvailableOffline(availableSongIds) }
+        offlineAlbumHeader(albumId, stored, songs)
+    }
+
+private fun offlineAlbumHeader(
+    albumId: String,
+    stored: Album?,
+    songs: List<Song>,
+): AlbumItem? {
+    val firstSong = songs.firstOrNull() ?: return null
+    val album = stored?.album
+    val title = album?.title ?: firstSong.song.albumName ?: return null
+    return AlbumItem(
+        id = albumId,
+        title = title,
+        thumbnail = album?.thumbnailUrl ?: firstSong.song.thumbnailUrl,
+        artists =
+            (stored?.artists?.takeIf { it.isNotEmpty() } ?: firstSong.orderedArtists).map {
+                ArtistTiny(
+                    it.id,
+                    it.name,
+                    it.thumbnailUrl,
+                )
+            },
+        year = album?.year?.toString(),
+        playlistId = album?.playlistId,
+        isExplicit = album?.explicit ?: songs.any { it.song.explicit },
+        songCount = album?.songCount?.takeIf { it > 0 },
+        duration = album?.duration?.takeIf { it > 0 }?.toLong(),
+    )
+}

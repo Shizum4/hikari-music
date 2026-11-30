@@ -78,7 +78,7 @@
     <!-- PiP is explicitly user-entered and replaces the player layout, so automatic entry and a persistent source rect do not apply. -->
     <application
         tools:ignore="PictureInPictureIssue"
-        android:name="com.metrolist.android.App"
+        android:name="io.github.shizum4.hikarimusic.android.App"
         android:appCategory="audio"
         android:banner="@mipmap/tv_banner"
         android:icon="@mipmap/ic_launcher"
@@ -96,7 +96,7 @@
             android:resource="@xml/automotive_app_desc" />
         <!-- Media clients need exported artwork URIs; the provider checks callers and serves only approved artwork. -->
         <provider
-            android:name="com.metrolist.android.playback.MediaArtworkProvider"
+            android:name="io.github.shizum4.hikarimusic.android.playback.MediaArtworkProvider"
             android:authorities="${applicationId}.media-artwork"
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
@@ -114,7 +114,7 @@
             android:resource="@xml/automotive_app_desc" />
 
         <activity
-            android:name="com.metrolist.android.MainActivity"
+            android:name="io.github.shizum4.hikarimusic.android.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
@@ -126,12 +126,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <intent-filter>
-                <action android:name="com.metrolist.music.action.SEARCH" />
+                <action android:name="io.github.shizum4.hikarimusic.action.SEARCH" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
             <intent-filter>
-                <action android:name="com.metrolist.music.action.LIBRARY" />
+                <action android:name="io.github.shizum4.hikarimusic.action.LIBRARY" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
@@ -251,7 +251,7 @@
         </activity>
 
         <activity
-            android:name="com.metrolist.android.backup.RestoreRestartActivity"
+            android:name="io.github.shizum4.hikarimusic.android.backup.RestoreRestartActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:finishOnTaskLaunch="true"
@@ -266,7 +266,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="${appLabel}"
-            android:targetActivity="com.metrolist.android.MainActivity">
+            android:targetActivity="io.github.shizum4.hikarimusic.android.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -290,24 +290,24 @@
 
 
         <service
-            android:name="com.metrolist.shared.youtube.playback.PoTokenService"
+            android:name="io.github.shizum4.hikarimusic.shared.youtube.playback.PoTokenService"
             android:exported="false"
             android:process=":potoken" />
 
         <service
-            android:name="com.metrolist.android.playlistimport.AndroidPlaylistImportService"
+            android:name="io.github.shizum4.hikarimusic.android.playlistimport.AndroidPlaylistImportService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false" />
 
         <service
-            android:name="com.metrolist.android.playback.DownloadService"
+            android:name="io.github.shizum4.hikarimusic.android.playback.DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false" />
 
         <service
-            android:name="com.metrolist.android.playback.MusicService"
+            android:name="io.github.shizum4.hikarimusic.android.playback.MusicService"
             android:enabled="true"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
@@ -319,11 +319,11 @@
         </service>
 
         <receiver
-            android:name="com.metrolist.android.listentogether.ListenTogetherNotificationReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.listentogether.ListenTogetherNotificationReceiver"
             android:exported="false" />
 
         <receiver
-            android:name="com.metrolist.android.playback.DownloadNotificationReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.playback.DownloadNotificationReceiver"
             android:exported="false" />
 
         <!-- Shizuku delivers its binder through this provider; the permission limits callers to the system. -->
@@ -336,7 +336,7 @@
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <receiver
-            android:name="com.metrolist.android.widget.MusicWidgetReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.widget.MusicWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_music_player">
             <intent-filter>
@@ -349,7 +349,7 @@
         </receiver>
 
         <receiver
-            android:name="com.metrolist.android.widget.ExpressiveWidgetReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.widget.ExpressiveWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_expressive_player">
             <intent-filter>
@@ -362,7 +362,7 @@
         </receiver>
 
         <receiver
-            android:name="com.metrolist.android.widget.PlaylistWidgetReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.widget.PlaylistWidgetReceiver"
             android:exported="true"
             android:label="@string/playlists">
             <intent-filter>
@@ -375,7 +375,7 @@
         </receiver>
 
         <receiver
-            android:name="com.metrolist.android.widget.TurntableWidgetReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.widget.TurntableWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_turntable">
             <intent-filter>
@@ -388,7 +388,7 @@
         </receiver>
 
         <receiver
-            android:name="com.metrolist.android.widget.RecognizerWidgetReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.widget.RecognizerWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_recognizer_name">
             <intent-filter>
@@ -401,12 +401,12 @@
         </receiver>
 
         <service
-            android:name="com.metrolist.android.recognition.RecognitionWidgetService"
+            android:name="io.github.shizum4.hikarimusic.android.recognition.RecognitionWidgetService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
         <activity
-            android:name="com.metrolist.android.recognition.RecognitionLaunchActivity"
+            android:name="io.github.shizum4.hikarimusic.android.recognition.RecognitionLaunchActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
@@ -414,7 +414,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
-            android:name="com.metrolist.android.quicksettings.MusicRecognizerTileService"
+            android:name="io.github.shizum4.hikarimusic.android.quicksettings.MusicRecognizerTileService"
             android:exported="true"
             android:icon="@drawable/ic_widget_mic"
             android:label="@string/recognize_music"
@@ -428,7 +428,7 @@
         </service>
 
         <receiver
-            android:name="com.metrolist.android.widget.WidgetActionReceiver"
+            android:name="io.github.shizum4.hikarimusic.android.widget.WidgetActionReceiver"
             android:exported="false" />
 
         <activity
@@ -445,7 +445,7 @@
             android:theme="@android:style/Theme.NoDisplay"
             android:process=":crash">
             <intent-filter>
-                <action android:name="com.metrolist.music.action.CRASH_LOGS" />
+                <action android:name="io.github.shizum4.hikarimusic.action.CRASH_LOGS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
