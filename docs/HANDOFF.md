@@ -5,6 +5,14 @@ Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives
 
 ## Where things are right now
 
+- **2026-11-30: 0.1.5 is published** (release commit `2b30048f` on `origin/main`, assets
+  checked by sha256, `latest.json` points at it with four highlights). It contains everything
+  below that was merged by then: debrand, Connect hub and PC state layer, the YouTube Music PC
+  UI, the Android Library fix, the Android Sync page and the Android update splash and What's new
+  card. Installed on the PC (binary and hub, the hub answers 0.1.5; the open window runs 0.1.4
+  until relaunched). POCO and Quest are still on 0.1.2: update them from the banner, then re-pin
+  the home-screen icon and widgets (the debrand changed the component names), and look at the
+  What's new card on Home once (first time it renders on a device).
 - **2026-11-30: debrand (merged into main, not published).** Kotlin packages are
   `io.github.shizum4.hikarimusic.{android,shared,listentogether,opus}`, the custom link scheme is
   `hikarimusic://`, About shows only name, version and "Licensed under GPL-3.0". Listen Together has no
@@ -19,7 +27,7 @@ Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives
   or liking an album lists it without downloading. Sync only moves metadata and never starts or
   deletes a download. Files arrive only from an explicit Download action or an import. See
   "Virtual library change" below for the exact diff and the one-time cleanup.
-- 0.1.4 (virtual Library + PC Favorites tile) is published: release `d6556bda` on `origin/main`, assets checked by
+- 0.1.4 (virtual Library + PC Favorites tile) was published: release `d6556bda` on `origin/main`, assets checked by
   sha256, update feed points at it. Installed on the PC (window + hub), not on the POCO yet.
 - PC Library > Playlists starts with a "Favorites" tile (`hm-liked`, `store::LIKED_PLAYLIST`)
   listing the likes, like YouTube Music's Liked Music. It exists only in the window's Library
@@ -43,7 +51,7 @@ Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives
 - The first packaging attempt hit system memory pressure. The successful retry ran with the emulator
   closed, one Cargo job and a 7 GiB memory cap, then verified all three published archive hashes.
 
-## 2026-11-30 afternoon session (merged into main, not published)
+## 2026-11-30 afternoon session (published in 0.1.5)
 
 - **kpk.2 PC UI (merged, branch `ytm-ui`).** Added: artist page immersive header, search as YouTube
   Music's single ranked list with Songs/Artists/Albums/Playlists chips (pressing the chosen chip
@@ -85,28 +93,28 @@ Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives
   means hundreds of albums nobody saved), plus saved albums. Keep, or show saved albums only like
   YouTube Music?
 
-Next: PC halves of kpk.4 (Sync in Settings, same state and Sync now) and kpk.5 (checks, splash,
-card in GPUI), then kpk.6 Connect clients, then kpk.7 publish with highlights.
+Next (0.1.6): PC halves of kpk.4 (Sync in Settings, same state and Sync now) and kpk.5 (checks,
+splash, card in GPUI, `#[serde(default)]` on `highlights`), the kpk.2 leftovers, then kpk.6
+Connect clients.
 
-## 0.1.5 batch (in progress, Shizu's asks 2026-11-30)
+## 0.1.5 batch (Shizu's asks 2026-11-30; 0.1.5 shipped part of it, the rest goes in 0.1.6)
 
-Epic bead `HikariMusic-kpk`. Merged into main, not published: debrand (kpk.1) and the Connect
-protocol, hub and PC state layer (kpk.3). Builds and emulator sessions share
+Epic bead `HikariMusic-kpk`. Shipped in 0.1.5: debrand (kpk.1), the Connect protocol, hub and PC
+state layer (kpk.3), and the items marked done below. Builds and emulator sessions share
 `flock /tmp/hm-build.lock` with `systemd-run --user --scope -p MemoryMax=7G` (swap is full on this
 PC, earlier parallel agents died). Agent worktrees live in `.worktrees/`.
 
 To do, in order:
 
-1. **PC UI like YouTube Music** (kpk.2, branch `ytm-ui`, in progress). Screen-by-screen match against
-   the YouTube Music PWA on workspace 9 (REA plus screenshots). Done so far: top bar, sidebar, Home
-   shelves, player bar. Left: album/playlist/artist pages, Library, search, expanded player, menus.
-   Leave room next to the volume for the Connect device button. Merge main into it before merging.
-2. **Sync clear and searchable** (kpk.4, branch `android-sync`, in progress).
+1. **PC UI like YouTube Music** (kpk.2, shipped in 0.1.5). Done: top bar, sidebar, Home shelves,
+   player bar, album/playlist and artist pages, search, now playing tabs. Left: context menus,
+   Library tile subtitles, queue rows with durations, the Connect device button next to the volume.
+2. **Sync clear and searchable** (kpk.4). Android parts shipped in 0.1.5, PC part open.
    - Android: a top-level Sync entry found by settings search, clear state, and "Sync now".
    - Fix the Library tab showing "empty" with likes present (already broken in 0.1.4).
    - Prove against an isolated hub that a sync merges both libraries and starts no download.
    - PC: the same for its settings (after kpk.2 lands, the views belong to that branch until then).
-3. **Updates** (kpk.5). Android half in `android-sync`: check on start, on resume and every 15 min
+3. **Updates** (kpk.5). Android half shipped in 0.1.5: check on start, on resume and every 15 min
    (the gist CDN caches about 5 min), a splash when an update drops, and a one-time "What's new" card
    on Home copied from regular Hikari's old 1.5 card (`git show 948d44f^:web/y/pages.js`, `hello10`).
    latest.json gets an optional `highlights: [{icon, title, text}]` filled by publish.sh.
@@ -118,10 +126,9 @@ To do, in order:
    - Fixes from the hub slice: a transfer to the device that is already active does nothing, an
      editable device name (the PC uses /etc/hostname now), and no stale queue from a new active device.
    - End-to-end test on the POCO, Quest and PC.
-5. **Publish 0.1.5** (kpk.7). One `scripts/publish.sh` with highlights, then install on the PC (window
-   plus hub restart). The POCO is still on 0.1.2, so update it before using sync from the phone. After
-   the update, re-pin the home-screen icon and widgets on the POCO and Quest (the debrand changed the
-   component names).
+5. **Publish** (kpk.7). 0.1.5 done 2026-11-30 with
+   `publish.sh -n ... -H "icon|title|text"` (run under the build lock with `MemoryMax=8G`). The
+   next batch is 0.1.6.
 
 Open choices for Shizu: own Discord app id (Discord presence still uses Metrolist's), and whether the
 removed upstream copyright headers stay removed (GPL gray area, the APK and source ship publicly).
@@ -175,7 +182,7 @@ What the client slice must do:
 | 1 Skin + shell | Done on both (screens in `docs/screens/p1-*`) |
 | 2 Virtual library + optional downloads | Done on both. Changed 2026-11-30 from download-first: likes/playlists are virtual, sync never downloads, explicit Download actions and imports are the only file sources |
 | 3 Sync + hub | Done on main: PC hub (`hikari-music --hub`, unit enabled, ufw 8797 LAN + tailscale0, `~/.config/hikari-music/hub.env`), phone client `sync/HubSync.kt` (likes, downloads, history, own playlists, unlike setting, profile name). Listen Together UI on both platforms |
-| 4 Updates | 0.1.2 published 2026-11-30 and installed on the PC and POCO |
+| 4 Updates | 0.1.5 published 2026-11-30, installed on the PC. POCO and Quest on 0.1.2 until updated from the banner |
 | 5 Features | On main: PC SoundCloud + Spotify links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). Desktop crossfade and skip silence, profile-based Home and Listen Together are merged. Pending PC song recognition and in-app video plus canvas. |
 | 6 Replace Sonora | Done 2026-11-29: 6683 files imported, Sonora deleted |
 
