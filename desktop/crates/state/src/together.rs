@@ -193,7 +193,7 @@ impl Together {
     }
 
     fn connect(&mut self, code: String, member: Option<String>, cx: &mut Context<Self>) {
-        let url = socket_url(&std::env::var("HIKARI_MUSIC_HUB").unwrap_or_else(|_| HUB.into()));
+        let url = hub_socket("/api/together");
         let name = self.profiles.read(cx).current().name.clone();
         let hello = frame(&Outgoing::Join {
             room: &code,
@@ -444,14 +444,22 @@ fn due(shared: &Shared, now: u64) -> u64 {
     }
 }
 
-/// The WebSocket URL of a hub address given as `http://host:port`.
-fn socket_url(hub: &str) -> String {
+/// The WebSocket URL of `path` on the configured hub (`HIKARI_MUSIC_HUB`, else this PC).
+pub(crate) fn hub_socket(path: &str) -> String {
+    socket_url(
+        &std::env::var("HIKARI_MUSIC_HUB").unwrap_or_else(|_| HUB.into()),
+        path,
+    )
+}
+
+/// The WebSocket URL of `path` on a hub address given as `http://host:port`.
+fn socket_url(hub: &str, path: &str) -> String {
     let hub = hub.trim().trim_end_matches('/');
     let rest = hub
         .strip_prefix("http://")
         .or_else(|| hub.strip_prefix("ws://"))
         .unwrap_or(hub);
-    format!("ws://{rest}/api/together")
+    format!("ws://{rest}{path}")
 }
 
 fn frame(outgoing: &Outgoing) -> String {
@@ -533,11 +541,11 @@ mod tests {
     #[test]
     fn hub_addresses_become_socket_urls() {
         assert_eq!(
-            socket_url("http://127.0.0.1:8797/"),
+            socket_url("http://127.0.0.1:8797/", "/api/together"),
             "ws://127.0.0.1:8797/api/together"
         );
         assert_eq!(
-            socket_url("100.1.2.3:8797"),
+            socket_url("100.1.2.3:8797", "/api/together"),
             "ws://100.1.2.3:8797/api/together"
         );
     }

@@ -141,6 +141,12 @@ impl Vault {
         self.profiles.read(cx).current_id().to_owned()
     }
 
+    /// The current profile's sync id (its document's `profile.id`), which the hub knows it by.
+    pub fn sync_id(&mut self, cx: &gpui::App) -> String {
+        let profile = self.profile(cx);
+        self.store.doc(&profile).profile.id.clone()
+    }
+
     pub fn music_root(&self) -> &std::path::Path {
         self.store.root()
     }

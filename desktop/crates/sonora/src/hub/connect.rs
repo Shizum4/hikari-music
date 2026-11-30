@@ -11,7 +11,7 @@ use axum::{
     extract::ws::{Message, WebSocketUpgrade},
     response::Response,
 };
-use futures::{Sink, SinkExt as _, Stream, StreamExt as _};
+use futures::{Sink, Stream, StreamExt as _};
 use serde::{Deserialize, Serialize};
 use tokio::{sync::mpsc, time};
 
@@ -669,6 +669,7 @@ fn decode(text: &str) -> Result<ClientFrame, ConnectError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use futures::SinkExt as _;
     use serde_json::{Value, json};
 
     macro_rules! fixture {

@@ -1,5 +1,6 @@
 mod artist;
 mod catalog;
+mod connect;
 mod cover;
 mod detail;
 mod discord;
@@ -35,6 +36,7 @@ mod wake;
 mod window_shape;
 
 pub use artist::{ArtistDetail, ArtistDetailEvent};
+pub use connect::{Connect, ConnectCommand, ConnectDevice, ConnectLink, RemoteState};
 pub use cover::Cover;
 pub use detail::{Collection, Detail, Header};
 pub use downloads::{DownloadEvent, Downloads};
@@ -187,6 +189,8 @@ pub struct Sonora {
     pub wake: Entity<Wake>,
     /// The Listen Together room over the hub, if any.
     pub together: Entity<Together>,
+    /// Hikari Connect: this profile's devices on the hub, and control of whichever one plays.
+    pub connect: Entity<Connect>,
 }
 
 impl Global for Sonora {}
@@ -284,6 +288,16 @@ pub fn init(
             cx,
         )
     });
+    let connect = cx.new(|cx| {
+        Connect::new(
+            playback.clone(),
+            queue.clone(),
+            vault.clone(),
+            profiles.clone(),
+            io.clone(),
+            cx,
+        )
+    });
     discord::attach(
         playback.clone(),
         settings.clone(),
@@ -312,6 +326,7 @@ pub fn init(
         vault,
         wake,
         together,
+        connect,
     });
 }
 
