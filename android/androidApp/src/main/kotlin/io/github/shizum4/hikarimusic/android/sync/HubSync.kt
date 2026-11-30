@@ -91,6 +91,16 @@ class HubSync(
     /** null while not connected, "" after a sync that worked, else why the last one failed. */
     val status = _status.asStateFlow()
 
+    private val _lastSynced = MutableStateFlow<Long?>(null)
+
+    /** When the last sync that worked finished, in epoch ms; null before one has this run. */
+    val lastSynced = _lastSynced.asStateFlow()
+
+    private val _syncing = MutableStateFlow(false)
+
+    /** True while a sync is talking to the PC, so Settings can show it working. */
+    val syncing = _syncing.asStateFlow()
+
     suspend fun address(): String? = dao.meta(HUB_KEY)
 
     /** Asks a PC for its profiles; throws with a readable message when it is not a Hikari Music PC. */
@@ -138,6 +148,7 @@ class HubSync(
         mutex.withLock {
             dao.deleteMeta(HUB_KEY)
             _status.value = null
+            _lastSynced.value = null
         }
 
     /** Syncs every 5 s; run it while the app is in front. */
@@ -155,14 +166,18 @@ class HubSync(
                 library.awaitInitialProfile()
                 val profile = currentProfile() ?: return@withLock
                 val id = dao.meta(LINK_KEY + profile) ?: return@withLock
+                _syncing.value = true
                 try {
                     sync(hub, profile, id)
                     _status.value = ""
+                    _lastSynced.value = System.currentTimeMillis()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Timber.tag(TAG).w(e, "hub sync failed")
                     _status.value = e.message ?: e.javaClass.simpleName
+                } finally {
+                    _syncing.value = false
                 }
             }
         }

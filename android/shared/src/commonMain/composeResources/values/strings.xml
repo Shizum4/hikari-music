@@ -5754,6 +5754,13 @@
     <string name="hub_connect">Connect</string>
     <string name="hub_pick_profile">Link this profile to</string>
     <string name="hub_add_as_new">Add it as a new profile on the PC</string>
+    <string name="hub_overview">Likes, playlists and history shared with your PC</string>
+    <string name="hub_connect_title">Connect to your PC</string>
+    <string name="hub_sync_now">Sync now</string>
+    <string name="hub_syncing">Syncing…</string>
+    <string name="hub_last_synced">Last synced %1$s</string>
+    <string name="hub_never_synced">Not synced yet</string>
+    <string name="hub_no_downloads">Sync only shares your Library. Nothing downloads: songs stream until you download them.</string>
     <string name="hub_risk">There are no accounts: anyone on your home Wi-Fi or tailnet who can reach the PC can read and change its library.</string>
     <string name="takeout_import">YouTube Music Takeout</string>
     <string name="takeout_import_desc">Pick the Takeout .zip: library songs become likes, playlists are added and plays go into history. Liked and listed songs download.</string>

@@ -47,6 +47,7 @@ enum class SettingsPageId {
     BLOCKED_ARTISTS,
     BLOCKED_SONGS,
     STORAGE,
+    SYNC,
     BACKUP_RESTORE,
     UPDATES,
     UPDATE_DETAILS,

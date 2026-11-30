@@ -56,6 +56,7 @@ import io.github.shizum4.hikarimusic.android.ui.player.CanvasCache
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAboutScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAutoScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.BackupRestoreScreen
+import io.github.shizum4.hikarimusic.android.ui.screens.settings.SyncSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.DevtoolsSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.StorageSettingsScreen
@@ -328,6 +329,7 @@ fun SettingsScreen(
             add(SettingsPageId.BLOCKED_ARTISTS)
             add(SettingsPageId.BLOCKED_SONGS)
             add(SettingsPageId.STORAGE)
+            add(SettingsPageId.SYNC)
             add(SettingsPageId.BACKUP_RESTORE)
             if (BuildConfig.UPDATER_ENABLED) {
                 add(SettingsPageId.UPDATES)
@@ -483,6 +485,10 @@ fun SettingsScreen(
 
                                 SettingsPageId.STORAGE -> {
                                     StorageSettingsScreen(onBack, onNavigateToDownloads)
+                                }
+
+                                SettingsPageId.SYNC -> {
+                                    SyncSettingsScreen(onBack)
                                 }
 
                                 SettingsPageId.BACKUP_RESTORE -> {

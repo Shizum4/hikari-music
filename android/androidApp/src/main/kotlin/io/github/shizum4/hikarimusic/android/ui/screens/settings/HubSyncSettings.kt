@@ -4,9 +4,13 @@
 
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
+import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -23,65 +27,108 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.android.sync.HubSync
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.cancel
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_add_as_new
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_address
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_connect
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_connect_title
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_connected
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_disconnect
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_failed
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_find
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_last_synced
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_never_synced
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_no_downloads
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_not_connected
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_pick_profile
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_risk
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_sync_now
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_syncing
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_title
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
-/** Settings > Storage > Sync with your PC: link this profile to a profile on the PC hub (docs/SYNC.md). */
+/**
+ * Settings > Sync with your PC: link this profile to a profile on the PC hub (docs/SYNC.md), see
+ * whether the last sync worked and when, and sync on demand. Sync only moves the Library's
+ * metadata, it never downloads, and the page says so.
+ */
 @Composable
-internal fun HubSyncSettings() {
+internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
     val sync: HubSync = koinInject()
     val scope = rememberCoroutineScope()
     val status by sync.status.collectAsState()
+    val lastSynced by sync.lastSynced.collectAsState()
+    val syncing by sync.syncing.collectAsState()
     var address by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf(false) }
     LaunchedEffect(status) { address = sync.address() }
+    val linked = address != null
 
-    SettingsSubScreenItemRow(
-        item =
-            SettingsSubScreenItem(
-                title = stringResource(Res.string.hub_title),
-                description =
-                    when {
-                        address == null -> stringResource(Res.string.hub_not_connected)
-                        status.isNullOrEmpty() -> stringResource(Res.string.hub_connected, address.orEmpty())
-                        else -> stringResource(Res.string.hub_failed, status.orEmpty())
-                    },
-                onClick = { dialog = true },
-            ),
-        isFirst = true,
-        isLast = address == null,
-    )
-    if (address != null) {
-        SettingsSubScreenItemRow(
-            item =
-                SettingsSubScreenItem(
-                    title = stringResource(Res.string.hub_disconnect),
-                    onClick = {
-                        scope.launch {
-                            sync.disconnect()
-                            address = null
-                        }
-                    },
-                ),
-            isFirst = false,
-            isLast = true,
-        )
+    SettingsSubScreen(
+        title = stringResource(Res.string.hub_title),
+        onNavigateBack = onNavigateBack,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SettingsSubScreenItemRow(
+                item =
+                    SettingsSubScreenItem(
+                        title =
+                            when {
+                                linked -> stringResource(Res.string.hub_connected, address.orEmpty())
+                                else -> stringResource(Res.string.hub_connect_title)
+                            },
+                        description =
+                            when {
+                                !linked -> stringResource(Res.string.hub_not_connected)
+                                !status.isNullOrEmpty() -> stringResource(Res.string.hub_failed, status.orEmpty())
+                                lastSynced != null ->
+                                    stringResource(
+                                        Res.string.hub_last_synced,
+                                        DateUtils.getRelativeTimeSpanString(lastSynced!!).toString(),
+                                    )
+                                else -> stringResource(Res.string.hub_never_synced)
+                            },
+                        onClick = { dialog = true },
+                    ),
+                isFirst = true,
+                isLast = !linked,
+            )
+            if (linked) {
+                SettingsSubScreenItemRow(
+                    item =
+                        SettingsSubScreenItem(
+                            title = stringResource(if (syncing) Res.string.hub_syncing else Res.string.hub_sync_now),
+                            description = stringResource(Res.string.hub_no_downloads),
+                            onClick = { if (!syncing) scope.launch { sync.syncOnce() } },
+                        ),
+                    isFirst = false,
+                    isLast = false,
+                )
+                SettingsSubScreenItemRow(
+                    item =
+                        SettingsSubScreenItem(
+                            title = stringResource(Res.string.hub_disconnect),
+                            onClick = {
+                                scope.launch {
+                                    sync.disconnect()
+                                    address = null
+                                }
+                            },
+                        ),
+                    isFirst = false,
+                    isLast = true,
+                )
+            }
+        }
     }
     if (dialog) ConnectDialog(sync, address ?: DEFAULT_ADDRESS) { dialog = false }
 }

@@ -46,7 +46,6 @@ import io.github.shizum4.hikarimusic.android.ui.player.CanvasCache
 import io.github.shizum4.hikarimusic.shared.api.artwork.AnimatedArtworkService
 import io.github.shizum4.hikarimusic.shared.api.musicvideo.MusicVideoResolver
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
-import io.github.shizum4.hikarimusic.shared.generated.resources.hub_title
 import io.github.shizum4.hikarimusic.shared.generated.resources.animated_artwork_cache
 import io.github.shizum4.hikarimusic.shared.generated.resources.cache_size_warning_message
 import io.github.shizum4.hikarimusic.shared.generated.resources.cache_size_warning_title
@@ -618,16 +617,6 @@ fun StorageSettingsScreen(
                         audioCacheManager = audioCacheManager,
                         onImported = { refreshStorageSizes() },
                     )
-                }
-            }
-
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.hub_title),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    HubSyncSettings()
                 }
             }
 
