@@ -17,8 +17,12 @@ Plus selected **ArchiveTune** features ported into the Android app.
 
 ## Hard rules
 
-- **No YouTube account.** Signed-out only, like Hikari. Remove/hide every sign-in path
-  from the Android base and Sonora's YouTube login.
+- **YouTube account optional (changed 2026-11-30, Shizu).** The app runs signed out by default.
+  An account can be connected in one of three uses: import once (then the cookies are
+  forgotten), downloads only (signs stream/download requests, never writes), or everything
+  (Metrolist-style, likes and playlist edits made on that device go to Google; synced changes
+  never do). PC: the account is a pasted Cookie header, no webview login (the no-WebView rule
+  below stands). The Library stays the app's own, the account merges into it.
 - **Fully separate from Hikari.** Own package id, own data dirs, own hub, own port.
   Hikari Music history never touches Hikari's recommendations and the reverse.
 - **Downloads are the library.** Library tab = what is on disk.

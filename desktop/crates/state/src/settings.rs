@@ -308,6 +308,9 @@ struct Values {
     update_prompted: String,
     /// Download a song the moment it is liked here (not likes from sync or imports).
     download_likes: bool,
+    /// What a YouTube Music account connected from now on is used for: import, downloads or
+    /// full (see `music::youtube::account`). The connected account keeps its own copy.
+    ytm_account_mode: String,
     /// The release whose What's new card was closed.
     whats_new_closed: String,
     close_to_tray: bool,
@@ -469,6 +472,7 @@ impl Default for Values {
             check_updates: cfg!(target_os = "linux"),
             update_prompted: String::new(),
             download_likes: true,
+            ytm_account_mode: "import".to_owned(),
             whats_new_closed: String::new(),
             close_to_tray: true,
             tray_icon: true,
@@ -856,6 +860,15 @@ impl AppSettings {
 
     pub fn check_updates(&self) -> bool {
         self.values.check_updates
+    }
+
+    pub fn ytm_account_mode(&self) -> &str {
+        &self.values.ytm_account_mode
+    }
+
+    pub fn set_ytm_account_mode(&mut self, mode: &str, cx: &mut Context<Self>) {
+        self.values.ytm_account_mode = mode.to_owned();
+        self.schedule_save(cx);
     }
 
     pub fn download_likes(&self) -> bool {

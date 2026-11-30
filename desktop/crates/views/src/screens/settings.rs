@@ -60,6 +60,7 @@ const TYPEFACE_BATCH: usize = 3;
 const STARTUP: &str = "startup";
 const ENTRIES: &str = "entries";
 const UNLIKE: &str = "unlike-action";
+const ACCOUNT_MODE: &str = "account-mode";
 const DISCORD_NAME: &str = "discord-name";
 const DISCORD_BUTTONS: &str = "discord-buttons";
 const MOTION: &str = "motion";
@@ -114,6 +115,8 @@ enum Slot {
     LocalFolder,
     UnlikeAction,
     DownloadLikes,
+    Account,
+    AccountMode,
     ImportFolder,
     ImportTakeout,
     Visualizer,
@@ -215,6 +218,11 @@ pub struct SettingsView {
     scrobble_second: Entity<Input>,
     /// The service whose link dialog is open, by slug.
     scrobble_prompt: Option<&'static str>,
+    /// The YouTube Music cookie paste, while its dialog is up.
+    account_input: Entity<Input>,
+    account_prompt: bool,
+    account_task: Option<Task<()>>,
+    account_error: Option<SharedString>,
     /// Holds the key focus while a dialog is up, so escape reaches the page and closes it,
     /// and is where the language and typeface pickers put it back when they close.
     focus: FocusHandle,
@@ -304,6 +312,15 @@ impl SettingsView {
             scrobble_first: cx.new(|cx| Input::new("settings-scrobble-key", cx)),
             scrobble_second: cx.new(|cx| Input::new("settings-scrobble-secret", cx)),
             scrobble_prompt: None,
+            account_input: cx.new(|cx| {
+                let mut input = Input::new("settings-account-cookies", cx);
+                input.set_hint("login-cookie-hint", cx);
+                input.set_masked(true, cx);
+                input
+            }),
+            account_prompt: false,
+            account_task: None,
+            account_error: None,
             languages,
             typefaces,
             typeface_faced: RefCell::new(HashSet::new()),
@@ -426,6 +443,9 @@ impl SettingsView {
                 Slot::Title("settings-group-window"),
                 Slot::Tray,
                 Slot::TrayIcon,
+                Slot::Title("settings-group-account"),
+                Slot::Account,
+                Slot::AccountMode,
                 Slot::Title("settings-group-downloads"),
                 Slot::DownloadLikes,
                 Slot::UnlikeAction,
@@ -552,6 +572,8 @@ impl SettingsView {
                 t!("settings-download-likes"),
                 t!("settings-download-likes-detail"),
             ),
+            Slot::Account => (t!("settings-account"), t!("settings-account-detail")),
+            Slot::AccountMode => (t!("settings-account-mode"), t!("settings-account-mode-detail")),
             Slot::ImportFolder => (t!("settings-import"), t!("settings-import-detail")),
             Slot::ImportTakeout => (t!("settings-takeout"), t!("settings-takeout-detail")),
             Slot::LocalFolder => (
@@ -770,6 +792,8 @@ impl SettingsView {
             Slot::LocalFolder => self.local_folder_row(cx).element,
             Slot::UnlikeAction => self.unlike_row(cx).element,
             Slot::DownloadLikes => self.download_likes_row(cx).element,
+            Slot::Account => self.account_row(cx).element,
+            Slot::AccountMode => self.account_mode_row(cx).element,
             Slot::ImportFolder => self.import_row(cx).element,
             Slot::ImportTakeout => self.takeout_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
@@ -2150,6 +2174,225 @@ impl SettingsView {
         )
     }
 
+    /// Settings > YouTube Music account: who is connected and in which use, or Connect.
+    fn account_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let account = music::youtube::account::load();
+        let busy = self.account_task.is_some() || Sonora::global(cx).vault.read(cx).importing();
+        let mode = account.as_ref().map(|account| {
+            i18n::lookup(&format!("settings-account-mode-{}", account.mode.id()), None).to_string()
+        });
+        let detail = match (&self.account_error, &account) {
+            (Some(error), _) => error.clone(),
+            (None, Some(account)) => t!(
+                "settings-account-connected",
+                name = account.name.as_str(),
+                mode = mode.as_deref().unwrap_or_default()
+            ),
+            (None, None) => t!("settings-account-detail"),
+        };
+        let mut actions = div().flex().gap_2();
+        match &account {
+            Some(account) => {
+                if account.mode != music::youtube::account::AccountMode::Import {
+                    actions = actions.child(
+                        Button::new("account-import")
+                            .label(match busy {
+                                true => t!("settings-importing"),
+                                false => t!("settings-account-import"),
+                            })
+                            .small()
+                            .outline()
+                            .disabled(busy)
+                            .on_click(|_, _, cx| {
+                                Sonora::global(cx)
+                                    .vault
+                                    .clone()
+                                    .update(cx, |vault, cx| vault.import_account(true, cx));
+                            }),
+                    );
+                }
+                actions = actions.child(
+                    Button::new("account-disconnect")
+                        .label(t!("settings-account-disconnect"))
+                        .small()
+                        .ghost()
+                        .disabled(busy)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            music::youtube::account::forget();
+                            this.account_error = None;
+                            reconnect_youtube(cx);
+                            cx.notify();
+                        })),
+                );
+            }
+            None => {
+                actions = actions.child(
+                    Button::new("account-connect")
+                        .label(match busy {
+                            true => t!("settings-importing"),
+                            false => t!("settings-account-connect"),
+                        })
+                        .small()
+                        .outline()
+                        .disabled(busy)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.account_input
+                                .update(cx, |input, cx| input.set_text("", cx));
+                            this.account_prompt = true;
+                            this.account_error = None;
+                            cx.notify();
+                        })),
+                );
+            }
+        }
+        self.row(
+            t!("settings-account"),
+            detail,
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            actions.into_any_element(),
+        )
+    }
+
+    /// Settings > YouTube Music account > Use: import once, downloads only, or everything.
+    fn account_mode_row(&self, cx: &mut Context<Self>) -> Setting {
+        use music::youtube::account::AccountMode;
+        let theme = *cx.theme();
+        let current = match music::youtube::account::load() {
+            Some(account) => account.mode.id().to_owned(),
+            None => self.settings.read(cx).ytm_account_mode().to_owned(),
+        };
+        let label = |id: &str| i18n::lookup(&format!("settings-account-mode-{id}"), None);
+        let picker = Picker::new(ACCOUNT_MODE, &self.popovers, label(&current))
+            .items([AccountMode::Import, AccountMode::Downloads, AccountMode::Full].map(|mode| {
+                MenuItem::new(mode.id(), label(mode.id()))
+                    .selected(mode.id() == current)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.settings
+                            .update(cx, |settings, cx| settings.set_ytm_account_mode(mode.id(), cx));
+                        if music::youtube::account::load().is_some() {
+                            if let Err(error) = music::youtube::account::set_mode(mode) {
+                                this.account_error = Some(format!("{error:#}").into());
+                            }
+                            reconnect_youtube(cx);
+                            if mode == AccountMode::Import {
+                                Sonora::global(cx)
+                                    .vault
+                                    .clone()
+                                    .update(cx, |vault, cx| vault.import_account(true, cx));
+                            }
+                        }
+                        cx.notify();
+                    }))
+            }));
+        self.row(
+            t!("settings-account-mode"),
+            t!("settings-account-mode-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            picker.into_any_element(),
+        )
+    }
+
+    /// The cookie paste: YouTube Music's Network tab steps, then Continue.
+    fn account_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = *cx.theme();
+        let provider = "YouTube Music";
+        let steps = [
+            "login-cookie-step-1",
+            "login-cookie-step-2",
+            "login-cookie-step-3",
+            "login-cookie-step-4",
+        ];
+        Modal::new(
+            "settings-account-prompt",
+            t!("login-cookie-header-title", provider = provider),
+        )
+        .w(px(560.))
+        .child(
+            Button::new("account-open-site")
+                .label(t!("login-cookie-open", provider = provider))
+                .icon("icons/external-link.svg")
+                .outline()
+                .on_click(|_, _, cx| cx.open_url("https://music.youtube.com")),
+        )
+        .child(
+            div().flex().flex_col().gap_1().children(
+                steps
+                    .iter()
+                    .enumerate()
+                    .map(|(at, key)| format!("{}. {}", at + 1, i18n::lookup(key, None))),
+            ),
+        )
+        .child(
+            div()
+                .text_size(theme.text(Text::Small))
+                .text_color(theme.muted_foreground)
+                .child(t!("login-cookie-step-note")),
+        )
+        .child(self.account_input.clone())
+        .action(
+            Button::new("account-cancel")
+                .ghost()
+                .label(t!("common-cancel"))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.account_prompt = false;
+                    cx.notify();
+                })),
+        )
+        .action(
+            Button::new("account-submit")
+                .primary()
+                .label(t!("login-cookie-submit"))
+                .on_click(cx.listener(|this, _, _, cx| this.connect_account(cx))),
+        )
+        .on_dismiss(cx.listener(|this, _, _, cx| {
+            this.account_prompt = false;
+            cx.notify();
+        }))
+    }
+
+    fn connect_account(&mut self, cx: &mut Context<Self>) {
+        use music::youtube::account::{self, AccountMode};
+        let pasted = self.account_input.read(cx).text().to_string();
+        self.account_input.update(cx, |input, cx| input.set_text("", cx));
+        self.account_prompt = false;
+        let mode = match self.settings.read(cx).ytm_account_mode() {
+            "downloads" => AccountMode::Downloads,
+            "full" => AccountMode::Full,
+            _ => AccountMode::Import,
+        };
+        let io = cx.global::<Io>().clone();
+        let connected = io.spawn(async move { account::connect(&pasted, mode).await });
+        self.account_task = Some(cx.spawn(async move |this, cx| {
+            let result = connected
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result.map_err(|error| format!("{error:#}")));
+            this.update(cx, |this, cx| {
+                this.account_task = None;
+                match result {
+                    Ok(account) => {
+                        this.account_error = None;
+                        reconnect_youtube(cx);
+                        // Downloads only imports on request
+                        if account.mode != AccountMode::Downloads {
+                            Sonora::global(cx)
+                                .vault
+                                .clone()
+                                .update(cx, |vault, cx| vault.import_account(true, cx));
+                        }
+                    }
+                    Err(error) => this.account_error = Some(error.into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
     fn download_likes_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let on = self.settings.read(cx).download_likes();
@@ -3055,6 +3298,10 @@ impl SettingsView {
         if self.scrobble_prompt.is_some() {
             self.close_scrobble(cx);
         }
+        if self.account_prompt {
+            self.account_prompt = false;
+            cx.notify();
+        }
     }
 
     fn version_row(&self, cx: &mut Context<Self>) -> Setting {
@@ -3255,7 +3502,7 @@ impl Render for SettingsView {
         }
 
         // a dialog takes the key focus, since escape only reaches the page from inside it
-        let dialog = self.scrobble_prompt.is_some();
+        let dialog = self.scrobble_prompt.is_some() || self.account_prompt;
         match (dialog, self.grabbed) {
             (true, false) => {
                 window.focus(&self.focus, cx);
@@ -3324,6 +3571,9 @@ impl Render for SettingsView {
                             }),
                     ),
             )
+            .when(self.account_prompt, |this| {
+                this.child(self.account_modal(cx).into_any_element())
+            })
             .when_some(self.scrobble_prompt, |this, service| {
                 this.child(self.scrobble_modal(service, cx).into_any_element())
             })
@@ -3600,4 +3850,12 @@ fn import_folder(cx: &mut App) {
         });
     })
     .detach();
+}
+
+/// Rebuilds the YouTube session, so a connected, changed or forgotten account takes effect.
+fn reconnect_youtube(cx: &mut App) {
+    let session = Sonora::global(cx).session.clone();
+    session.update(cx, |session, cx| {
+        session.sign_in("youtube", music::SignIn::Anonymous, cx);
+    });
 }
