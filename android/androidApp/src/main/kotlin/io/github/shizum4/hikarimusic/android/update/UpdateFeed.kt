@@ -22,6 +22,14 @@ private val versionPattern = Regex("(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,2})\\.
 private val sha256Pattern = Regex("sha256:[0-9a-fA-F]{64}")
 internal val updateJson = Json { ignoreUnknownKeys = true }
 
+/** One line of a release's highlights: an icon name from `latest.json`, a title and a short line. */
+@Serializable
+internal data class UpdateHighlight(
+    val icon: String = "",
+    val title: String,
+    val text: String = "",
+)
+
 @Serializable
 internal data class UpdateFeed(
     val version: String,
@@ -29,6 +37,8 @@ internal data class UpdateFeed(
     val url: String,
     val notes: String,
     val date: String,
+    /** What the release brings, for the update splash and Home's What's new card; publish.sh fills it. */
+    val highlights: List<UpdateHighlight> = emptyList(),
 ) {
     val apkName: String get() = "hikari-music-$version.apk"
     val releaseApiUrl: String get() = "https://api.github.com/repos/$RELEASE_REPO/releases/tags/v$version"

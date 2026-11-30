@@ -71,8 +71,9 @@ internal enum class UpdateFailure { CHECK, DOWNLOAD, DIGEST }
 internal object AppUpdateManager {
     const val CHANNEL_ID = "updates"
     private const val NOTIFICATION_ID = 1400
-    private const val CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
-    private const val PREVIOUS_DOWNLOAD_MAX_AGE = 24 * CHECK_INTERVAL_MILLIS
+    // the gist CDN caches latest.json for about 5 minutes, so checking sooner learns nothing
+    private const val CHECK_INTERVAL_MILLIS = 5 * 60 * 1_000L
+    private const val PREVIOUS_DOWNLOAD_MAX_AGE = 24 * 60 * 60 * 1_000L
     private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
     private const val CACHE_SOURCE = "hikari-music-gist-v1"
     private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
@@ -351,6 +352,13 @@ internal object AppUpdateManager {
 
     fun clearPendingRelease() {
         Settings.shared.pendingUpdateReleaseJson = ""
+    }
+
+    /** True once per new version: the update splash shows it, then only the Home banner does. */
+    fun claimSplash(release: GitHubRelease): Boolean {
+        if (Settings.shared.updatePromptVersion == release.version) return false
+        Settings.shared.updatePromptVersion = release.version
+        return true
     }
 
     private fun cachedRelease(source: String): GitHubRelease? =

@@ -22,6 +22,18 @@ class UpdateFeedTest {
     }
 
     @Test
+    fun readsOptionalHighlights() {
+        assertEquals(emptyList<UpdateHighlight>(), checkNotNull(parseUpdateFeed(publishedFeed)).highlights)
+        val lit =
+            publishedFeed.replaceFirst(
+                "{",
+                """{"highlights":[{"icon":"sync","title":"Sync page","text":"In Settings"},{"title":"Plain"}],""",
+            )
+        val feed = checkNotNull(parseUpdateFeed(lit))
+        assertEquals(listOf(UpdateHighlight("sync", "Sync page", "In Settings"), UpdateHighlight(title = "Plain")), feed.highlights)
+    }
+
+    @Test
     fun rejectsMalformedFeedsAndUntrustedUrls() {
         for (invalid in listOf(
             publishedFeed.replace("1001", "1000"),

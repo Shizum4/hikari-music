@@ -3,6 +3,8 @@
 #
 #   scripts/publish.sh -n "what changed"         bump patch, build, upload, point latest.json at it, commit + push
 #   scripts/publish.sh -d -n "what changed"      dry run: show every step and the rewritten version lines, change nothing
+#   -H "icon|title|text" (repeatable)            a highlight for the update splash and the What's new card
+#                                                (icons: sync devices download library search design update music together)
 #
 # Needs: everything scripts/android.sh needs, plus cargo, curl, jq and authenticated gh.
 set -Eeuo pipefail
@@ -12,10 +14,12 @@ gist="4b2644feace011a640e749450235ad33" # the PC and Android updaters read its r
 release_repo="${HIKARI_MUSIC_RELEASE_REPO:-Shizum4/hikari-music-updates}"
 dry=0
 notes=""
+highlights=()
 while (( $# )); do
   case "$1" in
     -d|--dry-run) dry=1 ;;
     -n|--notes) notes="$2"; shift ;;
+    -H|--highlight) highlights+=("$2"); shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -42,9 +46,12 @@ bump() { # repo-shaped dir: rewrite the version in each of $files, fail if a lin
 }
 
 latest() { # apk url, linux url, linux sha256 -> latest.json (Android reads the top fields, the PC app `linux`)
+  local lights
+  lights="$(printf '%s\n' "${highlights[@]}" | jq -R -s -c \
+    'split("\n") | map(select(length > 0) | split("|") | {icon: .[0], title: .[1], text: (.[2] // "")})')"
   jq -n --arg v "$new" --argjson c "$code" --arg u "$1" --arg n "$notes" --arg d "$(date -u +%FT%TZ)" \
-    --arg lu "$2" --arg ls "$3" \
-    '{version: $v, versionCode: $c, url: $u, notes: $n, date: $d, linux: {url: $lu, sha256: $ls}}'
+    --arg lu "$2" --arg ls "$3" --argjson h "$lights" \
+    '{version: $v, versionCode: $c, url: $u, notes: $n, date: $d, highlights: $h, linux: {url: $lu, sha256: $ls}}'
 }
 
 base="https://github.com/$release_repo/releases/download/v$new"

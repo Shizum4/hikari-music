@@ -1783,6 +1783,10 @@
     <string name="updates_force_install">Install anyway</string>
     <!-- Translators: Heading for available in the update settings. %1$s is the available app version. -->
     <string name="updates_available_title">Hikari Music %1$s is available</string>
+    <string name="update_splash_title">Hikari Music %1$s is here</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="whats_new_title">What’s new</string>
     <!-- Translators: Dialog or notice body text for available in the update settings. -->
     <string name="updates_available_message">Tap Update to download the update and continue to Android\u0027s installer.</string>
     <!-- Translators: Option or section label for changelog preview in the update settings. -->
