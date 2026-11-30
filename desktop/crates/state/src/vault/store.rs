@@ -838,7 +838,7 @@ fn write_json<T: Serialize>(path: &Path, value: &T) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]

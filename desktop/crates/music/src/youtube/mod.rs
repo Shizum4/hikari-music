@@ -1,3 +1,5 @@
+pub mod account;
+mod auth;
 mod client;
 mod genres;
 mod lyrics;
@@ -38,8 +40,8 @@ impl ytmusic::Minter for Minter {
     }
 }
 
-/// YouTube Music, signed out only: Hikari Music never holds a Google account, so every session
-/// is the anonymous guest client and there is nothing stored to restore or forget.
+/// YouTube Music. The app's session is always the guest one, so the Library stays the app's own;
+/// a connected account (see `account`) only signs the requests its mode allows.
 pub struct YouTubeProvider {
     player: PathBuf,
     soundcloud: Arc<SoundCloudClient>,
@@ -59,19 +61,37 @@ impl YouTubeProvider {
     }
 
     fn guest_session(&self) -> ProviderSession {
-        let api = Arc::new(
+        let guest = Arc::new(
             YtMusic::anonymous()
                 .cache_player(self.player.clone())
                 .mint_po_tokens(Arc::new(Minter)),
         );
+        // Downloads signs streams and downloads only; Full also reads and writes through it.
+        // Import never leaves cookies behind, and nothing here writes in the other modes.
+        let account = account::load().filter(|account| account.mode != account::AccountMode::Import);
+        let (api, stream, owner) = match &account {
+            Some(account) => {
+                let signed = account.api(self.player.clone());
+                match account.mode {
+                    account::AccountMode::Full => (signed.clone(), signed, account.name.clone()),
+                    _ => (guest, signed, String::new()),
+                }
+            }
+            None => (guest.clone(), guest, String::new()),
+        };
         ProviderSession {
             profile: UserProfile {
                 id: GUEST_ID.to_string(),
                 display_name: "YouTube Music".to_string(),
                 avatar: None,
             },
-            api: Arc::new(YouTubeClient::new(api.clone()).with_soundcloud(self.soundcloud.clone())),
-            playback: Arc::new(Factory::new(api, self.soundcloud.clone())),
+            api: Arc::new(
+                YouTubeClient::new(api)
+                    .streaming_with(stream.clone())
+                    .owned_by(owner)
+                    .with_soundcloud(self.soundcloud.clone()),
+            ),
+            playback: Arc::new(Factory::new(stream, self.soundcloud.clone())),
             shape: Shape::Saved,
             authenticated: false,
             capabilities: Capabilities {
