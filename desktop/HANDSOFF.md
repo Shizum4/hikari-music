@@ -1,5 +1,48 @@
 # HANDSOFF — Sonora (2026-10-10 session)
 
+## Hikari Music 0.1.10 checkpoint (2026-12-01 JST)
+
+The user asked to pause and save the work here. Prioritize Android fixes and
+verification when resuming. The PC and hub changes support Connect in both
+directions and the requested Linux installation.
+
+- Implementation is committed locally on `main` as `2762526c`
+  (Fix Android search, ordered downloads, and shared playback). The remote
+  is still at `190cccc2` (Release 0.1.9). The publish command was stopped while
+  compiling Linux, before the signed Android build or asset upload. The version
+  bump rolled back to `0.1.9`. The PC and POCO still have 0.1.9.
+- Android filters passive YouTube refresh failures out of the global snackbar.
+  SoundCloud now looks up the public client ID in the current scripts and feeds
+  it to the search and playback extractor. A second Explore tap opens Search
+  with keyboard focus.
+- Download All uses the presentation sort, skips files already saved, and
+  shows progress in the collection header and song rows. Song menus no longer
+  show the successful enqueue toast. ADB found the POCO crash in
+  `HikariDownloadSettings.moveDownloads`. Android rejected a completion toast
+  sent from `DefaultDispatcher-worker-11`. The patch sends UI updates and the
+  toast on the main dispatcher.
+- Connect sends song picks and Play next to the active linked device. Reconnect
+  discards the separate device's local queue. Move playback to sends the local
+  queue to the selected target, which replaces its queue, and rejoins the source
+  after the target reports playback. The picker keeps the move and mode actions.
+
+Verified 64 Android unit tests, 136 Rust tests, and 67 protocol fixtures.
+On an Android 15 emulator, the new code focused Search on the second Explore
+tap, found SoundCloud artists and albums, opened a 17-track SoundCloud album,
+downloaded a track from its three-dot menu, showed its checkmark, and moved its
+file from Music/Hikari into app storage without crashing. The hub test covers
+three devices and a transfer to an already active device. Full playlist progress
+and cross-device playback still need device checks. The Rust formatter reports
+existing differences in the workspace. Android lint was queued and stopped
+before it ran.
+
+Resume with `scripts/publish.sh` to build, sign, publish, and push 0.1.10.
+Use the repo's existing build lock and one Cargo job on this PC. Run
+`scripts/install-linux.sh` afterward and restart the user hub. The desktop
+player was playing during this session. Check its status before relaunching it.
+The temporary Android emulator was stopped and its files are under
+`/home/takefumi/.cache/hikari-music-010-avd.z8RS36`.
+
 ## Local Rust build cache
 
 At the end of a development session that ran a Cargo build, measure
