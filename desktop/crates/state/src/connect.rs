@@ -178,7 +178,8 @@ pub struct Connect {
     task: Option<Task<()>>,
     tries: usize,
     published: Option<Published>,
-    published_queue: Option<(Vec<String>, usize)>,
+    /// The `Queue::revision` last published.
+    published_queue: Option<u64>,
     /// A transferred state whose track is still loading; it is seeked to once it starts.
     pending: Option<RemoteState>,
 }
@@ -399,8 +400,13 @@ impl Connect {
                 self.publish(true, cx);
             }
             Incoming::Devices { devices, active } => {
+                let claimed = active != self.active && active.as_deref() == Some(&self.device);
                 self.devices = devices;
                 self.active = active;
+                // a pause made while the claim was in flight was skipped, so resend now
+                if claimed {
+                    self.publish(true, cx);
+                }
             }
             Incoming::State(state) => {
                 if state.from != self.device {
@@ -561,19 +567,20 @@ impl Connect {
         }
         let position = (playback.live_position().as_millis() as u64).min(86_400_000);
 
-        let tracks: Vec<DocTrack> = queue
-            .past()
-            .chain(queue.current())
-            .chain(queue.upcoming())
-            .filter_map(doc_track)
-            .take(MAX_TRACKS)
-            .collect();
-        let index = queue.past().filter_map(doc_track).count();
-        let shape = (tracks.iter().map(DocTrack::key).collect::<Vec<_>>(), index);
-        if !tracks.is_empty() && self.published_queue.as_ref() != Some(&shape) {
-            let index = index.min(tracks.len() - 1);
-            self.say(json!({"type": "queue", "tracks": tracks, "index": index}));
-            self.published_queue = Some(shape);
+        if self.published_queue != Some(queue.revision()) {
+            self.published_queue = Some(queue.revision());
+            let tracks: Vec<DocTrack> = queue
+                .past()
+                .chain(queue.current())
+                .chain(queue.upcoming())
+                .filter_map(doc_track)
+                .take(MAX_TRACKS)
+                .collect();
+            let index = queue.past().filter_map(doc_track).count();
+            if !tracks.is_empty() {
+                let index = index.min(tracks.len() - 1);
+                self.say(json!({"type": "queue", "tracks": tracks, "index": index}));
+            }
         }
         if !force && self.published.as_ref() == Some(&now) {
             return;
