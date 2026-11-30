@@ -401,11 +401,14 @@ impl Vault {
     }
 
     fn download_for(&mut self, profile: &str, tracks: Vec<Track>, cx: &mut Context<Self>) {
+        self.store.defer();
         let wanted: Vec<Track> = tracks
             .into_iter()
+            .filter(|track| track.playable && track.id.as_deref().is_some_and(|id| !music::is_local_id(id)))
             .map(single)
             .filter(|track| self.store.hold(profile, track, DOWNLOADED))
             .collect();
+        self.store.flush();
         self.fetch(wanted, cx);
         cx.notify();
     }
@@ -556,7 +559,9 @@ impl Vault {
         download: bool,
         cx: &mut Context<Self>,
     ) {
+        self.store.defer();
         let wanted = self.store.add_to_playlist(profile, id, tracks);
+        self.store.flush();
         if download {
             self.fetch(wanted, cx);
         }
@@ -802,10 +807,12 @@ impl Vault {
                 {
                     return;
                 }
+                this.store.defer();
                 let wanted: Vec<Track> = tracks
                     .into_iter()
                     .filter(|track| this.store.hold(&profile, track, &reason))
                     .collect();
+                this.store.flush();
                 if reason == DOWNLOADED {
                     this.fetch(wanted, cx);
                 }
