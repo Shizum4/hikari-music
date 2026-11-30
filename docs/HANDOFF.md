@@ -50,6 +50,40 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 3. Optional. Add a SoundCloud fallback for tracks YouTube refuses, install WARP, and show hub-only
    profiles in the PC profile picker.
 
+## Hikari Connect (in progress)
+
+Branch `connect` (bead HikariMusic-kpk.3): Spotify-style device presence, remote control and
+transfer per hub profile. Spec: SYNC.md "Hikari Connect", frames `protocol/schema/connect.json`.
+
+What exists:
+
+- Hub: `desktop/crates/sonora/src/hub/connect.rs`, route `GET /api/connect`. Presence, active
+  device, fan-out of the active device's state and queue, commands to one target, transfer,
+  reconnect-replaces, 90 s expiry, profile isolation. Tests in that file and
+  `hub/mod.rs::connect_transfers_playback_over_the_router`.
+- PC client: `desktop/crates/state/src/connect.rs`, entity `Sonora::global(cx).connect`. It
+  connects to `HIKARI_MUSIC_HUB` (default `http://127.0.0.1:8797`, as Listen Together), says hello
+  with the vault's sync id, re-says it on a profile switch, retries forever (2/5/10/30 s), publishes
+  while it plays or is active, applies commands to `Playback`, and plays a transfer.
+  View API: `devices()`, `this_device()`, `active()`, `active_here()`, `state()`, `position()`,
+  `remote_queue()`, `link()`, `error()`, `command(to, ConnectCommand::..., cx)`,
+  `transfer(to, cx)`. It calls `cx.notify()` on every change, so a view `cx.observe`s it.
+- Not tried live: the hub port is fixed at 8797, which is Shizu's running hub, so only the
+  in-process and port-0 router tests ran.
+
+What the client slice must do:
+
+1. PC view (views/ is being redesigned, so none was added): a device picker in the player bar
+   (devices with kind icons, the active one marked), remote controls that send `command` to
+   `active()` when `!active_here()`, and "Play here" / "Play on X" calling `transfer`.
+2. Android: mirror `state/src/connect.rs` with the same frames. Stable device id in prefs, kind
+   `phone` or `quest` (Quest: check `Build.MANUFACTURER == "Oculus"`), hello with the linked
+   profile's sync id to the hub address HubSync uses. Hold the socket in the media service while it
+   plays, so the phone stays listed and controllable. Apply `command` and `play` to the player,
+   publish `state` and `queue` by the "Active device" rules, and add the picker UI.
+3. Then retest on the POCO + PC: phone plays, PC sees it, PC pauses it, PC pulls the song, phone
+   becomes the controller.
+
 ## Where each phase stands
 
 | Phase | State |

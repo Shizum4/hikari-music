@@ -1,0 +1,605 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://protocol.hikari-music.invalid/schema/connect.json",
+  "title": "Hikari Connect: one WebSocket text frame (JSON), either direction, on ws://<hub>:8797/api/connect",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/toHub"
+    },
+    {
+      "$ref": "#/$defs/fromHub"
+    }
+  ],
+  "$defs": {
+    "deviceId": {
+      "description": "stable per app install, made once by the device",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{8,64}$"
+    },
+    "device": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/deviceBody"
+        }
+      ],
+      "properties": {
+        "id": true,
+        "name": true,
+        "kind": true,
+        "version": true,
+        "canPlay": true
+      },
+      "additionalProperties": false
+    },
+    "listedDevice": {
+      "title": "a device as the hub lists it: seen = hub ms of its last frame",
+      "allOf": [
+        {
+          "$ref": "#/$defs/deviceBody"
+        }
+      ],
+      "required": [
+        "seen"
+      ],
+      "properties": {
+        "id": true,
+        "name": true,
+        "kind": true,
+        "version": true,
+        "canPlay": true,
+        "seen": {
+          "$ref": "common.json#/$defs/ms"
+        }
+      },
+      "additionalProperties": false
+    },
+    "devices": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "$ref": "#/$defs/listedDevice"
+      }
+    },
+    "active": {
+      "description": "id of the device that plays for this profile, null when none does",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/deviceId"
+        }
+      ]
+    },
+    "position": {
+      "description": "milliseconds into the track",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400000
+    },
+    "volume": {
+      "description": "0 to 100",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stateBody": {
+      "type": "object",
+      "required": [
+        "track",
+        "position",
+        "playing",
+        "volume",
+        "shuffle",
+        "repeat"
+      ],
+      "properties": {
+        "track": {
+          "$ref": "common.json#/$defs/track"
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
+        "playing": {
+          "type": "boolean"
+        },
+        "volume": {
+          "$ref": "#/$defs/volume"
+        },
+        "shuffle": {
+          "type": "boolean"
+        },
+        "repeat": {
+          "enum": [
+            "off",
+            "all",
+            "one"
+          ]
+        }
+      }
+    },
+    "queueBody": {
+      "type": "object",
+      "required": [
+        "tracks",
+        "index"
+      ],
+      "properties": {
+        "tracks": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "common.json#/$defs/track"
+          }
+        },
+        "index": {
+          "$ref": "#/$defs/index"
+        }
+      }
+    },
+    "commandBody": {
+      "description": "what a controller asks a device to do. seek needs position, volume needs volume, index needs index (into the target's last queue frame), track needs track",
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "play",
+            "pause",
+            "seek",
+            "next",
+            "previous",
+            "volume",
+            "index",
+            "track"
+          ]
+        },
+        "position": {
+          "$ref": "#/$defs/position"
+        },
+        "volume": {
+          "$ref": "#/$defs/volume"
+        },
+        "index": {
+          "$ref": "#/$defs/index"
+        },
+        "track": {
+          "$ref": "common.json#/$defs/track"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "seek"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "position"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "volume"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "volume"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "index"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "index"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "track"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "track"
+            ]
+          }
+        }
+      ]
+    },
+    "toHub": {
+      "oneOf": [
+        {
+          "title": "hello (the first frame, nothing else is accepted before it)",
+          "type": "object",
+          "required": [
+            "type",
+            "profile",
+            "device"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "hello"
+            },
+            "profile": {
+              "$ref": "common.json#/$defs/profileId"
+            },
+            "device": {
+              "$ref": "#/$defs/device"
+            }
+          }
+        },
+        {
+          "title": "state (this device's playback: play, pause, seek, new track, volume, shuffle, repeat)",
+          "allOf": [
+            {
+              "$ref": "#/$defs/stateBody"
+            }
+          ],
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "state"
+            },
+            "track": true,
+            "position": true,
+            "playing": true,
+            "volume": true,
+            "shuffle": true,
+            "repeat": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "queue (this device's queue changed)",
+          "allOf": [
+            {
+              "$ref": "#/$defs/queueBody"
+            }
+          ],
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "queue"
+            },
+            "tracks": true,
+            "index": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "command (to = the device that should act)",
+          "allOf": [
+            {
+              "$ref": "#/$defs/commandBody"
+            }
+          ],
+          "required": [
+            "type",
+            "to"
+          ],
+          "properties": {
+            "type": {
+              "const": "command"
+            },
+            "to": {
+              "$ref": "#/$defs/deviceId"
+            },
+            "action": true,
+            "position": true,
+            "volume": true,
+            "index": true,
+            "track": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "transfer (move playback to `to`, which may be the sender)",
+          "type": "object",
+          "required": [
+            "type",
+            "to"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "transfer"
+            },
+            "to": {
+              "$ref": "#/$defs/deviceId"
+            }
+          }
+        },
+        {
+          "title": "leave",
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "leave"
+            }
+          }
+        }
+      ]
+    },
+    "fromHub": {
+      "oneOf": [
+        {
+          "title": "welcome (answer to hello, only to that device)",
+          "type": "object",
+          "required": [
+            "type",
+            "device",
+            "now",
+            "devices",
+            "active",
+            "state",
+            "queue"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "welcome"
+            },
+            "device": {
+              "$ref": "#/$defs/deviceId"
+            },
+            "now": {
+              "description": "hub clock, for the client's skew correction",
+              "$ref": "common.json#/$defs/ms"
+            },
+            "devices": {
+              "$ref": "#/$defs/devices"
+            },
+            "active": {
+              "$ref": "#/$defs/active"
+            },
+            "state": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/hubState"
+                }
+              ]
+            },
+            "queue": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/hubQueue"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "title": "devices (one joined, left, expired, or the active device changed)",
+          "type": "object",
+          "required": [
+            "type",
+            "devices",
+            "active"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "devices"
+            },
+            "devices": {
+              "$ref": "#/$defs/devices"
+            },
+            "active": {
+              "$ref": "#/$defs/active"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/hubState"
+        },
+        {
+          "$ref": "#/$defs/hubQueue"
+        },
+        {
+          "title": "command, only to its target. from = the controller",
+          "allOf": [
+            {
+              "$ref": "#/$defs/commandBody"
+            }
+          ],
+          "required": [
+            "type",
+            "from"
+          ],
+          "properties": {
+            "type": {
+              "const": "command"
+            },
+            "from": {
+              "$ref": "#/$defs/deviceId"
+            },
+            "action": true,
+            "position": true,
+            "volume": true,
+            "index": true,
+            "track": true
+          },
+          "additionalProperties": false
+        },
+        {
+          "title": "play (a transfer: the target starts this queue at this state; from = who asked)",
+          "type": "object",
+          "required": [
+            "type",
+            "from",
+            "state",
+            "queue"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "play"
+            },
+            "from": {
+              "$ref": "#/$defs/deviceId"
+            },
+            "state": {
+              "$ref": "#/$defs/hubState"
+            },
+            "queue": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/hubQueue"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "title": "error (the socket closes after it when it answers hello)",
+          "type": "object",
+          "required": [
+            "type",
+            "error"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "error"
+            },
+            "error": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      ]
+    },
+    "hubState": {
+      "title": "state as the hub relays it: at = hub ms when position was true, from = the device playing",
+      "allOf": [
+        {
+          "$ref": "#/$defs/stateBody"
+        }
+      ],
+      "required": [
+        "type",
+        "at",
+        "from"
+      ],
+      "properties": {
+        "type": {
+          "const": "state"
+        },
+        "track": true,
+        "position": true,
+        "playing": true,
+        "volume": true,
+        "shuffle": true,
+        "repeat": true,
+        "at": {
+          "$ref": "common.json#/$defs/ms"
+        },
+        "from": {
+          "$ref": "#/$defs/deviceId"
+        }
+      },
+      "additionalProperties": false
+    },
+    "hubQueue": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/queueBody"
+        }
+      ],
+      "required": [
+        "type",
+        "from"
+      ],
+      "properties": {
+        "type": {
+          "const": "queue"
+        },
+        "tracks": true,
+        "index": true,
+        "from": {
+          "$ref": "#/$defs/deviceId"
+        }
+      },
+      "additionalProperties": false
+    },
+    "deviceBody": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "version",
+        "canPlay"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/deviceId"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "kind": {
+          "enum": [
+            "pc",
+            "phone",
+            "quest",
+            "tv"
+          ]
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "canPlay": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

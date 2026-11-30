@@ -1,0 +1,11 @@
+{
+  "type": "hello",
+  "profile": "8f14e45f-ceea-4e7a-9a1b-2c3d4e5f6a7b",
+  "device": {
+    "id": "ph0123456789abcd",
+    "name": "POCO",
+    "kind": "phone",
+    "version": "0.1.4",
+    "canPlay": true
+  }
+}

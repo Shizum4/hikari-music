@@ -1,0 +1,73 @@
+{
+  "type": "welcome",
+  "device": "pc0123456789abcd",
+  "now": 1764370000500,
+  "devices": [
+    {
+      "id": "ph0123456789abcd",
+      "name": "POCO",
+      "kind": "phone",
+      "version": "0.1.4",
+      "canPlay": true,
+      "seen": 1764370000000
+    },
+    {
+      "id": "pc0123456789abcd",
+      "name": "Shizu's PC",
+      "kind": "pc",
+      "version": "0.1.4",
+      "canPlay": true,
+      "seen": 1764370000500
+    }
+  ],
+  "active": "ph0123456789abcd",
+  "state": {
+    "type": "state",
+    "track": {
+      "source": "yt",
+      "id": "dQw4w9WgXcQ",
+      "title": "Kataomoi",
+      "artist": "Aimer",
+      "duration": 240,
+      "album": "Daydream",
+      "cover": "https://lh3.googleusercontent.com/a"
+    },
+    "position": 61250,
+    "playing": true,
+    "volume": 80,
+    "shuffle": false,
+    "repeat": "off",
+    "at": 1764370000000,
+    "from": "ph0123456789abcd"
+  },
+  "queue": {
+    "type": "queue",
+    "tracks": [
+      {
+        "source": "yt",
+        "id": "dQw4w9WgXcQ",
+        "title": "Kataomoi",
+        "artist": "Aimer",
+        "duration": 240,
+        "album": "Daydream",
+        "cover": "https://lh3.googleusercontent.com/a"
+      },
+      {
+        "source": "yt",
+        "id": "kJQP7kiw5Fk",
+        "title": "Zankyosanka",
+        "artist": "Aimer",
+        "duration": 240
+      },
+      {
+        "source": "sc",
+        "id": "1234567890",
+        "title": "Lofi Night",
+        "artist": "sc artist",
+        "duration": 180
+      }
+    ],
+    "index": 0,
+    "from": "ph0123456789abcd"
+  }
+}
