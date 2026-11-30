@@ -1,6 +1,6 @@
 # Hikari Music: Handoff
 
-Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
+Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
 
 ## Where things are right now
@@ -42,6 +42,45 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
   new binary on the next launch. Quest installation is handled by Shizu from the phone.
 - The first packaging attempt hit system memory pressure. The successful retry ran with the emulator
   closed, one Cargo job and a 7 GiB memory cap, then verified all three published archive hashes.
+
+## 2026-11-30 afternoon session (merged into main, not published)
+
+- **kpk.2 PC UI (merged, branch `ytm-ui`).** Added: artist page immersive header, search as YouTube
+  Music's single ranked list with Songs/Artists/Albums/Playlists chips (pressing the chosen chip
+  again shows everything) and a top-result card with three songs beside it, now playing tabs as
+  the underlined uppercase row. State change: a query that equals an artist's name puts that artist
+  first (`state/src/search.rs::rank`), since library songs get +60 and used to outrank it. Fixed
+  the `album_grid` capped-card test for the new grid constants. Desktop tests: about 390 green.
+  Still open: context menus restyle, Library tile subtitles, queue rows with durations and a
+  highlighted current row, the Connect device button next to the volume.
+- **kpk.4 Android (merged, branch `android-sync`).**
+  - Library "empty" bug: `hikariLibrarySongs` only listed songs with a finished download, and
+    likes do not live in `song.liked` at all but in `SongLikeState.likedSongsFlow`. The Library
+    now lists the likes list, songs with `inLibrary`, held downloads, saved albums
+    (`hikariSavedAlbums`, bookmarks) and every owned playlist, files or not.
+  - Settings > "Sync with your PC" is its own page (`SettingsPageId.SYNC`, first in Storage &
+    data), found by settings search ("sync"), showing the PC address, last sync or the failure,
+    "Sync now" (shows Syncing…) and Disconnect. The old group under Storage is gone.
+  - Proven on the emulator against an isolated hub (127.0.0.2:8797 via socat on
+    127.0.0.1:18797, isolated XDG dirs in `/tmp/hmhub`): phone likes reached the hub, a like merged
+    into the hub doc showed first in Library > Songs, and `cached_audio` DOWNLOAD rows (1) and
+    live holds (3) did not change.
+  - Watch out: the emulator's debug app was still linked to `10.0.2.2:8797`, which is Shizu's
+    real hub. It is linked to the test hub now. Unlink before the next emulator session.
+- **kpk.5 Android (merged).** Update checks on start, on every resume and every 15 min (the gate
+  is 5 min, the gist CDN cache). The first launch of a new version always fetches, so Home gets
+  that release's What's new. A splash dialog once per new version (`updatePromptVersion`), with
+  Update and Later. Home shows a What's new card (version badge, highlights, close) until closed,
+  replacing the release-notes sheet. `latest.json` has an optional `highlights` list:
+  `scripts/publish.sh -H "icon|title|text"` (repeatable). Icon names: sync devices download
+  library search design update music together. Splash and card are untested on a device (no feed
+  to point at): check them on the POCO when 0.1.5 goes out.
+- Choice for Shizu: Library > Albums on the phone now derives albums from every like (2358 likes
+  means hundreds of albums nobody saved), plus saved albums. Keep, or show saved albums only like
+  YouTube Music?
+
+Next: PC halves of kpk.4 (Sync in Settings, same state and Sync now) and kpk.5 (checks, splash,
+card in GPUI), then kpk.6 Connect clients, then kpk.7 publish with highlights.
 
 ## 0.1.5 batch (in progress, Shizu's asks 2026-11-30)
 
