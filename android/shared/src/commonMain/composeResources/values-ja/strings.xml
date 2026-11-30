@@ -612,4 +612,8 @@
     <string name="ytm_account_import_now">今すぐインポート</string>
     <string name="ytm_account_importing">インポート中…</string>
     <string name="ytm_account_import_done">高評価 %1$d 件、プレイリスト %2$d 件、アルバム %3$d 件、アーティスト %4$d 件をインポートしました</string>
+    <string name="ytm_account_full_confirm_title">フルアカウントを使いますか？</string>
+    <string name="ytm_account_full_confirm_text">フルモードは両方のライブラリを統合します：この端末の %1$d 件の高評価（他の端末から同期されたものを含む）が YouTube Music にも高評価されます。以降、高評価とプレイリストの編集は Google に反映されます。</string>
+    <string name="ytm_account_full_confirm">フルアカウントを使う</string>
+    <string name="ytm_account_full_cancel">キャンセル</string>
 </resources>

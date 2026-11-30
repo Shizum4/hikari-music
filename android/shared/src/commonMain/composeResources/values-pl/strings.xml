@@ -2547,4 +2547,8 @@
     <string name="ytm_account_import_now">Importuj teraz</string>
     <string name="ytm_account_importing">Importowanie…</string>
     <string name="ytm_account_import_done">Zaimportowano polubienia: %1$d, playlisty: %2$d, albumy: %3$d, wykonawców: %4$d</string>
+    <string name="ytm_account_full_confirm_title">Użyć pełnego konta?</string>
+    <string name="ytm_account_full_confirm_text">Tryb pełny łączy obie biblioteki: twoje %1$d polubień tutaj, także zsynchronizowanych z innych urządzeń, zostanie polubionych w YouTube Music. Od tej pory polubienia i zmiany playlist trafiają do Google.</string>
+    <string name="ytm_account_full_confirm">Użyj pełnego konta</string>
+    <string name="ytm_account_full_cancel">Anuluj</string>
 </resources>

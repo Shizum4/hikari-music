@@ -5787,4 +5787,8 @@
     <string name="ytm_account_import_now">Import now</string>
     <string name="ytm_account_importing">Importing…</string>
     <string name="ytm_account_import_done">Imported %1$d likes, %2$d playlists, %3$d albums and %4$d artists</string>
+    <string name="ytm_account_full_confirm_title">Use the full account?</string>
+    <string name="ytm_account_full_confirm_text">Full mode merges both libraries: your %1$d likes here, including likes synced from your other devices, are also liked on YouTube Music. From then on, likes and playlist edits go to Google.</string>
+    <string name="ytm_account_full_confirm">Use full account</string>
+    <string name="ytm_account_full_cancel">Cancel</string>
 </resources>

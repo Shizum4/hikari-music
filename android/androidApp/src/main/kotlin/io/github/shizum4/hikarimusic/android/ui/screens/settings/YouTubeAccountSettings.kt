@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +39,10 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_down
 import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_downloads_desc
 import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_full
 import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_full_desc
+import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_full_cancel
+import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_full_confirm
+import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_full_confirm_text
+import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_full_confirm_title
 import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_import
 import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_import_desc
 import io.github.shizum4.hikarimusic.shared.generated.resources.ytm_account_import_done
@@ -74,6 +80,7 @@ internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     var login by remember { mutableStateOf(false) }
+    var confirmFull by remember { mutableStateOf(false) }
     val importingText = stringResource(Res.string.ytm_account_importing)
     val doneTemplate = stringResource(Res.string.ytm_account_import_done)
 
@@ -132,7 +139,8 @@ internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
                             description = stringResource(description),
                             trailingContent = { RadioButton(selected = mode == id, onClick = null) },
                             wrapTitle = true,
-                            onClick = { applyMode(id) },
+                            // Full pushes every local like to Google (Metrolist's merge), so ask first.
+                            onClick = { if (id == YouTubeAccountMode.FULL && mode != id) confirmFull = true else applyMode(id) },
                         ),
                     isFirst = index == 0,
                     isLast = index == modes.lastIndex,
@@ -165,6 +173,24 @@ internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
                 }
             }
         }
+    }
+    if (confirmFull) {
+        AlertDialog(
+            onDismissRequest = { confirmFull = false },
+            title = { Text(stringResource(Res.string.ytm_account_full_confirm_title)) },
+            text = {
+                Text(stringResource(Res.string.ytm_account_full_confirm_text, SongLikeState.likedSongsFlow.value.size))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmFull = false
+                    applyMode(YouTubeAccountMode.FULL)
+                }) { Text(stringResource(Res.string.ytm_account_full_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmFull = false }) { Text(stringResource(Res.string.ytm_account_full_cancel)) }
+            },
+        )
     }
     if (login) {
         YouTubeLoginDialog(onDismiss = { login = false }) {

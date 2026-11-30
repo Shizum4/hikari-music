@@ -2450,4 +2450,8 @@
     <string name="ytm_account_import_now">Jetzt importieren</string>
     <string name="ytm_account_importing">Wird importiert…</string>
     <string name="ytm_account_import_done">%1$d Likes, %2$d Playlists, %3$d Alben und %4$d Künstler importiert</string>
+    <string name="ytm_account_full_confirm_title">Volles Konto verwenden?</string>
+    <string name="ytm_account_full_confirm_text">Der volle Modus führt beide Mediatheken zusammen: deine %1$d Likes hier, auch die von deinen anderen Geräten synchronisierten, werden auch auf YouTube Music geliked. Danach gehen Likes und Playlist-Änderungen an Google.</string>
+    <string name="ytm_account_full_confirm">Volles Konto verwenden</string>
+    <string name="ytm_account_full_cancel">Abbrechen</string>
 </resources>

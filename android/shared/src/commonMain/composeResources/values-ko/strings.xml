@@ -509,4 +509,8 @@
     <string name="ytm_account_import_now">지금 가져오기</string>
     <string name="ytm_account_importing">가져오는 중…</string>
     <string name="ytm_account_import_done">좋아요 %1$d개, 재생목록 %2$d개, 앨범 %3$d개, 아티스트 %4$d명을 가져왔습니다</string>
+    <string name="ytm_account_full_confirm_title">전체 계정을 사용할까요?</string>
+    <string name="ytm_account_full_confirm_text">전체 모드는 두 보관함을 합칩니다: 다른 기기에서 동기화된 것을 포함해 여기 있는 좋아요 %1$d개가 YouTube Music에도 좋아요로 표시됩니다. 이후 좋아요와 재생목록 변경은 Google에 반영됩니다.</string>
+    <string name="ytm_account_full_confirm">전체 계정 사용</string>
+    <string name="ytm_account_full_cancel">취소</string>
 </resources>

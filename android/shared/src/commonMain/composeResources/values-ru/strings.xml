@@ -2834,4 +2834,8 @@
     <string name="ytm_account_import_now">Импортировать сейчас</string>
     <string name="ytm_account_importing">Импорт…</string>
     <string name="ytm_account_import_done">Импортировано лайков: %1$d, плейлистов: %2$d, альбомов: %3$d, исполнителей: %4$d</string>
+    <string name="ytm_account_full_confirm_title">Использовать полный аккаунт?</string>
+    <string name="ytm_account_full_confirm_text">Полный режим объединяет обе медиатеки: ваши %1$d лайков здесь, включая синхронизированные с других устройств, будут поставлены и в YouTube Music. Дальше лайки и изменения плейлистов уходят в Google.</string>
+    <string name="ytm_account_full_confirm">Использовать полный аккаунт</string>
+    <string name="ytm_account_full_cancel">Отмена</string>
 </resources>

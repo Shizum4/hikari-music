@@ -2610,4 +2610,8 @@
     <string name="ytm_account_import_now">Importar ahora</string>
     <string name="ytm_account_importing">Importando…</string>
     <string name="ytm_account_import_done">Se importaron %1$d me gusta, %2$d listas, %3$d álbumes y %4$d artistas</string>
+    <string name="ytm_account_full_confirm_title">¿Usar la cuenta completa?</string>
+    <string name="ytm_account_full_confirm_text">El modo completo une ambas bibliotecas: tus %1$d me gusta de aquí, incluidos los sincronizados desde tus otros dispositivos, también se marcan en YouTube Music. Desde entonces, los me gusta y cambios en listas van a Google.</string>
+    <string name="ytm_account_full_confirm">Usar cuenta completa</string>
+    <string name="ytm_account_full_cancel">Cancelar</string>
 </resources>

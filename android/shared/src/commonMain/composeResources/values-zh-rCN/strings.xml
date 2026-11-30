@@ -922,4 +922,8 @@
     <string name="ytm_account_import_now">立即导入</string>
     <string name="ytm_account_importing">正在导入…</string>
     <string name="ytm_account_import_done">已导入 %1$d 个点赞、%2$d 个播放列表、%3$d 张专辑和 %4$d 位艺人</string>
+    <string name="ytm_account_full_confirm_title">使用完整账号？</string>
+    <string name="ytm_account_full_confirm_text">完整模式会合并两个资料库：这里的 %1$d 个点赞（包括从其他设备同步的）也会在 YouTube Music 上点赞。此后点赞和播放列表修改都会同步到 Google。</string>
+    <string name="ytm_account_full_confirm">使用完整账号</string>
+    <string name="ytm_account_full_cancel">取消</string>
 </resources>

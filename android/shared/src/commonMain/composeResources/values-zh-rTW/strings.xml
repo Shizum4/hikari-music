@@ -779,4 +779,8 @@
     <string name="ytm_account_import_now">立即匯入</string>
     <string name="ytm_account_importing">正在匯入…</string>
     <string name="ytm_account_import_done">已匯入 %1$d 個喜歡、%2$d 個播放清單、%3$d 張專輯和 %4$d 位藝人</string>
+    <string name="ytm_account_full_confirm_title">使用完整帳戶？</string>
+    <string name="ytm_account_full_confirm_text">完整模式會合併兩個音樂庫：這裡的 %1$d 個喜歡（包括從其他裝置同步的）也會在 YouTube Music 上按喜歡。此後喜歡和播放清單變更都會同步到 Google。</string>
+    <string name="ytm_account_full_confirm">使用完整帳戶</string>
+    <string name="ytm_account_full_cancel">取消</string>
 </resources>
