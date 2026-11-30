@@ -5,9 +5,13 @@ Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives
 
 ## Desktop and Android follow-up to 0.1.5
 
-The published feed, running PC window and hub, and connected POCO were on 0.1.5 when this work
-started. These changes are in the local source and debug builds. The published feed and installed
-release builds still point to 0.1.5.
+Hikari Music 0.1.6 is published on GitHub for Linux and Android, with the source archive. The
+release commit is `6fb8f26f`. All three uploaded assets matched the local checksums and the
+public update feed reports 0.1.6 (Android version code 1006).
+
+The PC window and sync hub were restarted and verified on 0.1.6. The previous PC build is
+available through the updater's rollback backup. The Android package was published for in-app
+updating. This release session installed the PC build.
 
 - Hikari Connect now has a picker and remote controls in the PC player bar and the Android
   Home, Explore, and Library top bars. The Android playback service owns the socket and starts
