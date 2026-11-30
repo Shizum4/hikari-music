@@ -31,5 +31,19 @@ class SoundCloudSearchTest {
         assertEquals("Artist", song.artists.single().name)
         assertEquals(215L, song.duration)
         assertEquals("https://i1.sndcdn.com/artworks-x-t500x500.jpg", song.thumbnail)
+        assertEquals(null, song.album)
+    }
+
+    @Test
+    fun labelUploadsUseThePublisherArtistAndAlbum() {
+        val labelUpload =
+            """
+            {"collection":[{"kind":"track","id":9,"title":"Song","policy":"MONETIZE","duration":215000,
+              "user":{"username":"some-label"},"publisher_metadata":{"artist":"Aimer","album_title":"Daydream"},
+              "media":{"transcodings":[{"url":"u","snipped":false}]}}]}
+            """.trimIndent()
+        val song = NewPipeSoundCloud.parseSearch(Json.parseToJsonElement(labelUpload).jsonObject).single()
+        assertEquals("Aimer", song.artists.single().name)
+        assertEquals("Daydream", song.album?.name)
     }
 }

@@ -5,6 +5,7 @@
 package io.github.shizum4.hikarimusic.android.soundcloud
 
 import com.metrolist.innertubex.extraction.StreamResolveException
+import io.github.shizum4.hikarimusic.shared.model.AlbumTiny
 import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
@@ -229,12 +230,15 @@ class NewPipeSoundCloud(
                 if (!full) return@mapNotNull null
                 val id = (track["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
                 val user = track["user"] as? JsonObject
+                // Label uploads name the real artist and album here; the uploader handle is only a fallback.
+                val publisher = track["publisher_metadata"] as? JsonObject
+                val artist = publisher?.str("artist")?.takeIf { it.isNotBlank() } ?: user?.str("username")
                 SongItem(
                     id = soundCloudSongId(id.toString()),
                     title = track.str("title") ?: return@mapNotNull null,
                     thumbnail = (track.str("artwork_url") ?: user?.str("avatar_url"))?.replace("-large.", "-t500x500."),
-                    artists = listOfNotNull(user?.str("username")?.let { ArtistTiny(null, it) }),
-                    album = null,
+                    artists = listOfNotNull(artist?.let { ArtistTiny(null, it) }),
+                    album = (publisher?.str("album_title") ?: publisher?.str("release_title"))?.takeIf { it.isNotBlank() }?.let { AlbumTiny(null, it) },
                     duration = (track["full_duration"] as? JsonPrimitive ?: track["duration"] as? JsonPrimitive)?.longOrNull?.div(1000)?.takeIf { it > 0 },
                 )
             }
