@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::ops::RangeInclusive;
 
 use gpui::prelude::*;
 use gpui::{
@@ -6,11 +7,11 @@ use gpui::{
     StyleRefinement, Window, deferred, div, px,
 };
 
-use crate::metrics::snapped;
+use crate::{ActiveTheme as _, metrics::snapped};
 
 const GRIP: Pixels = px(12.);
 const GRIP_INSET: Pixels = px(-6.);
-const GRIP_CLEARANCE: Pixels = px(4.);
+const GRIP_CLEARANCE: Pixels = px(2.);
 const GRIP_PRIORITY: usize = 0;
 
 type Resize = Box<dyn Fn(&Pixels, &mut Window, &mut App) + 'static>;
@@ -109,7 +110,7 @@ impl ParentElement for Panel {
 }
 
 impl RenderOnce for Panel {
-    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
             mut base,
             key,
@@ -130,10 +131,10 @@ impl RenderOnce for Panel {
                 key,
                 side,
                 width,
-                min,
-                reach.unwrap_or(max),
+                min..=reach.unwrap_or(max),
                 clearance,
                 resize,
+                cx,
             )
         });
 
@@ -160,10 +161,10 @@ fn grip(
     key: ElementId,
     side: Side,
     width: Pixels,
-    min: Pixels,
-    max: Pixels,
+    limits: RangeInclusive<Pixels>,
     clearance: bool,
     resize: Resize,
+    cx: &App,
 ) -> impl IntoElement {
     let dragged = key.clone();
     let clearance = match clearance {
@@ -171,6 +172,7 @@ fn grip(
         false => Pixels::ZERO,
     };
 
+    let highlight = cx.theme().primary.opacity(0.24);
     let handle = div()
         .id("panel-grip")
         .occlude()
@@ -179,8 +181,9 @@ fn grip(
         .h_full()
         .w(GRIP)
         .cursor_col_resize()
+        .hover(move |style| style.bg(highlight))
         .map(|handle| match side {
-            Side::Left => handle.right(GRIP_INSET - clearance),
+            Side::Left => handle.right(GRIP_INSET + clearance),
             Side::Right => handle.left(GRIP_INSET + clearance),
         })
         .on_drag_move(move |event: &DragMoveEvent<Grab>, window, cx| {
@@ -194,7 +197,7 @@ fn grip(
                 Side::Left => start + travel,
                 Side::Right => start - travel,
             };
-            let width = snapped(dragged.clamp(min, max), window);
+            let width = snapped(dragged.clamp(*limits.start(), *limits.end()), window);
             resize(&width, window, cx);
         })
         .on_drag(

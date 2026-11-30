@@ -989,3 +989,10 @@ player-queue = Queue
 spotify-no-match = No match found
 spotify-link-unavailable = Could not read this Spotify link
 soundcloud-link-unavailable = Could not open this SoundCloud link
+
+connect-title = Hikari Connect
+connect-offline = Connecting to your Hikari Music hub…
+connect-this-device = This computer
+connect-playing-on = Playing on { $device }
+connect-transfer = Move playback
+home-from-library = From your library

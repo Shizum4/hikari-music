@@ -10,10 +10,10 @@ use gpui::{
 use gpui::{Window, div, px};
 use i18n::t;
 use input::{ToggleLyrics, ToggleQueue};
-use state::{AppSettings, Playback, Queue, SideTab, Sonora};
+use state::{AppSettings, Connect, ConnectCommand, ConnectLink, Playback, Queue, SideTab, Sonora};
 use ui::{
-    Artwork, Button, ExplicitBadge, InlineLink, InlineLinks, Popup, Room, Scrollbar, Scrubber,
-    ScrubberState, clock, tabular,
+    Artwork, Button, ExplicitBadge, InlineLink, InlineLinks, Menu, MenuItem, Popup, Room,
+    Scrollbar, Scrubber, ScrubberState, clock, tabular,
 };
 
 use crate::chrome::SidebarRight;
@@ -33,6 +33,8 @@ const CLOCK_LONG: f32 = 5.4;
 const LINE_LIFT: Pixels = px(8.);
 
 pub(crate) struct PlayerBar {
+    connect: Entity<Connect>,
+    devices_at: Option<Point<Pixels>>,
     playback: Entity<Playback>,
     queue: Entity<Queue>,
     settings: Entity<AppSettings>,
@@ -49,6 +51,8 @@ pub(crate) struct PlayerBar {
 
 impl PlayerBar {
     pub fn new(playback: Entity<Playback>, queue: Entity<Queue>, cx: &mut Context<Self>) -> Self {
+        let connect = Sonora::global(cx).connect.clone();
+        cx.observe(&connect, |_, _, cx| cx.notify()).detach();
         let library = Sonora::global(cx).library.clone();
         let settings = Sonora::global(cx).settings.clone();
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
@@ -64,6 +68,8 @@ impl PlayerBar {
         let playlist_scrollbar = cx.new(|_| Scrollbar::inset().watching(me));
 
         Self {
+            connect,
+            devices_at: None,
             playback,
             queue,
             settings,
@@ -77,6 +83,135 @@ impl PlayerBar {
             volume_held: false,
             muted: None,
         }
+    }
+
+    fn device_button(&self, cx: &Context<Self>) -> Button {
+        Button::new("connect-devices")
+            .ghost()
+            .small()
+            .icon("icons/link.svg")
+            .tooltip_above("connect-title")
+            .selected(self.devices_at.is_some() || self.remote(cx).is_some())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.context_menu = None;
+                this.devices_at = match this.devices_at {
+                    Some(_) => None,
+                    None => Some(window.mouse_position()),
+                };
+                cx.notify();
+            }))
+    }
+
+    fn remote<'a>(&self, cx: &'a gpui::App) -> Option<&'a state::RemoteState> {
+        let connect = self.connect.read(cx);
+        connect.active()?;
+        connect.state().filter(|remote| {
+            connect
+                .active()
+                .is_some_and(|device| device.id == remote.from)
+        })
+    }
+
+    fn send_remote(&self, command: ConnectCommand, cx: &mut Context<Self>) -> bool {
+        let Some(to) = self.remote(cx).map(|remote| remote.from.clone()) else {
+            return false;
+        };
+        self.connect
+            .update(cx, |connect, cx| connect.command(&to, command, cx));
+        true
+    }
+
+    fn remote_transport(&self, playing: bool, cx: &Context<Self>) -> impl IntoElement {
+        let control = |id, icon, hint, command: ConnectCommand| {
+            Button::new(id)
+                .ghost()
+                .icon(icon)
+                .tooltip_above(hint)
+                .rounded_full()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.send_remote(command.clone(), cx);
+                }))
+        };
+        let (icon, hint, command) = match playing {
+            true => (
+                "icons/pause-filled.svg",
+                "play-pause",
+                ConnectCommand::Pause,
+            ),
+            false => ("icons/play-filled.svg", "play-resume", ConnectCommand::Play),
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(control(
+                "connect-previous",
+                "icons/skip-back.svg",
+                "player-previous",
+                ConnectCommand::Previous,
+            ))
+            .child(control("connect-toggle", icon, hint, command))
+            .child(control(
+                "connect-next",
+                "icons/skip-forward.svg",
+                "player-next",
+                ConnectCommand::Next,
+            ))
+    }
+
+    fn device_menu(&self, at: Point<Pixels>, cx: &Context<Self>) -> Popup {
+        let connect = self.connect.read(cx);
+        let active = connect.active().map(|device| device.id.as_str());
+        let mine = connect.this_device();
+        let mut menu = Menu::new("connect-list").header(t!("connect-title"));
+        if connect.link() != &ConnectLink::Online {
+            menu = menu.item(MenuItem::new("offline", t!("connect-offline")).disabled());
+        }
+        if let Some(error) = connect.error() {
+            menu = menu.item(MenuItem::new("connect-error", error.to_owned()).disabled());
+        }
+        for (index, device) in connect.devices().iter().enumerate() {
+            let this_device = device.id == mine;
+            let playing_here = active == Some(device.id.as_str());
+            let label = match this_device {
+                true => t!("connect-this-device"),
+                false => device.name.clone().into(),
+            };
+            let id = device.id.clone();
+            let mut row = MenuItem::new(index, label).checked(playing_here);
+            if !playing_here && device.can_play && (active.is_some() || connect.state().is_some()) {
+                row = row.detail(t!("connect-transfer"));
+            }
+            if playing_here || !device.can_play || (active.is_none() && connect.state().is_none()) {
+                row = row.disabled();
+            } else {
+                row = row.on_click(cx.listener(move |this, _, _, cx| {
+                    this.connect
+                        .update(cx, |connect, cx| connect.transfer(&id, cx));
+                }));
+            }
+            menu = menu.item(row);
+        }
+        if let Some(remote) = self.remote(cx) {
+            menu = menu
+                .item(MenuItem::separator("remote-queue-divider"))
+                .item(MenuItem::new("remote-track", remote.track.title.clone()).disabled());
+            if let Some((tracks, current)) = connect.remote_queue() {
+                menu = menu.items(tracks.iter().enumerate().skip(current + 1).take(8).map(
+                    |(index, track)| {
+                        MenuItem::new(("remote-track", index), track.title.clone()).on_click(
+                            cx.listener(move |this, _, _, cx| {
+                                this.send_remote(ConnectCommand::Index(index), cx);
+                            }),
+                        )
+                    },
+                ));
+            }
+        }
+        Popup::new(at, menu).on_close(cx.listener(|this, _, _, cx| {
+            this.devices_at = None;
+            cx.notify();
+        }))
     }
 
     fn open_context_menu(
@@ -94,8 +229,13 @@ impl PlayerBar {
         let Some(fraction) = self.pending.take() else {
             return;
         };
-        self.playback
-            .update(cx, |playback, cx| playback.seek_fraction(fraction, cx));
+        if let Some(remote) = self.remote(cx) {
+            let length = Duration::from_secs(remote.track.duration);
+            self.send_remote(ConnectCommand::Seek(length.mul_f32(fraction)), cx);
+        } else {
+            self.playback
+                .update(cx, |playback, cx| playback.seek_fraction(fraction, cx));
+        }
     }
 
     fn hover(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -130,16 +270,29 @@ impl PlayerBar {
             true => NOTCH,
             false => -NOTCH,
         };
-        let level = (self.playback.read(cx).volume() + notch).clamp(0., 1.);
+        let level = (self.volume_level(cx) + notch).clamp(0., 1.);
         self.muted = None;
-        self.playback
-            .update(cx, |playback, cx| playback.set_volume(level, cx));
+        self.set_volume(level, cx);
+    }
+
+    fn volume_level(&self, cx: &gpui::App) -> f32 {
+        self.remote(cx).map_or_else(
+            || self.playback.read(cx).volume(),
+            |remote| f32::from(remote.volume) / 100.,
+        )
+    }
+
+    fn set_volume(&self, level: f32, cx: &mut Context<Self>) {
+        if !self.send_remote(ConnectCommand::Volume(level), cx) {
+            self.playback
+                .update(cx, |playback, cx| playback.set_volume(level, cx));
+        }
     }
 
     fn sound(&self, width: Pixels, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let empty = theme.muted_foreground.opacity(0.3);
-        let level = self.playback.read(cx).volume();
+        let level = self.volume_level(cx);
         let showing = self.over_volume.is_some() || self.volume_held;
         let bubble = showing.then(|| (level, percent(level)));
         let restore = self.muted.unwrap_or(0.7);
@@ -172,8 +325,7 @@ impl PlayerBar {
                             0. => Some(level),
                             _ => None,
                         };
-                        this.playback
-                            .update(cx, |playback, cx| playback.set_volume(wanted, cx));
+                        this.set_volume(wanted, cx);
                     })),
             )
             .child(
@@ -185,21 +337,20 @@ impl PlayerBar {
                             .group_hover("player-sound", |style| style.visible())
                     })
                     .child(
-                    Scrubber::new(&self.volume, level)
-                        .colors(theme.progress_bar, empty, theme.foreground)
-                        .when_some(bubble, |this, (at, text)| this.bubble(at, text))
-                        .on_move(cx.listener(|this, fraction: &f32, _, cx| {
-                            let level = *fraction;
-                            this.volume_held = true;
-                            this.muted = None;
-                            this.playback
-                                .update(cx, |playback, cx| playback.set_volume(level, cx));
-                        }))
-                        .on_release(cx.listener(|this, _: &MouseUpEvent, _, cx| {
-                            this.volume_held = false;
-                            cx.notify();
-                        })),
-                ),
+                        Scrubber::new(&self.volume, level)
+                            .colors(theme.progress_bar, empty, theme.foreground)
+                            .when_some(bubble, |this, (at, text)| this.bubble(at, text))
+                            .on_move(cx.listener(|this, fraction: &f32, _, cx| {
+                                let level = *fraction;
+                                this.volume_held = true;
+                                this.muted = None;
+                                this.set_volume(level, cx);
+                            }))
+                            .on_release(cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                                this.volume_held = false;
+                                cx.notify();
+                            })),
+                    ),
             )
     }
 
@@ -443,13 +594,49 @@ impl Render for PlayerBar {
         };
 
         let playback = self.playback.read(cx);
-        let seekable = playback.track().is_some();
-        let progress = self.pending.unwrap_or_else(|| playback.progress());
-        let elapsed = playback.position();
-        let total = playback
-            .track()
-            .map(|track| track.duration)
-            .unwrap_or(Duration::ZERO);
+        let remote = self.remote(cx);
+        let (elapsed, total, seekable) = match remote {
+            Some(remote) => (
+                self.connect.read(cx).position().unwrap_or_default(),
+                Duration::from_secs(remote.track.duration),
+                remote.track.duration > 0,
+            ),
+            None => (
+                playback.position(),
+                playback
+                    .track()
+                    .map(|track| track.duration)
+                    .unwrap_or_default(),
+                playback.track().is_some(),
+            ),
+        };
+        let progress = self.pending.unwrap_or_else(|| match remote {
+            Some(_) if !total.is_zero() => {
+                (elapsed.as_secs_f32() / total.as_secs_f32()).clamp(0., 1.)
+            }
+            Some(_) => 0.,
+            None => playback.progress(),
+        });
+        let remote_playing = remote.map(|remote| remote.playing);
+        let track_view = match remote {
+            Some(remote) => div()
+                .min_w_0()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .child(div().truncate().child(remote.track.title.clone()))
+                .child(div().truncate().text_color(muted).child(t!(
+                        "connect-playing-on",
+                        device = self
+                            .connect
+                            .read(cx)
+                            .active()
+                            .map(|d| d.name.as_str())
+                            .unwrap_or_default()
+                    )))
+                .into_any_element(),
+            None => self.now_playing(show_track, window, cx).into_any_element(),
+        };
         let clock_width = clock_text
             * match total.as_secs() >= 3600 {
                 true => CLOCK_LONG,
@@ -560,8 +747,13 @@ impl Render for PlayerBar {
                         .items_center()
                         .gap_2()
                         .w_full()
-                        .child(self.now_playing(show_track, window, cx))
-                        .child(transport(&self.playback, &self.queue, false, cx)),
+                        .child(track_view)
+                        .child(match remote_playing {
+                            Some(playing) => self.remote_transport(playing, cx).into_any_element(),
+                            None => {
+                                transport(&self.playback, &self.queue, false, cx).into_any_element()
+                            }
+                        }),
                 )
                 .child(
                     div()
@@ -572,6 +764,7 @@ impl Render for PlayerBar {
                         .child(div().flex_1().min_w_0().child(seek))
                         .children(sides)
                         .child(self.sound(px(VOLUME_TIGHT), cx))
+                        .child(self.device_button(cx))
                         .child(self.together_button(cx))
                         .child(self.fullscreen_button(cx)),
                 ),
@@ -601,7 +794,12 @@ impl Render for PlayerBar {
                         .flex_none()
                         .w(theme.zoomed(BLOCK))
                         .min_w_0()
-                        .child(bar_transport(&self.playback, &self.queue, cx))
+                        .child(match remote_playing {
+                            Some(playing) => self.remote_transport(playing, cx).into_any_element(),
+                            None => {
+                                bar_transport(&self.playback, &self.queue, cx).into_any_element()
+                            }
+                        })
                         .child(times),
                 )
                 .child(
@@ -610,13 +808,7 @@ impl Render for PlayerBar {
                         .justify_center()
                         .flex_1()
                         .min_w_0()
-                        .child(
-                            div()
-                                .flex()
-                                .min_w_0()
-                                .max_w(px(SEEK_MAX))
-                                .child(self.now_playing(show_track, window, cx)),
-                        ),
+                        .child(div().flex().min_w_0().max_w(px(SEEK_MAX)).child(track_view)),
                 )
                 .child(
                     div()
@@ -627,6 +819,7 @@ impl Render for PlayerBar {
                         .flex_none()
                         .min_w(theme.zoomed(BLOCK))
                         .child(self.sound(px(VOLUME_WIDTH), cx))
+                        .child(self.device_button(cx))
                         .children(self.downloads_button(cx))
                         .child(self.together_button(cx))
                         .children(sides)
@@ -636,7 +829,11 @@ impl Render for PlayerBar {
                 ),
         };
 
-        content.when_some(context_menu, |this, menu| this.child(menu))
+        content
+            .when_some(context_menu, |this, menu| this.child(menu))
+            .when_some(self.devices_at, |this, at| {
+                this.child(self.device_menu(at, cx))
+            })
     }
 }
 

@@ -425,6 +425,9 @@ impl Session {
                 group.deliver(&to, Arc::new(ServerFrame::Command { from: id, command }));
             }
             ClientFrame::Transfer { to } => {
+                if group.active.as_deref() == Some(to.as_str()) {
+                    return Ok(true);
+                }
                 let target = group.device(&to).ok_or("That device is not connected")?;
                 if !target.info.can_play {
                     return Err("That device cannot play");

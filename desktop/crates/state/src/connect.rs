@@ -169,7 +169,7 @@ pub struct Connect {
     devices: Vec<ConnectDevice>,
     active: Option<String>,
     state: Option<RemoteState>,
-    remote_queue: Option<(Vec<DocTrack>, usize)>,
+    remote_queue: Option<(String, Vec<DocTrack>, usize)>,
     error: Option<String>,
     /// Hub clock minus this clock, in ms, from the last welcome.
     skew: i64,
@@ -271,7 +271,10 @@ impl Connect {
 
     /// The playing device's queue and the index of its current track.
     pub fn remote_queue(&self) -> Option<(&[DocTrack], usize)> {
-        let (tracks, index) = self.remote_queue.as_ref().filter(|_| !self.active_here())?;
+        let (from, tracks, index) = self.remote_queue.as_ref().filter(|_| !self.active_here())?;
+        if self.state().is_some_and(|state| &state.from != from) {
+            return None;
+        }
         Some((tracks, *index))
     }
 
@@ -330,6 +333,8 @@ impl Connect {
         self.active = None;
         self.state = None;
         self.remote_queue = None;
+        self.error = None;
+        self.pending = None;
         self.published = None;
         self.published_queue = None;
         if self.link == ConnectLink::Online {
@@ -419,7 +424,7 @@ impl Connect {
                 from,
             } => {
                 if from != self.device {
-                    self.remote_queue = Some((tracks, index as usize));
+                    self.remote_queue = Some((from, tracks, index as usize));
                 }
             }
             Incoming::Command {
@@ -486,28 +491,13 @@ impl Connect {
         self.pending = Some(state);
         self.playback.update(cx, |playback, cx| {
             playback.set_repeat(repeat, cx);
-            playback.start(tracks.iter().map(app_track).collect(), index, None, cx);
+            playback.start_transferred(tracks.iter().map(app_track).collect(), index, cx);
         });
     }
 
     fn apply(&mut self, command: ConnectCommand, cx: &mut Context<Self>) {
         let slot = match &command {
-            ConnectCommand::Index(index) => {
-                let queue = self.queue.read(cx);
-                slots(
-                    &queue
-                        .past()
-                        .map(|t| doc_track(t).is_some())
-                        .collect::<Vec<_>>(),
-                    queue.current().map(|t| doc_track(t).is_some()),
-                    &queue
-                        .upcoming()
-                        .map(|t| doc_track(t).is_some())
-                        .collect::<Vec<_>>(),
-                )
-                .get(*index)
-                .copied()
-            }
+            ConnectCommand::Index(index) => shared_slots(self.queue.read(cx)).get(*index).copied(),
             _ => None,
         };
         self.playback.update(cx, |playback, cx| match command {
@@ -562,23 +552,27 @@ impl Connect {
             shuffle: queue.shuffle(),
             repeat: playback.repeat(),
         };
-        if !self.active_here() && !now.playing {
+        // During a transfer the hub pauses the source as soon as it sees the target playing.
+        if !self.active_here() && (!now.playing || *playback.state() != PlaybackState::Playing) {
             return;
         }
         let position = (playback.live_position().as_millis() as u64).min(86_400_000);
 
         if self.published_queue != Some(queue.revision()) {
             self.published_queue = Some(queue.revision());
-            let tracks: Vec<DocTrack> = queue
-                .past()
-                .chain(queue.current())
-                .chain(queue.upcoming())
-                .filter_map(doc_track)
-                .take(MAX_TRACKS)
+            let entries = shared_slots(queue);
+            let index = entries.iter().position(|slot| *slot == Slot::Current);
+            let past: Vec<_> = queue.past().collect();
+            let upcoming: Vec<_> = queue.upcoming().collect();
+            let tracks: Vec<_> = entries
+                .iter()
+                .filter_map(|slot| match slot {
+                    Slot::Past(i) => doc_track(past[*i]),
+                    Slot::Current => Some(track.clone()),
+                    Slot::Upcoming(i) => doc_track(upcoming[*i]),
+                })
                 .collect();
-            let index = queue.past().filter_map(doc_track).count();
-            if !tracks.is_empty() {
-                let index = index.min(tracks.len() - 1);
+            if let Some(index) = index {
                 self.say(json!({"type": "queue", "tracks": tracks, "index": index}));
             }
         }
@@ -630,20 +624,38 @@ fn command_frame(to: &str, command: &ConnectCommand) -> Value {
     frame
 }
 
+fn shared_slots(queue: &Queue) -> Vec<Slot> {
+    slots(
+        &queue
+            .past()
+            .map(|track| doc_track(track).is_some())
+            .collect::<Vec<_>>(),
+        queue.current().map(|track| doc_track(track).is_some()),
+        &queue
+            .upcoming()
+            .map(|track| doc_track(track).is_some())
+            .collect::<Vec<_>>(),
+    )
+}
+
 /// Maps the published queue (only tracks with a protocol form) back to the local one.
 fn slots(past: &[bool], current: Option<bool>, upcoming: &[bool]) -> Vec<Slot> {
     let past = past
         .iter()
         .enumerate()
         .filter(|(_, shared)| **shared)
-        .map(|(index, _)| Slot::Past(index));
+        .map(|(index, _)| Slot::Past(index))
+        .collect::<Vec<_>>();
+    let start = past.len().saturating_sub(100);
     let current = current.filter(|shared| *shared).map(|_| Slot::Current);
     let upcoming = upcoming
         .iter()
         .enumerate()
         .filter(|(_, shared)| **shared)
         .map(|(index, _)| Slot::Upcoming(index));
-    past.chain(current)
+    past.into_iter()
+        .skip(start)
+        .chain(current)
         .chain(upcoming)
         .take(MAX_TRACKS)
         .collect()

@@ -9,7 +9,7 @@ use gpui::{
 };
 use i18n::t;
 use music::{GenreItem, GenreSection};
-use state::{Home, Network, Playback, SessionState, Sonora};
+use state::{Home, Network, Playback, SessionState, Shelf, Sonora};
 use ui::{ActiveTheme as _, Lazy, Mode, Popup, Scrollbar, Scroller};
 
 use crate::shared::cells;
@@ -214,16 +214,18 @@ impl Render for HomeView {
         });
         let feed = self.home.read(cx).sections();
         let feeding = self.home.read(cx).is_feeding();
-        // the profile's own sections lead, then the provider's
+        let playlists = Sonora::global(cx).library.read(cx).state(Shelf::Streaming).playlists();
+        let from_library = (!playlists.is_empty()).then(|| GenreSection {
+            title: t!("home-from-library").to_string(),
+            items: playlists.iter().cloned().map(GenreItem::Playlist).collect(),
+        });
+        // The profile's playlists and listening history lead the provider's shelves.
         let sections: Rc<Vec<GenreSection>> = Rc::new(
-            self.home
-                .read(cx)
-                .taste_sections()
-                .iter()
-                .map(|(key, items)| GenreSection {
+            from_library.into_iter()
+                .chain(self.home.read(cx).taste_sections().iter().map(|(key, items)| GenreSection {
                     title: i18n::lookup(key, None).to_string(),
                     items: items.clone(),
-                })
+                }))
                 .chain(feed.iter().cloned())
                 .collect(),
         );
@@ -240,16 +242,15 @@ impl Render for HomeView {
                 false => vec![shelves.render(sections, Mode::Grid, width, window, cx)],
             });
 
-        // YouTube Music: 106 px gutters, 48 px from one shelf's items to the next shelf's title
         Scroller::new("home-page", &self.scrollbar)
             .px(gutter)
-            .pt(theme.zoomed(32.))
+            .pt(theme.zoomed(24.))
             .pb(theme.zoomed(48.))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(theme.zoomed(48.))
+                    .gap(theme.zoomed(36.))
                     .child(picks)
                     .children(shelves),
             )

@@ -15,7 +15,8 @@ const CARD_GAP: Pixels = px(24.);
 /// it shows at once.
 pub(crate) const ROOMY_CARD: Pixels = px(140.);
 pub(crate) const ROOMY_GAP: Pixels = px(24.);
-const ROOMY_COLUMNS: usize = 6;
+const ROOMY_COLUMNS: usize = 8;
+const HOME_CARD_MAX: Pixels = px(184.);
 
 #[derive(Clone, Copy)]
 pub(crate) struct CardLayout {
@@ -29,8 +30,7 @@ impl CardLayout {
         Self::packed(available, CARD_MIN, CARD_MAX)
     }
 
-    /// A carousel shelf: up to six items stretched across the column, as YouTube Music lays
-    /// its shelves out at every width it was measured at.
+    /// A carousel shelf uses the available width while capping artwork on large windows.
     pub(crate) fn roomy(available: Pixels) -> Self {
         let columns = (((available + ROOMY_GAP) / (ROOMY_CARD + ROOMY_GAP))
             .floor()
@@ -40,7 +40,7 @@ impl CardLayout {
 
         Self {
             columns,
-            card: ((available - ROOMY_GAP * (count - 1.)) / count).floor(),
+            card: ((available - ROOMY_GAP * (count - 1.)) / count).min(HOME_CARD_MAX).floor(),
             gap: ROOMY_GAP,
         }
     }
@@ -197,9 +197,8 @@ mod tests {
     }
 
     #[test]
-    fn shelves_match_youtube_music() {
-        // (column width, items, item width) measured on music.youtube.com
-        for (width, columns, card) in [(828., 5, 146.), (1148., 6, 171.), (1468., 6, 224.)] {
+    fn home_shelves_fit_more_cards_and_cap_artwork() {
+        for (width, columns, card) in [(828., 5, 146.), (1148., 7, 143.), (1468., 8, 162.), (2000., 8, 184.)] {
             let layout = CardLayout::roomy(px(width));
             assert_eq!(layout.columns, columns, "{width}");
             assert_eq!(layout.card, px(card), "{width}");

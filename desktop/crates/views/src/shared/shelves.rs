@@ -637,14 +637,12 @@ pub(crate) fn head(window: &Window, cx: &App) -> Pixels {
     snapped(title_size(window, cx) * TITLE_LEADING, window).max(theme.metrics.control_small)
 }
 
-/// YouTube Music's shelf title: bold, 45 px once the content column is wide (1600 px window)
-/// and 28 px under that. Inter runs wider than YouTube Sans, so the wide size is 40 here to
-/// keep about the same line length.
+/// Keeps shelf headings compact at both sizes of the content column.
 fn title_size(window: &Window, cx: &App) -> Pixels {
     let theme = cx.theme();
     match Chrome::content(window, cx) >= theme.zoomed(1200.) {
-        true => theme.zoomed(40.),
-        false => theme.zoomed(28.),
+        true => theme.zoomed(32.),
+        false => theme.zoomed(25.),
     }
 }
 

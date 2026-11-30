@@ -22,8 +22,8 @@ const NAV: [(NavEntry, &str, Destination); 3] = [
     ),
 ];
 /// Wide enough for the menu button and the logo in the top bar above it.
-const MIN_WIDTH: Pixels = px(220.);
-const MAX_WIDTH: Pixels = px(400.);
+const MIN_WIDTH: Pixels = px(204.);
+const MAX_WIDTH: Pixels = px(440.);
 
 pub(crate) struct SidebarLeft {
     settings: Entity<AppSettings>,
@@ -172,7 +172,7 @@ impl SidebarLeft {
                 .fill(theme.muted, theme.secondary_hover)
                 .rounded_full()
                 .h(theme.metrics.field)
-                .mx(theme.zoomed(16.))
+                .mx(theme.zoomed(8.))
                 .mb(theme.zoomed(16.))
                 .text_size(theme.text(ui::Text::Body))
                 .font_weight(gpui::FontWeight::MEDIUM)
@@ -215,7 +215,7 @@ impl SidebarLeft {
             .justify_center()
             .flex_none()
             .w_full()
-            .h(theme.zoomed(56.))
+            .h(theme.zoomed(48.))
             .px(theme.zoomed(16.))
             .rounded(theme.zoomed(8.))
             .cursor_pointer()
@@ -253,12 +253,12 @@ impl SidebarLeft {
         nav_row(index, entry.key(), tint, accent)
             .icon(icon)
             .icon_large()
-            .text_size(theme.zoomed(16.))
+            .text_size(theme.text(ui::Text::Body))
             .font_weight(gpui::FontWeight::MEDIUM)
             .rounded(theme.zoomed(8.))
             .h(theme.zoomed(48.))
             .px_4()
-            .gap_5()
+            .gap_3()
             .when(active, |button| button.bg(accent))
             .on_click(move |_, _, cx| {
                 // Explore is the search page with nothing asked, so it drops a leftover query.
@@ -366,7 +366,7 @@ fn separator(cx: &App) -> AnyElement {
         .mx(cx.theme().zoomed(16.))
         .h(px(1.))
         .bg(cx.theme().sidebar_border)
-        .my(cx.theme().zoomed(24.))
+        .my(cx.theme().zoomed(16.))
         .into_any_element()
 }
 

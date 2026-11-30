@@ -7,8 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Starting a large playlist download batches library writes before adding tracks to the download queue.
+
 ### Added
 
+- Hikari Connect in the player bar controls the active device and moves playback and its queue
+  to another device on the same hub profile.
+- Home keeps Quick picks and adds a playlist shelf from your library. Shelf headings and artwork
+  take up less space, and the sidebar divider resizes the sidebar while the rest of the window adjusts.
 - Crossfade (Settings > Playback, off or 1 to 12 seconds) fades the end of a track into the
   next one. Skip silence leaves out silence at the start and end of tracks and long pauses.
 - Home leads with sections from your own profile: From your likes, Played most and Back in

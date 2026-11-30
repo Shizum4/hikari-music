@@ -741,6 +741,24 @@ impl Playback {
         self.begin(tracks, index, origin, cx);
     }
 
+    /// Starts the queue received from another device in its existing play order.
+    pub(crate) fn start_transferred(
+        &mut self,
+        tracks: Vec<Track>,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) {
+        self.fetch = None;
+        let Some(track) = self
+            .queue
+            .update(cx, |queue, cx| queue.start_in_order(tracks, index, cx))
+        else {
+            return;
+        };
+        self.leave_station();
+        self.play(&track, cx);
+    }
+
     /// Replaces the queue with `tracks` and plays the first playable one, or a random one when
     /// shuffle is on.
     pub fn start_any(

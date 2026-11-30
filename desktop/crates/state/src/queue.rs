@@ -647,7 +647,7 @@ impl Queue {
             })
             .unwrap_or_default();
         let source = self.source.clone();
-        self.fill(source, index, cx)
+        self.fill(source, index, self.shuffle, cx)
     }
 
     /// Makes `tracks` the queue, all of them queued from `origin`, and plays the one at `index`.
@@ -658,11 +658,27 @@ impl Queue {
         origin: Option<Origin>,
         cx: &mut Context<Self>,
     ) -> Option<Track> {
-        self.fill(tagged(tracks, origin).collect(), index, cx)
+        self.fill(tagged(tracks, origin).collect(), index, self.shuffle, cx)
+    }
+
+    /// Starts a transferred queue in the supplied play order, preserving its history.
+    pub(crate) fn start_in_order(
+        &mut self,
+        tracks: Vec<Track>,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> Option<Track> {
+        self.fill(tagged(tracks, None).collect(), index, false, cx)
     }
 
     /// Makes `entries` the source and the queue, keeping the origin each one has.
-    fn fill(&mut self, entries: Vec<Entry>, index: usize, cx: &mut Context<Self>) -> Option<Track> {
+    fn fill(
+        &mut self,
+        entries: Vec<Entry>,
+        index: usize,
+        shuffle: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<Track> {
         if index >= entries.len() {
             return None;
         }
@@ -673,7 +689,7 @@ impl Queue {
         self.manual = 0;
         self.similar = 0;
         self.current = past.pop();
-        if self.shuffle {
+        if shuffle {
             scramble(&mut self.upcoming, &self.source, self.current.as_ref());
             past.clear();
         }
@@ -821,7 +837,7 @@ impl Queue {
         let mut entries = std::mem::take(&mut self.past);
         entries.extend(self.current.take());
         entries.extend(self.upcoming.drain(..));
-        self.fill(entries, 0, cx)
+        self.fill(entries, 0, self.shuffle, cx)
     }
 
     pub fn previous(&mut self, cx: &mut Context<Self>) -> Option<Track> {
