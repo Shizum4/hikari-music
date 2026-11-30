@@ -82,6 +82,14 @@ fun rememberHikariSettingsRegistry(
                         }
                     }
 
+                    SettingsPageId.SYNC -> {
+                        listOf(
+                            Res.string.hub_connect_title,
+                            Res.string.hub_sync_now,
+                            Res.string.hub_disconnect,
+                        )
+                    }
+
                     SettingsPageId.BACKUP_RESTORE -> {
                         listOf(
                             Res.string.action_backup,
@@ -187,6 +195,13 @@ fun rememberHikariSettingsRegistry(
         SettingsTone.GOLD,
     )
     customPage(
+        SettingsPageId.SYNC,
+        stringResource(Res.string.hub_title),
+        stringResource(Res.string.hub_overview),
+        HikariIcons.Outlined.Sync,
+        SettingsTone.BLUE,
+    )
+    customPage(
         SettingsPageId.BACKUP_RESTORE,
         stringResource(Res.string.backup_restore_title),
         stringResource(Res.string.settings_backup_restore_description),
@@ -249,7 +264,7 @@ fun rememberHikariSettingsRegistry(
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(
         stringResource(Res.string.settings_storage_data),
-        *listOf(SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE)
+        *listOf(SettingsPageId.SYNC, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE)
             .filter {
                 it in host.availablePages
             }.toTypedArray(),

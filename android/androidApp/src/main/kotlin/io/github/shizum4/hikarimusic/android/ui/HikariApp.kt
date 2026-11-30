@@ -231,7 +231,6 @@ import io.github.shizum4.hikarimusic.android.ui.screens.settings.ListenTogetherS
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.ListenTogetherSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.PlaylistImportScreen
-import io.github.shizum4.hikarimusic.android.ui.screens.settings.ReleaseNotesSheet
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.StatsDetailScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.StatsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.StorageSettingsScreen
@@ -243,6 +242,8 @@ import io.github.shizum4.hikarimusic.android.ui.utils.resetHeightOffset
 import io.github.shizum4.hikarimusic.android.update.AppUpdateManager
 import io.github.shizum4.hikarimusic.android.update.AppUpdateState
 import io.github.shizum4.hikarimusic.android.update.GitHubRelease
+import io.github.shizum4.hikarimusic.android.update.UpdateSplash
+import io.github.shizum4.hikarimusic.android.update.WhatsNewCard
 import io.github.shizum4.hikarimusic.android.utils.isAndroidAutomotive
 import io.github.shizum4.hikarimusic.android.utils.isAndroidTv
 import io.github.shizum4.hikarimusic.android.utils.startActivitySafely
@@ -403,7 +404,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.milliseconds
 import coil3.compose.AsyncImage as CoilAsyncImage
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
@@ -561,14 +562,31 @@ fun HikariApp(
             AppUpdateManager.checkAtStartup(context, networkEnabled = Settings.shared.checkForUpdates)
             if (App.claimStartupUpdateCheck()) {
                 if (Settings.shared.lastRunAppVersion != BuildConfig.VERSION_NAME) {
-                    installedReleaseNotes = AppUpdateManager.pendingReleaseForInstalledVersion()
                     Settings.shared.lastRunAppVersion = BuildConfig.VERSION_NAME
                 }
+                // the What's new card stays on Home until it is closed, across launches
+                installedReleaseNotes = AppUpdateManager.pendingReleaseForInstalledVersion()
             }
             while (true) {
-                delay(1.hours)
+                delay(15.minutes)
                 if (Settings.shared.checkForUpdates) AppUpdateManager.checkAtStartup(context, networkEnabled = true)
             }
+        }
+        val updateLifecycle = LocalLifecycleOwner.current
+        DisposableEffect(updateLifecycle) {
+            val observer =
+                LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME && BuildConfig.UPDATER_ENABLED && Settings.shared.checkForUpdates) {
+                        coroutineScope.launch { AppUpdateManager.checkAtStartup(context, networkEnabled = true) }
+                    }
+                }
+            updateLifecycle.lifecycle.addObserver(observer)
+            onDispose { updateLifecycle.lifecycle.removeObserver(observer) }
+        }
+        var splashRelease by remember { mutableStateOf<GitHubRelease?>(null) }
+        LaunchedEffect(appUpdateState) {
+            val release = (appUpdateState as? AppUpdateState.Available)?.release ?: return@LaunchedEffect
+            if (AppUpdateManager.claimSplash(release)) splashRelease = release
         }
 
         val playerConnection = playbackViewModel.playerConnection
@@ -1511,6 +1529,18 @@ fun HikariApp(
                                                                 ),
                                                         )
                                                     }
+                                                    if (currentRoute == Screen.Home) {
+                                                        installedReleaseNotes?.let { release ->
+                                                            WhatsNewCard(
+                                                                release = release,
+                                                                onClose = {
+                                                                    installedReleaseNotes = null
+                                                                    AppUpdateManager.clearPendingRelease()
+                                                                },
+                                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                                            )
+                                                        }
+                                                    }
                                                     if (currentRoute == Screen.Home && pendingUpdate != null) {
                                                         TextButton(
                                                             onClick = { navigator.navigate(Screen.UpdateDetails) },
@@ -1693,13 +1723,14 @@ fun HikariApp(
                                                     }
                                                 }
 
-                                                installedReleaseNotes?.let { release ->
-                                                    ReleaseNotesSheet(
-                                                        release = release,
-                                                        onDismiss = {
-                                                            installedReleaseNotes = null
-                                                            AppUpdateManager.clearPendingRelease()
+                                                splashRelease?.let {
+                                                    UpdateSplash(
+                                                        release = it,
+                                                        onUpdate = {
+                                                            splashRelease = null
+                                                            navigator.navigate(Screen.UpdateDetails)
                                                         },
+                                                        onLater = { splashRelease = null },
                                                     )
                                                 }
                                             }

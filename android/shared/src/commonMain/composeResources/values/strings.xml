@@ -1783,6 +1783,10 @@
     <string name="updates_force_install">Install anyway</string>
     <!-- Translators: Heading for available in the update settings. %1$s is the available app version. -->
     <string name="updates_available_title">Hikari Music %1$s is available</string>
+    <string name="update_splash_title">Hikari Music %1$s is here</string>
+    <string name="update_now">Update</string>
+    <string name="update_later">Later</string>
+    <string name="whats_new_title">What’s new</string>
     <!-- Translators: Dialog or notice body text for available in the update settings. -->
     <string name="updates_available_message">Tap Update to download the update and continue to Android\u0027s installer.</string>
     <!-- Translators: Option or section label for changelog preview in the update settings. -->
@@ -5745,7 +5749,7 @@
     <string name="spotify_no_match">No match found</string>
     <string name="spotify_link_unavailable">Could not read this Spotify link</string>
     <string name="hub_title">Sync with your PC</string>
-    <string name="hub_not_connected">Share this profile’s likes, history and downloads list with Hikari Music on your PC</string>
+    <string name="hub_not_connected">Share this profile’s likes, playlists and history with Hikari Music on your PC</string>
     <string name="hub_connected">Connected to %1$s</string>
     <string name="hub_failed">Could not sync: %1$s</string>
     <string name="hub_disconnect">Disconnect from your PC</string>
@@ -5754,6 +5758,14 @@
     <string name="hub_connect">Connect</string>
     <string name="hub_pick_profile">Link this profile to</string>
     <string name="hub_add_as_new">Add it as a new profile on the PC</string>
+    <string name="hub_overview">Likes, playlists and history shared with your PC</string>
+    <string name="hub_connect_title">Connect to your PC</string>
+    <string name="hub_sync_now">Sync now</string>
+    <string name="hub_syncing">Syncing…</string>
+    <string name="hub_last_synced">Last synced %1$s</string>
+    <string name="hub_never_synced">Not synced yet</string>
+    <string name="hub_just_now">just now</string>
+    <string name="hub_no_downloads">Sync only shares your Library. Nothing downloads: songs stream until you download them.</string>
     <string name="hub_risk">There are no accounts: anyone on your home Wi-Fi or tailnet who can reach the PC can read and change its library.</string>
     <string name="takeout_import">YouTube Music Takeout</string>
     <string name="takeout_import_desc">Pick the Takeout .zip: library songs become likes, playlists are added and plays go into history. Liked and listed songs download.</string>

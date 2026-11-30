@@ -91,7 +91,6 @@ import io.github.shizum4.hikarimusic.android.utils.startActivitySafely
 import io.github.shizum4.hikarimusic.android.viewmodels.LibraryViewModel
 import io.github.shizum4.hikarimusic.android.viewmodels.loadOrderedCachedSongs
 import io.github.shizum4.hikarimusic.shared.api.playlistSongs
-import io.github.shizum4.hikarimusic.android.playback.AudioCacheManager
 import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
 import io.github.shizum4.hikarimusic.shared.db.entities.toPlaylistItem
 import io.github.shizum4.hikarimusic.shared.db.entities.toSongItem
@@ -120,6 +119,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.share_playlist
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_podcast
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_song
 import io.github.shizum4.hikarimusic.shared.model.AlbumItem
+import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.model.PlaylistItem
 import io.github.shizum4.hikarimusic.shared.model.PodcastItem
@@ -163,6 +163,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -206,33 +208,55 @@ fun LibraryScreen(
     val currentLibraryGridState by rememberUpdatedState(activeLibraryGridState)
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val profileId = Settings.shared.currentProfileId
-    val audio: AudioCacheManager = koinInject()
     val diskSongs by key(profileId) {
-        remember(database, audio, profileId) {
-            database.dao().hikariLibrarySongs(profileId).map { rows ->
-                val available = audio.downloadedIds(rows.map { it.id })
-                rows.filter { it.id in available }
-            }
-        }.collectAsStateWithLifecycle(initialValue = emptyList())
+        // virtual library: likes list without a file and stream when played
+        remember(database, profileId) { database.dao().hikariLibrarySongs(profileId) }
+            .collectAsStateWithLifecycle(initialValue = emptyList())
     }
     val diskPlaylists by key(profileId) {
         remember(database, profileId) { database.dao().hikariLibraryPlaylists(profileId) }
             .collectAsStateWithLifecycle(initialValue = emptyList())
     }
-    val diskItems = remember(diskSongs, diskPlaylists) {
-        val songs = diskSongs.map { it.toSongItem().let { song -> song.copy(libraryAddedAt = song.downloadedAt) } }
+    val savedAlbums by remember(database, profileId) { database.dao().hikariSavedAlbums() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val likedSongs by SongLikeState.likedSongsFlow.collectAsStateWithLifecycle()
+    val diskItems = remember(diskSongs, diskPlaylists, savedAlbums, likedSongs) {
+        val saved = savedAlbums.map { row ->
+            AlbumItem(
+                row.album.id,
+                row.album.title,
+                row.album.thumbnailUrl,
+                row.artists.map { ArtistTiny(if (it.isLocal) null else it.id, it.name, it.thumbnailUrl) },
+                libraryAddedAt = row.album.bookmarkedAt?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(),
+            )
+        }
+        val stored = diskSongs.map { row ->
+            val added = row.song.likedDate ?: row.song.inLibrary
+            row.toSongItem().let { song ->
+                song.copy(libraryAddedAt = song.downloadedAt ?: added?.toInstant(TimeZone.UTC)?.toEpochMilliseconds())
+            }
+        }
+        // likes live in SongLikeState, not in the song table: list them too, the stored row (with
+        // its file) wins, and the likes list is newest first, which gives undated likes their order
+        val byId = stored.associateBy { it.id }
+        val newest = System.currentTimeMillis()
+        val liked = likedSongs.mapIndexed { at, song ->
+            byId[song.id] ?: song.copy(libraryAddedAt = song.libraryAddedAt ?: (newest - at))
+        }
+        val songs = (liked + stored).distinctBy { it.id }
         val albums = songs.mapNotNull { song ->
             val album = song.album ?: return@mapNotNull null
             val id = album.id ?: return@mapNotNull null
-            AlbumItem(id, album.name, song.thumbnail, song.artists, isDownloaded = true, libraryAddedAt = song.downloadedAt)
-        }.distinctBy { it.id }
-        val artists = diskSongs.flatMap { row ->
-            row.orderedArtists.map { ArtistItem(it.id, it.name, it.thumbnailUrl ?: row.thumbnailUrl) }
+            AlbumItem(id, album.name, song.thumbnail, song.artists, isDownloaded = song.downloadedAt != null, libraryAddedAt = song.libraryAddedAt)
+        }
+        val allAlbums = (saved + albums).distinctBy { it.id }
+        val artists = songs.flatMap { song ->
+            song.artists.mapNotNull { artist -> artist.id?.let { ArtistItem(it, artist.name, artist.thumbnail ?: song.thumbnail) } }
         }.distinctBy { it.id }
         val playlists = diskPlaylists.map { it.toPlaylistItem(it.remoteSongCount ?: 0) }
-        songs + albums + artists + playlists
+        songs + allAlbums + artists + playlists
     }
-    val diskIds = remember(diskSongs) { diskSongs.mapTo(hashSetOf()) { it.id } }
+    val diskIds = remember(diskItems) { diskItems.filterIsInstance<SongItem>().mapTo(hashSetOf()) { it.id } }
     val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsStateWithLifecycle()
     val contentSearchHasMore by viewModel.contentSearchHasMore.collectAsStateWithLifecycle()
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
