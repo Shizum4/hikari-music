@@ -46,4 +46,25 @@ class SoundCloudSearchTest {
         assertEquals("Aimer", song.artists.single().name)
         assertEquals("Daydream", song.album?.name)
     }
+
+    @Test
+    fun usersAndSetsGetPageIdsAndTrackArtistsLinkTheUploader() {
+        val set =
+            Json.parseToJsonElement(
+                """
+                {"id":55,"title":"Daydream","set_type":"album","release_date":"2016-09-14T00:00:00Z","track_count":2,
+                 "user":{"id":7,"username":"Aimer"},"tracks":[{"id":1,"artwork_url":"https://i1.sndcdn.com/artworks-a-large.jpg"}]}
+                """.trimIndent(),
+            ).jsonObject
+        val album = NewPipeSoundCloud.parseSet(set)!!
+        assertEquals("sc:set:55", album.id)
+        assertEquals("sc:user:7", album.artists.single().id)
+        assertEquals("2016", album.year)
+        assertEquals("Album", album.type)
+        assertEquals("https://i1.sndcdn.com/artworks-a-t500x500.jpg", album.thumbnail)
+        val user = NewPipeSoundCloud.parseUser(Json.parseToJsonElement("""{"id":7,"username":"Aimer"}""").jsonObject)!!
+        assertEquals("sc:user:7", user.id)
+        val track = NewPipeSoundCloud.parseSearch(Json.parseToJsonElement(response).jsonObject).single()
+        assertEquals(null, track.artists.single().id) // the fixture's user has no id
+    }
 }

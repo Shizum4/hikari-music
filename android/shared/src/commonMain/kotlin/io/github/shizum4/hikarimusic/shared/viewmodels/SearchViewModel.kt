@@ -183,13 +183,14 @@ class SearchViewModel(
                 }
 
                 try {
-                    val soundCloudResults = soundCloud?.let { source -> async { searchSoundCloud(source, currentQuery) } }
+                    val soundCloudResults = soundCloud?.let { source -> async { searchSoundCloud { source.search(currentQuery) } } }
+                    val soundCloudCollections = soundCloud?.let { source -> async { searchSoundCloud { source.searchCollections(currentQuery) } } }
                     val summary =
                         repository
                             .getSearchSummary(
                                 currentQuery,
                                 recordSearchHistory = recordSearchHistory,
-                            ).withSoundCloud(soundCloudResults?.await().orEmpty())
+                            ).withSoundCloud(soundCloudResults?.await().orEmpty(), soundCloudCollections?.await().orEmpty())
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
                         _uiState.update { state ->
                             state.copy(
@@ -595,12 +596,9 @@ class SearchViewModel(
         }
     }
 
-    private suspend fun searchSoundCloud(
-        source: SoundCloudSource,
-        query: String,
-    ): List<SongItem> =
+    private suspend fun <T : YTItem> searchSoundCloud(search: suspend () -> List<T>): List<T> =
         try {
-            source.search(query)
+            search()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -608,8 +606,10 @@ class SearchViewModel(
             emptyList()
         }
 
-    private fun SearchSummaryPage.withSoundCloud(songs: List<SongItem>): SearchSummaryPage =
-        copy(summaries = mergeSoundCloudResults(summaries, songs, SOUNDCLOUD_SEARCH_SECTION))
+    private fun SearchSummaryPage.withSoundCloud(
+        songs: List<SongItem>,
+        collections: List<YTItem>,
+    ): SearchSummaryPage = copy(summaries = mergeSoundCloudResults(summaries, songs, SOUNDCLOUD_SEARCH_SECTION, collections))
 
     private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage =
         copy(
