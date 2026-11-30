@@ -39,6 +39,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.hub_connected
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_disconnect
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_failed
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_find
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_just_now
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_last_synced
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_never_synced
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_no_downloads
@@ -90,11 +91,15 @@ internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
                             when {
                                 !linked -> stringResource(Res.string.hub_not_connected)
                                 !status.isNullOrEmpty() -> stringResource(Res.string.hub_failed, status.orEmpty())
-                                lastSynced != null ->
-                                    stringResource(
-                                        Res.string.hub_last_synced,
-                                        DateUtils.getRelativeTimeSpanString(lastSynced!!).toString(),
-                                    )
+                                lastSynced != null -> {
+                                    val at = lastSynced!!
+                                    val ago =
+                                        when (System.currentTimeMillis() - at < DateUtils.MINUTE_IN_MILLIS) {
+                                            true -> stringResource(Res.string.hub_just_now)
+                                            false -> DateUtils.getRelativeTimeSpanString(at).toString()
+                                        }
+                                    stringResource(Res.string.hub_last_synced, ago)
+                                }
                                 else -> stringResource(Res.string.hub_never_synced)
                             },
                         onClick = { dialog = true },

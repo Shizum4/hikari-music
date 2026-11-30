@@ -5749,7 +5749,7 @@
     <string name="spotify_no_match">No match found</string>
     <string name="spotify_link_unavailable">Could not read this Spotify link</string>
     <string name="hub_title">Sync with your PC</string>
-    <string name="hub_not_connected">Share this profile’s likes, history and downloads list with Hikari Music on your PC</string>
+    <string name="hub_not_connected">Share this profile’s likes, playlists and history with Hikari Music on your PC</string>
     <string name="hub_connected">Connected to %1$s</string>
     <string name="hub_failed">Could not sync: %1$s</string>
     <string name="hub_disconnect">Disconnect from your PC</string>
@@ -5764,6 +5764,7 @@
     <string name="hub_syncing">Syncing…</string>
     <string name="hub_last_synced">Last synced %1$s</string>
     <string name="hub_never_synced">Not synced yet</string>
+    <string name="hub_just_now">just now</string>
     <string name="hub_no_downloads">Sync only shares your Library. Nothing downloads: songs stream until you download them.</string>
     <string name="hub_risk">There are no accounts: anyone on your home Wi-Fi or tailnet who can reach the PC can read and change its library.</string>
     <string name="takeout_import">YouTube Music Takeout</string>
