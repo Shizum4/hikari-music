@@ -38,7 +38,7 @@ data class LibraryMark(
 private const val OWNED_PLAYLISTS =
     "id NOT IN ('LP_LIKED', 'LP_DOWNLOADED', 'LP_WEEKLY_MOST', 'LP_MONTHLY_MOST') AND (isLocal OR browseId IS NULL OR bookmarkedAt IS NOT NULL)"
 
-/** Queries for Hikari Music's download-first, per-profile library. */
+/** Queries for Hikari Music's per-profile library: virtual entries plus the downloads a profile holds. */
 @Dao
 interface HikariDao {
     /** 0-based position of [songId] in [albumId], the source of the file name's track number. */
@@ -106,20 +106,22 @@ interface HikariDao {
     @Query("SELECT h.songId FROM hikari_download h JOIN cached_audio c ON c.songId = h.songId AND c.kind = 'DOWNLOAD' WHERE h.profileId = :profileId AND h.deleted = 0")
     fun hikariDownloadedIds(profileId: String): Flow<List<String>>
 
-    /** The active profile's Library songs: completed downloads it holds. */
+    /**
+     * The active profile's Library songs: its likes and library songs, which stay virtual, and
+     * the downloads it holds. Newest first by download, like or library time.
+     */
     @Transaction
     @Query(
-        "SELECT song.* FROM song JOIN hikari_download h ON h.songId = song.id " +
-            "JOIN cached_audio c ON c.songId = song.id AND c.kind = 'DOWNLOAD' " +
-            "WHERE h.profileId = :profileId AND h.deleted = 0 ORDER BY h.at DESC",
+        "SELECT song.* FROM song LEFT JOIN hikari_download h ON h.songId = song.id " +
+            "AND h.profileId = :profileId AND h.deleted = 0 " +
+            "WHERE song.liked OR song.inLibrary IS NOT NULL OR h.songId IS NOT NULL " +
+            "ORDER BY MAX(COALESCE(h.at, 0), COALESCE(song.likedDate, 0), COALESCE(song.inLibrary, 0)) DESC",
     )
     fun hikariLibrarySongs(profileId: String): Flow<List<Song>>
 
     @Query(
-        "SELECT p.* FROM playlist p WHERE $OWNED_PLAYLISTS AND EXISTS(" +
-            "SELECT 1 FROM playlist_song_map m JOIN hikari_download h ON h.songId = m.songId " +
-            "JOIN cached_audio c ON c.songId = m.songId AND c.kind = 'DOWNLOAD' " +
-            "WHERE m.playlistId = p.id AND h.profileId = :profileId AND h.deleted = 0) " +
+        // own and followed playlists are listed with or without files: the Library is virtual
+        "SELECT p.* FROM playlist p WHERE $OWNED_PLAYLISTS " +
             "AND EXISTS(SELECT 1 FROM hikari_meta WHERE `key` = 'owner' AND value = :profileId)",
     )
     fun hikariLibraryPlaylists(profileId: String): Flow<List<PlaylistEntity>>
