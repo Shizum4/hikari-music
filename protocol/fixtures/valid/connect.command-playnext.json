@@ -1,0 +1,16 @@
+{
+  "type": "command",
+  "to": "pc0123456789abcd",
+  "action": "playnext",
+  "tracks": [
+    {
+      "source": "yt",
+      "id": "dQw4w9WgXcQ",
+      "title": "Kataomoi",
+      "artist": "Aimer",
+      "duration": 240,
+      "album": "Daydream",
+      "cover": "https://lh3.googleusercontent.com/a"
+    }
+  ]
+}

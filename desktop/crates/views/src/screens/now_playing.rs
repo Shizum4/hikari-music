@@ -56,6 +56,8 @@ impl NowPlayingView {
         cx.observe(&router::trail(cx), |this, _, cx| this.refresh_video(cx))
             .detach();
         cx.observe(&queue, |_, _, cx| cx.notify()).detach();
+        let connect = state::Sonora::global(cx).connect.clone();
+        cx.observe(&connect, |_, _, cx| cx.notify()).detach();
         cx.observe(
             &state::Sonora::global(cx).settings.clone(),
             |this, _, cx| {
@@ -213,17 +215,34 @@ impl Render for NowPlayingView {
         let side = (viewport.width - panel - SIDEBAR - PAGE_PAD * 3.)
             .min(viewport.height * 0.55)
             .max(COVER_MIN);
-        let track = self.playback.read(cx).track().cloned();
-        let cover = track.as_ref().and_then(|track| track.cover.clone());
-        let ambient = track
-            .as_ref()
-            .and_then(|track| track.id.as_deref())
-            .is_some_and(|id| {
-                state::Sonora::global(cx)
-                    .settings
-                    .read(cx)
-                    .song_ambience(id)
-            });
+        let local = self.playback.read(cx).track();
+        let connect = state::Sonora::global(cx).connect.read(cx);
+        let remote = connect.state().filter(|remote| {
+            connect
+                .active()
+                .is_some_and(|device| device.id == remote.from)
+        });
+        let (cover, track) = match remote {
+            Some(remote) => (
+                remote.track.cover.clone(),
+                Some((remote.track.title.clone(), remote.track.artist.clone())),
+            ),
+            None => local.map_or((None, None), |track| {
+                (
+                    track.cover.clone(),
+                    Some((track.name.clone(), track.artists.clone())),
+                )
+            }),
+        };
+        let ambient = remote.is_none()
+            && local
+                .and_then(|track| track.id.as_deref())
+                .is_some_and(|id| {
+                    state::Sonora::global(cx)
+                        .settings
+                        .read(cx)
+                        .song_ambience(id)
+                });
         let tab = self.tab;
         let tabs = [
             (Tab::UpNext, "side-tab-up-next"),
@@ -248,18 +267,20 @@ impl Render for NowPlayingView {
                     .items_center()
                     .justify_center()
                     .gap_4()
-                    .child(match self.video_frame.clone() {
-                        Some(frame) => gpui::img(frame)
-                            .w(side)
-                            .h(side * (9. / 16.))
-                            .rounded(theme.radius)
-                            .into_any_element(),
-                        None => Artwork::new(cover)
-                            .size(side)
-                            .corner_radius(theme.radius * 1.5)
-                            .into_any_element(),
-                    })
-                    .when_some(track, |this, track| {
+                    .child(
+                        match self.video_frame.clone().filter(|_| remote.is_none()) {
+                            Some(frame) => gpui::img(frame)
+                                .w(side)
+                                .h(side * (9. / 16.))
+                                .rounded(theme.radius)
+                                .into_any_element(),
+                            None => Artwork::new(cover)
+                                .size(side)
+                                .corner_radius(theme.radius * 1.5)
+                                .into_any_element(),
+                        },
+                    )
+                    .when_some(track, |this, (title, artist)| {
                         this.child(
                             div()
                                 .flex()
@@ -269,12 +290,12 @@ impl Render for NowPlayingView {
                                     div()
                                         .text_size(theme.text(Text::Large))
                                         .font_weight(gpui::FontWeight::BOLD)
-                                        .child(SharedString::from(track.name)),
+                                        .child(SharedString::from(title)),
                                 )
                                 .child(
                                     div()
                                         .text_color(theme.muted_foreground)
-                                        .child(SharedString::from(track.artists)),
+                                        .child(SharedString::from(artist)),
                                 ),
                         )
                     }),

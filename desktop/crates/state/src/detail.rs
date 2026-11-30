@@ -223,6 +223,10 @@ impl Detail {
         self.loading
     }
 
+    pub fn loading_tracks(&self) -> bool {
+        self.loading || self.loading_more
+    }
+
     /// Appends provider pages in sequence while keeping the first page immediately usable.
     fn load_more(&mut self, cx: &mut Context<Self>) {
         if self.loading_more {

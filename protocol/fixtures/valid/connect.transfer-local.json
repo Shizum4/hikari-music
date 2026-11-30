@@ -1,0 +1,5 @@
+{
+  "type": "transfer",
+  "to": "pc0123456789abcd",
+  "local": true
+}

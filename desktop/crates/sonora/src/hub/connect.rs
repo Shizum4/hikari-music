@@ -41,6 +41,14 @@ struct Group {
     /// its song up on another device.
     state: Option<HubState>,
     queue: Option<Arc<ServerFrame>>,
+    pending_move: Option<PendingMove>,
+}
+
+struct PendingMove {
+    source: String,
+    target: String,
+    track: Track,
+    expires: u64,
 }
 
 struct Device {
@@ -50,6 +58,8 @@ struct Device {
     token: u64,
     /// Its own last queue, which becomes the profile's queue when it turns active.
     queue: Option<Arc<ServerFrame>>,
+    separate: bool,
+    local_state: Option<HubState>,
     /// Dropping the entry drops this sender, which ends that device's socket.
     outbox: mpsc::Sender<Arc<ServerFrame>>,
 }
@@ -93,6 +103,8 @@ enum Action {
     Volume,
     Index,
     Track,
+    Add,
+    PlayNext,
 }
 
 #[derive(Deserialize)]
@@ -126,9 +138,16 @@ enum ClientFrame {
         index: Option<u64>,
         #[serde(default)]
         track: Option<Track>,
+        #[serde(default)]
+        tracks: Option<Vec<Track>>,
     },
     Transfer {
         to: String,
+        #[serde(default)]
+        local: bool,
+    },
+    Mode {
+        separate: bool,
     },
     Leave {},
 }
@@ -144,6 +163,8 @@ struct Command {
     index: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     track: Option<Track>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tracks: Option<Vec<Track>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -209,6 +230,7 @@ enum ServerFrame {
         state: Box<Self>,
         queue: Option<Arc<Self>>,
     },
+    Joined {},
     Error {
         error: ConnectError,
     },
@@ -300,6 +322,8 @@ impl Profiles {
             seen: now,
             token,
             queue: old_queue,
+            separate: false,
+            local_state: None,
             outbox,
         });
         group.fan_out(
@@ -357,11 +381,6 @@ impl Session {
             } => {
                 let was = group.active.clone();
                 let mine = was.as_deref() == Some(id.as_str());
-                // A paused state from a device that does not play is stale (it just paused
-                // because another device took over), so it changes nothing.
-                if !mine && !playing {
-                    return Ok(true);
-                }
                 let state = HubState {
                     track,
                     position,
@@ -372,6 +391,33 @@ impl Session {
                     at: now,
                     from: id.clone(),
                 };
+                if group.devices[me].separate {
+                    group.devices[me].local_state = Some(state);
+                    return Ok(true);
+                }
+                // A late pause from the previous active device must leave the new state alone.
+                if !mine && !playing {
+                    return Ok(true);
+                }
+                if playing
+                    && group.pending_move.as_ref().is_some_and(|pending| {
+                        pending.target == id
+                            && now <= pending.expires
+                            && pending.track.same_recording(&state.track)
+                    })
+                {
+                    let pending = group.pending_move.take().expect("matched pending move");
+                    if let Some(source) = group
+                        .devices
+                        .iter_mut()
+                        .find(|d| d.info.id == pending.source)
+                    {
+                        source.separate = false;
+                        source.local_state = None;
+                        source.queue = None;
+                    }
+                    group.deliver(&pending.source, Arc::new(ServerFrame::Joined {}));
+                }
                 group.state = Some(state.clone());
                 group.fan_out(Arc::new(ServerFrame::State(state)), Some(&id));
                 if !mine {
@@ -411,6 +457,7 @@ impl Session {
                 volume,
                 index,
                 track,
+                tracks,
             } => {
                 let command = Command {
                     action,
@@ -418,30 +465,76 @@ impl Session {
                     volume,
                     index,
                     track,
+                    tracks,
                 };
-                if group.device(&to).is_none() {
-                    return Err("That device is not connected");
+                let target = group.device(&to).ok_or("That device is not connected")?;
+                if group.devices[me].separate || target.separate {
+                    return Err("That device is listening separately");
                 }
                 group.deliver(&to, Arc::new(ServerFrame::Command { from: id, command }));
             }
-            ClientFrame::Transfer { to } => {
-                if group.active.as_deref() == Some(to.as_str()) {
+            ClientFrame::Transfer { to, local } => {
+                if !local && group.active.as_deref() == Some(to.as_str()) {
                     return Ok(true);
                 }
-                let target = group.device(&to).ok_or("That device is not connected")?;
+                let target = group
+                    .devices
+                    .iter_mut()
+                    .find(|device| device.info.id == to)
+                    .ok_or("That device is not connected")?;
                 if !target.info.can_play {
                     return Err("That device cannot play");
                 }
-                let mut state = group.state.as_ref().ok_or("Nothing is playing")?.at(now);
+                let (state, queue) = if local {
+                    let source = &group.devices[me];
+                    if !source.separate || id == to {
+                        return Err("No separate playback to move");
+                    }
+                    (source.local_state.as_ref(), source.queue.clone())
+                } else {
+                    (group.state.as_ref(), group.queue.clone())
+                };
+                let mut state = state.ok_or("Nothing is playing")?.at(now);
+                if local {
+                    group.pending_move = Some(PendingMove {
+                        source: id.clone(),
+                        target: to.clone(),
+                        track: state.track.clone(),
+                        expires: now.saturating_add(60_000),
+                    });
+                }
                 state.playing = true;
-                // The target becomes active when it reports that it plays, and the hub then
-                // pauses the old one (the State branch above).
                 let play = ServerFrame::Play {
                     from: id,
                     state: Box::new(ServerFrame::State(state)),
-                    queue: group.queue.clone(),
+                    queue,
                 };
                 group.deliver(&to, Arc::new(play));
+            }
+            ClientFrame::Mode { separate } => {
+                if group.devices[me].separate == separate {
+                    return Ok(true);
+                }
+                group.devices[me].separate = separate;
+                group.devices[me].local_state = None;
+                group.devices[me].queue = None;
+                if group
+                    .pending_move
+                    .as_ref()
+                    .is_some_and(|pending| pending.source == id)
+                {
+                    group.pending_move = None;
+                }
+                if separate && group.active.as_deref() == Some(id.as_str()) {
+                    group.active = None;
+                    if let Some(state) = &group.state {
+                        let mut paused = state.at(now);
+                        paused.playing = false;
+                        group.state = Some(paused.clone());
+                        group.fan_out(Arc::new(ServerFrame::State(paused)), Some(&id));
+                    }
+                    group.announce();
+                }
             }
         }
         Ok(true)
@@ -456,6 +549,7 @@ impl Command {
             volume: None,
             index: None,
             track: None,
+            tracks: None,
         }
     }
 
@@ -463,11 +557,15 @@ impl Command {
         self.position.is_none_or(|p| p <= MAX_POSITION)
             && self.volume.is_none_or(|v| v <= 100)
             && self.track.as_ref().is_none_or(Track::valid)
+            && self.tracks.as_ref().is_none_or(|tracks| {
+                !tracks.is_empty() && tracks.len() <= MAX_TRACKS && tracks.iter().all(Track::valid)
+            })
             && match self.action {
                 Action::Seek => self.position.is_some(),
                 Action::Volume => self.volume.is_some(),
                 Action::Index => self.index.is_some(),
                 Action::Track => self.track.is_some(),
+                Action::Add | Action::PlayNext => self.tracks.is_some(),
                 _ => true,
             }
     }
@@ -649,6 +747,7 @@ fn decode(text: &str) -> Result<ClientFrame, ConnectError> {
             volume,
             index,
             track,
+            tracks,
         } => {
             valid_device_id(to)
                 && Command {
@@ -657,11 +756,12 @@ fn decode(text: &str) -> Result<ClientFrame, ConnectError> {
                     volume: *volume,
                     index: *index,
                     track: track.clone(),
+                    tracks: tracks.clone(),
                 }
                 .valid()
         }
-        ClientFrame::Transfer { to } => valid_device_id(to),
-        ClientFrame::Leave {} => true,
+        ClientFrame::Transfer { to, .. } => valid_device_id(to),
+        ClientFrame::Mode { .. } | ClientFrame::Leave {} => true,
     };
     if !valid {
         return Err("Invalid connect message");
@@ -734,6 +834,9 @@ mod tests {
             fixture!("valid/connect.command-index"),
             fixture!("valid/connect.command-track"),
             fixture!("valid/connect.transfer"),
+            fixture!("valid/connect.transfer-local"),
+            fixture!("valid/connect.mode"),
+            fixture!("valid/connect.command-playnext"),
             fixture!("valid/connect.leave"),
         ] {
             parse(text);
@@ -742,6 +845,7 @@ mod tests {
             fixture!("invalid/connect.command-no-to"),
             fixture!("invalid/connect.command-seek-no-position"),
             fixture!("invalid/connect.command-bad-action"),
+            fixture!("invalid/connect.command-playnext-empty"),
             fixture!("invalid/connect.hello-bad-kind"),
             fixture!("invalid/connect.hello-bad-profile"),
             fixture!("invalid/connect.hello-device-with-seen"),
@@ -750,6 +854,62 @@ mod tests {
         ] {
             assert!(decode(text).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn separate_playback_moves_to_an_active_device_and_reconnects_the_source() {
+        let profiles = Profiles::default();
+        let quest_id = "quest0123456789";
+        let (mut pc, _) = hello(&profiles, PROFILE, PC, 1);
+        let (mut phone, _) = hello(&profiles, PROFILE, PHONE, 2);
+        let (mut quest, _) = hello(&profiles, PROFILE, quest_id, 3);
+        pc.apply(parse(fixture!("valid/connect.queue-client")), 4)
+            .unwrap();
+        pc.apply(parse(fixture!("valid/connect.state-client")), 5)
+            .unwrap();
+        drain(&mut pc);
+        drain(&mut phone);
+        drain(&mut quest);
+
+        quest
+            .apply(parse(fixture!("valid/connect.command-playnext")), 6)
+            .unwrap();
+        let command = recv(&mut pc).unwrap();
+        assert_eq!(command["action"], "playnext");
+        assert_eq!(command["tracks"].as_array().unwrap().len(), 1);
+        assert!(drain(&mut phone).is_empty());
+
+        phone
+            .apply(parse(fixture!("valid/connect.mode")), 7)
+            .unwrap();
+        let mut local = file(fixture!("valid/connect.state-client"));
+        local["track"]["id"] = json!("abcdefghijk");
+        let local_queue = json!({"type": "queue", "index": 0, "tracks": [local["track"].clone()]});
+        phone.apply(parse(&local_queue.to_string()), 8).unwrap();
+        phone.apply(parse(&local.to_string()), 9).unwrap();
+        assert!(drain(&mut pc).is_empty());
+        assert!(drain(&mut quest).is_empty());
+
+        phone
+            .apply(parse(fixture!("valid/connect.transfer-local")), 10)
+            .unwrap();
+        let handoff = recv(&mut pc).unwrap();
+        assert_eq!(handoff["type"], "play");
+        assert_eq!(handoff["queue"]["tracks"][0]["id"], "abcdefghijk");
+        assert!(drain(&mut phone).is_empty());
+
+        pc.apply(parse(&local_queue.to_string()), 11).unwrap();
+        pc.apply(parse(&local.to_string()), 12).unwrap();
+        let phone_frames = drain(&mut phone);
+        assert!(phone_frames.contains(&file(fixture!("valid/connect.joined"))));
+        assert_eq!(phone_frames.last().unwrap()["track"]["id"], "abcdefghijk");
+        let quest_frames = drain(&mut quest);
+        assert_eq!(quest_frames.last().unwrap()["track"]["id"], "abcdefghijk");
+
+        phone
+            .apply(parse(fixture!("valid/connect.command-playnext")), 13)
+            .unwrap();
+        assert_eq!(recv(&mut pc).unwrap()["from"], PHONE);
     }
 
     /// The phone plays, the PC joins and hears it, then pulls playback over: the hub frames

@@ -12,12 +12,12 @@ use i18n::t;
 use music::{Shape, Track, Voice};
 use router::{Destination, LibraryTab, Link as _};
 use state::{
-    AppSettings, Lyrics, LyricsState, Network, Playback, PlaybackState, Queue, RomanizationScripts,
-    Shelf, SideTab, Sonora, Whence,
+    AppSettings, ConnectCommand, Lyrics, LyricsState, Network, Playback, PlaybackState, Queue,
+    RomanizationScripts, Shelf, SideTab, Sonora, Whence,
 };
 use ui::{
-    ActiveTheme as _, Button, Card, DraggedPin, Edge, Motion, Motioned as _, Pin, Pinnable as _,
-    Popup, Scrollbar, Scroller, Spot, Springs, Text, Vacancy, drop_gap, drop_marker,
+    ActiveTheme as _, Artwork, Button, Card, DraggedPin, Edge, Motion, Motioned as _, Pin,
+    Pinnable as _, Popup, Scrollbar, Scroller, Spot, Springs, Text, Vacancy, drop_gap, drop_marker,
     ease_out_cubic, ease_out_expo, eyebrow, faint, mix, snapped, vacant,
 };
 
@@ -329,6 +329,8 @@ impl Aside {
         })
         .detach();
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
+        let connect = Sonora::global(cx).connect.clone();
+        cx.observe(&connect, |_, _, cx| cx.notify()).detach();
         let chrome = Chrome::entity(cx);
         cx.observe(&chrome, |_, _, cx| cx.notify()).detach();
 
@@ -1691,6 +1693,75 @@ impl Aside {
         Some((name, place))
     }
 
+    fn remote_rows(&self, cx: &mut Context<Self>) -> Option<gpui::UniformList> {
+        if self.tab != SideTab::Queue {
+            return None;
+        }
+        let connect = Sonora::global(cx).connect.clone();
+        let state = connect.read(cx);
+        let active = state.active()?.id.clone();
+        let remote = state.state().filter(|remote| remote.from == active)?;
+        let count = state.remote_queue().map_or(1, |(tracks, _)| tracks.len());
+        let fallback = remote.track.clone();
+        Some(
+            uniform_list("connect-queue-rows", count, move |range, _, cx| {
+                let theme = *cx.theme();
+                let (tracks, current) = connect
+                    .read(cx)
+                    .remote_queue()
+                    .unwrap_or((std::slice::from_ref(&fallback), 0));
+                range
+                    .filter_map(|index| {
+                        let track = tracks.get(index)?;
+                        let connect = connect.clone();
+                        let active = active.clone();
+                        Some(
+                            div()
+                                .id(("connect-queue-track", index))
+                                .h(px(52.))
+                                .flex()
+                                .items_center()
+                                .gap_2()
+                                .px_2()
+                                .rounded(theme.radius)
+                                .when(index == current, |row| row.bg(theme.secondary))
+                                .when(index != current, |row| {
+                                    row.cursor_pointer()
+                                        .hover(|style| style.bg(theme.table_hover))
+                                        .on_click(move |_, _, cx| {
+                                            connect.update(cx, |connect, cx| {
+                                                connect.command(
+                                                    &active,
+                                                    ConnectCommand::Index(index),
+                                                    cx,
+                                                )
+                                            });
+                                        })
+                                })
+                                .child(Artwork::new(track.cover.clone()).size(px(36.)))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .min_w_0()
+                                        .flex_1()
+                                        .child(div().truncate().child(track.title.clone()))
+                                        .child(
+                                            div()
+                                                .truncate()
+                                                .text_color(theme.muted_foreground)
+                                                .child(track.artist.clone()),
+                                        ),
+                                )
+                                .into_any_element(),
+                        )
+                    })
+                    .collect()
+            })
+            .size_full(),
+        )
+    }
+
     fn rows(&self, sections: Sections, cx: &mut Context<Self>) -> gpui::UniformList {
         let queue = self.queue.clone();
         let from = self.playing_from(cx);
@@ -1767,6 +1838,18 @@ impl Aside {
 
 impl Render for Aside {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(rows) = self.remote_rows(cx) {
+            return div()
+                .id("connect-queue")
+                .flex()
+                .flex_col()
+                .size_full()
+                .min_h_0()
+                .when(self.titled, |panel| {
+                    panel.child(section_label("queue-title", cx))
+                })
+                .child(rows);
+        }
         self.scrollbar.read(cx).sync();
         let queue = self.queue.read(cx);
         let sections = Sections {

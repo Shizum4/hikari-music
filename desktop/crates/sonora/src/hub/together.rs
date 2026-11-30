@@ -141,7 +141,7 @@ pub(super) struct Track {
     cover: Option<String>,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(super) enum Source {
     Yt,
@@ -149,6 +149,10 @@ pub(super) enum Source {
 }
 
 impl Track {
+    pub(super) fn same_recording(&self, other: &Self) -> bool {
+        self.source == other.source && self.id == other.id
+    }
+
     pub(super) fn valid(&self) -> bool {
         let valid_id = match self.source {
             Source::Yt => {

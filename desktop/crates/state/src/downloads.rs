@@ -13,7 +13,7 @@ use crate::{Io, Outcome, Session, Toasts, join};
 /// How many finished downloads the queue page remembers. The files themselves stay on
 /// disk; this is only the session's own feedback.
 const RECENT: usize = 30;
-const PARALLEL_DOWNLOADS: usize = 3;
+const PARALLEL_DOWNLOADS: usize = 1;
 const RETRY_DELAYS: [u64; 3] = [0, 1, 2];
 static FETCH_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(PARALLEL_DOWNLOADS);
 
@@ -83,7 +83,7 @@ impl Downloads {
                 && let Some(id) = track.id.as_ref().filter(|id| !music::is_local_id(id))
                 && !self.downloading.contains_key(id)
             {
-                let progress = Arc::new(AtomicU32::new((-1_f32).to_bits()));
+                let progress = Arc::new(AtomicU32::new(0_f32.to_bits()));
                 self.downloading.insert(id.clone(), progress.clone());
                 wanted.push((track, progress));
             }

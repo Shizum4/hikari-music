@@ -74,6 +74,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.GroupedListItem
 import io.github.shizum4.hikarimusic.shared.ui.components.InlineSearchRow
 import io.github.shizum4.hikarimusic.shared.ui.components.LazyListScrollbar
 import io.github.shizum4.hikarimusic.shared.ui.components.PlaylistHeader
+import io.github.shizum4.hikarimusic.shared.ui.components.collectionDownloadProgress
 import io.github.shizum4.hikarimusic.shared.ui.components.PlaylistHeaderActions
 import io.github.shizum4.hikarimusic.shared.ui.components.ReorderMenu
 import io.github.shizum4.hikarimusic.shared.ui.components.ScrollingAddButton
@@ -179,6 +180,7 @@ fun PlaylistContent(
     onSearchOpenChange: (Boolean) -> Unit = {},
     onMoreOptions: (() -> Unit)? = null,
     onDownloadAll: (() -> Unit)? = null,
+    preparingDownload: Boolean = false,
     onEdit: (() -> Unit)? = null,
     onAddSong: (() -> Unit)? = null,
 ) {
@@ -441,6 +443,7 @@ fun PlaylistContent(
                                                         isFavorite = isFavorite,
                                                         onFavorite = onAddToLibrary,
                                                         onDownload = onDownloadAll,
+                                                        downloadProgress = collectionDownloadProgress(songs) ?: 0f.takeIf { preparingDownload },
                                                         buttonHeight = 48.dp,
                                                     )
                                                 }
@@ -647,6 +650,7 @@ fun PlaylistContent(
                                                             isFavorite = isFavorite,
                                                             onFavorite = onAddToLibrary,
                                                             onDownload = onDownloadAll,
+                                                            downloadProgress = collectionDownloadProgress(songs) ?: 0f.takeIf { preparingDownload },
                                                             buttonHeight = 40.dp,
                                                         )
                                                     }

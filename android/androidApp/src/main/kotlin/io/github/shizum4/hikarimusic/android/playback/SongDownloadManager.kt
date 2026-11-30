@@ -165,13 +165,17 @@ class SongDownloadManager(
 
     suspend fun download(song: SongItem): Boolean = downloadAll(listOf(song)) > 0
 
-    suspend fun downloadAll(songs: List<SongItem>, profile: String = Settings.shared.currentProfileId): Int =
+    suspend fun downloadAll(
+        songs: List<SongItem>,
+        profile: String = Settings.shared.currentProfileId,
+        inDisplayOrder: Boolean = false,
+    ): Int =
         withContext(Dispatchers.IO) {
             holdsLock.withLock {
                 hold(songs, profile)
                 val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
                 val validSongs = songs.filter { it.id.isNotBlank() && !it.isLocal && it.id !in downloadedIds }.distinctBy { it.id }
-                val added = enqueue(validSongs)
+                val added = enqueue(validSongs, inDisplayOrder = inDisplayOrder)
                 persistence.flush()
                 if (added > 0 && hasRunnableDownloads() && !DownloadService.start(context)) return@withLock 0
                 added
@@ -394,6 +398,7 @@ class SongDownloadManager(
         songs: List<SongItem>,
         trackedPlaylistId: String? = null,
         syncRevision: Long? = null,
+        inDisplayOrder: Boolean = false,
     ): Int {
         queueRestored.await()
         if (songs.isEmpty()) return 0
@@ -407,7 +412,8 @@ class SongDownloadManager(
                 val retained = if (starts) queue.filter { it.state == DownloadQueueState.CANCELLED } else queue
                 val merged =
                     if (trackedPlaylistId == null) {
-                        mergeDownloadQueue(retained, songs, System.currentTimeMillis())
+                        val now = maxOf(System.currentTimeMillis(), retained.maxOfOrNull { it.enqueuedAt } ?: 0L)
+                        mergeDownloadQueue(retained, songs, now, inDisplayOrder)
                     } else {
                         mergeTrackedPlaylistDownloads(retained, songs, System.currentTimeMillis())
                     }
@@ -819,8 +825,15 @@ internal fun mergeDownloadQueue(
     queue: List<DownloadRequest>,
     songs: List<SongItem>,
     enqueuedAt: Long,
+    inDisplayOrder: Boolean = false,
 ): List<DownloadRequest> {
-    val requests = queue.toMutableList()
+    val requests =
+        if (inDisplayOrder) {
+            val selected = songs.mapTo(mutableSetOf(), SongItem::id)
+            queue.filterNot { it.song.id in selected && it.state != DownloadQueueState.RUNNING }.toMutableList()
+        } else {
+            queue.toMutableList()
+        }
     val indexes = mutableMapOf<String, Int>()
     requests.forEachIndexed { index, request -> indexes.putIfAbsent(request.song.id, index) }
     songs.filterNot { it.isUnavailable || it.isLocal }.forEach { song ->

@@ -164,7 +164,6 @@ internal fun rememberMediaDownloadAction(
                 awaitingPermission = true
                 var requestingPermission = true
                 requireDownloadNotifications {
-                    if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
                     if (onDownload != null) {
                         onDownload()
                     } else {
@@ -176,7 +175,8 @@ internal fun rememberMediaDownloadAction(
                                     } else {
                                         loadSongs()
                                     }
-                                downloadManager.downloadAll(songs, profile)
+                                downloadManager.downloadAll(songs, profile, inDisplayOrder = item !is SongItem)
+                                if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
                                 refreshKey++
                             } catch (error: CancellationException) {
                                 throw error

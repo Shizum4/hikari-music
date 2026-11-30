@@ -496,9 +496,8 @@ class PlayerConnection(
         expectedQueue: MusicQueueSnapshot? = null,
     ): Boolean = hubIntercept(command) || AndroidDeviceConnect.intercept(command, expectedQueue)
 
-    /** Transport controls drive the active Connect device while mirroring; anything else (a new queue) plays here. */
     private fun hubIntercept(command: DcPlaybackCommand): Boolean {
-        if (!remoteMirroring) return false
+        if (hubConnectOrNull?.remoteTarget() == null) return false
         when (command.action) {
             DcPlaybackAction.PLAY -> hubConnect.command("play")
             DcPlaybackAction.PAUSE -> hubConnect.command("pause")
@@ -506,6 +505,13 @@ class PlayerConnection(
             DcPlaybackAction.PREVIOUS -> hubConnect.command("previous")
             DcPlaybackAction.SEEK -> hubConnect.command("seek", command.positionMs)
             DcPlaybackAction.VOLUME -> hubConnect.command("volume", ((command.volume ?: 1f) * 100).toLong())
+            DcPlaybackAction.ADD, DcPlaybackAction.PLAY_NEXT -> {
+                return hubConnect.queueOnRemote(command.songs, command.action == DcPlaybackAction.PLAY_NEXT)
+            }
+            DcPlaybackAction.REPLACE_QUEUE -> {
+                val song = command.songs.getOrNull(command.index) ?: return false
+                return hubConnect.queueOnRemote(listOf(song), next = true)
+            }
             else -> return false
         }
         return true
@@ -517,8 +523,7 @@ class PlayerConnection(
             val remote = hubConnect.state.value
             val track = remote.track
             val mirror =
-                track != null && remote.active != null && !hubConnect.isHere(remote.active) &&
-                    musicService?.player?.isPlaying?.value != true
+                track != null && hubConnect.remoteTarget() != null
             if (mirror && track != null) {
                 remoteMirroring = true
                 val length = (track.duration ?: 0L) * 1000L
@@ -1099,6 +1104,8 @@ class PlayerConnection(
             )
             return
         }
+        val selected = songs.getOrNull(startIndex)
+        if (selected != null && hubConnectOrNull?.queueOnRemote(listOf(selected), next = true) == true) return
         musicService?.playQueue(
             songs,
             startIndex,
@@ -1414,6 +1421,7 @@ class PlayerConnection(
             listenTogetherPlaybackRequestsState.tryEmit(ListenTogetherPlaybackRequest(song = song))
             return
         }
+        if (hubConnectOrNull?.queueOnRemote(listOf(song), next = true) == true) return
         musicService?.playMix(song, startPlaying = localSongChangeStartsPlayback())
     }
 

@@ -44,6 +44,7 @@ import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.HttpResponseException
 import org.schabi.newpipe.extractor.exceptions.SoundCloudGoPlusContentException
 import org.schabi.newpipe.extractor.linkhandler.LinkHandler
 import org.schabi.newpipe.extractor.services.soundcloud.SoundcloudParsingHelper
@@ -72,19 +73,7 @@ class NewPipeSoundCloud(
 
     override suspend fun search(query: String): List<SongItem> =
         io {
-            val body =
-                withClientIdRetry { clientId ->
-                    val url =
-                        "${SoundcloudParsingHelper.SOUNDCLOUD_API_V2_URL}search/tracks"
-                            .toHttpUrl()
-                            .newBuilder()
-                            .addQueryParameter("q", query)
-                            .addQueryParameter("limit", SEARCH_LIMIT.toString())
-                            .addQueryParameter("client_id", clientId)
-                            .build()
-                    NewPipe.getDownloader().get(url.toString()).ensureSuccessResponseCode().responseBody()
-                }
-            parseSearch(json.parseToJsonElement(body).jsonObject)
+            parseSearch(apiGet("search/tracks", "q" to query, "limit" to SEARCH_LIMIT.toString()).jsonObject)
         }
 
     override suspend fun searchCollections(query: String): List<YTItem> =
@@ -238,15 +227,15 @@ class NewPipeSoundCloud(
             block()
         }
 
-    /** The client_id rotates; a 401/403 means re-scrape it once (PLAN.md). */
-    private inline fun <T> withClientIdRetry(block: (String) -> T): T =
-        try {
-            block(SoundcloudParsingHelper.clientId())
+    private inline fun <T> withClientIdRetry(block: (String) -> T): T {
+        val id = clientId()
+        return try {
+            block(id)
         } catch (e: Exception) {
             if (e is SoundCloudGoPlusContentException || !isAuthFailure(e)) throw e
-            forgetClientId()
-            block(SoundcloudParsingHelper.clientId())
+            block(clientId(rejected = id))
         }
+    }
 
     private fun isAuthFailure(error: Throwable): Boolean =
         generateSequence(error) { it.cause }.any { cause ->
@@ -254,12 +243,28 @@ class NewPipeSoundCloud(
             "401" in message || "403" in message
         }
 
-    // shortcut: NewPipe keeps the client_id in a private static field, reset it by reflection; upgrade if NewPipe exposes a reset.
-    private fun forgetClientId() {
-        runCatching {
-            SoundcloudParsingHelper::class.java.getDeclaredField("clientId").apply { isAccessible = true }.set(null, null)
-        }.onFailure { Timber.tag(TAG).w(it, "could not reset SoundCloud client_id") }
-    }
+    // NewPipe 0.27.1 searches just the first 50 KB of each bundle for one spelling.
+    // Seed the same field so its link and stream extractors use the discovered ID too.
+    private fun clientId(rejected: String? = null): String =
+        synchronized(SoundcloudParsingHelper::class.java) {
+            val field = SoundcloudParsingHelper::class.java.getDeclaredField("clientId").apply { isAccessible = true }
+            val cached = field.get(null) as? String
+            if (cached != null && cached != rejected) return@synchronized cached
+            val downloader = NewPipe.getDownloader()
+            val page = downloader.get("https://soundcloud.com/").ensureSuccessResponseCode().responseBody()
+            val scripts = SCRIPT_URL.findAll(page).map { it.groupValues[1] }.toList()
+            val id = scripts.asReversed().take(12).firstNotNullOfOrNull { script ->
+                try {
+                    parseClientId(downloader.get(script).ensureSuccessResponseCode().responseBody())
+                } catch (_: HttpResponseException) {
+                    null
+                } catch (_: java.io.IOException) {
+                    null
+                }
+            } ?: error("SoundCloud client ID was absent from the public scripts")
+            field.set(null, id)
+            id
+        }
 
     private class OkHttpDownloader(
         private val http: OkHttpClient,
@@ -289,6 +294,11 @@ class NewPipeSoundCloud(
     }
 
     companion object {
+        private val SCRIPT_URL = Regex("""<script\b[^>]*\bsrc=["'](https://a-v2\.sndcdn\.com/[^"'<>]+\.js)["']""")
+        private val CLIENT_ID = Regex("""\bclient_id["']?\s*:\s*["']([a-zA-Z0-9]{32})["']""")
+
+        internal fun parseClientId(script: String): String? = CLIENT_ID.find(script)?.groupValues?.get(1)
+
         private const val TAG = "SoundCloud"
         private const val CLIENT_NAME = "soundcloud"
         private const val SEARCH_LIMIT = 30

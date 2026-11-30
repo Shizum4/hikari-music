@@ -530,8 +530,10 @@ fun PlaylistScreen(
         }
     val suggestionsTitle = stringResource(Res.string.suggestions)
 
-    LaunchedEffect(playlistId, songs) {
-        if (downloadManager.isTrackingPlaylist(playlistId)) downloadManager.downloadMissing(songs, playlistId)
+    LaunchedEffect(playlistId, presentation) {
+        if (downloadManager.isTrackingPlaylist(playlistId) && searchQuery.isBlank()) {
+            downloadManager.downloadMissing(displayedSongs, playlistId)
+        }
     }
 
     val artworkLookahead = PLAYLIST_ARTWORK_PREFETCH_COUNT
@@ -579,10 +581,27 @@ fun PlaylistScreen(
         viewModel.consumeOperationMessage()
     }
 
+    var preparingDownload by remember(playlistId) { mutableStateOf(false) }
+
     fun downloadSongs(targetSongs: List<SongItem>) {
         requireDownloadNotifications {
             coroutineScope.launch {
-                downloadManager.downloadAll(targetSongs)
+                downloadManager.downloadAll(targetSongs, inDisplayOrder = targetSongs.size > 1)
+            }
+        }
+    }
+
+    fun downloadPlaylist() {
+        if (preparingDownload) return
+        preparingDownload = true
+        val options = presentationOptions.copy(query = "")
+        requireDownloadNotifications {
+            viewModel.withAllSongs(onFinished = { preparingDownload = false }) { all ->
+                val ordered = withContext(Dispatchers.Default) {
+                    preparePlaylistPresentation(all, options.copy(listeningTimes = SongMetadataState.listeningTimes)).songs
+                }
+                downloadManager.downloadAll(ordered, inDisplayOrder = true)
+                downloadManager.trackPlaylist(playlistId)
             }
         }
     }
@@ -680,11 +699,8 @@ fun PlaylistScreen(
             } else {
                 PlaylistContent(
                     selectionActive = selection.active,
-                    onDownloadAll = {
-                        viewModel.withAllSongs {
-                            downloadSongs(it.sortedForPlaylist(sortType, sortDirection, listeningTimes = listeningTimes))
-                        }
-                    },
+                    onDownloadAll = ::downloadPlaylist,
+                    preparingDownload = preparingDownload,
                     playlist = playlistInfo ?: preview,
                     loadingHeader =
                         if (playlistInfo == null && preview == null) {
@@ -986,37 +1002,7 @@ fun PlaylistScreen(
                         shuffleAll()
                         showMenu = false
                     },
-                    onDownload = {
-                        viewModel.withAllSongs {
-                            downloadSongs(
-                                it
-                                    .sortedForPlaylist(
-                                        sortType,
-                                        sortDirection,
-                                        listeningTimes = listeningTimes,
-                                    ).filterForPlaylistSearch(searchQuery),
-                            )
-                        }
-                    },
-                    onShare = {
-                        val intent =
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    ShareUrls.playlist(playlist.id),
-                                )
-                            }
-                        context.startActivity(Intent.createChooser(intent, sharePlaylistText))
-                    },
-                    onPlayNext = {
-                        viewModel.withAllSongs { all ->
-                            all
-                                .sortedForPlaylist(sortType, sortDirection, listeningTimes = SongMetadataState.listeningTimes)
-                                .filterForPlaylistSearch(searchQuery)
-                                .let { playerConnection?.addToQueue(it, playNext = true) }
-                        }
-                    },
+                    onDownload = ::downloadPlaylist,
                     onAddToQueue = {
                         viewModel.withAllSongs { all ->
                             all

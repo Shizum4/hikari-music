@@ -25,7 +25,11 @@ fun YouTubeSyncSnackbar(snackbarHostState: SnackbarHostState) {
         var dismissedFailure: YouTubeSyncState.Failure? = null
         YouTubeSyncState.failures
             .combine(PlaybackNetworkStateStore.state) { failures, network ->
-                if (network.connected) failures.values.firstOrNull() else null
+                if (network.connected) {
+                    failures.values.firstOrNull { it.operation !in backgroundRefreshes }
+                } else {
+                    null
+                }
             }.distinctUntilChanged()
             .collectLatest { current ->
                 val failure = current ?: return@collectLatest
@@ -52,3 +56,6 @@ fun YouTubeSyncSnackbar(snackbarHostState: SnackbarHostState) {
             }
     }
 }
+
+// Passive refreshes can fail independently of account health or playback.
+private val backgroundRefreshes = setOf("account", "library", "history", "playlist-membership")

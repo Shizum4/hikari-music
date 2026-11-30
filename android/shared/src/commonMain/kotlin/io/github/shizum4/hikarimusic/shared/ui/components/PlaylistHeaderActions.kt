@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.action_download
+import io.github.shizum4.hikarimusic.shared.generated.resources.downloaded
 import io.github.shizum4.hikarimusic.shared.generated.resources.add_to_favorites
 import io.github.shizum4.hikarimusic.shared.generated.resources.remove_from_favorites
 import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
@@ -50,6 +52,7 @@ fun PlaylistHeaderActions(
     onFavorite: (() -> Unit)?,
     buttonHeight: Dp,
     onDownload: (() -> Unit)? = null,
+    downloadProgress: Float? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -64,10 +67,21 @@ fun PlaylistHeaderActions(
         if (onDownload != null) {
             FilledTonalButton(
                 onClick = onDownload,
+                enabled = downloadProgress == null,
                 modifier = Modifier.height(buttonHeight).width(56.dp).tvFocusHighlight(CircleShape),
                 contentPadding = PaddingValues(0.dp),
             ) {
-                Icon(HikariIcons.Outlined.Download, stringResource(Res.string.action_download), Modifier.size(22.dp))
+                when {
+                    downloadProgress == null -> Icon(
+                        HikariIcons.Outlined.Download, stringResource(Res.string.action_download), Modifier.size(22.dp),
+                    )
+                    downloadProgress >= 1f -> Icon(
+                        HikariIcons.Outlined.OfflinePin, stringResource(Res.string.downloaded), Modifier.size(22.dp),
+                    )
+                    else -> CircularProgressIndicator(
+                        progress = { downloadProgress }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp,
+                    )
+                }
             }
         }
         if (onFavorite != null) {

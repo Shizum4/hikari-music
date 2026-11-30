@@ -49,7 +49,7 @@ internal fun PlayerDownloadButton(song: SongItem) {
                     val total = request?.totalBytes?.takeIf { it > 0 }
                     val modifier = Modifier.size(22.dp).semantics { contentDescription = progressDescription }
                     if (total == null) {
-                        CircularProgressIndicator(modifier, strokeWidth = 2.dp)
+                        CircularProgressIndicator(progress = { 0f }, modifier = modifier, strokeWidth = 2.dp)
                     } else {
                         val progress by animateFloatAsState(
                             targetValue = ((request?.downloadedBytes ?: 0L).toFloat() / total).coerceIn(0f, 1f),

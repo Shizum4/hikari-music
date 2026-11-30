@@ -62,6 +62,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.GroupedListItem
 import io.github.shizum4.hikarimusic.shared.ui.components.InlineSearchRow
 import io.github.shizum4.hikarimusic.shared.ui.components.LazyListScrollbar
 import io.github.shizum4.hikarimusic.shared.ui.components.OtherVersionItem
+import io.github.shizum4.hikarimusic.shared.ui.components.collectionDownloadProgress
 import io.github.shizum4.hikarimusic.shared.ui.components.PlaylistHeaderActions
 import io.github.shizum4.hikarimusic.shared.ui.components.PlaylistOrderControls
 import io.github.shizum4.hikarimusic.shared.ui.components.SongListItem
@@ -105,6 +106,7 @@ fun AlbumContent(
     isFavorite: Boolean = false,
     onFavorite: (() -> Unit)? = null,
     onDownloadAll: (() -> Unit)? = null,
+    preparingDownload: Boolean = false,
     onArtistClick: (String) -> Unit,
     onTrackClick: (SongItem, List<SongItem>, Int) -> Unit,
     onTrackMenuClick: (SongItem) -> Unit,
@@ -246,6 +248,7 @@ fun AlbumContent(
                                 isFavorite = isFavorite,
                                 onFavorite = onFavorite,
                                 onDownload = onDownloadAll,
+                                downloadProgress = collectionDownloadProgress(songs) ?: 0f.takeIf { preparingDownload },
                             )
                         }
                     } else {

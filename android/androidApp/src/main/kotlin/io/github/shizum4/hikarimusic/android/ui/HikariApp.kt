@@ -329,6 +329,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.BottomSheet
 import io.github.shizum4.hikarimusic.shared.ui.components.DISMISSED_ANCHOR
 import io.github.shizum4.hikarimusic.shared.ui.components.EXPANDED_ANCHOR
 import io.github.shizum4.hikarimusic.shared.ui.components.LocalDownloadedSongIds
+import io.github.shizum4.hikarimusic.shared.ui.components.LocalSongDownloadProgress
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.ProfileAvatar
@@ -647,6 +648,12 @@ fun HikariApp(
                 )
             }
         val downloadRequests by downloadManager.requests.collectAsState()
+        val downloadProgress = remember(downloadRequests) {
+            downloadRequests.filter { it.state.isRunnable }.associate { request ->
+                val total = request.totalBytes?.takeIf { it > 0 }
+                request.song.id to (total?.let { (request.downloadedBytes.toFloat() / it).coerceIn(0f, 0.99f) } ?: 0f)
+            }
+        }
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -867,6 +874,7 @@ fun HikariApp(
             LocalNavigationContainerState provides navigator.state.containers,
             LocalPlaybackController provides playbackController,
             LocalDownloadedSongIds provides downloadedSongIds,
+            LocalSongDownloadProgress provides downloadProgress,
             LocalPlayerConnection provides playerConnection,
             LocalPlayerSession provides playerConnection,
             LocalPlayerPlatform provides playerPlatform,

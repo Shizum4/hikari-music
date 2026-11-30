@@ -869,7 +869,7 @@ class AudioCacheManager(
     suspend fun downloadsOutsideConfiguredLocation(): Int =
         withContext(Dispatchers.IO) { database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).count(::needsMove) }
 
-    suspend fun migrateDownloadsToConfiguredLocation(onProgress: (moved: Int, total: Int) -> Unit = { _, _ -> }) =
+    suspend fun migrateDownloadsToConfiguredLocation(onProgress: suspend (moved: Int, total: Int) -> Unit = { _, _ -> }) =
         withContext(Dispatchers.IO) {
             storageLock.all {
                 var failure: Exception? = null

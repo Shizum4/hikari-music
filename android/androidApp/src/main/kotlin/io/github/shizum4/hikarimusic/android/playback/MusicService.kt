@@ -651,6 +651,12 @@ class MusicService :
             getKoin().get<HubConnect>().run(
                 snapshot = syncPlayback.port::snapshot,
                 canPlay = { syncPlayback.port.canStartDefaultPlayback },
+                discard = {
+                    queueCoordinator.resetQueueSession(null, finite = true)
+                    player.stop()
+                    player.setQueue(emptyList())
+                    clearPersistedPlaybackState()
+                },
                 apply = { frame, indices ->
                     when (frame.string("action")) {
                         "play" -> player.resume()
@@ -660,6 +666,10 @@ class MusicService :
                         "seek" -> seekTo(frame.number("position"))
                         "volume" -> player.setVolume(frame.number("volume").toFloat() / 100)
                         "index" -> indices.getOrNull(frame.number("index").toInt())?.let { player.skipToQueueItem(it) }
+                        "add", "playnext" -> {
+                            val tracks = (frame["tracks"] as? kotlinx.serialization.json.JsonArray).orEmpty()
+                            addToQueue(tracks.filterIsInstance<JsonObject>().map(HubSync::songItem), frame.string("action") == "playnext")
+                        }
                         "track" -> (frame["track"] as? JsonObject)?.let {
                             queueCoordinator.playQueue(listOf(HubSync.songItem(it)), finite = true, fromRemote = true)
                         }

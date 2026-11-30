@@ -1,0 +1,6 @@
+{
+  "type": "command",
+  "to": "pc0123456789abcd",
+  "action": "playnext",
+  "tracks": []
+}

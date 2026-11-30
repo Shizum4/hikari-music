@@ -417,6 +417,12 @@ impl Vault {
     /// Downloads `tracks` into the current profile's Library without liking them.
     pub fn download(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
+        self.download_for(&profile, tracks.into_iter().map(single).collect(), cx);
+    }
+
+    /// Holds an open album's tracks in the displayed order, preserving their album numbers.
+    pub fn download_album_tracks(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
+        let profile = self.profile(cx);
         self.download_for(&profile, tracks, cx);
     }
 
@@ -431,7 +437,6 @@ impl Vault {
                         .as_deref()
                         .is_some_and(|id| !music::is_local_id(id))
             })
-            .map(single)
             .filter(|track| self.store.hold(profile, track, DOWNLOADED))
             .collect();
         self.store.flush();
@@ -475,7 +480,7 @@ impl Vault {
             .await;
             if let Ok((songs, albums)) = result {
                 this.update(cx, |this, cx| {
-                    this.download_for(&profile, songs, cx);
+                    this.download_for(&profile, songs.into_iter().map(single).collect(), cx);
                     for album in albums {
                         this.hold_album(profile.clone(), album.id, DOWNLOADED.to_owned(), None, cx);
                     }
@@ -487,8 +492,14 @@ impl Vault {
     }
 
     /// Downloads a remote playlist as an own copy that follows it.
-    pub fn download_playlist(&mut self, playlist: Playlist, cx: &mut Context<Self>) {
-        self.follow_playlist(playlist, true, cx);
+    pub fn download_playlist(
+        &mut self,
+        playlist: Playlist,
+        tracks: Vec<Track>,
+        cx: &mut Context<Self>,
+    ) {
+        self.download(tracks, cx);
+        self.follow_playlist(playlist, false, cx);
     }
 
     /// Follows a remote playlist as an own copy; `download` also fetches its songs.

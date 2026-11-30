@@ -58,6 +58,8 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.settings.StorageConfirmationDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -122,11 +124,11 @@ internal fun HikariDownloadSettings(
     fun moveDownloads() {
         moveProgress = 0 to moveCount
         moveCount = 0
-        appScope.launch {
+        appScope.launch(Dispatchers.Main.immediate) {
             val message =
                 try {
                     audioCacheManager.migrateDownloadsToConfiguredLocation { moved, total ->
-                        moveProgress = moved to total
+                        withContext(Dispatchers.Main.immediate) { moveProgress = moved to total }
                     }
                     getString(Res.string.download_move_done)
                 } catch (e: CancellationException) {

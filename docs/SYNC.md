@@ -200,8 +200,13 @@ Device to hub:
 - `queue {tracks, index}`: this device's queue (at most 500 tracks), `index` = the current track.
 - `command {to, action, ...}`: ask device `to` to act. `action` is `play`, `pause`, `next`,
   `previous`, `seek {position}`, `volume {volume}`, `index {index}` (an entry of that device's
-  last `queue`) or `track {track}` (play this song now).
-- `transfer {to}`: move playback to device `to`, which may be the sender ("play it here").
+  last `queue`), `track {track}` (play this song now), or `add {tracks}` and `playnext {tracks}`
+  (append or insert up to 500 tracks in order).
+- `transfer {to}`: move the shared playback to device `to`, which may be the sender ("play it here").
+  With `local: true`, the sender must be listening separately and send its current queue and state
+  first. The target takes that queue, including when it already owns shared playback.
+- `mode {separate}`: `true` lets the device play independently while remaining available as a
+  transfer target. `false` rejoins the shared queue. The reconnecting client discards its local queue.
 - `leave {}`
 
 Hub to device:
@@ -216,6 +221,8 @@ Hub to device:
 - `command {from, action, ...}`: only to its target.
 - `play {from, state, queue}`: only to a transfer's target. `state` is already moved on to the hub
   clock and has `playing: true`.
+- `joined {}`: the separate sender's target reported that it started the transferred track. The
+  sender stops its separate playback, discards its local queue, and mirrors the target.
 - `error {error}`: for example "That device is not connected", "Nothing is playing", "That
   device cannot play", "Too many devices on this profile". After an error that answers `hello` the
   socket closes.

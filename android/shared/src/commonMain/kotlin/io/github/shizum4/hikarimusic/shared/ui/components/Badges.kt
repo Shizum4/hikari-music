@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,6 +50,16 @@ import io.github.shizum4.hikarimusic.shared.ui.icons.SongStatusIcons
 import org.jetbrains.compose.resources.stringResource
 
 val LocalDownloadedSongIds = compositionLocalOf<Set<String>> { emptySet() }
+val LocalSongDownloadProgress = compositionLocalOf<Map<String, Float>> { emptyMap() }
+
+@Composable
+fun collectionDownloadProgress(songs: List<SongItem>): Float? {
+    val pending = LocalSongDownloadProgress.current
+    val downloaded = LocalDownloadedSongIds.current
+    val ids = songs.asSequence().filterNot { it.isLocal || it.isUnavailable }.map { it.id }.toSet()
+    if (ids.isEmpty() || ids.none(pending::containsKey) && !downloaded.containsAll(ids)) return null
+    return ids.sumOf { if (it in downloaded) 1.0 else (pending[it] ?: 0f).toDouble() }.toFloat() / ids.size
+}
 
 @Composable
 fun ExplicitBadge(modifier: Modifier = Modifier) {
@@ -177,7 +188,8 @@ fun SongStatusBadges(
 ) {
     val isLiked = SongLikeState.isLiked(song.id)
     val isInLibrary = SongMetadataState.isInLibrary(song)
-    if (!isLiked && !isInLibrary && !isDownloaded && !(showExplicit && song.isExplicit) && !song.isNew &&
+    val downloadProgress = LocalSongDownloadProgress.current[song.id]
+    if (!isLiked && !isInLibrary && !isDownloaded && downloadProgress == null && !(showExplicit && song.isExplicit) && !song.isNew &&
         !song.isLive
     ) {
         return
@@ -211,8 +223,10 @@ fun SongStatusBadges(
                 imageVector = SongStatusIcons.Downloaded,
                 contentDescription = stringResource(Res.string.downloaded),
                 tint = Color.Unspecified,
-                modifier = Modifier.offset(y = 1.dp).size(11.dp),
+                modifier = Modifier.offset(y = 1.dp).size(13.dp),
             )
+        } else if (downloadProgress != null) {
+            CircularProgressIndicator(progress = { downloadProgress }, modifier = Modifier.size(13.dp), strokeWidth = 1.5.dp)
         }
         if (showExplicit && song.isExplicit) {
             ExplicitBadge()

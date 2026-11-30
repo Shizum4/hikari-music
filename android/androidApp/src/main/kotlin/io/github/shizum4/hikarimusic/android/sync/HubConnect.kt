@@ -42,6 +42,8 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
     }
     private val http = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
     private var socket: WebSocket? = null
+    private var moveLocal: ((String) -> Unit)? = null
+    private var discardLocal: (() -> Unit)? = null
     private val mutableState = MutableStateFlow(ViewState())
     val state = mutableState.asStateFlow()
 
@@ -49,6 +51,8 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
 
     data class ViewState(
         val online: Boolean = false,
+        val separate: Boolean = false,
+        val hasLocalTrack: Boolean = false,
         val devices: List<Device> = emptyList(),
         val active: String? = null,
         val track: SongItem? = null,
@@ -63,12 +67,44 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
 
     fun isHere(device: String) = id == device
 
+    fun remoteTarget(): String? = state.value.let { current ->
+        current.active?.takeIf { current.online && !current.separate && !isHere(it) }
+    }
+
     fun transfer(to: String) {
-        send("transfer") { put("to", to) }
+        if (state.value.separate) {
+            moveLocal?.invoke(to)
+        } else {
+            send("transfer") { put("to", to) }
+        }
+    }
+
+    fun toggleSeparate() {
+        if (!state.value.online) return
+        val separate = !state.value.separate
+        if (!separate) discardLocal?.invoke()
+        setMode(separate)
+    }
+
+    private fun setMode(separate: Boolean) {
+        mutableState.value = state.value.copy(separate = separate, error = null)
+        send("mode") { put("separate", separate) }
+    }
+
+    fun queueOnRemote(songs: List<SongItem>, next: Boolean): Boolean {
+        val to = remoteTarget() ?: return false
+        val tracks = songs.asSequence().filterNot(SongItem::isUnavailable).mapNotNull(HubSync::track).take(500).toList()
+        if (tracks.isEmpty()) return false
+        send("command") {
+            put("to", to)
+            put("action", if (next) "playnext" else "add")
+            put("tracks", JsonArray(tracks))
+        }
+        return true
     }
 
     fun command(action: String, value: Long? = null) {
-        val to = state.value.active?.takeUnless(::isHere) ?: return
+        val to = remoteTarget() ?: return
         send("command") {
             put("to", to)
             put("action", action)
@@ -82,6 +118,7 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
     suspend fun run(
         snapshot: suspend () -> DcLocalPlaybackState,
         canPlay: () -> Boolean,
+        discard: () -> Unit,
         apply: (JsonObject, List<Int>) -> Unit,
         play: (List<SongItem>, Int, Long, String?) -> Unit,
     ) {
@@ -89,7 +126,7 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
             val target = sync.connectTarget()
             if (target != null) {
                 try {
-                    session(target, snapshot, canPlay, apply, play)
+                    session(target, snapshot, canPlay, discard, apply, play)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -104,6 +141,7 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
         target: Pair<String, String>,
         snapshot: suspend () -> DcLocalPlaybackState,
         canPlay: () -> Boolean,
+        discard: () -> Unit,
         apply: (JsonObject, List<Int>) -> Unit,
         play: (List<SongItem>, Int, Long, String?) -> Unit,
     ) = coroutineScope {
@@ -170,6 +208,68 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
             }
         }
 
+        fun publishLocal(local: DcLocalPlaybackState, force: Boolean = false): Boolean {
+            val current = local.queue.currentIndex
+            val track = local.queue.displayedItems.getOrNull(current)?.let(HubSync::track)
+            val now = SystemClock.elapsedRealtime()
+            if (track == null || !(force || local.ready && (local.playing || state.value.active == id))) {
+                if (!state.value.separate && state.value.active == id && !local.playing && lastState?.string("playing") == "true") {
+                    val previous = checkNotNull(lastState)
+                    val paused = JsonObject(previous + ("playing" to JsonPrimitive(false)))
+                    send("state") {
+                        paused.forEach { (key, value) -> put(key, value) }
+                        put("position", lastPosition.coerceIn(0, 86_400_000))
+                    }
+                    lastState = paused
+                }
+                return false
+            }
+            if (force || local.queue != queueVersion) {
+                val shareable = local.queue.displayedItems.withIndex().mapNotNull { (index, song) ->
+                    HubSync.track(song)?.let { index to it }
+                }
+                val cursor = shareable.indexOfFirst { it.first == current }
+                val start = (cursor - 100).coerceAtLeast(0)
+                val shared = shareable.drop(start).take(500)
+                indices = shared.map { it.first }
+                send("queue") {
+                    put("tracks", JsonArray(shared.map { it.second }))
+                    put("index", cursor - start)
+                }
+                queueVersion = local.queue
+            }
+            val wireState = buildJsonObject {
+                put("track", track)
+                put("playing", local.playing)
+                put("volume", (local.volume * 100).toInt().coerceIn(0, 100))
+                put("repeat", local.repeatMode.name.lowercase())
+                put("shuffle", local.queue.isShuffled)
+            }
+            val moved = kotlin.math.abs(local.positionMs - lastPosition) > 1_500
+            if (force || wireState != lastState || moved || now - lastPublishedAt >= 5_000) {
+                send("state") {
+                    wireState.forEach { (key, value) -> put(key, value) }
+                    put("position", local.positionMs.coerceIn(0, 86_400_000))
+                }
+                lastState = wireState
+                lastPublishedAt = now
+            }
+            lastPosition = local.positionMs
+            return true
+        }
+
+        discardLocal = discard
+        moveLocal = { to ->
+            launch {
+                if (state.value.separate && publishLocal(snapshot(), force = true)) {
+                    send("transfer") {
+                        put("to", to)
+                        put("local", true)
+                    }
+                }
+            }
+        }
+
         val publisher = launch {
             var lastTargetCheck = 0L
             while (true) {
@@ -183,49 +283,9 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
                 }
                 if (state.value.online && canPlay()) {
                     val local = snapshot()
-                    val current = local.queue.currentIndex
-                    val track = local.queue.displayedItems.getOrNull(current)?.let(HubSync::track)
-                    if (track != null && local.ready && (local.playing || state.value.active == id)) {
-                        if (local.queue != queueVersion) {
-                            val shareable = local.queue.displayedItems.withIndex().mapNotNull { (index, song) ->
-                                HubSync.track(song)?.let { index to it }
-                            }
-                            val cursor = shareable.indexOfFirst { it.first == current }
-                            val start = (cursor - 100).coerceAtLeast(0)
-                            val shared = shareable.drop(start).take(500)
-                            indices = shared.map { it.first }
-                            send("queue") {
-                                put("tracks", JsonArray(shared.map { it.second }))
-                                put("index", cursor - start)
-                            }
-                            queueVersion = local.queue
-                        }
-                        val wireState = buildJsonObject {
-                            put("track", track)
-                            put("playing", local.playing)
-                            put("volume", (local.volume * 100).toInt().coerceIn(0, 100))
-                            put("repeat", local.repeatMode.name.lowercase())
-                            put("shuffle", local.queue.isShuffled)
-                        }
-                        val moved = kotlin.math.abs(local.positionMs - lastPosition) > 1_500
-                        if (wireState != lastState || moved || now - lastPublishedAt >= 5_000) {
-                            send("state") {
-                                wireState.forEach { (key, value) -> put(key, value) }
-                                put("position", local.positionMs.coerceIn(0, 86_400_000))
-                            }
-                            lastState = wireState
-                            lastPublishedAt = now
-                        }
-                        lastPosition = local.positionMs
-                    } else if (state.value.active == id && !local.playing && lastState?.string("playing") == "true") {
-                        val previous = checkNotNull(lastState)
-                        val paused = JsonObject(previous + ("playing" to JsonPrimitive(false)))
-                        send("state") {
-                            paused.forEach { (key, value) -> put(key, value) }
-                            put("position", lastPosition.coerceIn(0, 86_400_000))
-                        }
-                        lastState = paused
-                    }
+                    val hasLocalTrack = local.queue.displayedItems.getOrNull(local.queue.currentIndex)?.let(HubSync::track) != null
+                    mutableState.value = state.value.copy(hasLocalTrack = hasLocalTrack)
+                    if (!state.value.separate) publishLocal(local)
                 }
                 delay(400)
             }
@@ -241,15 +301,27 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
                         val active = frame.string("active")
                         if (active == id && active != state.value.active) lastState = null
                         mutableState.value = state.value.copy(online = true, devices = devices, active = active)
+                        if (frame.string("type") == "welcome" && state.value.separate) {
+                            send("mode") { put("separate", true) }
+                        }
                         frame.objectAt("queue")?.let(::queueFrame)
                         frame.objectAt("state")?.let(::stateFrame)
                     }
                     "state" -> stateFrame(frame)
                     "queue" -> queueFrame(frame)
-                    "command" -> apply(frame, indices)
+                    "command" -> if (!state.value.separate) apply(frame, indices)
+                    "joined" -> {
+                        discard()
+                        setMode(false)
+                        queueVersion = null
+                        lastState = null
+                    }
                     "play" -> {
                         val incoming = frame.objectAt("state") ?: continue
                         val song = incoming.objectAt("track")?.let(HubSync::songItem) ?: continue
+                        if (state.value.separate) setMode(false)
+                        queueVersion = null
+                        lastState = null
                         val remoteQueue = frame.objectAt("queue")
                         val songs = remoteQueue?.songs().orEmpty()
                         val index = remoteQueue?.number("index")?.toInt() ?: 0
@@ -267,7 +339,9 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
         } finally {
             publisher.cancel()
             socket = null
-            mutableState.value = ViewState()
+            moveLocal = null
+            discardLocal = null
+            mutableState.value = ViewState(separate = state.value.separate)
             linked.cancel()
         }
     }

@@ -29,7 +29,7 @@ import org.koin.compose.koinInject
 internal val ConnectRemoteColor = Color(0xFFFF9800)
 
 internal fun HubConnect.ViewState.remotePlayer(connect: HubConnect): HubConnect.Device? =
-    devices.firstOrNull { it.id == active }?.takeIf { playing && !connect.isHere(it.id) }
+    devices.firstOrNull { it.id == active }?.takeIf { playing && !separate && !connect.isHere(it.id) }
 
 /** The player's output pill (ArchiveTune's "Speaker" spot): opens Hikari Connect. */
 @Composable

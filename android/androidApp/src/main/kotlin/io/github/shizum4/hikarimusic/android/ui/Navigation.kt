@@ -202,8 +202,12 @@ fun HikariNavigationScaffold(
                 val shouldScrollToTop =
                     navigationState.topLevelRoute == screen &&
                         (screen == Screen.Home || screen == Screen.Library)
-                navigator.navigate(screen)
-                if (shouldScrollToTop) onScrollToTop(screen)
+                if (screen == Screen.Explore && navigationState.topLevelRoute == Screen.Explore) {
+                    navigator.navigateToRoot(Screen.Search)
+                } else {
+                    navigator.navigate(screen)
+                    if (shouldScrollToTop) onScrollToTop(screen)
+                }
             }
         },
         modifier = modifier.background(containerColor),

@@ -5807,4 +5807,7 @@
     <string name="download_in_progress">Downloading</string>
     <string name="soundcloud_share_unavailable">Couldn’t get the SoundCloud link</string>
     <string name="download_location_invalid">Hikari Music couldn’t get write access to this folder.</string>
+    <string name="hikari_connect_move_to">Move playback to %1$s</string>
+    <string name="hikari_connect_separate">Listen separately</string>
+    <string name="hikari_connect_reconnect">Reconnect</string>
 </resources>

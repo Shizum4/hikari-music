@@ -9,9 +9,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- Downloads retry temporary failures before reporting them and process up to three songs at once.
+- Playlist and album downloads follow the displayed track order, skip saved files, and show a progress ring in the header and beside each track.
 - SoundCloud songs and albums appear alongside YouTube Music results, and copy link uses their SoundCloud URL.
 - Favorites and playlist views offer Date added when the entries have a recorded date.
+- Hikari Connect shares queue actions across active devices and offers Listen separately and Reconnect.
 
 - Starting a large playlist download batches library writes before adding tracks to the download queue.
 

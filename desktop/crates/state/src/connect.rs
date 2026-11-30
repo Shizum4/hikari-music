@@ -81,6 +81,30 @@ pub enum ConnectCommand {
     /// An entry of that device's queue, as `Connect::remote_queue` lists it.
     Index(usize),
     Track(DocTrack),
+    Queue {
+        tracks: Vec<DocTrack>,
+        next: bool,
+    },
+}
+
+pub(crate) struct QueueRoute {
+    to: String,
+    send: UnboundedSender<String>,
+}
+
+impl QueueRoute {
+    pub(crate) fn enqueue(&self, tracks: &[music::Track], next: bool) -> bool {
+        let tracks: Vec<_> = tracks
+            .iter()
+            .filter_map(doc_track)
+            .take(MAX_TRACKS)
+            .collect();
+        !tracks.is_empty()
+            && self
+                .send
+                .send(command_frame(&self.to, &ConnectCommand::Queue { tracks, next }).to_string())
+                .is_ok()
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -110,7 +134,9 @@ enum Incoming {
         volume: Option<u8>,
         index: Option<u64>,
         track: Option<DocTrack>,
+        tracks: Option<Vec<DocTrack>>,
     },
+    Joined {},
     Play {
         state: Box<Incoming>,
         queue: Option<Box<Incoming>>,
@@ -168,6 +194,7 @@ pub struct Connect {
     link: ConnectLink,
     devices: Vec<ConnectDevice>,
     active: Option<String>,
+    separate: bool,
     state: Option<RemoteState>,
     remote_queue: Option<(String, Vec<DocTrack>, usize)>,
     error: Option<String>,
@@ -215,6 +242,7 @@ impl Connect {
             link: ConnectLink::Connecting,
             devices: Vec::new(),
             active: None,
+            separate: false,
             state: None,
             remote_queue: None,
             error: None,
@@ -260,7 +288,9 @@ impl Connect {
     /// its song can still be pulled over with `transfer(this_device())`. None while this PC
     /// plays.
     pub fn state(&self) -> Option<&RemoteState> {
-        self.state.as_ref().filter(|_| !self.active_here())
+        self.state
+            .as_ref()
+            .filter(|_| !self.active_here() && !self.separate)
     }
 
     /// Where the remote state's track is now, by the hub clock.
@@ -271,7 +301,10 @@ impl Connect {
 
     /// The playing device's queue and the index of its current track.
     pub fn remote_queue(&self) -> Option<(&[DocTrack], usize)> {
-        let (from, tracks, index) = self.remote_queue.as_ref().filter(|_| !self.active_here())?;
+        let (from, tracks, index) = self
+            .remote_queue
+            .as_ref()
+            .filter(|_| !self.active_here() && !self.separate)?;
         if self.state().is_some_and(|state| &state.from != from) {
             return None;
         }
@@ -295,8 +328,59 @@ impl Connect {
     /// where it is, and the old device pauses once the new one plays.
     pub fn transfer(&mut self, to: &str, cx: &mut Context<Self>) {
         self.error = None;
-        self.say(json!({"type": "transfer", "to": to}));
+        if self.separate {
+            if to == self.device || !self.publish_local(true, true, cx) {
+                return;
+            }
+            self.say(json!({"type": "transfer", "to": to, "local": true}));
+        } else {
+            self.say(json!({"type": "transfer", "to": to}));
+        }
         cx.notify();
+    }
+
+    pub fn separate(&self) -> bool {
+        self.separate
+    }
+
+    pub fn toggle_separate(&mut self, cx: &mut Context<Self>) {
+        if self.link != ConnectLink::Online {
+            return;
+        }
+        let separate = !self.separate;
+        if !separate {
+            self.discard_local(cx);
+        }
+        self.set_mode(separate, cx);
+        cx.notify();
+    }
+
+    fn set_mode(&mut self, separate: bool, cx: &mut Context<Self>) {
+        self.separate = separate;
+        self.error = None;
+        self.published = None;
+        self.published_queue = None;
+        self.say(json!({"type": "mode", "separate": separate}));
+        self.route_queue(cx);
+    }
+
+    fn discard_local(&mut self, cx: &mut Context<Self>) {
+        self.playback
+            .update(cx, |playback, cx| playback.discard_queue(cx));
+    }
+
+    fn route_queue(&self, cx: &mut Context<Self>) {
+        let route = (self.link == ConnectLink::Online && !self.separate)
+            .then(|| {
+                let to = self.active()?.id.clone();
+                (to != self.device).then_some(QueueRoute {
+                    to,
+                    send: self.send.clone()?,
+                })
+            })
+            .flatten();
+        self.playback
+            .update(cx, |playback, _| playback.connect_queue_route = route);
     }
 
     fn say(&self, frame: Value) {
@@ -340,6 +424,7 @@ impl Connect {
         if self.link == ConnectLink::Online {
             self.link = ConnectLink::Connecting;
         }
+        self.route_queue(cx);
         cx.notify();
 
         let socket = self
@@ -367,6 +452,7 @@ impl Connect {
         }
         self.devices.clear();
         self.active = None;
+        self.route_queue(cx);
         let after = RETRY[self.tries.min(RETRY.len() - 1)];
         self.tries += 1;
         self.task = Some(cx.spawn(async move |this, cx| {
@@ -401,13 +487,18 @@ impl Connect {
                 for frame in [queue, state].into_iter().flatten() {
                     self.frame(*frame, cx);
                 }
-                // A PC that plays when the hub comes back claims playback again.
-                self.publish(true, cx);
+                self.route_queue(cx);
+                if self.separate {
+                    self.say(json!({"type": "mode", "separate": true}));
+                } else if self.active.is_none() || self.active_here() {
+                    self.publish(true, cx);
+                }
             }
             Incoming::Devices { devices, active } => {
                 let claimed = active != self.active && active.as_deref() == Some(&self.device);
                 self.devices = devices;
                 self.active = active;
+                self.route_queue(cx);
                 // a pause made while the claim was in flight was skipped, so resend now
                 if claimed {
                     self.publish(true, cx);
@@ -434,7 +525,11 @@ impl Connect {
                 volume,
                 index,
                 track,
+                tracks,
             } => {
+                if self.separate {
+                    return;
+                }
                 let command = match action.as_str() {
                     "play" => Some(ConnectCommand::Play),
                     "pause" => Some(ConnectCommand::Pause),
@@ -444,12 +539,20 @@ impl Connect {
                     "volume" => volume.map(|v| ConnectCommand::Volume(f32::from(v) / 100.)),
                     "index" => index.map(|i| ConnectCommand::Index(i as usize)),
                     "track" => track.map(ConnectCommand::Track),
+                    "add" | "playnext" => tracks.map(|tracks| ConnectCommand::Queue {
+                        tracks,
+                        next: action == "playnext",
+                    }),
                     _ => None,
                 };
                 log::info!("connect: {from} asks {action}");
                 if let Some(command) = command {
                     self.apply(command, cx);
                 }
+            }
+            Incoming::Joined {} => {
+                self.discard_local(cx);
+                self.set_mode(false, cx);
             }
             Incoming::Play { state, queue, .. } => {
                 let Incoming::State(state) = *state else {
@@ -459,6 +562,11 @@ impl Connect {
                     Incoming::Queue { tracks, index, .. } => Some((tracks, index as usize)),
                     _ => None,
                 });
+                if self.separate {
+                    self.set_mode(false, cx);
+                }
+                self.published = None;
+                self.published_queue = None;
                 self.take_over(state, queue, cx);
             }
             Incoming::Error { error } => {
@@ -507,7 +615,10 @@ impl Connect {
             ConnectCommand::Next => playback.next(cx),
             ConnectCommand::Previous => playback.previous(cx),
             ConnectCommand::Volume(level) => playback.set_volume(level, cx),
-            ConnectCommand::Track(track) => playback.play(&app_track(&track), cx),
+            ConnectCommand::Track(track) => playback.play_remote(&app_track(&track), cx),
+            ConnectCommand::Queue { tracks, next } => {
+                playback.receive_shared_tracks(tracks.iter().map(app_track).collect(), next, cx);
+            }
             ConnectCommand::Index(_) => match slot {
                 Some(Slot::Past(index)) => playback.play_past(index, cx),
                 Some(Slot::Current) => playback.seek(Duration::ZERO, cx),
@@ -537,12 +648,18 @@ impl Connect {
     /// Sends this PC's queue and state while it plays or is the active device. `force` resends
     /// an unchanged state, after a seek or a reconnect.
     fn publish(&mut self, force: bool, cx: &mut Context<Self>) {
+        if !self.separate {
+            self.publish_local(force, false, cx);
+        }
+    }
+
+    fn publish_local(&mut self, force: bool, for_move: bool, cx: &mut Context<Self>) -> bool {
         if self.send.is_none() || self.link != ConnectLink::Online {
-            return;
+            return false;
         }
         let playback = self.playback.read(cx);
         let Some(track) = playback.track().and_then(doc_track) else {
-            return;
+            return false;
         };
         let queue = self.queue.read(cx);
         let now = Published {
@@ -553,12 +670,15 @@ impl Connect {
             repeat: playback.repeat(),
         };
         // During a transfer the hub pauses the source as soon as it sees the target playing.
-        if !self.active_here() && (!now.playing || *playback.state() != PlaybackState::Playing) {
-            return;
+        if !for_move
+            && !self.active_here()
+            && (!now.playing || *playback.state() != PlaybackState::Playing)
+        {
+            return false;
         }
         let position = (playback.live_position().as_millis() as u64).min(86_400_000);
 
-        if self.published_queue != Some(queue.revision()) {
+        if for_move || self.published_queue != Some(queue.revision()) {
             self.published_queue = Some(queue.revision());
             let entries = shared_slots(queue);
             let index = entries.iter().position(|slot| *slot == Slot::Current);
@@ -577,7 +697,7 @@ impl Connect {
             }
         }
         if !force && self.published.as_ref() == Some(&now) {
-            return;
+            return true;
         }
         self.say(json!({
             "type": "state",
@@ -589,6 +709,7 @@ impl Connect {
             "repeat": now.repeat,
         }));
         self.published = Some(now);
+        true
     }
 
     fn hub_now(&self) -> u64 {
@@ -616,6 +737,10 @@ fn command_frame(to: &str, command: &ConnectCommand) -> Value {
         ),
         ConnectCommand::Index(index) => ("index", Some(("index", json!(index)))),
         ConnectCommand::Track(track) => ("track", Some(("track", json!(track)))),
+        ConnectCommand::Queue { tracks, next } => (
+            if *next { "playnext" } else { "add" },
+            Some(("tracks", json!(tracks))),
+        ),
     };
     let mut frame = json!({"type": "command", "to": to, "action": action});
     if let Some((key, value)) = field {

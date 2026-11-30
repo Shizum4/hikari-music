@@ -435,7 +435,10 @@ class PlaylistViewModel(
         return _songs.value
     }
 
-    fun withAllSongs(action: suspend (List<SongItem>) -> Unit) {
+    fun withAllSongs(
+        onFinished: () -> Unit = {},
+        action: suspend (List<SongItem>) -> Unit,
+    ) {
         viewModelScope.launch {
             _isLoadingMore.value = true
             try {
@@ -447,6 +450,7 @@ class PlaylistViewModel(
                 _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
             } finally {
                 _isLoadingMore.value = false
+                onFinished()
             }
         }
     }

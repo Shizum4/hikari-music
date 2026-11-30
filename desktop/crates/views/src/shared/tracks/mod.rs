@@ -160,21 +160,33 @@ pub(crate) fn download_ring(
     large: bool,
     cx: &App,
 ) -> AnyElement {
-    let size = px(if large { MARK_LARGE } else { MARK });
-    let color = cx.theme().primary;
     let Some(progress) = progress else {
+        let size = px(if large { MARK_LARGE } else { MARK });
         return svg()
             .path(icons::path("icons/circle-check.svg"))
             .size(size)
-            .text_color(color)
+            .text_color(cx.theme().primary)
             .into_any_element();
     };
+    download_progress_ring(
+        move || f32::from_bits(progress.load(std::sync::atomic::Ordering::Relaxed)),
+        large,
+        cx,
+    )
+}
 
+pub(crate) fn download_progress_ring(
+    progress: impl Fn() -> f32 + 'static,
+    large: bool,
+    cx: &App,
+) -> AnyElement {
+    let size = px(if large { MARK_LARGE } else { MARK });
+    let color = cx.theme().primary;
     gpui::canvas(
         |_, _, _| (),
         move |bounds, (), window, _| {
             window.request_animation_frame();
-            let fraction = f32::from_bits(progress.load(std::sync::atomic::Ordering::Relaxed));
+            let fraction = progress();
             let center = bounds.center();
             let radius = (size - px(3.)) / 2.;
             let indeterminate = fraction < 0.;

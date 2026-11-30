@@ -3,6 +3,7 @@
 package io.github.shizum4.hikarimusic.android.ui.menu
 
 import android.widget.Toast
+import io.github.shizum4.hikarimusic.android.playback.isRunnable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -76,7 +77,6 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.music_video_reso
 import io.github.shizum4.hikarimusic.shared.generated.resources.music_video_resolution_desc
 import io.github.shizum4.hikarimusic.shared.generated.resources.percent_symbol
 import io.github.shizum4.hikarimusic.shared.generated.resources.playback_speed
-import io.github.shizum4.hikarimusic.shared.generated.resources.queued_song
 import io.github.shizum4.hikarimusic.shared.generated.resources.remove_download
 import io.github.shizum4.hikarimusic.shared.generated.resources.removed_dislike
 import io.github.shizum4.hikarimusic.shared.generated.resources.removed_download
@@ -480,19 +480,9 @@ fun PlayerMenu(
                                                                 requireDownloadNotifications {
                                                                     coroutineScope.launch {
                                                                         val ok = downloadManager.download(song)
-                                                                        Toast
-                                                                            .makeText(
-                                                                                context,
-                                                                                if (ok) {
-                                                                                    getString(
-                                                                                        Res.string.queued_song,
-                                                                                        song.title,
-                                                                                    )
-                                                                                } else {
-                                                                                    getString(Res.string.could_not_queue_download)
-                                                                                },
-                                                                                Toast.LENGTH_SHORT,
-                                                                            ).show()
+                                                                        if (!ok && downloadManager.queuedRequests().none { it.song.id == song.id && it.state.isRunnable }) {
+                                                                            Toast.makeText(context, getString(Res.string.could_not_queue_download), Toast.LENGTH_SHORT).show()
+                                                                        }
                                                                         if (ok) downloadRefreshKey++
                                                                     }
                                                                 }

@@ -173,50 +173,59 @@ impl PlayerBar {
         let connect = self.connect.read(cx);
         let active = connect.active().map(|device| device.id.as_str());
         let mine = connect.this_device();
-        let mut menu = Menu::new("connect-list").header(t!("connect-title"));
+        let separate = connect.separate();
+        let mut menu = Menu::new("connect-list");
         if connect.link() != &ConnectLink::Online {
             menu = menu.item(MenuItem::new("offline", t!("connect-offline")).disabled());
+        } else {
+            let can_move = if separate {
+                self.playback.read(cx).track().is_some()
+            } else {
+                active.is_some() || connect.state().is_some()
+            };
+            if can_move {
+                menu = menu.header(t!("connect-transfer"));
+                for (index, device) in connect.devices().iter().enumerate() {
+                    if !device.can_play
+                        || if separate {
+                            device.id == mine
+                        } else {
+                            active == Some(device.id.as_str())
+                        }
+                    {
+                        continue;
+                    }
+                    let label = if device.id == mine {
+                        t!("connect-this-device")
+                    } else {
+                        device.name.clone().into()
+                    };
+                    let id = device.id.clone();
+                    menu = menu.item(MenuItem::new(index, label).on_click(cx.listener(
+                        move |this, _, _, cx| {
+                            this.connect
+                                .update(cx, |connect, cx| connect.transfer(&id, cx));
+                        },
+                    )));
+                }
+            }
+            menu = menu.item(
+                MenuItem::new(
+                    "connect-mode",
+                    if separate {
+                        t!("connect-reconnect")
+                    } else {
+                        t!("connect-separate")
+                    },
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.connect
+                        .update(cx, |connect, cx| connect.toggle_separate(cx));
+                })),
+            );
         }
         if let Some(error) = connect.error() {
             menu = menu.item(MenuItem::new("connect-error", error.to_owned()).disabled());
-        }
-        for (index, device) in connect.devices().iter().enumerate() {
-            let this_device = device.id == mine;
-            let playing_here = active == Some(device.id.as_str());
-            let label = match this_device {
-                true => t!("connect-this-device"),
-                false => device.name.clone().into(),
-            };
-            let id = device.id.clone();
-            let mut row = MenuItem::new(index, label).checked(playing_here);
-            if !playing_here && device.can_play && (active.is_some() || connect.state().is_some()) {
-                row = row.detail(t!("connect-transfer"));
-            }
-            if playing_here || !device.can_play || (active.is_none() && connect.state().is_none()) {
-                row = row.disabled();
-            } else {
-                row = row.on_click(cx.listener(move |this, _, _, cx| {
-                    this.connect
-                        .update(cx, |connect, cx| connect.transfer(&id, cx));
-                }));
-            }
-            menu = menu.item(row);
-        }
-        if let Some(remote) = self.remote(cx) {
-            menu = menu
-                .item(MenuItem::separator("remote-queue-divider"))
-                .item(MenuItem::new("remote-track", remote.track.title.clone()).disabled());
-            if let Some((tracks, current)) = connect.remote_queue() {
-                menu = menu.items(tracks.iter().enumerate().skip(current + 1).take(8).map(
-                    |(index, track)| {
-                        MenuItem::new(("remote-track", index), track.title.clone()).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.send_remote(ConnectCommand::Index(index), cx);
-                            }),
-                        )
-                    },
-                ));
-            }
         }
         Popup::new(at, menu).on_close(cx.listener(|this, _, _, cx| {
             this.devices_at = None;

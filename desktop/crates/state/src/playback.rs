@@ -355,6 +355,7 @@ struct Station {
 /// comes next, and a clock for the position between the engine's reports. Views act through
 /// its methods; the engine answers through `on_backend_event`; nothing else touches a `Player`.
 pub struct Playback {
+    pub(crate) connect_queue_route: Option<crate::connect::QueueRoute>,
     state: PlaybackState,
     /// The last position the engine reported, or the one asked of it.
     position: Duration,
@@ -517,6 +518,7 @@ impl Playback {
         let radio = settings.read(cx).radio();
 
         let mut playback = Self {
+            connect_queue_route: None,
             state: PlaybackState::Idle,
             position: Duration::ZERO,
             clock: LiveClock::new(),
@@ -573,7 +575,34 @@ impl Playback {
 
     /// Plays a track the user picked, from its start.
     pub fn play(&mut self, track: &Track, cx: &mut Context<Self>) {
+        if !self.route_connect_queue(std::slice::from_ref(track), true) {
+            self.play_remote(track, cx);
+        }
+    }
+
+    pub(crate) fn play_remote(&mut self, track: &Track, cx: &mut Context<Self>) {
         self.load_after(track, Start::Pick, cx);
+    }
+
+    fn route_connect_queue(&self, tracks: &[Track], next: bool) -> bool {
+        self.connect_queue_route
+            .as_ref()
+            .is_some_and(|route| route.enqueue(tracks, next))
+    }
+
+    pub(crate) fn discard_queue(&mut self, cx: &mut Context<Self>) {
+        self.pause(cx);
+        self.load = None;
+        self.fetch = None;
+        self.leave_station();
+        self.track = None;
+        self.source_id = None;
+        self.state = PlaybackState::Idle;
+        self.position = Duration::ZERO;
+        self.clock.reset(Duration::ZERO, false);
+        self.queue.update(cx, Queue::clear);
+        self.remember(true, cx);
+        cx.notify();
     }
 
     /// The engine a track id belongs to: local files have their own.
@@ -737,6 +766,12 @@ impl Playback {
         origin: Option<Origin>,
         cx: &mut Context<Self>,
     ) {
+        if tracks
+            .get(index)
+            .is_some_and(|track| self.route_connect_queue(std::slice::from_ref(track), true))
+        {
+            return;
+        }
         self.fetch = None;
         self.begin(tracks, index, origin, cx);
     }
@@ -756,7 +791,7 @@ impl Playback {
             return;
         };
         self.leave_station();
-        self.play(&track, cx);
+        self.play_remote(&track, cx);
     }
 
     /// Replaces the queue with `tracks` and plays the first playable one, or a random one when
@@ -799,6 +834,9 @@ impl Playback {
 
     /// Plays `seed` now and fills the queue behind it with its radio once that arrives.
     pub fn play_radio(&mut self, seed: &Track, cx: &mut Context<Self>) {
+        if self.route_connect_queue(std::slice::from_ref(seed), true) {
+            return;
+        }
         let Some(id) = seed.id.clone() else {
             return self.failed(format!("{} has no track id", seed.name), cx);
         };
@@ -858,6 +896,9 @@ impl Playback {
 
     /// Appends a track, or starts playing it when nothing is queued.
     pub fn enqueue(&mut self, track: Track, cx: &mut Context<Self>) {
+        if self.route_connect_queue(std::slice::from_ref(&track), false) {
+            return;
+        }
         if self.queue.read(cx).current().is_none() {
             self.begin(vec![track], 0, None, cx);
             return;
@@ -869,6 +910,9 @@ impl Playback {
     }
 
     pub fn play_next(&mut self, track: Track, cx: &mut Context<Self>) {
+        if self.route_connect_queue(std::slice::from_ref(&track), true) {
+            return;
+        }
         if self.queue.read(cx).current().is_none() {
             self.begin(vec![track], 0, None, cx);
             return;
@@ -887,15 +931,9 @@ impl Playback {
         origin: Option<Origin>,
         cx: &mut Context<Self>,
     ) {
-        if tracks.is_empty() {
-            return;
+        if !self.route_connect_queue(&tracks, false) {
+            self.enqueue_local(tracks, origin, false, cx);
         }
-        if self.queue.read(cx).current().is_none() {
-            self.begin(tracks, 0, origin, cx);
-            return;
-        }
-        self.queue
-            .update(cx, |queue, cx| queue.append_all(tracks, origin, cx));
     }
 
     pub fn play_next_all(
@@ -904,15 +942,39 @@ impl Playback {
         origin: Option<Origin>,
         cx: &mut Context<Self>,
     ) {
+        if !self.route_connect_queue(&tracks, true) {
+            self.enqueue_local(tracks, origin, true, cx);
+        }
+    }
+
+    pub(crate) fn receive_shared_tracks(
+        &mut self,
+        tracks: Vec<Track>,
+        next: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.enqueue_local(tracks, None, next, cx);
+    }
+
+    fn enqueue_local(
+        &mut self,
+        tracks: Vec<Track>,
+        origin: Option<Origin>,
+        next: bool,
+        cx: &mut Context<Self>,
+    ) {
         if tracks.is_empty() {
             return;
         }
         if self.queue.read(cx).current().is_none() {
             self.begin(tracks, 0, origin, cx);
-            return;
+        } else if next {
+            self.queue
+                .update(cx, |queue, cx| queue.prepend_all(tracks, origin, cx));
+        } else {
+            self.queue
+                .update(cx, |queue, cx| queue.append_all(tracks, origin, cx));
         }
-        self.queue
-            .update(cx, |queue, cx| queue.prepend_all(tracks, origin, cx));
     }
 
     /// Queues a track after everything already lined up, or starts playing it when nothing is.
@@ -1313,7 +1375,7 @@ impl Playback {
             return;
         };
         self.leave_station();
-        self.play(&track, cx);
+        self.play_remote(&track, cx);
     }
 
     /// Fetches a collection and starts the queue from it, keeping the continuation if it is a

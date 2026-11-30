@@ -179,12 +179,17 @@ fun AlbumScreen(
     fun downloadSongs(targetSongs: List<SongItem>) {
         requireDownloadNotifications {
             coroutineScope.launch {
-                downloadManager.downloadAll(targetSongs)
+                downloadManager.downloadAll(targetSongs, inDisplayOrder = targetSongs.size > 1)
             }
         }
     }
 
-    fun withAllSongs(action: (List<SongItem>) -> Unit) {
+    var preparingDownload by remember(albumId) { mutableStateOf(false) }
+
+    fun withAllSongs(
+        onFinished: () -> Unit = {},
+        action: suspend (List<SongItem>) -> Unit,
+    ) {
         coroutineScope.launch {
             try {
                 action(viewModel.allSongs())
@@ -192,7 +197,20 @@ fun AlbumScreen(
                 throw e
             } catch (_: Exception) {
                 Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_SHORT).show()
+            } finally {
+                onFinished()
             }
+        }
+    }
+
+    fun downloadAlbum() {
+        if (preparingDownload) return
+        preparingDownload = true
+        requireDownloadNotifications {
+            withAllSongs(
+                onFinished = { preparingDownload = false },
+                action = { downloadManager.downloadAll(it, inDisplayOrder = true) },
+            )
         }
     }
 
@@ -328,7 +346,8 @@ fun AlbumScreen(
                             album = info,
                             songs = songs,
                             text = albumContentText(),
-                            onDownloadAll = { withAllSongs(::downloadSongs) },
+                            onDownloadAll = ::downloadAlbum,
+                            preparingDownload = preparingDownload,
                             paginationContent = {
                                 if (albumInfo == null) {
                                     CollectionSongsLoadingPlaceholder()
@@ -441,7 +460,7 @@ fun AlbumScreen(
                     playerConnection?.shuffleQueue(songs, album.title, finite = true, playlistPage = albumPage?.playlistPage)
                     showMenu = false
                 },
-                onDownload = { withAllSongs(::downloadSongs) },
+                onDownload = ::downloadAlbum,
                 onPlayNext = {
                     withAllSongs { all ->
                         playerConnection?.addDownloadedAlbumToQueue(all, downloadedSongIds, playNext = true)

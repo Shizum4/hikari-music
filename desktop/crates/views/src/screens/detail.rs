@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use std::rc::Rc;
+use std::sync::atomic::Ordering;
 
 use i18n::t;
 use music::{Album, Playlist, ReleaseType, Track};
@@ -32,8 +33,8 @@ use crate::shared::hero::{
 };
 use crate::shared::shelves::{Rail, RailSpec};
 use crate::shared::tracks::{
-    PLAYLIST_COLUMNS_TALL, PlaybackStatus, TrackField, TrackSource, Tracks, drop_picked,
-    playback_status,
+    PLAYLIST_COLUMNS_TALL, PlaybackStatus, TrackField, TrackSource, Tracks, download_progress_ring,
+    download_ring, drop_picked, ordered, playback_status,
 };
 use crate::shared::{cells, page};
 
@@ -443,6 +444,7 @@ impl DetailView {
                 .child(shuffle.round())
                 .child(play.round())
                 .children(self.download_button(cx))
+                .children(self.keep_in_sync_button(cx))
                 .children(overflow),
             false => div()
                 .flex()
@@ -452,6 +454,7 @@ impl DetailView {
                 .child(shuffle)
                 .children(self.library_button(cx))
                 .children(self.download_button(cx))
+                .children(self.keep_in_sync_button(cx))
                 .children(overflow),
         };
 
@@ -542,57 +545,101 @@ impl DetailView {
         )
     }
 
-    /// Downloads the whole album, or the playlist as an own copy that follows it. One of the
-    /// profile's own playlists downloads its songs, or gets the "Keep in sync" toggle instead
-    /// when it follows a remote playlist.
-    fn download_button(&self, cx: &Context<Self>) -> Option<Button> {
+    fn keep_in_sync_button(&self, cx: &Context<Self>) -> Option<Button> {
+        let id = self.detail.read(cx).id()?.to_owned();
+        let vault = Sonora::global(cx).vault.clone();
+        let following = vault.read(cx).following(&id, cx)?;
+        Some(
+            Button::new("detail-keep-in-sync")
+                .outline()
+                .icon("icons/refresh-cw.svg")
+                .label(t!("detail-keep-in-sync"))
+                .selected(following)
+                .on_click(move |_, _, cx| {
+                    vault.update(cx, |vault, cx| vault.set_keep_in_sync(&id, !following, cx));
+                }),
+        )
+    }
+
+    fn download_button(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let detail = self.detail.read(cx);
         let kind = detail.header()?.kind;
-        let id = detail.id()?.to_owned();
-        if music::is_local_id(&id) || detail.tracks().is_empty() {
+        let app = Sonora::global(cx);
+        if !app.session.read(cx).capabilities().downloads {
             return None;
         }
-        let vault = Sonora::global(cx).vault.clone();
-        if state::vault::is_own_playlist(&id) {
-            // The Library is virtual, so an own playlist (Liked songs too) may have no files yet.
-            let Some(following) = vault.read(cx).following(&id, cx) else {
-                let tracks = detail.tracks().to_vec();
-                return Some(
-                    Button::new("detail-download")
-                        .outline()
-                        .icon("icons/download.svg")
-                        .tooltip("menu-download")
-                        .on_click(move |_, _, cx| {
-                            vault.update(cx, |vault, cx| vault.download(tracks.clone(), cx));
-                        }),
-                );
+        let tracks = ordered(&self.table, cx);
+        let mut ids = std::collections::HashSet::new();
+        let mut done = 0;
+        let mut pending = Vec::new();
+        let downloads = app.downloads.read(cx);
+        let vault = app.vault.read(cx);
+        for track in &tracks {
+            if let Some(id) = track.id.as_deref()
+                && track.playable
+                && !music::is_local_id(id)
+                && ids.insert(id)
+            {
+                if let Some(progress) = downloads.progress(id) {
+                    pending.push(progress);
+                } else if vault.file(id, cx).is_some() {
+                    done += 1;
+                }
+            }
+        }
+        let total = ids.len();
+        if total == 0 {
+            return None;
+        }
+        if done == total || !pending.is_empty() {
+            let ring = if done == total {
+                download_ring(None, true, cx)
+            } else {
+                download_progress_ring(
+                    move || {
+                        let progress: f32 = pending
+                            .iter()
+                            .map(|value| {
+                                f32::from_bits(value.load(Ordering::Relaxed)).clamp(0., 0.99)
+                            })
+                            .sum();
+                        (done as f32 + progress) / total as f32
+                    },
+                    true,
+                    cx,
+                )
             };
             return Some(
-                Button::new("detail-keep-in-sync")
-                    .outline()
-                    .icon("icons/refresh-cw.svg")
-                    .label(t!("detail-keep-in-sync"))
-                    .selected(following)
-                    .on_click(move |_, _, cx| {
-                        vault.update(cx, |vault, cx| vault.set_keep_in_sync(&id, !following, cx));
-                    }),
+                div()
+                    .w(px(42.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(ring)
+                    .into_any_element(),
             );
         }
-        let detail = self.detail.clone();
+        let vault = app.vault.clone();
+        let own = detail.id().is_some_and(state::vault::is_own_playlist);
+        let playlist = detail.playlist().cloned();
         Some(
             Button::new("detail-download")
                 .outline()
+                .disabled(detail.loading_tracks())
                 .icon("icons/download.svg")
                 .tooltip("menu-download")
                 .on_click(move |_, _, cx| {
-                    let playlist = detail.read(cx).playlist().cloned();
-                    vault.update(cx, |vault, cx| match (kind, playlist) {
-                        (Collection::Playlist, Some(playlist)) => {
-                            vault.download_playlist(playlist, cx)
+                    vault.update(cx, |vault, cx| match (kind, playlist.clone(), own) {
+                        (Collection::Playlist, Some(playlist), false) => {
+                            vault.download_playlist(playlist, tracks.clone(), cx)
                         }
-                        _ => vault.download_album(id.clone(), cx),
+                        (Collection::Playlist, _, _) => vault.download(tracks.clone(), cx),
+                        (Collection::Album, _, _) => {
+                            vault.download_album_tracks(tracks.clone(), cx)
+                        }
                     });
-                }),
+                })
+                .into_any_element(),
         )
     }
 

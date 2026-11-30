@@ -24,6 +24,15 @@ class SoundCloudSearchTest {
         """.trimIndent()
 
     @Test
+    fun readsCurrentClientIdSpellingsAfterTheOldRangeLimit() {
+        val id = "abcdefghijklmnopqrstuvwxyz123456"
+        val script = " ".repeat(50_001) + """{"client_id":'$id'}"""
+        assertEquals(id, NewPipeSoundCloud.parseClientId(script))
+        assertEquals(id, NewPipeSoundCloud.parseClientId("""{client_id:"$id"}"""))
+        assertEquals(null, NewPipeSoundCloud.parseClientId("""{client_id:"truncated"}"""))
+    }
+
+    @Test
     fun keepsOnlyFullTracksWithLocalIds() {
         val songs = NewPipeSoundCloud.parseSearch(Json.parseToJsonElement(response).jsonObject)
         assertEquals(listOf("sc:123"), songs.map { it.id })
