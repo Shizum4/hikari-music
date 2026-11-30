@@ -5,9 +5,16 @@
 package io.github.shizum4.hikarimusic.android.soundcloud
 
 import com.metrolist.innertubex.extraction.StreamResolveException
+import io.github.shizum4.hikarimusic.shared.model.AlbumItem
+import io.github.shizum4.hikarimusic.shared.model.AlbumPage
 import io.github.shizum4.hikarimusic.shared.model.AlbumTiny
+import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.SongItem
+import io.github.shizum4.hikarimusic.shared.model.YTItem
+import io.github.shizum4.hikarimusic.shared.soundcloud.SOUNDCLOUD_SET_PREFIX
+import io.github.shizum4.hikarimusic.shared.soundcloud.SOUNDCLOUD_USER_PREFIX
+import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudArtist
 import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
 import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudId
 import io.github.shizum4.hikarimusic.shared.soundcloud.soundCloudSongId
@@ -19,10 +26,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -75,6 +84,59 @@ class NewPipeSoundCloud(
                     NewPipe.getDownloader().get(url.toString()).ensureSuccessResponseCode().responseBody()
                 }
             parseSearch(json.parseToJsonElement(body).jsonObject)
+        }
+
+    override suspend fun searchCollections(query: String): List<YTItem> =
+        io {
+            val users = collection(apiGet("search/users", "q" to query, "limit" to "5")).mapNotNull { parseUser(it) }
+            val albums = collection(apiGet("search/albums", "q" to query, "limit" to "5")).mapNotNull { parseSet(it) }
+            users + albums
+        }
+
+    override suspend fun artist(id: String): SoundCloudArtist =
+        io {
+            val userId = id.removePrefix(SOUNDCLOUD_USER_PREFIX)
+            SoundCloudArtist(
+                artist = parseUser(apiGet("users/$userId").jsonObject) ?: error("SoundCloud user $userId not found"),
+                tracks = parseTracks(collection(apiGet("users/$userId/tracks", "limit" to "50"))),
+                albums = collection(apiGet("users/$userId/albums", "limit" to "30")).mapNotNull { parseSet(it) },
+                playlists = collection(apiGet("users/$userId/playlists_without_albums", "limit" to "30")).mapNotNull { parseSet(it) },
+            )
+        }
+
+    override suspend fun set(id: String): AlbumPage =
+        io {
+            val setId = id.removePrefix(SOUNDCLOUD_SET_PREFIX)
+            val set = apiGet("playlists/$setId").jsonObject
+            val album = parseSet(set) ?: error("SoundCloud set $setId not found")
+            // Sets carry full data for their first few tracks only; the rest are ids, filled in 50 at a time.
+            val raw = (set["tracks"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+            val filled =
+                raw
+                    .filter { it["title"] == null }
+                    .mapNotNull { it.long("id") }
+                    .chunked(50)
+                    .flatMap { ids -> (apiGet("tracks", "ids" to ids.joinToString(",")) as? JsonArray).orEmpty() }
+                    .filterIsInstance<JsonObject>()
+                    .associateBy { it.long("id") }
+            val songs = parseTracks(raw.map { track -> if (track["title"] == null) filled[track.long("id")] ?: track else track })
+            AlbumPage(album.copy(thumbnail = album.thumbnail ?: songs.firstOrNull()?.thumbnail, songCount = songs.size), songs)
+        }
+
+    /** A GET on api-v2 with the scraped client_id (refreshed once on an auth failure). */
+    private fun apiGet(
+        path: String,
+        vararg params: Pair<String, String>,
+    ): JsonElement =
+        withClientIdRetry { clientId ->
+            val url =
+                (SoundcloudParsingHelper.SOUNDCLOUD_API_V2_URL + path)
+                    .toHttpUrl()
+                    .newBuilder()
+                    .apply { params.forEach { (key, value) -> addQueryParameter(key, value) } }
+                    .addQueryParameter("client_id", clientId)
+                    .build()
+            json.parseToJsonElement(NewPipe.getDownloader().get(url.toString()).ensureSuccessResponseCode().responseBody())
         }
 
     override suspend fun stream(songId: String): PlaybackResource =
@@ -216,9 +278,46 @@ class NewPipeSoundCloud(
                 ).firstOrNull()
 
         /** Tracks from api-v2 `search/tracks`, without Go+ previews, blocked or unstreamable ones. */
-        internal fun parseSearch(response: JsonObject): List<SongItem> =
-            (response["collection"] as? JsonArray).orEmpty().mapNotNull { element ->
-                val track = element as? JsonObject ?: return@mapNotNull null
+        internal fun parseSearch(response: JsonObject): List<SongItem> = parseTracks(collection(response))
+
+        private fun collection(response: JsonElement): List<JsonObject> =
+            ((response as? JsonObject)?.get("collection") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+
+        private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.longOrNull
+
+        private fun String.large(): String = replace("-large.", "-t500x500.")
+
+        /** An api-v2 user as an artist with an `sc:user:` id. */
+        internal fun parseUser(user: JsonObject): ArtistItem? {
+            val id = user.long("id") ?: return null
+            return ArtistItem(
+                id = SOUNDCLOUD_USER_PREFIX + id,
+                title = user.str("username")?.takeIf(String::isNotBlank) ?: return null,
+                thumbnail = user.str("avatar_url")?.large(),
+                description = user.str("description")?.takeIf(String::isNotBlank),
+            )
+        }
+
+        /** An api-v2 set (album or playlist) as an album with an `sc:set:` id. */
+        internal fun parseSet(set: JsonObject): AlbumItem? {
+            val id = set.long("id") ?: return null
+            val user = set["user"] as? JsonObject
+            val firstArtwork = ((set["tracks"] as? JsonArray)?.firstOrNull() as? JsonObject)?.str("artwork_url")
+            return AlbumItem(
+                id = SOUNDCLOUD_SET_PREFIX + id,
+                title = set.str("title")?.takeIf(String::isNotBlank) ?: return null,
+                thumbnail = (set.str("artwork_url") ?: firstArtwork ?: user?.str("avatar_url"))?.large(),
+                artists = listOfNotNull(user?.let { owner -> owner.str("username")?.let { ArtistTiny(owner.long("id")?.let { SOUNDCLOUD_USER_PREFIX + it }, it) } }),
+                year = (set.str("release_date") ?: set.str("published_at") ?: set.str("created_at"))?.take(4),
+                songCount = (set["track_count"] as? JsonPrimitive)?.intOrNull,
+                type = set.str("set_type")?.takeIf(String::isNotBlank)?.replaceFirstChar(Char::uppercase),
+            )
+        }
+
+        /** Tracks without Go+ previews, blocked or unstreamable ones; the artist links to the uploader's `sc:user:` page. */
+        internal fun parseTracks(tracks: List<JsonObject>): List<SongItem> =
+            tracks.mapNotNull { element ->
+                val track = element
                 if (track.str("kind") != "track") return@mapNotNull null
                 if (track.str("policy") !in PLAYABLE_POLICIES) return@mapNotNull null
                 if ((track["streamable"] as? JsonPrimitive)?.booleanOrNull == false) return@mapNotNull null
@@ -228,7 +327,7 @@ class NewPipeSoundCloud(
                         (it as? JsonObject)?.get("snipped")?.let { snipped -> (snipped as? JsonPrimitive)?.booleanOrNull } != true
                     }
                 if (!full) return@mapNotNull null
-                val id = (track["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
+                val id = track.long("id") ?: return@mapNotNull null
                 val user = track["user"] as? JsonObject
                 // Label uploads name the real artist and album here; the uploader handle is only a fallback.
                 val publisher = track["publisher_metadata"] as? JsonObject
@@ -236,8 +335,8 @@ class NewPipeSoundCloud(
                 SongItem(
                     id = soundCloudSongId(id.toString()),
                     title = track.str("title") ?: return@mapNotNull null,
-                    thumbnail = (track.str("artwork_url") ?: user?.str("avatar_url"))?.replace("-large.", "-t500x500."),
-                    artists = listOfNotNull(artist?.let { ArtistTiny(null, it) }),
+                    thumbnail = (track.str("artwork_url") ?: user?.str("avatar_url"))?.large(),
+                    artists = listOfNotNull(artist?.let { ArtistTiny(user?.long("id")?.let { SOUNDCLOUD_USER_PREFIX + it }, it) }),
                     album = (publisher?.str("album_title") ?: publisher?.str("release_title"))?.takeIf { it.isNotBlank() }?.let { AlbumTiny(null, it) },
                     duration = (track["full_duration"] as? JsonPrimitive ?: track["duration"] as? JsonPrimitive)?.longOrNull?.div(1000)?.takeIf { it > 0 },
                 )

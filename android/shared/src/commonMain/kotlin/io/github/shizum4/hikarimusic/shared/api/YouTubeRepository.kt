@@ -57,6 +57,10 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.albums
 import io.github.shizum4.hikarimusic.shared.generated.resources.artists
 import io.github.shizum4.hikarimusic.shared.generated.resources.playlists
 import io.github.shizum4.hikarimusic.shared.generated.resources.songs
+import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
+import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudSetId
+import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudUserId
+import org.koin.mp.KoinPlatform
 import io.github.shizum4.hikarimusic.shared.model.AlbumItem
 import io.github.shizum4.hikarimusic.shared.model.AlbumPage
 import io.github.shizum4.hikarimusic.shared.model.AlbumTiny
@@ -839,7 +843,23 @@ class YouTubeRepository(
             ?.loadOfflineArtist(channelId, offlineSongAvailabilityProvider()?.songIds())
             ?.let(BlockedContent::filterArtistPage) ?: ArtistPageResult(emptyMap())
 
+    // SoundCloud is optional (Koin binds it on Android only), so it is looked up per call.
+    private val soundCloud: SoundCloudSource? get() = KoinPlatform.getKoinOrNull()?.getOrNull()
+
+    private suspend fun soundCloudArtist(id: String): ArtistPageResult {
+        val page = soundCloud?.artist(id) ?: return ArtistPageResult(emptyMap())
+        return ArtistPageResult(
+            buildMap {
+                put("header", listOf(page.artist))
+                if (page.tracks.isNotEmpty()) put(getString(Res.string.songs), page.tracks)
+                if (page.albums.isNotEmpty()) put(getString(Res.string.albums), page.albums)
+                if (page.playlists.isNotEmpty()) put(getString(Res.string.playlists), page.playlists)
+            },
+        )
+    }
+
     suspend fun getArtist(channelId: String): ArtistPageResult {
+        if (isSoundCloudUserId(channelId)) return soundCloudArtist(channelId)
         if (!PlaybackNetworkStateStore.current.connected) return offlineArtist(channelId)
         var failureStage = "artist_browse"
         var httpStatus: Int? = null
@@ -1503,6 +1523,7 @@ class YouTubeRepository(
         loadAllPages: Boolean = true,
         applyContentFilters: Boolean = true,
     ): AlbumPage? {
+        if (isSoundCloudSetId(albumId)) return soundCloud?.set(albumId)
         val database = databaseProvider()
 
         suspend fun loadLocal(requireComplete: Boolean = false): AlbumPage? =

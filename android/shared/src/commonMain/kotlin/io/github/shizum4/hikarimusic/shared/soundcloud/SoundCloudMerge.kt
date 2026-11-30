@@ -4,8 +4,11 @@
 
 package io.github.shizum4.hikarimusic.shared.soundcloud
 
+import io.github.shizum4.hikarimusic.shared.model.AlbumItem
+import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.model.SearchSummary
 import io.github.shizum4.hikarimusic.shared.model.SongItem
+import io.github.shizum4.hikarimusic.shared.model.YTItem
 import kotlin.math.abs
 
 private val BRACKETS = Regex("""[(\[][^)\]]*[)\]]""")
@@ -40,6 +43,42 @@ internal fun sameRecording(
  * songs shelf. [fallbackTitle] names a shelf only when YouTube returned no songs at all.
  */
 fun mergeSoundCloudResults(
+    summaries: List<SearchSummary>,
+    soundCloud: List<SongItem>,
+    fallbackTitle: String,
+    collections: List<YTItem> = emptyList(),
+): List<SearchSummary> = mergeSongs(mergeCollections(summaries, collections), soundCloud, fallbackTitle)
+
+/**
+ * SoundCloud artists and albums join YouTube's Artists and Albums shelves, minus names YouTube
+ * already lists (albums also compare the first artist).
+ * shortcut: no shelf is created when YouTube returned none of that kind, add one if SoundCloud-only artists go missing.
+ */
+internal fun mergeCollections(
+    summaries: List<SearchSummary>,
+    collections: List<YTItem>,
+): List<SearchSummary> {
+    if (collections.isEmpty()) return summaries
+    fun ArtistItem.key() = searchKey(title)
+
+    fun AlbumItem.key() = searchKey(title) + "|" + searchKey(artists.firstOrNull()?.name.orEmpty())
+    return summaries.map { summary ->
+        if (summary.isTopResult || summary.items.isEmpty()) return@map summary
+        when {
+            summary.items.all { it is ArtistItem } -> {
+                val known = summary.items.mapTo(hashSetOf()) { (it as ArtistItem).key() }
+                summary.copy(items = summary.items + collections.filterIsInstance<ArtistItem>().filter { known.add(it.key()) })
+            }
+            summary.items.all { it is AlbumItem } -> {
+                val known = summary.items.mapTo(hashSetOf()) { (it as AlbumItem).key() }
+                summary.copy(items = summary.items + collections.filterIsInstance<AlbumItem>().filter { known.add(it.key()) })
+            }
+            else -> summary
+        }
+    }
+}
+
+private fun mergeSongs(
     summaries: List<SearchSummary>,
     soundCloud: List<SongItem>,
     fallbackTitle: String,
