@@ -10,6 +10,7 @@ import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Transaction
 import androidx.room3.Upsert
+import io.github.shizum4.hikarimusic.shared.db.entities.Album
 import io.github.shizum4.hikarimusic.shared.db.entities.Event
 import io.github.shizum4.hikarimusic.shared.db.entities.HistoryProvenance
 import io.github.shizum4.hikarimusic.shared.db.entities.HistorySnapshot
@@ -118,6 +119,11 @@ interface HikariDao {
             "ORDER BY MAX(COALESCE(h.at, 0), COALESCE(song.likedDate, 0), COALESCE(song.inLibrary, 0)) DESC",
     )
     fun hikariLibrarySongs(profileId: String): Flow<List<Song>>
+
+    /** The active profile's saved albums (bookmarks belong to the active profile), newest first, files or not. */
+    @Transaction
+    @Query("SELECT * FROM album WHERE bookmarkedAt IS NOT NULL ORDER BY bookmarkedAt DESC")
+    fun hikariSavedAlbums(): Flow<List<Album>>
 
     @Query(
         // own and followed playlists are listed with or without files: the Library is virtual

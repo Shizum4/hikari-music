@@ -103,7 +103,9 @@ internal object AppUpdateManager {
         val lastAttempt = Settings.shared.lastUpdateCheckAttemptTimestamp
         val due =
             Settings.shared.updateCacheSource != CACHE_SOURCE ||
-                lastAttempt !in 1..now || now - lastAttempt >= CHECK_INTERVAL_MILLIS
+                lastAttempt !in 1..now || now - lastAttempt >= CHECK_INTERVAL_MILLIS ||
+                // the first launch of a new version fetches its own release for Home's What's new card
+                Settings.shared.lastRunAppVersion != currentVersion
         if (networkEnabled && due) {
             check(context, notify = Settings.shared.updateNotifications)
         } else {

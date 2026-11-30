@@ -119,6 +119,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.share_playlist
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_podcast
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_song
 import io.github.shizum4.hikarimusic.shared.model.AlbumItem
+import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.model.PlaylistItem
 import io.github.shizum4.hikarimusic.shared.model.PodcastItem
@@ -216,7 +217,18 @@ fun LibraryScreen(
         remember(database, profileId) { database.dao().hikariLibraryPlaylists(profileId) }
             .collectAsStateWithLifecycle(initialValue = emptyList())
     }
-    val diskItems = remember(diskSongs, diskPlaylists) {
+    val savedAlbums by remember(database, profileId) { database.dao().hikariSavedAlbums() }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val diskItems = remember(diskSongs, diskPlaylists, savedAlbums) {
+        val saved = savedAlbums.map { row ->
+            AlbumItem(
+                row.album.id,
+                row.album.title,
+                row.album.thumbnailUrl,
+                row.artists.map { ArtistTiny(if (it.isLocal) null else it.id, it.name, it.thumbnailUrl) },
+                libraryAddedAt = row.album.bookmarkedAt?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(),
+            )
+        }
         val songs = diskSongs.map { row ->
             val added = row.song.likedDate ?: row.song.inLibrary
             row.toSongItem().let { song ->
@@ -227,12 +239,13 @@ fun LibraryScreen(
             val album = song.album ?: return@mapNotNull null
             val id = album.id ?: return@mapNotNull null
             AlbumItem(id, album.name, song.thumbnail, song.artists, isDownloaded = song.downloadedAt != null, libraryAddedAt = song.libraryAddedAt)
-        }.distinctBy { it.id }
+        }
+        val allAlbums = (saved + albums).distinctBy { it.id }
         val artists = diskSongs.flatMap { row ->
             row.orderedArtists.map { ArtistItem(it.id, it.name, it.thumbnailUrl ?: row.thumbnailUrl) }
         }.distinctBy { it.id }
         val playlists = diskPlaylists.map { it.toPlaylistItem(it.remoteSongCount ?: 0) }
-        songs + albums + artists + playlists
+        songs + allAlbums + artists + playlists
     }
     val diskIds = remember(diskSongs) { diskSongs.mapTo(hashSetOf()) { it.id } }
     val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsStateWithLifecycle()
