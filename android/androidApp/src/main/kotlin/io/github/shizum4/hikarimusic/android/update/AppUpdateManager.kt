@@ -128,7 +128,11 @@ internal object AppUpdateManager {
             operationMutex.withLock {
                 if (!BuildConfig.UPDATER_ENABLED) return@withLock null
                 val previous = mutableState.value
-                mutableState.value = AppUpdateState.Checking
+                if (previous !is AppUpdateState.Available && previous !is AppUpdateState.Downloaded &&
+                    (previous !is AppUpdateState.Error || previous.release == null)
+                ) {
+                    mutableState.value = AppUpdateState.Checking
+                }
                 val previousAttempt = Settings.shared.lastUpdateCheckAttemptTimestamp
                 if (!crashRecovery) {
                     if (Settings.shared.updateCacheSource != CACHE_SOURCE) {
@@ -174,8 +178,15 @@ internal object AppUpdateManager {
                     mutableState.value = previous
                     throw cancelled
                 } catch (_: Exception) {
-                    if (!crashRecovery) Settings.shared.cachedAvailableUpdateJson = ""
-                    mutableState.value = AppUpdateState.Error(UpdateFailure.CHECK)
+                    val known = when (previous) {
+                        is AppUpdateState.Available -> previous.release
+                        is AppUpdateState.Error -> previous.release
+                        else -> cachedRelease(Settings.shared.cachedAvailableUpdateJson)
+                    }?.takeIf { it.feed.versionCode > BuildConfig.VERSION_CODE }
+                    mutableState.value = when (previous) {
+                        is AppUpdateState.Downloaded -> previous
+                        else -> AppUpdateState.Error(UpdateFailure.CHECK, known)
+                    }
                     null
                 }
             }
@@ -354,13 +365,6 @@ internal object AppUpdateManager {
 
     fun clearPendingRelease() {
         Settings.shared.pendingUpdateReleaseJson = ""
-    }
-
-    /** True once per new version: the update splash shows it, then only the Home banner does. */
-    fun claimSplash(release: GitHubRelease): Boolean {
-        if (Settings.shared.updatePromptVersion == release.version) return false
-        Settings.shared.updatePromptVersion = release.version
-        return true
     }
 
     private fun cachedRelease(source: String): GitHubRelease? =

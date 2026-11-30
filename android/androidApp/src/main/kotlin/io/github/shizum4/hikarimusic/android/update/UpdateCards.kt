@@ -4,6 +4,8 @@
 
 package io.github.shizum4.hikarimusic.android.update
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.close
 import io.github.shizum4.hikarimusic.shared.generated.resources.update_later
@@ -46,10 +49,14 @@ internal fun UpdateSplash(
 ) {
     AlertDialog(
         onDismissRequest = onLater,
+        properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         icon = { Icon(HikariIcons.Outlined.NewReleases, contentDescription = null) },
         title = { Text(stringResource(Res.string.update_splash_title, release.version)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 when (release.feed.highlights.none { it.title.isNotBlank() }) {
                     true -> Text(release.body)
                     false -> release.feed.highlights.filter { it.title.isNotBlank() }.forEach { Highlight(it) }

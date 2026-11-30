@@ -9,6 +9,7 @@ import io.github.shizum4.hikarimusic.android.playback.SongDownloadManager
 import io.github.shizum4.hikarimusic.android.profiles.HikariLibrary
 import io.github.shizum4.hikarimusic.android.soundcloud.NewPipeSoundCloud
 import io.github.shizum4.hikarimusic.android.sync.HubSync
+import io.github.shizum4.hikarimusic.android.sync.HubConnect
 import io.github.shizum4.hikarimusic.android.widget.HikariWidgetManager
 import io.github.shizum4.hikarimusic.android.widget.PlaylistWidgetManager
 import com.metrolist.innertubex.InnerTube
@@ -78,6 +79,7 @@ val appModule =
 
         single { HikariLibrary(get(), get()) }
         single { HubSync(androidContext(), get(), get()) }
+        single { HubConnect(androidContext(), get()) }
 
         single<ImageLoader> {
             androidContext().imageLoader

@@ -2,6 +2,8 @@
 
 package io.github.shizum4.hikarimusic.android.ui
 
+import io.github.shizum4.hikarimusic.android.sync.HubConnect
+import io.github.shizum4.hikarimusic.android.sync.HubConnectDialog
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
@@ -545,6 +547,10 @@ fun HikariApp(
         var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
         var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
+        val hubConnect: HubConnect = koinInject()
+        var showHubConnect by rememberSaveable { mutableStateOf(false) }
+        if (showHubConnect) HubConnectDialog(hubConnect) { showHubConnect = false }
+
         var installedReleaseNotes by remember { mutableStateOf<GitHubRelease?>(null) }
         val appUpdateState by AppUpdateManager.state.collectAsState()
         val pendingUpdate =
@@ -564,11 +570,10 @@ fun HikariApp(
                 if (Settings.shared.lastRunAppVersion != BuildConfig.VERSION_NAME) {
                     Settings.shared.lastRunAppVersion = BuildConfig.VERSION_NAME
                 }
-                // the What's new card stays on Home until it is closed, across launches
-                installedReleaseNotes = AppUpdateManager.pendingReleaseForInstalledVersion()
             }
+            installedReleaseNotes = AppUpdateManager.pendingReleaseForInstalledVersion()
             while (true) {
-                delay(15.minutes)
+                delay(5.minutes)
                 if (Settings.shared.checkForUpdates) AppUpdateManager.checkAtStartup(context, networkEnabled = true)
             }
         }
@@ -583,10 +588,15 @@ fun HikariApp(
             updateLifecycle.lifecycle.addObserver(observer)
             onDispose { updateLifecycle.lifecycle.removeObserver(observer) }
         }
-        var splashRelease by remember { mutableStateOf<GitHubRelease?>(null) }
-        LaunchedEffect(appUpdateState) {
-            val release = (appUpdateState as? AppUpdateState.Available)?.release ?: return@LaunchedEffect
-            if (AppUpdateManager.claimSplash(release)) splashRelease = release
+        pendingUpdate?.takeUnless { Settings.shared.updatePromptVersion == it.version }?.let { release ->
+            UpdateSplash(
+                release = release,
+                onUpdate = {
+                    Settings.shared.updatePromptVersion = release.version
+                    navigator.navigate(Screen.UpdateDetails)
+                },
+                onLater = { Settings.shared.updatePromptVersion = release.version },
+            )
         }
 
         val playerConnection = playbackViewModel.playerConnection
@@ -1441,6 +1451,12 @@ fun HikariApp(
                                                     }
                                                 }
                                                 val topBarActions: @Composable RowScope.() -> Unit = {
+                                                    TopBarIconButton(
+                                                        floating = useFloatingTopBar,
+                                                        onClick = { showHubConnect = true },
+                                                    ) {
+                                                        Icon(HikariIcons.Outlined.Devices, contentDescription = "Hikari Connect")
+                                                    }
                                                     // YT Music: search in the top bar, the profile picture at the end
                                                     TopBarIconButton(
                                                         floating = useFloatingTopBar,
@@ -1542,9 +1558,9 @@ fun HikariApp(
                                                         }
                                                     }
                                                     if (currentRoute == Screen.Home && pendingUpdate != null) {
-                                                        TextButton(
+                                                        androidx.compose.material3.Button(
                                                             onClick = { navigator.navigate(Screen.UpdateDetails) },
-                                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                                                             shapes = ButtonDefaults.shapes(),
                                                         ) {
                                                             Text(stringResource(Res.string.updates_available_title, pendingUpdate.version))
@@ -1721,17 +1737,6 @@ fun HikariApp(
                                                             )
                                                         }
                                                     }
-                                                }
-
-                                                splashRelease?.let {
-                                                    UpdateSplash(
-                                                        release = it,
-                                                        onUpdate = {
-                                                            splashRelease = null
-                                                            navigator.navigate(Screen.UpdateDetails)
-                                                        },
-                                                        onLater = { splashRelease = null },
-                                                    )
                                                 }
                                             }
                                         }

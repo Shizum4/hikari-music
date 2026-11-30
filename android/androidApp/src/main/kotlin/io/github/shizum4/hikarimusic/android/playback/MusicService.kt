@@ -1,5 +1,10 @@
 package io.github.shizum4.hikarimusic.android.playback
 
+import io.github.shizum4.hikarimusic.android.sync.HubConnect
+import io.github.shizum4.hikarimusic.android.sync.HubSync
+import io.github.shizum4.hikarimusic.android.sync.number
+import io.github.shizum4.hikarimusic.android.sync.string
+import kotlinx.serialization.json.JsonObject
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -640,6 +645,42 @@ class MusicService :
                 onQueueCleared = ::clearPersistedPlaybackState,
                 onDiscordUpdate = ::syncDiscordState,
             )
+        serviceScope.launch {
+            (application as App).startup.await()
+            getKoin().get<HubConnect>().run(
+                snapshot = syncPlayback.port::snapshot,
+                canPlay = { syncPlayback.port.canStartDefaultPlayback },
+                apply = { frame, indices ->
+                    when (frame.string("action")) {
+                        "play" -> player.resume()
+                        "pause" -> player.pause()
+                        "previous" -> player.skipToPrevious()
+                        "next" -> player.skipToNext()
+                        "seek" -> seekTo(frame.number("position"))
+                        "volume" -> player.setVolume(frame.number("volume").toFloat() / 100)
+                        "index" -> indices.getOrNull(frame.number("index").toInt())?.let { player.skipToQueueItem(it) }
+                        "track" -> (frame["track"] as? JsonObject)?.let {
+                            queueCoordinator.playQueue(listOf(HubSync.songItem(it)), finite = true, fromRemote = true)
+                        }
+                    }
+                },
+                play = { songs, index, position, repeat ->
+                    media3Player?.repeatMode = when (repeat) {
+                        "all" -> Player.REPEAT_MODE_ALL
+                        "one" -> Player.REPEAT_MODE_ONE
+                        else -> Player.REPEAT_MODE_OFF
+                    }
+                    queueCoordinator.playQueue(
+                        songs,
+                        startIndex = index,
+                        finite = true,
+                        fromRemote = true,
+                        shuffleModeEnabled = false,
+                        startPositionMs = position,
+                    )
+                },
+            )
+        }
         sleepTimerController =
             SleepTimerController(
                 scope = serviceScope,

@@ -478,7 +478,16 @@ class App :
         }
         // Sync with the PC hub while the app is in front (docs/SYNC.md).
         ProcessLifecycleOwner.get().lifecycleScope.launch {
-            ProcessLifecycleOwner.get().repeatOnLifecycle(Lifecycle.State.STARTED) { get<HubSync>().run() }
+            ProcessLifecycleOwner.get().repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val sync = get<HubSync>()
+                launch {
+                    sync.connectTargets().collect { target ->
+                        // An idle linked phone must be able to receive playback from the PC.
+                        if (target != null) get<PlayerConnection>().ensureConnected()
+                    }
+                }
+                sync.run()
+            }
         }
         get<CoroutineScope>().launch {
             PlaybackNetworkStateStore.state

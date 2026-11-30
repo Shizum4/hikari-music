@@ -24,9 +24,18 @@ import io.github.shizum4.hikarimusic.shared.soundcloud.soundCloudSongId
 import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import io.github.shizum4.hikarimusic.shared.db.withDatabaseTransaction
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -151,12 +160,36 @@ class HubSync(
             _lastSynced.value = null
         }
 
-    /** Syncs every 5 s; run it while the app is in front. */
-    suspend fun run() {
+    /** Push local edits after they settle and poll for changes from the PC while foregrounded. */
+    @OptIn(FlowPreview::class)
+    suspend fun run(): Unit = coroutineScope {
+        launch {
+            merge(
+                SongLikeState.likedSongsFlow.drop(1).map { Unit },
+                library.settledProfile.drop(1).map { Unit },
+                database.invalidationTracker.createFlow(
+                    "playlist", "playlist_song_map", "event", "hikari_download",
+                    emitInitialState = false,
+                ).map { Unit },
+            ).debounce(600).collect { syncOnce() }
+        }
         while (true) {
             syncOnce()
             delay(POLL_MS)
         }
+    }
+
+    internal fun connectTargets() =
+        merge(
+            library.settledProfile.map { Unit },
+            database.invalidationTracker.createFlow("hikari_meta").map { Unit },
+        ).map { connectTarget() }.distinctUntilChanged()
+
+    internal suspend fun connectTarget(): Pair<String, String>? = mutex.withLock {
+        val profile = currentProfile() ?: return@withLock null
+        val hub = address() ?: return@withLock null
+        val id = dao.meta(LINK_KEY + profile) ?: return@withLock null
+        hub to id
     }
 
     suspend fun syncOnce() =
@@ -295,14 +328,14 @@ class HubSync(
             if (!playlist.isLocal || !PLAYLIST_ID.matches(playlist.id)) continue
             val name = playlist.name.trim().take(200).ifBlank { null } ?: continue
             localPlaylists += playlist.id
-            val items =
-                dao.playlistMapsOf(listOf(playlist.id)).sortedBy { it.position }.mapNotNull { map ->
-                    dao.getSongById(map.songId)?.toSongItem()?.let(::track)
-                }
+            val songIds = dao.playlistMapsOf(listOf(playlist.id)).sortedBy { it.position }.map { it.songId }
+                .filter(::syncable)
             val before = shadowPlaylists[playlist.id]?.jsonObject?.takeUnless { it.isTombstone() }
-            // Songs the phone cannot hold must not count as removed from a PC playlist.
-            val modelled = before?.keys()?.filter { songId(it) != null }
-            if (before != null && before.str("name") == name && modelled == items.map { it.key() }) continue
+            // Compare membership before reading full song rows on each poll.
+            val modelled = before?.keys()?.mapNotNull(::songId)
+            if (before != null && before.str("name") == name && modelled == songIds) continue
+            val byId = dao.getSongsByIds(songIds).associateBy { it.song.id }
+            val items = songIds.mapNotNull { id -> byId[id]?.toSongItem()?.let(::track) }
             playlists[playlist.id] =
                 buildJsonObject {
                     put("at", now)
@@ -369,14 +402,16 @@ class HubSync(
             }
             val name = value.str("name") ?: continue
             val songs = value.array("items").map { songItem(it.jsonObject) }.filter { syncable(it.id) }
-            when {
-                existing == null -> dao.insert(PlaylistEntity(id = id, name = name, isLocal = true))
-                existing.name != name -> dao.update(existing.copy(name = name))
-            }
-            dao.clearPlaylist(id)
-            songs.forEachIndexed { position, song ->
-                dao.upsertHistorySong(song)
-                dao.insert(PlaylistSongMap(playlistId = id, songId = song.id, position = position))
+            database.withDatabaseTransaction {
+                when {
+                    existing == null -> dao.insert(PlaylistEntity(id = id, name = name, isLocal = true))
+                    existing.name != name -> dao.update(existing.copy(name = name))
+                }
+                dao.clearPlaylist(id)
+                songs.forEachIndexed { position, song ->
+                    dao.upsertHistorySong(song)
+                    dao.insert(PlaylistSongMap(playlistId = id, songId = song.id, position = position))
+                }
             }
         }
 
@@ -505,7 +540,7 @@ class HubSync(
                 else -> null
             }
 
-        fun track(song: SongItem): JsonObject? {
+        internal fun track(song: SongItem): JsonObject? {
             if (song.isLocal) return null
             val key = key(song.id) ?: return null
             return buildJsonObject {
@@ -519,7 +554,7 @@ class HubSync(
             }
         }
 
-        fun songItem(track: JsonObject): SongItem =
+        internal fun songItem(track: JsonObject): SongItem =
             SongItem(
                 id = track.str("id").orEmpty().let { if (track.str("source") == "sc") soundCloudSongId(it) else it },
                 title = track.str("title").orEmpty(),

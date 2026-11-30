@@ -149,6 +149,7 @@ import io.github.shizum4.hikarimusic.shared.ui.menu.loadMediaItemSongs
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalRootContentActive
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.screens.LibraryAutoPlaylist
+import io.github.shizum4.hikarimusic.shared.ui.screens.libraryAutoPlaylists
 import io.github.shizum4.hikarimusic.shared.ui.screens.LibraryContent
 import io.github.shizum4.hikarimusic.shared.ui.screens.LibraryFilter
 import io.github.shizum4.hikarimusic.shared.ui.screens.libraryContentText
@@ -253,7 +254,10 @@ fun LibraryScreen(
         val artists = songs.flatMap { song ->
             song.artists.mapNotNull { artist -> artist.id?.let { ArtistItem(it, artist.name, artist.thumbnail ?: song.thumbnail) } }
         }.distinctBy { it.id }
-        val playlists = diskPlaylists.map { it.toPlaylistItem(it.remoteSongCount ?: 0) }
+        val playlists = diskPlaylists.map { preview ->
+            val item = preview.playlist.toPlaylistItem(preview.songCount)
+            item.copy(thumbnail = item.thumbnail?.takeIf(String::isNotBlank) ?: preview.previewThumbnail)
+        }
         songs + allAlbums + artists + playlists
     }
     val diskIds = remember(diskItems) { diskItems.filterIsInstance<SongItem>().mapTo(hashSetOf()) { it.id } }
@@ -329,7 +333,7 @@ fun LibraryScreen(
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val topPadding = tabContentTopPadding()
     val moreOptionsLabel = stringResource(Res.string.more_options)
-    val autoPlaylists = emptyList<LibraryAutoPlaylist>()
+    val autoPlaylists = libraryAutoPlaylists().filter { it.type == "liked" }
 
     fun share(
         url: String,

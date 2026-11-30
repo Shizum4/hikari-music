@@ -40,6 +40,12 @@ private const val OWNED_PLAYLISTS =
     "id NOT IN ('LP_LIKED', 'LP_DOWNLOADED', 'LP_WEEKLY_MOST', 'LP_MONTHLY_MOST') AND (isLocal OR browseId IS NULL OR bookmarkedAt IS NOT NULL)"
 
 /** Queries for Hikari Music's per-profile library: virtual entries plus the downloads a profile holds. */
+data class HikariPlaylistPreview(
+    @androidx.room3.Embedded val playlist: PlaylistEntity,
+    val songCount: Int,
+    val previewThumbnail: String?,
+)
+
 @Dao
 interface HikariDao {
     /** 0-based position of [songId] in [albumId], the source of the file name's track number. */
@@ -127,10 +133,15 @@ interface HikariDao {
 
     @Query(
         // own and followed playlists are listed with or without files: the Library is virtual
-        "SELECT p.* FROM playlist p WHERE $OWNED_PLAYLISTS " +
+        "SELECT p.*, CASE WHEN p.isLocal OR p.browseId IS NULL THEN (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = p.id) " +
+            "ELSE COALESCE(NULLIF(p.remoteSongCount, 0), (SELECT COUNT(*) FROM playlist_song_map WHERE playlistId = p.id)) END AS songCount, " +
+            "(SELECT s.thumbnailUrl FROM playlist_song_map pm JOIN song s ON s.id = pm.songId " +
+            "WHERE pm.playlistId = p.id AND s.thumbnailUrl IS NOT NULL AND s.thumbnailUrl != '' " +
+            "ORDER BY pm.position, pm.id LIMIT 1) AS previewThumbnail " +
+            "FROM playlist p WHERE $OWNED_PLAYLISTS " +
             "AND EXISTS(SELECT 1 FROM hikari_meta WHERE `key` = 'owner' AND value = :profileId)",
     )
-    fun hikariLibraryPlaylists(profileId: String): Flow<List<PlaylistEntity>>
+    fun hikariLibraryPlaylists(profileId: String): Flow<List<HikariPlaylistPreview>>
 
     /** True while one of the active profile's playlists or liked albums still contains the song. */
     @Query(
