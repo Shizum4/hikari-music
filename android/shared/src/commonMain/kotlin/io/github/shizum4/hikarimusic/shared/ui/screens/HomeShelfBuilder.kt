@@ -473,7 +473,7 @@ object HomeShelfBuilder {
                     isPersonal = source.isPersonal,
                 )
             }
-        }.sortedBy { shelf ->
+        }.sortedWith(compareBy<HomeShelf>(::homeShelfTier).thenBy { shelf ->
             if (shelf.key == "speed_dial") {
                 -1
             } else if (shelf.style == HomeShelfStyle.MOOD_AND_GENRES) {
@@ -487,7 +487,7 @@ object HomeShelfBuilder {
                         }.takeIf { it >= 0 }
                 } ?: sourceSections.size
             }
-        }.filterRenderable(pageWidth)
+        }).filterRenderable(pageWidth)
             .filter { isVisible(it.visibilityKey, it.title, it.legacyVisibilityKey) } +
             state.chipFeeds.flatMapIndexed { feedIndex, feed ->
                 feed.sections
@@ -525,6 +525,21 @@ object HomeShelfBuilder {
             }
     }
 }
+
+private val PERSONAL_SHELF_KEYS = setOf("keep_listening", "quick_picks", "forgotten_favorites", "likes_radio", "liked_not_lately")
+private val GENERIC_SHELF_KEYS = setOf("new_releases", "trending", "album_charts", "community_playlists", "recap_playlists", "podcasts", "moods")
+private val GENERIC_BROWSE_PREFIXES = listOf("FEmusic_charts", "FEmusic_new_releases", "FEmusic_community", "FEmusic_moods", "FEmusic_immersive")
+
+// Shizu: recommendations built from your own taste come first, popular/charts shelves last.
+internal fun homeShelfTier(shelf: HomeShelf): Int =
+    when {
+        shelf.key == "speed_dial" -> 0
+        shelf.key in PERSONAL_SHELF_KEYS || shelf.key.startsWith("similar_") -> 1
+        shelf.isPersonal -> 2
+        shelf.key in GENERIC_SHELF_KEYS || shelf.style == HomeShelfStyle.MOOD_AND_GENRES -> 4
+        GENERIC_BROWSE_PREFIXES.any { shelf.browseId?.startsWith(it) == true } -> 4
+        else -> 3
+    }
 
 internal fun List<HomeShelf>.filterRenderable(pageWidth: Dp): List<HomeShelf> =
     filter { shelf ->
