@@ -306,6 +306,8 @@ struct Values {
     check_updates: bool,
     /// The release whose update prompt was answered, so it pops up once per version.
     update_prompted: String,
+    /// Download a song the moment it is liked here (not likes from sync or imports).
+    download_likes: bool,
     /// The release whose What's new card was closed.
     whats_new_closed: String,
     close_to_tray: bool,
@@ -466,6 +468,7 @@ impl Default for Values {
             adaptive_menu: false,
             check_updates: cfg!(target_os = "linux"),
             update_prompted: String::new(),
+            download_likes: true,
             whats_new_closed: String::new(),
             close_to_tray: true,
             tray_icon: true,
@@ -853,6 +856,15 @@ impl AppSettings {
 
     pub fn check_updates(&self) -> bool {
         self.values.check_updates
+    }
+
+    pub fn download_likes(&self) -> bool {
+        self.values.download_likes
+    }
+
+    pub fn set_download_likes(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.values.download_likes = on;
+        self.schedule_save(cx);
     }
 
     pub fn update_prompted(&self) -> &str {

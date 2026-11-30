@@ -866,3 +866,5 @@ trouble-not-loaded = Nie udało się wczytać
 trouble-retry = Spróbuj ponownie
 toast-offline = Brak połączenia. Nic nie zostanie odtworzone, dopóki nie wróci.
 home-whats-new = Co nowego w { $version }
+settings-download-likes = Pobieraj polubione utwory
+settings-download-likes-detail = Utwór polubiony na tym komputerze pobiera się od razu. Polubienia z innych urządzeń i importy nigdy się nie pobierają

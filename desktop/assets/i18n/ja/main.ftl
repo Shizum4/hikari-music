@@ -674,3 +674,5 @@ nav-pins-kind = 種類別
 nav-show-full-library = ライブラリ全体を表示
 nav-return-top = 先頭に戻る
 home-whats-new = { $version } の新機能
+settings-download-likes = いいねした曲をダウンロード
+settings-download-likes-detail = この PC でいいねした曲をすぐにダウンロードします。他の端末からの同期やインポートはダウンロードしません

@@ -113,6 +113,7 @@ enum Slot {
     TrayIcon,
     LocalFolder,
     UnlikeAction,
+    DownloadLikes,
     ImportFolder,
     ImportTakeout,
     Visualizer,
@@ -426,6 +427,7 @@ impl SettingsView {
                 Slot::Tray,
                 Slot::TrayIcon,
                 Slot::Title("settings-group-downloads"),
+                Slot::DownloadLikes,
                 Slot::UnlikeAction,
                 Slot::ImportFolder,
                 Slot::ImportTakeout,
@@ -546,6 +548,10 @@ impl SettingsView {
             ),
             Slot::TrayIcon => (t!("settings-tray-icon"), t!("settings-tray-icon-detail")),
             Slot::UnlikeAction => (t!("settings-unlike"), t!("settings-unlike-detail")),
+            Slot::DownloadLikes => (
+                t!("settings-download-likes"),
+                t!("settings-download-likes-detail"),
+            ),
             Slot::ImportFolder => (t!("settings-import"), t!("settings-import-detail")),
             Slot::ImportTakeout => (t!("settings-takeout"), t!("settings-takeout-detail")),
             Slot::LocalFolder => (
@@ -763,6 +769,7 @@ impl SettingsView {
             Slot::TrayIcon => self.tray_icon_row(cx).element,
             Slot::LocalFolder => self.local_folder_row(cx).element,
             Slot::UnlikeAction => self.unlike_row(cx).element,
+            Slot::DownloadLikes => self.download_likes_row(cx).element,
             Slot::ImportFolder => self.import_row(cx).element,
             Slot::ImportTakeout => self.takeout_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
@@ -2138,6 +2145,23 @@ impl SettingsView {
                 .disabled(!updates.installed() || updates.state().busy())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.updates.update(cx, action);
+                }))
+                .into_any_element(),
+        )
+    }
+
+    fn download_likes_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let on = self.settings.read(cx).download_likes();
+        self.row(
+            t!("settings-download-likes"),
+            t!("settings-download-likes-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Switch::new("download-likes", on)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings
+                        .update(cx, |settings, cx| settings.set_download_likes(!on, cx));
                 }))
                 .into_any_element(),
         )

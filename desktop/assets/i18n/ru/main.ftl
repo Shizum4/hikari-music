@@ -864,3 +864,5 @@ trouble-not-loaded = Не удалось загрузить
 trouble-retry = Повторить
 toast-offline = Нет соединения. Ничего не будет воспроизводиться, пока оно не вернётся.
 home-whats-new = Что нового в { $version }
+settings-download-likes = Скачивать понравившиеся треки
+settings-download-likes-detail = Трек, отмеченный на этом ПК, сразу скачивается. Лайки с других устройств и импорт не скачиваются

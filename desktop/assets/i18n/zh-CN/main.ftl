@@ -717,3 +717,5 @@ nav-pins-kind = 按类型
 nav-show-full-library = 显示完整音乐库
 nav-return-top = 返回顶部
 home-whats-new = { $version } 新功能
+settings-download-likes = 下载喜欢的歌曲
+settings-download-likes-detail = 在这台电脑上点赞的歌曲会立即下载。其他设备同步的喜欢和导入的内容不会下载

@@ -998,3 +998,5 @@ connect-this-device = This computer
 connect-playing-on = Playing on { $device }
 connect-transfer = Move playback
 home-from-library = From your library
+settings-download-likes = Download songs when you like them
+settings-download-likes-detail = A song you like on this PC downloads right away. Likes from your other devices and imports never download

@@ -771,7 +771,16 @@ impl Savable for Track {
 
     fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>) {
         match (saved, item.id.clone()) {
-            (true, _) => vault.like_track(item, cx),
+            (true, _) => {
+                // a like made here, from now on: synced likes and imports never come this way
+                let download = cx
+                    .try_global::<crate::Sonora>()
+                    .is_some_and(|app| app.settings.read(cx).download_likes());
+                vault.like_track(item.clone(), cx);
+                if download {
+                    vault.download(vec![item], cx);
+                }
+            }
             (false, Some(id)) => vault.unlike_track(&id, cx),
             (false, None) => {}
         }

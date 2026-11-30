@@ -811,3 +811,5 @@ nav-pins-kind = Por tipo
 nav-show-full-library = Ver toda la biblioteca
 nav-return-top = Volver arriba
 home-whats-new = Novedades de { $version }
+settings-download-likes = Descargar las canciones que te gustan
+settings-download-likes-detail = Una canción que marcas como favorita en este PC se descarga al instante. Los me gusta de otros dispositivos y las importaciones nunca se descargan

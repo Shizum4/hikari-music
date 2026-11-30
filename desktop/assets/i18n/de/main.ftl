@@ -739,3 +739,5 @@ nav-pins-kind = Nach Typ
 nav-show-full-library = Ganze Bibliothek zeigen
 nav-return-top = Nach oben
 home-whats-new = Neu in { $version }
+settings-download-likes = Gelikte Songs herunterladen
+settings-download-likes-detail = Ein Song, den du auf diesem PC likest, wird sofort heruntergeladen. Likes von anderen Geräten und Importe nie
