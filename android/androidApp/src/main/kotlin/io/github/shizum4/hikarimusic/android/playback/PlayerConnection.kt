@@ -34,6 +34,7 @@ import io.github.shizum4.hikarimusic.shared.model.isLive
 import io.github.shizum4.hikarimusic.shared.model.isPodcast
 import io.github.shizum4.hikarimusic.shared.playback.MusicQueue
 import io.github.shizum4.hikarimusic.shared.playback.MusicQueueSnapshot
+import io.github.shizum4.hikarimusic.shared.playback.MusicQueueEntry
 import io.github.shizum4.hikarimusic.shared.playback.MusicQueueState
 import io.github.shizum4.hikarimusic.shared.playback.PlaybackSeekSource
 import io.github.shizum4.hikarimusic.shared.playback.PlayerSession
@@ -132,6 +133,9 @@ internal fun queueSelectionTargetIndex(
     currentIndex: Int,
     isSuggested: Boolean,
 ): Int = if (isSuggested && index > currentIndex) currentIndex + 1 else index
+
+/** Entry keys of a mirrored Connect queue: far above local keys, and `key - base` is the index the hub expects. */
+internal const val REMOTE_QUEUE_KEY_BASE = 1L shl 48
 
 internal fun queueEntryIndex(
     state: MusicQueueState,
@@ -526,10 +530,17 @@ class PlayerConnection(
                 if (remote.queue.isNotEmpty()) {
                     _queueSongs.value = remote.queue
                     _currentMediaItemIndex.value = remote.index
+                    // The queue sheet reads queueState: show the active device's queue, keyed so taps map back to its index.
+                    _queueState.value =
+                        MusicQueueState(
+                            entries = remote.queue.mapIndexed { index, song -> MusicQueueEntry(REMOTE_QUEUE_KEY_BASE + index, song) },
+                            currentIndex = remote.index,
+                        )
                 }
                 updateProgress()
             } else if (remoteMirroring) {
                 remoteMirroring = false
+                _queueState.value = musicService?.player?.queueState?.value ?: MusicQueueState()
                 val local = _queueSnapshot.value
                 _queueSongs.value = local.displayedItems
                 _currentMediaItemIndex.value = local.currentIndex
@@ -651,7 +662,7 @@ class PlayerConnection(
             }
         }
         scope.launch {
-            player.queueState.collect { _queueState.value = it }
+            player.queueState.collect { if (!remoteMirroring) _queueState.value = it }
         }
         scope.launch {
             player.queueSnapshots.collect {
@@ -1293,6 +1304,10 @@ class PlayerConnection(
     }
 
     override fun skipToQueueEntry(entryKey: Long) {
+        if (remoteMirroring) {
+            queueEntryIndex(_queueState.value, entryKey)?.let { hubConnect.command("index", it.toLong()) }
+            return
+        }
         if (deferUntilConnected { skipToQueueEntry(entryKey) }) return
         if (AndroidListenTogetherManager.isGuestPlaybackLocked) return
         val player = musicService?.player ?: return
