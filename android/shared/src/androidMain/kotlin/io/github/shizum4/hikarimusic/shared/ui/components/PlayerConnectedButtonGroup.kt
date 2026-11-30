@@ -43,7 +43,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.video_viewer
 import io.github.shizum4.hikarimusic.shared.model.RepeatMode
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
@@ -87,14 +87,14 @@ actual fun PlayerConnectedButtonGroup(
     val actions =
         listOfNotNull(
             PlayerControlAction(
-                icon = MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
+                icon = HikariIcons.AutoMirrored.Rounded.QueueMusic,
                 contentDescription = stringResource(Res.string.queue),
                 onClick = onQueueClick,
                 checked = isQueueActive,
             ),
             onSleepTimerClick?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Default.Bedtime,
+                    icon = HikariIcons.Default.Bedtime,
                     contentDescription = sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
                     onClick = it,
                     checked = isSleepTimerActive,
@@ -103,7 +103,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onShuffleClick?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Rounded.Shuffle,
+                    icon = HikariIcons.Rounded.Shuffle,
                     contentDescription = stringResource(Res.string.shuffle),
                     onClick = it,
                     checked = isShuffled,
@@ -111,7 +111,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onLyricsClick?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Default.Lyrics,
+                    icon = HikariIcons.Default.Lyrics,
                     contentDescription = stringResource(Res.string.lyrics),
                     onClick = it,
                     checked = isLyricsActive,
@@ -119,7 +119,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onRepeatClick?.let {
                 PlayerControlAction(
-                    icon = if (repeatMode == RepeatMode.ONE) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                    icon = if (repeatMode == RepeatMode.ONE) HikariIcons.Rounded.RepeatOne else HikariIcons.Rounded.Repeat,
                     contentDescription = repeatContentDescription(repeatMode),
                     onClick = it,
                     checked = repeatMode != RepeatMode.OFF,
@@ -127,7 +127,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onCastClick?.takeIf { !LocalIsTv.current && Settings.shared.isPlayerCastButtonVisible }?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Outlined.Cast,
+                    icon = HikariIcons.Outlined.Cast,
                     contentDescription = stringResource(Res.string.cast),
                     onClick = it,
                     checked = isCasting,
@@ -137,9 +137,9 @@ actual fun PlayerConnectedButtonGroup(
                 PlayerControlAction(
                     icon =
                         if (isDeviceConnectActive) {
-                            MetrolistIcons.Filled.Devices
+                            HikariIcons.Filled.Devices
                         } else {
-                            MetrolistIcons.Outlined.Devices
+                            HikariIcons.Outlined.Devices
                         },
                     contentDescription = stringResource(Res.string.device_connect_title),
                     onClick = it,
@@ -148,7 +148,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onVideoClick?.takeIf { Settings.shared.showPlayerVideoButton }?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Filled.Movie,
+                    icon = HikariIcons.Filled.Movie,
                     contentDescription = stringResource(Res.string.video_viewer),
                     onClick = it,
                     checked = isVideoActive,
@@ -156,7 +156,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onSubtitleClick?.let {
                 PlayerControlAction(
-                    icon = MetrolistIcons.Default.ClosedCaption,
+                    icon = HikariIcons.Default.ClosedCaption,
                     contentDescription = stringResource(Res.string.subtitles),
                     onClick = it,
                     checked = isSubtitleActive,
@@ -164,7 +164,7 @@ actual fun PlayerConnectedButtonGroup(
             },
             onFullscreenClick?.let {
                 PlayerControlAction(
-                    icon = if (isFullscreen) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                    icon = if (isFullscreen) HikariIcons.Default.FullscreenExit else HikariIcons.Default.Fullscreen,
                     contentDescription = stringResource(Res.string.fullscreen),
                     onClick = it,
                     checked = isFullscreen,
@@ -284,7 +284,7 @@ actual fun PlayerConnectedButtonGroup(
                                         }
                                         if (isChecked) {
                                             Icon(
-                                                MetrolistIcons.Default.Check,
+                                                HikariIcons.Default.Check,
                                                 contentDescription = stringResource(Res.string.active),
                                                 tint = activeColor,
                                                 modifier = Modifier.size(18.dp),

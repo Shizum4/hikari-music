@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.screens
@@ -140,7 +135,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.YTListItem
 import io.github.shizum4.hikarimusic.shared.ui.components.focusOutline
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.squareArtworkSlot
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.icons.SongStatusIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.onSecondaryClick
 import io.github.shizum4.hikarimusic.shared.ui.navigation.acceptsInput
@@ -510,7 +505,7 @@ private fun SearchEmptyState(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Outlined.History,
+                                        HikariIcons.Outlined.History,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(24.dp),
@@ -528,7 +523,7 @@ private fun SearchEmptyState(
                                         shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
-                                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                            imageVector = HikariIcons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = text.useSearchText,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(22.dp).rotate(45f),
@@ -583,7 +578,7 @@ private fun RecentSectionTitle(
         } else {
             IconButton(onClick = onClearClick, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    imageVector = MetrolistIcons.Default.Close,
+                    imageVector = HikariIcons.Default.Close,
                     contentDescription = text.clearSection(title),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -822,7 +817,7 @@ private fun SearchSuggestionRow(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        MetrolistIcons.Outlined.Search,
+                        HikariIcons.Outlined.Search,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(18.dp),
@@ -842,7 +837,7 @@ private fun SearchSuggestionRow(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                    imageVector = HikariIcons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = text.useSuggestion,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp).rotate(45f),
@@ -1334,7 +1329,7 @@ private fun TopResultCard(
                                             horizontalArrangement = Arrangement.Center,
                                         ) {
                                             Icon(
-                                                MetrolistIcons.Rounded.Shuffle,
+                                                HikariIcons.Rounded.Shuffle,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(20.dp),
                                             )
@@ -1367,7 +1362,7 @@ private fun TopResultCard(
                                             horizontalArrangement = Arrangement.Center,
                                         ) {
                                             Icon(
-                                                MetrolistIcons.Outlined.Sensors,
+                                                HikariIcons.Outlined.Sensors,
                                                 contentDescription = null,
                                                 modifier = Modifier.size(20.dp),
                                             )
@@ -1473,7 +1468,7 @@ private fun TopResultCard(
                                     onClick = { onItemLongClick(mainItem) },
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
-                                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
+                                    Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                 }
                             }
                             if (relatedItems.isNotEmpty()) {
@@ -1632,7 +1627,7 @@ private fun TopResultCard(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.Center,
                                                 ) {
-                                                    Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
+                                                    Icon(HikariIcons.Default.PlayArrow, null, modifier = Modifier.size(20.dp))
                                                     Spacer(Modifier.width(8.dp))
                                                     Text(
                                                         text.play,
@@ -1661,7 +1656,7 @@ private fun TopResultCard(
                                                     horizontalArrangement = Arrangement.Center,
                                                 ) {
                                                     Icon(
-                                                        MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                                        HikariIcons.AutoMirrored.Outlined.PlaylistAdd,
                                                         null,
                                                         modifier = Modifier.size(20.dp),
                                                     )
@@ -1681,7 +1676,7 @@ private fun TopResultCard(
                                         onClick = { onItemLongClick(mainItem) },
                                         shapes = IconButtonDefaults.shapes(),
                                     ) {
-                                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
+                                        Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                     }
                                 }
                             }
@@ -1705,7 +1700,7 @@ private fun TopResultCard(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.Center,
                                         ) {
-                                            Icon(MetrolistIcons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
+                                            Icon(HikariIcons.Default.PlayArrow, null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
                                             Text(text.play, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                         }
@@ -1728,7 +1723,7 @@ private fun TopResultCard(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.Center,
                                         ) {
-                                            Icon(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, null, modifier = Modifier.size(18.dp))
+                                            Icon(HikariIcons.AutoMirrored.Outlined.PlaylistAdd, null, modifier = Modifier.size(18.dp))
                                             Spacer(Modifier.width(8.dp))
                                             Text(saveLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                                         }
@@ -1864,7 +1859,7 @@ private fun TopResultItem(
 
         IconButton(modifier = Modifier.navigationPopupSource(), onClick = onMenuClick, shapes = IconButtonDefaults.shapes()) {
             Icon(
-                imageVector = MetrolistIcons.Default.MoreVert,
+                imageVector = HikariIcons.Default.MoreVert,
                 contentDescription = stringResource(Res.string.more_options),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2232,7 +2227,7 @@ private fun NoResultsFound(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        MetrolistIcons.Outlined.Search,
+                        HikariIcons.Outlined.Search,
                         contentDescription = null,
                         modifier = Modifier.size(48.dp).rotate(45f),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,

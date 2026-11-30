@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -27,7 +22,7 @@ import io.github.shizum4.hikarimusic.shared.settings.BlockedContent
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.settings.SongShareLink
 import io.github.shizum4.hikarimusic.shared.settings.updateDefaultOpenTab
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -57,7 +52,7 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
         id = SettingsPageId.CONTENT,
         title = stringResource(Res.string.settings_content_title),
         subtitle = stringResource(Res.string.settings_content_description),
-        icon = MetrolistIcons.Outlined.Language,
+        icon = HikariIcons.Outlined.Language,
         tone = SettingsTone.ROSE,
     ) {
         val contentLanguageChoices = host.hostChoices[SettingsHostChoice.CONTENT_LANGUAGE].orEmpty()

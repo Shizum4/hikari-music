@@ -65,8 +65,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.tempo_pitch_save
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
 import io.github.shizum4.hikarimusic.shared.ui.haptics.SliderDetents
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.playback.retainPlaybackKeyFocus
 import io.github.shizum4.hikarimusic.shared.utils.formatPlaybackPitch
@@ -224,7 +224,7 @@ private fun TempoPitchSlider(
     enabled: Boolean = true,
     onValueChange: (Float) -> Unit,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val detents = remember(range, steps) { SliderDetents(range, steps, value) }
     detents.reset(value)
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -246,7 +246,7 @@ private fun TempoPitchSlider(
             enabled = enabled && value > range.start,
             shapes = IconButtonDefaults.shapes(),
         ) {
-            Icon(MetrolistIcons.Filled.Remove, stringResource(Res.string.tempo_pitch_decrease, label))
+            Icon(HikariIcons.Filled.Remove, stringResource(Res.string.tempo_pitch_decrease, label))
         }
         val sliderState = rememberSliderState(value = value.coerceIn(range), trackRange = range, steps = steps)
         sliderState.shouldAutoSnap = false
@@ -272,7 +272,7 @@ private fun TempoPitchSlider(
             enabled = enabled && value < range.endInclusive,
             shapes = IconButtonDefaults.shapes(),
         ) {
-            Icon(MetrolistIcons.Filled.Add, stringResource(Res.string.tempo_pitch_increase, label))
+            Icon(HikariIcons.Filled.Add, stringResource(Res.string.tempo_pitch_increase, label))
         }
     }
     if (editing && enabled) {

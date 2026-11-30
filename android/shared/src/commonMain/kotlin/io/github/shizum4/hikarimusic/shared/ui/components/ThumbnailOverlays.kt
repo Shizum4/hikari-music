@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.shared.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
@@ -54,7 +49,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.play
 import io.github.shizum4.hikarimusic.shared.generated.resources.queue_current_paused
 import io.github.shizum4.hikarimusic.shared.generated.resources.queue_current_playing
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.rememberReducedMotion
 import io.github.shizum4.hikarimusic.shared.ui.utils.settled
 import io.github.shizum4.hikarimusic.shared.ui.utils.toPolygonShape
@@ -198,7 +193,7 @@ fun BoxScope.SongThumbnailPlayOverlay(
                 NowPlayingBars(isPlaying = true, color = Color.White)
             } else {
                 Icon(
-                    MetrolistIcons.Rounded.PlayArrow,
+                    HikariIcons.Rounded.PlayArrow,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
@@ -234,7 +229,7 @@ fun BoxScope.SongThumbnailPlayingIndicator(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (isPlaying) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Default.Pause,
+                    imageVector = if (isPlaying) HikariIcons.Rounded.PlayArrow else HikariIcons.Default.Pause,
                     contentDescription =
                         stringResource(
                             if (isPlaying) Res.string.queue_current_playing else Res.string.queue_current_paused,
@@ -292,7 +287,7 @@ private fun OverlayPlayBadge(
                 .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
     ) {
         Icon(
-            MetrolistIcons.Rounded.PlayArrow,
+            HikariIcons.Rounded.PlayArrow,
             contentDescription = if (onClick != null) stringResource(Res.string.play) else null,
             tint = Color.White,
             modifier = Modifier.size(iconSize),

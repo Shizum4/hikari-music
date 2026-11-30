@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.ui.component
 
 import androidx.compose.animation.AnimatedContent
@@ -59,7 +54,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.update_available_title
 import io.github.shizum4.hikarimusic.shared.ui.components.focusOutline
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
 import io.github.shizum4.hikarimusic.shared.ui.settings.settingsRowContainerColor
 import io.github.shizum4.hikarimusic.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
@@ -134,7 +129,7 @@ private fun Material3SettingsItemRow(
     val isPressed by interactionSource.collectIsPressedAsState()
     val shape = segmentedGroupShape(isFirst, isLast, isPressed)
     val isFocused by interactionSource.collectIsFocusedAsState()
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     LaunchedEffect(isFocused) {

@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.widget
 
 import android.app.PendingIntent
@@ -43,7 +38,7 @@ import timber.log.Timber
 import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 
-class MetrolistWidgetManager(
+class HikariWidgetManager(
     private val context: Context,
     private val playlistWidgetManager: PlaylistWidgetManager,
     private val imageLoader: ImageLoader,

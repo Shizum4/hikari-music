@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -82,8 +77,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.focusOutline
 import io.github.shizum4.hikarimusic.shared.ui.components.singleLineMarquee
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.PlaybackProgressSlider
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.parseThemeSeedColor
 import io.github.shizum4.hikarimusic.shared.ui.theme.themeColorScheme
 import org.jetbrains.compose.resources.stringResource
@@ -150,7 +145,7 @@ internal fun CanvasContentOrderSetting(
                     enabled = sourceEnabled && index > 0,
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(MetrolistIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
+                    Icon(HikariIcons.Outlined.KeyboardArrowUp, stringResource(Res.string.move_up))
                 }
                 IconButton(
                     onClick = {
@@ -159,7 +154,7 @@ internal fun CanvasContentOrderSetting(
                     enabled = sourceEnabled && index < availableSources.lastIndex,
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(MetrolistIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
+                    Icon(HikariIcons.Outlined.KeyboardArrowDown, stringResource(Res.string.move_down))
                 }
                 ExpressiveSwitch(
                     checked = source in enabledSources,
@@ -188,7 +183,7 @@ private fun canvasContentSourceLabel(source: CanvasContentSource): String =
 @Composable
 internal fun LyricsProviderOrderSetting() {
     val settings = Settings.shared
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val providerOrder = LyricsProvider.parseUserOrderFromStoredCsv(settings.lyricsProviderOrder)
     val enabledProviders = LyricsProvider.parseEnabledFromStoredCsv(settings.lyricsEnabledProviders)
 
@@ -548,7 +543,7 @@ internal fun ThemeSeedColorSetting(
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Filled.Check,
+                            imageVector = HikariIcons.Filled.Check,
                             contentDescription = stringResource(Res.string.done),
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -588,7 +583,7 @@ fun SettingsMainSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val colors = MaterialTheme.colorScheme
     val density = LocalDensity.current

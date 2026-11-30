@@ -6,7 +6,7 @@ import androidx.compose.runtime.snapshotFlow
 import io.github.shizum4.hikarimusic.shared.network.hasHttpTransportFailureInCauseChain
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.utils.Logger
-import io.github.shizum4.hikarimusic.shared.utils.MetrolistClock
+import io.github.shizum4.hikarimusic.shared.utils.HikariClock
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventKind
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventLog
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackNetworkStateStore
@@ -499,7 +499,7 @@ object DiscordRpcManager {
                 refreshRetryJob?.cancel()
                 refreshRetryJob = null
                 val expiresAt = DiscordTokenStore.getExpiresAt()
-                val nowSec = MetrolistClock.nowMs() / 1000
+                val nowSec = HikariClock.nowMs() / 1000
                 if (rejectedToken != null || (expiresAt > 0 && (expiresAt - nowSec) < 3600)) {
                     try {
                         val refreshToken = DiscordTokenStore.getRefreshToken()

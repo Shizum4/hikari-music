@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
 import androidx.compose.foundation.layout.PaddingValues

@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.components
@@ -158,9 +153,9 @@ import io.github.shizum4.hikarimusic.shared.ui.components.sliders.progressAtPixe
 import io.github.shizum4.hikarimusic.shared.ui.design.expressive.components.ExpressiveMiniPlayer
 import io.github.shizum4.hikarimusic.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.MetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.HikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.player.shouldShowMusicVideoSurface
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import io.github.shizum4.hikarimusic.shared.ui.utils.nativeBlurCompat
@@ -304,7 +299,7 @@ fun MiniPlayer(
         }
 
     val coroutineScope = rememberCoroutineScope()
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val context = LocalContext.current
 
     val layoutDirection = LocalLayoutDirection.current
@@ -432,7 +427,7 @@ fun MiniPlayer(
                     },
                 playbackActionIcon =
                     if (isListenTogetherGuest) {
-                        if (isMuted) MetrolistIcons.AutoMirrored.Filled.VolumeUp else MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                        if (isMuted) HikariIcons.AutoMirrored.Filled.VolumeUp else HikariIcons.AutoMirrored.Filled.VolumeOff
                     } else {
                         null
                     },
@@ -525,7 +520,7 @@ fun MiniPlayer(
 
 private fun Modifier.miniPlayerGestures(
     layoutDirection: LayoutDirection,
-    hapticManager: MetrolistHaptics,
+    hapticManager: HikariHaptics,
     dragOffset: MutableState<Offset>,
     onDragStart: () -> Unit,
     onResetDragOffset: () -> Unit,
@@ -581,7 +576,7 @@ private fun Modifier.miniPlayerGestures(
 private fun onHorizontalDragEnd(
     currentOffset: Float,
     swipeThreshold: Float,
-    hapticManager: MetrolistHaptics,
+    hapticManager: HikariHaptics,
     canSkipNext: Boolean,
     canSkipPrevious: Boolean,
     onSkipNext: () -> Unit,
@@ -810,7 +805,7 @@ internal fun MiniPlayerCard(
                     false
                 }
             val subscribeScope = rememberCoroutineScope()
-            val subscribeHaptics = rememberMetrolistHaptics()
+            val subscribeHaptics = rememberHikariHaptics()
             val subscribedMessage = stringResource(Res.string.subscribed_to_artist, subscribeArtist?.displayName.orEmpty())
             val subscriptionError = stringResource(Res.string.error_occurred)
             val addToPlaylist = LocalPlaylistAdder.current
@@ -1247,10 +1242,10 @@ private fun VintageMiniPlayerContent(
                 Icon(
                     imageVector =
                         when {
-                            isListenTogetherGuest && isMuted -> MetrolistIcons.AutoMirrored.Filled.VolumeUp
-                            isListenTogetherGuest -> MetrolistIcons.AutoMirrored.Filled.VolumeOff
-                            isPlaying -> MetrolistIcons.Rounded.Pause
-                            else -> MetrolistIcons.Rounded.PlayArrow
+                            isListenTogetherGuest && isMuted -> HikariIcons.AutoMirrored.Filled.VolumeUp
+                            isListenTogetherGuest -> HikariIcons.AutoMirrored.Filled.VolumeOff
+                            isPlaying -> HikariIcons.Rounded.Pause
+                            else -> HikariIcons.Rounded.PlayArrow
                         },
                     contentDescription =
                         stringResource(
@@ -1281,7 +1276,7 @@ private fun VintageMiniPlayerContent(
             shapes = IconButtonDefaults.shapes(),
         ) {
             Icon(
-                imageVector = MetrolistIcons.Rounded.SkipNext,
+                imageVector = HikariIcons.Rounded.SkipNext,
                 contentDescription = stringResource(Res.string.next),
                 modifier = Modifier.size(28.dp),
             )
@@ -1396,12 +1391,12 @@ private fun PlayButtonWithProgress(
                     imageVector =
                         if (isListenTogetherGuest) {
                             if (isMuted) {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeUp
+                                HikariIcons.AutoMirrored.Filled.VolumeUp
                             } else {
-                                MetrolistIcons.AutoMirrored.Filled.VolumeOff
+                                HikariIcons.AutoMirrored.Filled.VolumeOff
                             }
                         } else {
-                            MetrolistIcons.Outlined.PlayArrow
+                            HikariIcons.Outlined.PlayArrow
                         },
                     contentDescription = null,
                     tint = Color.White,

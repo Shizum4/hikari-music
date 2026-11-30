@@ -76,7 +76,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.YTGridItem
 import io.github.shizum4.hikarimusic.shared.ui.components.YTListItem
 import io.github.shizum4.hikarimusic.shared.ui.components.images.ImageLoadingPlaceholder
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberItemPlayback
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import io.github.shizum4.hikarimusic.shared.ui.utils.DragScrollableGrid
 import io.github.shizum4.hikarimusic.shared.ui.utils.desktopArrowScroll
@@ -148,7 +148,7 @@ fun BrowseContent(
                     navigationIcon = {
                         if (onBackClick != null) {
                             IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                                Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                             }
                         }
                     },

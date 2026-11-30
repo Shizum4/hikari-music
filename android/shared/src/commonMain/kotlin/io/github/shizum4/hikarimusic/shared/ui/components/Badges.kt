@@ -44,7 +44,7 @@ import io.github.shizum4.hikarimusic.shared.model.YTItem
 import io.github.shizum4.hikarimusic.shared.model.isLive
 import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import io.github.shizum4.hikarimusic.shared.state.SongMetadataState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.icons.SongStatusIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -231,7 +231,7 @@ fun SpeedDialPinBadge(modifier: Modifier = Modifier) {
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
-                MetrolistIcons.Filled.PushPin,
+                HikariIcons.Filled.PushPin,
                 contentDescription = stringResource(Res.string.pinned),
                 modifier = Modifier.size(14.dp),
             )

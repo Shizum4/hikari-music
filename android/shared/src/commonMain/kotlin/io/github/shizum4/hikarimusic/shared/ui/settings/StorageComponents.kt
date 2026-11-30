@@ -58,8 +58,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.size_used
 import io.github.shizum4.hikarimusic.shared.generated.resources.storage_in_total
 import io.github.shizum4.hikarimusic.shared.storage.storageUsageFraction
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.playback.retainPlaybackKeyFocus
 import io.github.shizum4.hikarimusic.shared.ui.utils.rememberFileSizeFormatter
 import org.jetbrains.compose.resources.stringResource
@@ -174,7 +174,7 @@ private fun StorageTile(
     onClickLabel: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val shape =
         RoundedCornerShape(
             topStart = if (isFirst) 24.dp else 4.dp,
@@ -236,7 +236,7 @@ fun StorageUsageRow(
             if (onClick != null && onClickLabel != null) {
                 IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
                     Icon(
-                        MetrolistIcons.Outlined.Delete,
+                        HikariIcons.Outlined.Delete,
                         contentDescription = onClickLabel,
                         modifier = Modifier.size(20.dp),
                     )

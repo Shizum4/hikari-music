@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.player
@@ -167,8 +162,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberArtworkShapeRotation
 import io.github.shizum4.hikarimusic.shared.ui.components.squareArtworkSlot
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.icons.SongStatusIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.cursorContextMenu
@@ -395,7 +390,7 @@ fun QueueScreen(
     headerActions: @Composable RowScope.() -> Unit = {},
 ) {
     val lazyListState = session?.listState ?: rememberLazyListState()
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val hasSelection = state.selectedEntryKeys.isNotEmpty()
     var draggingEntryKey by remember { mutableStateOf<Long?>(null) }
     val isUnlocked = !Settings.shared.isQueueLocked
@@ -436,22 +431,22 @@ fun QueueScreen(
                     .firstOrNull { it.entryKey in state.selectedEntryKeys }
                     ?.takeIf { canControlPlayback }
                     ?.let { track ->
-                        PlayerMenuAction(MetrolistIcons.Rounded.PlayArrow, stringResource(Res.string.play)) {
+                        PlayerMenuAction(HikariIcons.Rounded.PlayArrow, stringResource(Res.string.play)) {
                             onEvent(QueueEvent.PlayTrack(track.entryKey))
                         }
                     },
-                PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
+                PlayerMenuAction(HikariIcons.AutoMirrored.Outlined.PlaylistAdd, stringResource(Res.string.add_to_playlist)) {
                     onEvent(QueueEvent.AddSelectedToPlaylist)
                 },
-                PlayerMenuAction(MetrolistIcons.Outlined.Download, stringResource(Res.string.action_download)) {
+                PlayerMenuAction(HikariIcons.Outlined.Download, stringResource(Res.string.action_download)) {
                     onEvent(QueueEvent.DownloadSelected)
                 },
                 PlayerMenuAction(
-                    MetrolistIcons.Outlined.Delete,
+                    HikariIcons.Outlined.Delete,
                     stringResource(Res.string.delete),
                     enabled = canControlPlayback && allTracks.any { it.canRemove && it.entryKey in state.selectedEntryKeys },
                 ) { onEvent(QueueEvent.DeleteSelected) },
-                PlayerMenuAction(MetrolistIcons.Rounded.FavoriteBorder, stringResource(Res.string.action_like)) {
+                PlayerMenuAction(HikariIcons.Rounded.FavoriteBorder, stringResource(Res.string.action_like)) {
                     onEvent(QueueEvent.LikeSelected)
                 },
             )
@@ -570,7 +565,7 @@ fun QueueScreen(
                                 modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
-                                Icon(MetrolistIcons.Rounded.MoreVert, stringResource(Res.string.more_options))
+                                Icon(HikariIcons.Rounded.MoreVert, stringResource(Res.string.more_options))
                             }
                         }
                     },
@@ -917,7 +912,7 @@ fun QueueScreen(
                 isShuffleOn = state.isShuffleOn,
                 repeatMode = state.repeatMode,
                 collapseIcon =
-                    if (isDesktopPanel) MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight else MetrolistIcons.Rounded.KeyboardArrowDown,
+                    if (isDesktopPanel) HikariIcons.AutoMirrored.Filled.KeyboardArrowRight else HikariIcons.Rounded.KeyboardArrowDown,
                 selectionActions = queueSelectionActions.takeIf { hasSelection },
                 onEvent = onEvent,
                 modifier =
@@ -963,7 +958,7 @@ private fun QueueBottomToolbar(
 ) {
     val sleepTimerState by LocalPlayerSession.current?.sleepTimerState?.collectWhilePlayerActive()
         ?: remember { mutableStateOf(SleepTimerState()) }
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     Row(
         modifier = modifier.width(240.dp).height(72.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1002,7 +997,7 @@ private fun QueueBottomToolbar(
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.Bedtime,
+                            imageVector = HikariIcons.Outlined.Bedtime,
                             contentDescription = sleepTimerContentDescription(sleepTimerState),
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
@@ -1016,7 +1011,7 @@ private fun QueueBottomToolbar(
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Rounded.Shuffle,
+                            imageVector = HikariIcons.Rounded.Shuffle,
                             contentDescription = stringResource(Res.string.shuffle),
                             tint = if (isShuffleOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                         )
@@ -1030,7 +1025,7 @@ private fun QueueBottomToolbar(
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
-                            imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                            imageVector = if (repeatMode == 1) HikariIcons.Rounded.RepeatOne else HikariIcons.Rounded.Repeat,
                             contentDescription =
                                 stringResource(
                                     when (repeatMode) {
@@ -1058,7 +1053,7 @@ private fun QueueBottomToolbar(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = MetrolistIcons.Default.MoreVert,
+                            imageVector = HikariIcons.Default.MoreVert,
                             contentDescription = stringResource(Res.string.more_options),
                             modifier = Modifier.size(24.dp),
                         )
@@ -1194,7 +1189,7 @@ private fun PlaylistHeader(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Filled.Close,
+                                imageVector = HikariIcons.Filled.Close,
                                 contentDescription = stringResource(Res.string.clear_selection),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(24.dp),
@@ -1212,7 +1207,7 @@ private fun PlaylistHeader(
                         shapes = IconButtonDefaults.toggleableShapes(),
                     ) {
                         Icon(
-                            imageVector = if (isUnlocked) MetrolistIcons.Rounded.LockOpen else MetrolistIcons.Rounded.Lock,
+                            imageVector = if (isUnlocked) HikariIcons.Rounded.LockOpen else HikariIcons.Rounded.Lock,
                             contentDescription = stringResource(if (isUnlocked) Res.string.lock_queue else Res.string.unlock_queue),
                             modifier = Modifier.size(22.dp),
                         )
@@ -1233,7 +1228,7 @@ private fun QueueTrackSwipeToDismissBox(
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
     val dismissState =
         remember(trackKey) {
@@ -1297,7 +1292,7 @@ private fun QueueTrackSwipeToDismissBox(
             ) {
                 if (direction != SwipeToDismissBoxValue.Settled) {
                     Icon(
-                        imageVector = MetrolistIcons.Outlined.Delete,
+                        imageVector = HikariIcons.Outlined.Delete,
                         contentDescription = stringResource(Res.string.delete),
                         tint = iconColor,
                         modifier =
@@ -1342,7 +1337,7 @@ private fun TrackItem(
     onMoveToTop: (() -> Unit)? = null,
     onMoveToBottom: (() -> Unit)? = null,
 ) {
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
@@ -1487,7 +1482,7 @@ private fun TrackItem(
                         )
                     } else {
                         Icon(
-                            imageVector = MetrolistIcons.Rounded.MusicNote,
+                            imageVector = HikariIcons.Rounded.MusicNote,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
@@ -1565,7 +1560,7 @@ private fun TrackItem(
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Rounded.MoreVert,
+                        imageVector = HikariIcons.Rounded.MoreVert,
                         contentDescription = stringResource(Res.string.more_options),
                         tint = if (isActive || isSelected || isMoving) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp),

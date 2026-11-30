@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 
@@ -169,7 +169,7 @@ fun ScrollingAddButton(
                     modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(MetrolistIcons.Default.Add, contentDescription = label.takeUnless { expanded })
+                    Icon(HikariIcons.Default.Add, contentDescription = label.takeUnless { expanded })
                     AnimatedVisibility(
                         visible = expanded,
                         enter = expandHorizontally(labelSpatial, expandFrom = Alignment.Start) + fadeIn(effects),

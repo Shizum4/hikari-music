@@ -56,7 +56,7 @@ import io.github.shizum4.hikarimusic.shared.model.SearchFilter
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -158,7 +158,7 @@ fun AddSongSheetContent(
                             placeholder = { Text(stringResource(Res.string.search_songs)) },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = MetrolistIcons.Default.Search,
+                                    imageVector = HikariIcons.Default.Search,
                                     contentDescription = null,
                                 )
                             },
@@ -166,7 +166,7 @@ fun AddSongSheetContent(
                                 if (query.isNotEmpty()) {
                                     IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
                                         Icon(
-                                            imageVector = MetrolistIcons.Default.Clear,
+                                            imageVector = HikariIcons.Default.Clear,
                                             contentDescription = stringResource(Res.string.clear_search),
                                         )
                                     }

@@ -157,7 +157,7 @@ import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTube
 import io.github.shizum4.hikarimusic.shared.ui.components.ContainedLoadingIndicator
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
 import io.github.shizum4.hikarimusic.shared.ui.playback.PlaybackController
 import io.github.shizum4.hikarimusic.shared.ui.screens.StatisticsItem
@@ -304,7 +304,7 @@ fun WrappedScreen(
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
                     if (showBackButton || desktopLayout) {
                         IconButton(onClick = onBack, modifier = Modifier.padding(8.dp)) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
                     when {
@@ -519,7 +519,7 @@ private fun WrappedReport(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                        Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                     Text(
                         stringResource(Res.string.wrapped),
@@ -530,7 +530,7 @@ private fun WrappedReport(
                     )
                     WrappedSoundtrackButton(soundtrack, foreground, MaterialTheme.colorScheme.surface)
                     FilledTonalButton(onClick = { sharing = true }, shapes = ButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.Outlined.Share, null, Modifier.size(18.dp))
+                        Icon(HikariIcons.Outlined.Share, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(Res.string.wrapped_share_summary))
                     }
@@ -688,7 +688,7 @@ private fun WrappedReport(
             ) {
                 if (showBackButton) {
                     IconButton(onClick = onBack) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                        Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                 }
                 WrappedChapterRail(chapters.size, pager.currentPage, { progress.value }, Modifier.weight(1f)) { moveTo(it) }
@@ -765,7 +765,7 @@ private fun WrappedSoundtrackButton(
             LoadingIndicator(Modifier.size(28.dp), color = background)
         } else {
             Icon(
-                if (soundtrack.enabled) MetrolistIcons.AutoMirrored.Filled.VolumeUp else MetrolistIcons.AutoMirrored.Filled.VolumeOff,
+                if (soundtrack.enabled) HikariIcons.AutoMirrored.Filled.VolumeUp else HikariIcons.AutoMirrored.Filled.VolumeOff,
                 null,
             )
         }
@@ -1321,7 +1321,7 @@ private fun WrappedSummary(
         shapes = ButtonDefaults.shapes(),
         colors = ButtonDefaults.buttonColors(containerColor = palette.ink, contentColor = palette.background),
     ) {
-        Icon(MetrolistIcons.Outlined.Share, null)
+        Icon(HikariIcons.Outlined.Share, null)
         Spacer(Modifier.width(10.dp))
         Text(stringResource(Res.string.wrapped_share_summary), style = wrappedLabelStyle(), maxLines = 1)
     }

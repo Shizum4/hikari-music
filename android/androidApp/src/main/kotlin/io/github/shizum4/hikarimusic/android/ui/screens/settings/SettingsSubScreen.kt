@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
@@ -68,7 +63,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.back
 import io.github.shizum4.hikarimusic.shared.generated.resources.beta_tag
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.components.singleLineMarquee
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.settings.LocalSettingsPageHasTopBar
 import io.github.shizum4.hikarimusic.shared.ui.settings.rememberSettingsPageScrollBehavior
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -102,7 +97,7 @@ fun SettingsSubScreen(
                     title = {},
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     actions = actions,
@@ -121,7 +116,7 @@ fun SettingsSubScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     actions = actions,

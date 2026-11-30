@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.episode_played
 import io.github.shizum4.hikarimusic.shared.state.EpisodeListeningState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -45,7 +45,7 @@ fun EpisodePlayedIndicator(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (fraction >= 1f) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Icon(MetrolistIcons.Filled.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(HikariIcons.Filled.Check, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(stringResource(Res.string.episode_played), style = MaterialTheme.typography.labelSmall)
             }
         } else {

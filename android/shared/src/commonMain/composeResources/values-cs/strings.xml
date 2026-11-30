@@ -501,7 +501,7 @@
     <string name="backup_restore_busy">Zpracovávání…</string>
     <string name="backup_sensitive_title">Citlivá záloha</string>
     <string name="backup_sensitive_message">Zálohy obsahují vaše klíče API, přihlašovací údaje, ověřovací cookies, relační tokeny a další citlivé informace. Kdokoliv s tímto souborem bude mít přístup k vašim účtům. Uložte ho bezpečně a nikdy ho nesdílejte.</string>
-    <string name="restore_in_progress">Obnovování vaší zálohy...\nMetrolist se automaticky restartuje.</string>
+    <string name="restore_in_progress">Obnovování vaší zálohy...\nHikari Music se automaticky restartuje.</string>
     <string name="scrobble_tap_to_disconnect">Klepněte pro odpojení</string>
     <string name="scrobble_enable">Povolit scrobbling</string>
     <string name="scrobble_now_playing">Aktualizace Právě hraje</string>
@@ -1553,7 +1553,7 @@
     <string name="restore_backup_confirm">Obnovit zálohu?</string>
     <string name="restore">Obnovit</string>
     <string name="ai_translation">AI překlad</string>
-    <string name="restoring_backup">Obnovování zálohy...\nMetrolist se automaticky restartuje.</string>
+    <string name="restoring_backup">Obnovování zálohy...\nHikari Music se automaticky restartuje.</string>
     <string name="downloading_percent">Stahování... %1$d %2$s</string>
     <string name="hide_queue">Skrýt frontu</string>
     <string name="restore_backup_desc">Importovat Android nebo desktop zálohu Metrolistu a restartovat</string>

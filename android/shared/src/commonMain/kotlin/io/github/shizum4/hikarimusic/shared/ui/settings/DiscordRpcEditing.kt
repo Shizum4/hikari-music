@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.settings
@@ -103,9 +98,9 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.components.focusOutline
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.singleLineMarquee
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIconsBrand
-import io.github.shizum4.hikarimusic.shared.utils.MetrolistClock
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIconsBrand
+import io.github.shizum4.hikarimusic.shared.utils.HikariClock
 import io.github.shizum4.hikarimusic.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 
@@ -317,7 +312,7 @@ internal fun DiscordAccountRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    MetrolistIconsBrand.Discord,
+                    HikariIconsBrand.Discord,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
@@ -396,7 +391,7 @@ internal fun DiscordPresenceCard(
                 if (editMode) {
                     Spacer(Modifier.width(8.dp))
                     Icon(
-                        MetrolistIcons.Outlined.Edit,
+                        HikariIcons.Outlined.Edit,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),
@@ -429,7 +424,7 @@ internal fun DiscordPresenceCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        MetrolistIcons.Outlined.Edit,
+                        HikariIcons.Outlined.Edit,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -446,7 +441,7 @@ internal fun DiscordPresenceCard(
                     modifier = Modifier.size(96.dp),
                 )
                 Icon(
-                    MetrolistIconsBrand.Discord,
+                    HikariIconsBrand.Discord,
                     contentDescription = null,
                     tint = Color.White,
                     modifier =
@@ -488,7 +483,7 @@ internal fun DiscordPresenceCard(
                         editMode = editMode,
                     ) { onEditField(DiscordEditTarget.ALBUM) }
                 }
-                val now = MetrolistClock.nowMs()
+                val now = HikariClock.nowMs()
                 val timeText =
                     when {
                         activity.endTimestamp != null && activity.endTimestamp > now -> {
@@ -544,7 +539,7 @@ internal fun DiscordPresenceCard(
                 if (editMode) {
                     Spacer(Modifier.width(8.dp))
                     Icon(
-                        MetrolistIcons.Outlined.Edit,
+                        HikariIcons.Outlined.Edit,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -607,7 +602,7 @@ private fun DiscordEditableLine(
         )
         Spacer(Modifier.width(8.dp))
         Icon(
-            MetrolistIcons.Outlined.Edit,
+            HikariIcons.Outlined.Edit,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(14.dp),
@@ -663,7 +658,7 @@ internal fun DiscordTemplateEditorRow(
         }
         Spacer(Modifier.width(16.dp))
         Icon(
-            MetrolistIcons.Outlined.ChevronRight,
+            HikariIcons.Outlined.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )

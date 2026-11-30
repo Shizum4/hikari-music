@@ -53,7 +53,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.more_actions
 import io.github.shizum4.hikarimusic.shared.generated.resources.n_selected
 import io.github.shizum4.hikarimusic.shared.generated.resources.select_all
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -113,7 +113,7 @@ fun SelectionToolbar(
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Filled.Close, stringResource(Res.string.close))
+                    Icon(HikariIcons.Filled.Close, stringResource(Res.string.close))
                 }
                 Text(
                     pluralStringResource(Res.plurals.n_selected, count, count),
@@ -151,7 +151,7 @@ fun SelectionToolbar(
                                 enabled = count > 0,
                                 modifier = Modifier.size(48.dp).navigationPopupSource(),
                                 shapes = IconButtonDefaults.shapes(),
-                            ) { Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_actions)) }
+                            ) { Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_actions)) }
                             ExpressiveSelectionMenu(
                                 expanded = menuOpen,
                                 onDismissRequest = { menuOpen = false },

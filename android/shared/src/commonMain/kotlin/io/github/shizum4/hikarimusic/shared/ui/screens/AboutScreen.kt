@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.screens
@@ -86,7 +81,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.play
 import io.github.shizum4.hikarimusic.shared.generated.resources.stands_with_palestine
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.toPolygonShape
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import io.github.shizum4.hikarimusic.shared.utils.getAppArchitecture
@@ -168,7 +163,7 @@ fun AboutScreen(
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                HikariIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
                             )
                         }
@@ -494,7 +489,7 @@ private fun CollaboratorsList(
                             )
                         }
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.ChevronRight,
+                            imageVector = HikariIcons.Outlined.ChevronRight,
                             contentDescription = null,
                             tint = colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),

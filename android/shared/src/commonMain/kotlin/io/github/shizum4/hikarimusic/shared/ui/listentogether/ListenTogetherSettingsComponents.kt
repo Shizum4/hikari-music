@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.back
 import io.github.shizum4.hikarimusic.shared.ui.components.focusOutline
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.segmentedGroupShape
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -70,7 +70,7 @@ fun SettingsSubScreen(
                     if (onNavigateBack != null) {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                HikariIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
                             )
                         }

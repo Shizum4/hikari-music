@@ -74,7 +74,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.SongSelectionControls
 import io.github.shizum4.hikarimusic.shared.ui.components.libraryCover
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberDownloadPlaylistFilter
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.playback.LocalPlaybackController
 import io.github.shizum4.hikarimusic.shared.ui.playback.listState
@@ -531,12 +531,12 @@ fun StoredPlaylistContent(
                                 onClick = { onTrackMenu(song) },
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
-                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.menu))
+                                Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.menu))
                             }
                             if (selectionEnabled) {
                                 IconButton(onClick = { onRemoveSongs(setOf(song.id)) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
-                                        MetrolistIcons.Outlined.Delete,
+                                        HikariIcons.Outlined.Delete,
                                         contentDescription = stringResource(Res.string.remove_from_device_desc),
                                         tint = MaterialTheme.colorScheme.error,
                                     )

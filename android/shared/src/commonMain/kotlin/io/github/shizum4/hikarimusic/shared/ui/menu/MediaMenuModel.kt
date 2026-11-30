@@ -87,7 +87,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.Material3MenuGroup
 import io.github.shizum4.hikarimusic.shared.ui.components.Material3MenuItemData
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import io.github.shizum4.hikarimusic.shared.utils.monthlyAudienceText
 import io.github.shizum4.hikarimusic.shared.utils.parseAudienceCount
@@ -156,7 +156,7 @@ fun artistNavigationMenuAction(
 
     if (onGoToArtist == null || artists.isEmpty()) return null
     return PlayerMenuAction(
-        MetrolistIcons.Outlined.Person,
+        HikariIcons.Outlined.Person,
         if (artists.size > 1) artistsLabel else viewArtistLabel,
         description = artists.singleOrNull()?.displayName,
         onClick = {
@@ -215,7 +215,7 @@ fun songMediaMenuModel(
         if (showLibraryAction && SongLibraryState.canToggle(song)) {
             val inLibrary = SongLibraryState.isInLibrary(song)
             action(
-                if (inLibrary) MetrolistIcons.Outlined.LibraryMusic else MetrolistIcons.Outlined.LibraryAdd,
+                if (inLibrary) HikariIcons.Outlined.LibraryMusic else HikariIcons.Outlined.LibraryAdd,
                 stringResource(if (inLibrary) Res.string.remove_from_library else Res.string.add_to_library),
                 onDismiss,
                 { SongLibraryState.toggle(song) },
@@ -241,7 +241,7 @@ fun songMediaMenuModel(
         listOfNotNull(
             onLike?.let {
                 PlayerMenuAction(
-                    icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    icon = if (isLiked) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
                     title = if (isLiked) unlikeLabel else likeLabel,
                     selected = isLiked,
                     onClick = it,
@@ -249,7 +249,7 @@ fun songMediaMenuModel(
             },
             onPlay?.let {
                 action(
-                    MetrolistIcons.Rounded.PlayArrow,
+                    HikariIcons.Rounded.PlayArrow,
                     playLabel,
                     onDismiss,
                     it,
@@ -273,7 +273,7 @@ fun songMediaMenuModel(
     val detailsAction =
         onShowDetails?.let {
             PlayerMenuAction(
-                MetrolistIcons.Outlined.Info,
+                HikariIcons.Outlined.Info,
                 stringResource(if (isPlayerMenu) Res.string.song_details else Res.string.details),
                 onClick = it,
             )
@@ -294,14 +294,14 @@ fun songMediaMenuModel(
             removal =
                 listOfNotNull(
                     onMoveUp?.let {
-                        action(MetrolistIcons.Default.ChevronLeft, moveUpLabel, onDismiss, it)
+                        action(HikariIcons.Default.ChevronLeft, moveUpLabel, onDismiss, it)
                     },
                     onMoveDown?.let {
-                        action(MetrolistIcons.Default.ChevronRight, moveDownLabel, onDismiss, it)
+                        action(HikariIcons.Default.ChevronRight, moveDownLabel, onDismiss, it)
                     },
                     onRemove?.let {
                         action(
-                            MetrolistIcons.Outlined.Delete,
+                            HikariIcons.Outlined.Delete,
                             removeLabel ?: removeFromPlaylistLabel,
                             onDismiss,
                             it,
@@ -320,7 +320,7 @@ fun songMediaMenuModel(
                     deleteUploadAction,
                     onEdit?.let {
                         PlayerMenuAction(
-                            MetrolistIcons.Outlined.Edit,
+                            HikariIcons.Outlined.Edit,
                             editLabel,
                             editDesc,
                             onClick = it,
@@ -444,7 +444,7 @@ fun albumMediaMenuModel(
                 listOfNotNull(
                     onAddToPlaylist?.let {
                         action(
-                            MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                            HikariIcons.AutoMirrored.Outlined.PlaylistAdd,
                             addToPlaylistLabel,
                             onDismiss,
                             it,
@@ -453,7 +453,7 @@ fun albumMediaMenuModel(
                 ),
                 listOfNotNull(
                     onExport?.let {
-                        action(MetrolistIcons.Outlined.Share, exportAlbumLabel, onDismiss, it)
+                        action(HikariIcons.Outlined.Share, exportAlbumLabel, onDismiss, it)
                     },
                 ),
                 if (onGoToArtist == null) {
@@ -462,7 +462,7 @@ fun albumMediaMenuModel(
                     album.artists.mapNotNull { artist ->
                         artist.id?.let { artistId ->
                             action(
-                                MetrolistIcons.Outlined.Person,
+                                HikariIcons.Outlined.Person,
                                 viewArtistLabel,
                                 onDismiss,
                                 description = artist.displayName,
@@ -513,7 +513,7 @@ fun artistMediaMenuModel(
             monthlyAudienceText(artist.monthlyListeners, stringResource(Res.string.monthly_audience_short))
                 ?: parseAudienceCount(artist.subscribers)?.withLabel { "${stringResource(Res.string.subscribers)}: $it" },
         thumbnail = artist.thumbnail,
-        fallbackIcon = MetrolistIcons.Outlined.AccountCircle,
+        fallbackIcon = HikariIcons.Outlined.AccountCircle,
         artistId = artist.id,
         description = artist.description,
         primaryActions = primaryActions(onDismiss, onPlay, onShuffle, onShare),
@@ -524,16 +524,16 @@ fun artistMediaMenuModel(
                     pinAction(isPinned, onDismiss, onTogglePin),
                     onBlock?.let {
                         action(
-                            if (isBlocked) MetrolistIcons.Filled.Remove else MetrolistIcons.Outlined.Block,
+                            if (isBlocked) HikariIcons.Filled.Remove else HikariIcons.Outlined.Block,
                             if (isBlocked) unblockLabel else blockArtistLabel,
                             onDismiss,
                             it,
                         )
                     },
-                    PlayerMenuAction(MetrolistIcons.Outlined.Edit, editArtistLabel, onClick = { editingAlias = true }),
+                    PlayerMenuAction(HikariIcons.Outlined.Edit, editArtistLabel, onClick = { editingAlias = true }),
                     onToggleSubscription?.let {
                         action(
-                            if (isSubscribed == true) MetrolistIcons.Outlined.NotificationsNone else MetrolistIcons.Outlined.AddAlert,
+                            if (isSubscribed == true) HikariIcons.Outlined.NotificationsNone else HikariIcons.Outlined.AddAlert,
                             if (isSubscribed == true) unsubscribeLabel else subscribeLabel,
                             onDismiss,
                             it,
@@ -607,17 +607,17 @@ fun playlistMediaMenuModel(
             listOf(
                 listOfNotNull(
                     onExport?.let {
-                        action(MetrolistIcons.Outlined.Share, exportPlaylistLabel, onDismiss, it)
+                        action(HikariIcons.Outlined.Share, exportPlaylistLabel, onDismiss, it)
                     },
                     syncPlaylistAction,
                 ),
                 listOfNotNull(
                     onSelect?.let {
-                        action(MetrolistIcons.Outlined.LibraryMusic, selectSongsLabel, onDismiss, it)
+                        action(HikariIcons.Outlined.LibraryMusic, selectSongsLabel, onDismiss, it)
                     },
                     onRename?.let {
                         action(
-                            MetrolistIcons.Outlined.Edit,
+                            HikariIcons.Outlined.Edit,
                             renameLabel,
                             onDismiss,
                             it,
@@ -626,7 +626,7 @@ fun playlistMediaMenuModel(
                     },
                     onDelete?.takeIf { onFavorite == null || playlist.isLocal || playlist.isEditable }?.let {
                         action(
-                            MetrolistIcons.Outlined.Delete,
+                            HikariIcons.Outlined.Delete,
                             if (playlist.isLocal || playlist.isEditable) {
                                 deletePlaylistLabel
                             } else {
@@ -683,11 +683,11 @@ fun podcastMediaMenuModel(
         onDownload = onDownload,
         onHideFromLibrary = onRemoveFromLibrary,
         downloadIsPodcast = true,
-        extraPrimaryAction = onPlayOldestFirst?.let { action(MetrolistIcons.Outlined.History, playOldestFirstLabel, onDismiss, it) },
+        extraPrimaryAction = onPlayOldestFirst?.let { action(HikariIcons.Outlined.History, playOldestFirstLabel, onDismiss, it) },
         extraLibraryAction =
             onToggleSaved?.let {
                 action(
-                    MetrolistIcons.Outlined.LibraryAdd,
+                    HikariIcons.Outlined.LibraryAdd,
                     if (isSaved == true) removeFromSavedPodcastsLabel else savePodcastLabel,
                     onDismiss,
                     it,
@@ -741,7 +741,7 @@ private fun collectionMediaMenuModel(
             listOfNotNull(
                 onPlay?.let {
                     action(
-                        MetrolistIcons.Filled.PlayArrow,
+                        HikariIcons.Filled.PlayArrow,
                         playLabel,
                         onDismiss,
                         it,
@@ -751,9 +751,9 @@ private fun collectionMediaMenuModel(
             ),
         primaryActions =
             listOfNotNull(
-                onShuffle?.let { action(MetrolistIcons.Rounded.Shuffle, shuffleLabel, onDismiss, it) },
+                onShuffle?.let { action(HikariIcons.Rounded.Shuffle, shuffleLabel, onDismiss, it) },
                 extraPrimaryAction,
-                onShare?.let { action(MetrolistIcons.Outlined.Share, shareLabel, onDismiss, it) },
+                onShare?.let { action(HikariIcons.Outlined.Share, shareLabel, onDismiss, it) },
             ),
         actionGroups =
             listOf(
@@ -780,11 +780,11 @@ private fun primaryActions(
     val shuffleLabel = stringResource(Res.string.shuffle)
     val shareLabel = stringResource(Res.string.share)
     return listOfNotNull(
-        onPlay?.let { action(MetrolistIcons.Rounded.PlayArrow, playLabel, onDismiss, it) },
-        onShuffle?.let { action(MetrolistIcons.Rounded.Shuffle, shuffleLabel, onDismiss, it) },
+        onPlay?.let { action(HikariIcons.Rounded.PlayArrow, playLabel, onDismiss, it) },
+        onShuffle?.let { action(HikariIcons.Rounded.Shuffle, shuffleLabel, onDismiss, it) },
         onShare?.let {
             action(
-                icon = MetrolistIcons.Outlined.Share,
+                icon = HikariIcons.Outlined.Share,
                 title = shareLabel,
                 onDismiss = onDismiss,
                 onClick = it,
@@ -808,7 +808,7 @@ internal fun queueActions(
     return listOfNotNull(
         onPlayNext?.let {
             action(
-                MetrolistIcons.AutoMirrored.Filled.PlaylistPlay,
+                HikariIcons.AutoMirrored.Filled.PlaylistPlay,
                 playNextLabel,
                 onDismiss,
                 it,
@@ -817,7 +817,7 @@ internal fun queueActions(
         },
         onAddToQueue?.let {
             action(
-                MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                HikariIcons.AutoMirrored.Outlined.QueueMusic,
                 addToQueueLabel,
                 onDismiss,
                 it,
@@ -837,7 +837,7 @@ internal fun pinAction(
     val pinLabel = stringResource(Res.string.pin_to_speed_dial)
     return onTogglePin?.let {
         action(
-            if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+            if (isPinned) HikariIcons.Outlined.KeepOff else HikariIcons.Filled.PushPin,
             if (isPinned) unpinLabel else pinLabel,
             onDismiss,
             it,
@@ -853,7 +853,7 @@ private fun hideAction(
 ): PlayerMenuAction? {
     val hideLabel = stringResource(Res.string.hide_from_library)
     return onHide?.let {
-        action(MetrolistIcons.Filled.VisibilityOff, label ?: hideLabel, onDismiss, it)
+        action(HikariIcons.Filled.VisibilityOff, label ?: hideLabel, onDismiss, it)
     }
 }
 
@@ -881,7 +881,7 @@ internal fun downloadAction(
         when (state) {
             MediaDownloadState.NOT_DOWNLOADED -> {
                 action(
-                    MetrolistIcons.Outlined.Download,
+                    HikariIcons.Outlined.Download,
                     downloadActionLabel,
                     onDismiss,
                     it,
@@ -891,7 +891,7 @@ internal fun downloadAction(
 
             MediaDownloadState.DOWNLOADING -> {
                 PlayerMenuAction(
-                    MetrolistIcons.Outlined.Download,
+                    HikariIcons.Outlined.Download,
                     downloadingPercentLabel,
                     enabled = false,
                 ) {}
@@ -899,7 +899,7 @@ internal fun downloadAction(
 
             MediaDownloadState.DOWNLOADED -> {
                 action(
-                    MetrolistIcons.Outlined.OfflinePin,
+                    HikariIcons.Outlined.OfflinePin,
                     removeLabel,
                     onDismiss,
                     it,
@@ -947,7 +947,7 @@ private fun collectionLibraryAction(
     val label = stringResource(if (isFavorite) Res.string.remove_from_library else Res.string.action_like)
     return onFavorite?.let {
         action(
-            if (isFavorite) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+            if (isFavorite) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
             label,
             onDismiss,
             it,

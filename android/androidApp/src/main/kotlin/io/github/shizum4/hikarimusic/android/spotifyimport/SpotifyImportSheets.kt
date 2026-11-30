@@ -67,7 +67,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.spotify_track_li
 import io.github.shizum4.hikarimusic.shared.spotifyimport.SpotifyImportManager
 import io.github.shizum4.hikarimusic.shared.ui.components.ExpressiveFilterChip
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import meow.nyx.spotlib.PlaylistMeta
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -398,7 +398,7 @@ private fun SpotifyPlaylistArtwork(imageUrl: String?) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            MetrolistIcons.Outlined.LibraryMusic,
+            HikariIcons.Outlined.LibraryMusic,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )

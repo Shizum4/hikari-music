@@ -49,7 +49,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.back
 import io.github.shizum4.hikarimusic.shared.generated.resources.retry
 import io.github.shizum4.hikarimusic.shared.playlistimport.awaitProviderCredentials
 import io.github.shizum4.hikarimusic.shared.ui.components.ContainedLoadingIndicator
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.utils.BlockScreenshots
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -120,7 +120,7 @@ internal fun <Credentials> ProviderLoginShell(
                     title = { Text(stringResource(titleRes)) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),

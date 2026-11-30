@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.ui.component
 
 import androidx.compose.animation.animateContentSize
@@ -26,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -70,7 +65,7 @@ fun Material3MenuGroup(
 
 @Composable
 private fun Material3MenuItemRow(item: Material3MenuItemData) {
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
 
     Row(
         modifier =

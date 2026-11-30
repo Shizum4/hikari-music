@@ -44,7 +44,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.top_period_past_
 import io.github.shizum4.hikarimusic.shared.generated.resources.top_period_past_year
 import io.github.shizum4.hikarimusic.shared.model.SortDirection
 import io.github.shizum4.hikarimusic.shared.model.TopPlaylistPeriod
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -141,7 +141,7 @@ fun TopPlaylistOrderControls(
                             label = "Top playlist sort direction icon rotation",
                         )
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                            imageVector = HikariIcons.Outlined.KeyboardArrowDown,
                             contentDescription = if (sortDirection == SortDirection.ASCENDING) text.descending else text.ascending,
                             modifier =
                                 Modifier

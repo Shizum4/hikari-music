@@ -3,7 +3,7 @@ package io.github.shizum4.hikarimusic.shared.youtube.playback
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 
-object MetrolistPlayerConfigRepository : PlayerConfigRepository {
+object HikariPlayerConfigRepository : PlayerConfigRepository {
     // Hints only load from the MetrolistGroup/faraday registry; the library rejects every other source.
     override val enabled: Boolean = true
 

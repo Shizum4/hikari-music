@@ -41,7 +41,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.AccountPopupDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.ProfileAvatar
 import io.github.shizum4.hikarimusic.shared.ui.components.ProfileMenuRow
 import io.github.shizum4.hikarimusic.shared.ui.components.ProfileMenuSection
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.tv.RequestTvFocus
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.launch
@@ -83,7 +83,7 @@ fun AccountMenu(
             if (onNavigateToListenTogether != null && Settings.shared.listenTogetherEnabled) {
                 ProfileMenuRow(
                     title = stringResource(Res.string.listen_together),
-                    icon = MetrolistIcons.Outlined.Group,
+                    icon = HikariIcons.Outlined.Group,
                     onClick = { dismiss(onNavigateToListenTogether) },
                 )
             }

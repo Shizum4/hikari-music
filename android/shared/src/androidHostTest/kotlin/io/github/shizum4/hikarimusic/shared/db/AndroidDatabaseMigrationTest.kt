@@ -125,7 +125,7 @@ class AndroidDatabaseMigrationTest {
         }
 
     @Test
-    fun originalMetrolistTablesKeepRelationsDuringUpgrade() =
+    fun originalHikariTablesKeepRelationsDuringUpgrade() =
         runBlocking<Unit> {
             val context = RuntimeEnvironment.getApplication()
             val file = context.getDatabasePath("song.db")

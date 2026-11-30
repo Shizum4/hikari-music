@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.screens
@@ -81,7 +76,7 @@ import io.github.shizum4.hikarimusic.shared.model.SearchFilter
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.model.YTItem
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import io.github.shizum4.hikarimusic.shared.viewmodels.SearchViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -292,14 +287,14 @@ fun SearchBar(
                             if (isQuerySubmitted) {
                                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
                                     Icon(
-                                        imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                        imageVector = HikariIcons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = backLabel,
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
                             } else {
                                 Icon(
-                                    imageVector = MetrolistIcons.Default.Search,
+                                    imageVector = HikariIcons.Default.Search,
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp),
                                 )
@@ -308,7 +303,7 @@ fun SearchBar(
                         trailingIcon = {
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = onClear, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
-                                    Icon(imageVector = MetrolistIcons.Default.Clear, contentDescription = clearLabel)
+                                    Icon(imageVector = HikariIcons.Default.Clear, contentDescription = clearLabel)
                                 }
                             } else if (onMicrophoneClick != null) {
                                 IconButton(
@@ -317,7 +312,7 @@ fun SearchBar(
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
-                                        imageVector = MetrolistIcons.Rounded.Mic,
+                                        imageVector = HikariIcons.Rounded.Mic,
                                         contentDescription = microphoneContentDescription,
                                         modifier = Modifier.size(24.dp),
                                     )
@@ -357,7 +352,7 @@ fun SearchBar(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                imageVector = HikariIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = backLabel,
                                 modifier = Modifier.size(iconSize),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -365,7 +360,7 @@ fun SearchBar(
                         }
                     } else {
                         Icon(
-                            imageVector = MetrolistIcons.Default.Search,
+                            imageVector = HikariIcons.Default.Search,
                             contentDescription = null,
                             modifier = Modifier.size(iconSize),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -452,7 +447,7 @@ fun SearchBar(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Default.Clear,
+                                imageVector = HikariIcons.Default.Clear,
                                 contentDescription = clearLabel,
                                 modifier = Modifier.size(iconSize),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -465,7 +460,7 @@ fun SearchBar(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Rounded.Mic,
+                                imageVector = HikariIcons.Rounded.Mic,
                                 contentDescription = microphoneContentDescription,
                                 modifier = Modifier.size(iconSize),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -500,7 +495,7 @@ fun SearchBar(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Icon(
-                            MetrolistIcons.Outlined.History,
+                            HikariIcons.Outlined.History,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -519,7 +514,7 @@ fun SearchBar(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                MetrolistIcons.Default.Close,
+                                HikariIcons.Default.Close,
                                 contentDescription = stringResource(Res.string.remove_recent_search_action),
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),

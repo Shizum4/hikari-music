@@ -74,7 +74,7 @@ import io.github.shizum4.hikarimusic.shared.repository.LyricsProviderSearch
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.GroupedListItem
 import io.github.shizum4.hikarimusic.shared.ui.components.loadingShimmer
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import io.github.shizum4.hikarimusic.shared.utils.formatDuration
@@ -104,7 +104,7 @@ fun LyricsProviderDialog(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = dismiss, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                    Icon(HikariIcons.Default.Close, stringResource(Res.string.close))
                 }
             }
         },
@@ -253,7 +253,7 @@ private fun ExpandButton(
         modifier = Modifier.tvFocusHighlight().semantics { stateDescription = state },
     ) {
         Icon(
-            if (expanded) MetrolistIcons.Outlined.KeyboardArrowUp else MetrolistIcons.Outlined.KeyboardArrowDown,
+            if (expanded) HikariIcons.Outlined.KeyboardArrowUp else HikariIcons.Outlined.KeyboardArrowDown,
             stringResource(if (expanded) Res.string.collapse else Res.string.expand),
         )
     }

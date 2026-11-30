@@ -48,7 +48,7 @@ import io.github.shizum4.hikarimusic.shared.model.YTItem
 import io.github.shizum4.hikarimusic.shared.model.isAvailableOffline
 import io.github.shizum4.hikarimusic.shared.model.isVideoShelf
 import io.github.shizum4.hikarimusic.shared.settings.BlockedContent
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.screens.BrowseContent
 import io.github.shizum4.hikarimusic.shared.ui.screens.HomeShelfBuilder
 import io.github.shizum4.hikarimusic.shared.ui.screens.homeContentText
@@ -201,7 +201,7 @@ internal fun HomeSectionActions(
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
                 shapes = ButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null)
+                Icon(HikariIcons.Default.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.play))
             }
@@ -210,7 +210,7 @@ internal fun HomeSectionActions(
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
                 shapes = ButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null)
+                Icon(HikariIcons.Rounded.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.shuffle))
             }

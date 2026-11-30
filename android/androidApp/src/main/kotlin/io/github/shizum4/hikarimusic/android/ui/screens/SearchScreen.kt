@@ -1,7 +1,4 @@
 /**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
  * Interactive Search Screen - Complete stuff/app implementation with navigation and actions
  */
 
@@ -145,7 +142,7 @@ import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.components.CollectionPreviews
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.loadMediaItemSongs
 import io.github.shizum4.hikarimusic.shared.ui.menu.rememberSongWithAlbum
 import io.github.shizum4.hikarimusic.shared.ui.navigation.Navigator
@@ -606,7 +603,7 @@ fun SearchScreen(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Outlined.AudioCapture,
+                        imageVector = HikariIcons.Outlined.AudioCapture,
                         contentDescription = stringResource(Res.string.recognize_music),
                     )
                 }
@@ -772,24 +769,24 @@ private fun PlaylistContextMenu(
                 items =
                     listOf(
                         Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Filled.PlayArrow, contentDescription = null) },
+                            icon = { Icon(HikariIcons.Filled.PlayArrow, contentDescription = null) },
                             title = { Text(stringResource(Res.string.play_playlist)) },
                             onClick = onPlayPlaylist,
                         ),
                         Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null) },
+                            icon = { Icon(HikariIcons.Rounded.Shuffle, contentDescription = null) },
                             title = { Text(stringResource(Res.string.shuffle_playlist)) },
                             onClick = onShufflePlaylist,
                         ),
                         Material3MenuItemData(
-                            icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+                            icon = { Icon(HikariIcons.Outlined.Share, contentDescription = null) },
                             title = { Text(stringResource(Res.string.share)) },
                             onClick = onShare,
                         ),
                         Material3MenuItemData(
                             icon = {
                                 Icon(
-                                    if (speedDialToggle.isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+                                    if (speedDialToggle.isPinned) HikariIcons.Outlined.KeepOff else HikariIcons.Filled.PushPin,
                                     contentDescription = null,
                                 )
                             },

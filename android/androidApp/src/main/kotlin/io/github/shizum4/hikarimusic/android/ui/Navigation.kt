@@ -48,8 +48,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.statistics
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.AdaptiveLayout
 import io.github.shizum4.hikarimusic.shared.ui.navigation.AdaptiveNavigationItem
 import io.github.shizum4.hikarimusic.shared.ui.navigation.AdaptiveNavigationScaffold
@@ -84,34 +84,34 @@ val Screen.labelRes: StringResource?
 val Screen.icon: ImageVector?
     get() =
         when (this) {
-            Screen.Home -> MetrolistIcons.Outlined.Home
-            Screen.Library -> MetrolistIcons.Outlined.LibraryMusic
-            Screen.Search -> MetrolistIcons.Outlined.Search
-            Screen.Explore -> MetrolistIcons.Outlined.Explore
-            Screen.Settings -> MetrolistIcons.Outlined.Settings
-            Screen.History -> MetrolistIcons.Outlined.History
-            Screen.Statistics -> MetrolistIcons.Outlined.SsidChart
-            Screen.ListenTogether -> MetrolistIcons.Outlined.Group
+            Screen.Home -> HikariIcons.Outlined.Home
+            Screen.Library -> HikariIcons.Outlined.LibraryMusic
+            Screen.Search -> HikariIcons.Outlined.Search
+            Screen.Explore -> HikariIcons.Outlined.Explore
+            Screen.Settings -> HikariIcons.Outlined.Settings
+            Screen.History -> HikariIcons.Outlined.History
+            Screen.Statistics -> HikariIcons.Outlined.SsidChart
+            Screen.ListenTogether -> HikariIcons.Outlined.Group
             else -> null
         }
 
 val Screen.iconFilled: ImageVector?
     get() =
         when (this) {
-            Screen.Home -> MetrolistIcons.Filled.Home
-            Screen.Library -> MetrolistIcons.Filled.LibraryMusic
-            Screen.Search -> MetrolistIcons.Filled.Search
-            Screen.Explore -> MetrolistIcons.Filled.Explore
-            Screen.EasterEgg -> MetrolistIcons.Filled.QuestionMark
-            Screen.Settings -> MetrolistIcons.Filled.Settings
-            Screen.History -> MetrolistIcons.Filled.History
-            Screen.Statistics -> MetrolistIcons.Filled.SsidChart
-            Screen.ListenTogether -> MetrolistIcons.Outlined.Group
+            Screen.Home -> HikariIcons.Filled.Home
+            Screen.Library -> HikariIcons.Filled.LibraryMusic
+            Screen.Search -> HikariIcons.Filled.Search
+            Screen.Explore -> HikariIcons.Filled.Explore
+            Screen.EasterEgg -> HikariIcons.Filled.QuestionMark
+            Screen.Settings -> HikariIcons.Filled.Settings
+            Screen.History -> HikariIcons.Filled.History
+            Screen.Statistics -> HikariIcons.Filled.SsidChart
+            Screen.ListenTogether -> HikariIcons.Outlined.Group
             else -> null
         }
 
 @Composable
-fun MetrolistNavigationScaffold(
+fun HikariNavigationScaffold(
     navigator: Navigator,
     navigationState: NavigationState,
     adaptiveLayout: AdaptiveLayout,
@@ -154,7 +154,7 @@ fun MetrolistNavigationScaffold(
                 selectedIcon = screen.iconFilled ?: icon,
             )
         }
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val scope = rememberCoroutineScope()
     var suppressSearchClick by remember { mutableStateOf(false) }
     val recognizeNearbyMusic = stringResource(Res.string.recognize_nearby_music)

@@ -28,7 +28,7 @@ import io.github.shizum4.hikarimusic.shared.model.PlaylistItem
 import io.github.shizum4.hikarimusic.shared.ui.components.ModalBottomSheet
 import io.github.shizum4.hikarimusic.shared.ui.components.localizedBuiltinPlaylist
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberModalSheetState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
@@ -63,7 +63,7 @@ fun BuiltinPlaylistMenuButton(
             onClick = { expanded = true },
             shapes = IconButtonDefaults.shapes(),
         ) {
-            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+            Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options))
         }
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {

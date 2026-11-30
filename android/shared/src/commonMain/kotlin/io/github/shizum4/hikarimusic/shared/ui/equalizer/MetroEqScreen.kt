@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.equalizer
@@ -158,7 +153,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.ExpressiveFilterChip
 import io.github.shizum4.hikarimusic.shared.ui.components.ExpressiveSwitch
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
@@ -300,7 +295,7 @@ private fun ProfilesPage(
                     var selectingProfile by remember { mutableStateOf(false) }
                     ListItem(
                         modifier = Modifier.clip(MaterialTheme.shapes.large).clickable { selectingProfile = true },
-                        trailingContent = { Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null) },
+                        trailingContent = { Icon(HikariIcons.Outlined.ChevronRight, contentDescription = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     ) {
                         Text(
@@ -350,7 +345,7 @@ private fun ProfilesPage(
                 if (savedProfile) {
                     IconButton(onClick = { confirmingProfileDelete = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(
-                            MetrolistIcons.Outlined.Delete,
+                            HikariIcons.Outlined.Delete,
                             contentDescription = stringResource(Res.string.delete),
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -423,7 +418,7 @@ private fun ProfilesPage(
                         onClick = { actionsExpanded = true },
                         shapes = IconButtonDefaults.shapes(),
                     ) {
-                        Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
+                        Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                     }
                     DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
                         DropdownMenuItem(
@@ -909,7 +904,7 @@ private fun EqualizerGraph(
                     var choosingBand by remember { mutableStateOf(false) }
                     ListItem(
                         modifier = Modifier.clip(MaterialTheme.shapes.medium).clickable { choosingBand = true },
-                        trailingContent = { Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null) },
+                        trailingContent = { Icon(HikariIcons.Outlined.ChevronRight, contentDescription = null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     ) {
                         Text(
@@ -1164,14 +1159,14 @@ private fun AutoEqPage(
                 singleLine = true,
                 enabled = models != null,
                 placeholder = { Text(stringResource(Res.string.search)) },
-                leadingIcon = { Icon(MetrolistIcons.Outlined.Search, contentDescription = null) },
+                leadingIcon = { Icon(HikariIcons.Outlined.Search, contentDescription = null) },
                 trailingIcon =
                     if (query.isEmpty()) {
                         null
                     } else {
                         {
                             IconButton(onClick = { query = "" }, shapes = IconButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
+                                Icon(HikariIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
                             }
                         }
                     },
@@ -1270,7 +1265,7 @@ private fun AutoEqRow(
                 }
 
                 showChevron -> {
-                    { Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null) }
+                    { Icon(HikariIcons.Outlined.ChevronRight, contentDescription = null) }
                 }
 
                 else -> {
@@ -1324,7 +1319,7 @@ private fun DialogHeader(
     ) {
         onBack?.let {
             IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
         }
         Column(Modifier.weight(1f).padding(start = if (onBack == null) 0.dp else 4.dp)) {
@@ -1334,7 +1329,7 @@ private fun DialogHeader(
             }
         }
         IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
-            Icon(MetrolistIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
+            Icon(HikariIcons.Outlined.Close, contentDescription = stringResource(Res.string.close))
         }
     }
 }

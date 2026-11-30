@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.see_all
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.artistArtworkShape
 import org.jetbrains.compose.resources.stringResource
 
@@ -155,21 +155,21 @@ fun SectionTitle(
                     )
                 }
                 SectionActionButton(
-                    icon = MetrolistIcons.Outlined.ChevronRight,
+                    icon = HikariIcons.Outlined.ChevronRight,
                     contentDescription = null,
                     isWide = isWide,
                 )
             }
         } else if (onShuffleClick != null) {
             SectionActionButton(
-                icon = MetrolistIcons.Rounded.Shuffle,
+                icon = HikariIcons.Rounded.Shuffle,
                 contentDescription = shuffleLabel,
                 onClick = onShuffleClick,
                 isWide = isWide,
             )
         } else if (onPlayAllClick != null) {
             SectionActionButton(
-                icon = MetrolistIcons.Default.PlayArrow,
+                icon = HikariIcons.Default.PlayArrow,
                 contentDescription = playAllLabel,
                 onClick = onPlayAllClick,
                 isWide = isWide,

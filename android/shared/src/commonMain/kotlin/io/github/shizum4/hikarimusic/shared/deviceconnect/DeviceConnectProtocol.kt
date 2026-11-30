@@ -1,7 +1,4 @@
 /**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
  * DeviceConnect wire protocol.
  *
  * Transport: WebSocket text frames carrying a JSON [DcWire] envelope. The payload

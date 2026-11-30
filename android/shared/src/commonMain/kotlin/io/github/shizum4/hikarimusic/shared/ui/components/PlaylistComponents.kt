@@ -49,7 +49,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.edit_playlist
 import io.github.shizum4.hikarimusic.shared.model.PlaylistItem
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.playback.retainPlaybackKeyFocus
 import io.github.shizum4.hikarimusic.shared.utils.highResolutionArtworkUrl
 import org.jetbrains.compose.resources.DrawableResource
@@ -164,7 +164,7 @@ private fun PlaylistTitleAndDescription(
             )
             if (onEdit != null) {
                 IconButton(onClick = onEdit, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist))
+                    Icon(HikariIcons.Default.Edit, contentDescription = stringResource(Res.string.edit_playlist))
                 }
             }
         }

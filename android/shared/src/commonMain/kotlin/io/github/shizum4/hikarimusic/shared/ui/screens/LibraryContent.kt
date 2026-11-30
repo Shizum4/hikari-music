@@ -135,8 +135,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.libraryCover
 import io.github.shizum4.hikarimusic.shared.ui.components.menuAnchorSemantics
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberItemPlayback
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.icons.SongStatusIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
@@ -386,7 +386,7 @@ fun LibraryContent(
                 if (reorderEnabled) orderLibraryItems(prepared, reorderOrder) else prepared
             }
 
-        val haptics = rememberMetrolistHaptics()
+        val haptics = rememberHikariHaptics()
 
         fun moveItem(
             from: YTItem,
@@ -762,7 +762,7 @@ private fun LibraryHeader(
                                     },
                                 )
                                 Icon(
-                                    MetrolistIcons.Outlined.KeyboardArrowDown,
+                                    HikariIcons.Outlined.KeyboardArrowDown,
                                     contentDescription =
                                         stringResource(
                                             if (ascending) {
@@ -812,7 +812,7 @@ private fun LibraryHeader(
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
-                        if (isSearchOpen) MetrolistIcons.Default.Close else MetrolistIcons.Default.Search,
+                        if (isSearchOpen) HikariIcons.Default.Close else HikariIcons.Default.Search,
                         contentDescription = text.search,
                     )
                 }
@@ -824,7 +824,7 @@ private fun LibraryHeader(
                         modifier = Modifier.size(40.dp).tvFocusHighlight(CircleShape).menuAnchorSemantics(gridSizeExpanded),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
-                        Icon(MetrolistIcons.Outlined.Tune, contentDescription = stringResource(Res.string.display_density))
+                        Icon(HikariIcons.Outlined.Tune, contentDescription = stringResource(Res.string.display_density))
                     }
                     ExpressiveSelectionMenu(
                         expanded = gridSizeExpanded,
@@ -842,7 +842,7 @@ private fun LibraryHeader(
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
                 listOf(false, true).forEachIndexed { index, grid ->
-                    val icon = if (grid) MetrolistIcons.Default.GridView else MetrolistIcons.AutoMirrored.Outlined.List
+                    val icon = if (grid) HikariIcons.Default.GridView else HikariIcons.AutoMirrored.Outlined.List
                     val label = if (grid) text.grid else text.list
                     customItem(
                         buttonGroupContent = {

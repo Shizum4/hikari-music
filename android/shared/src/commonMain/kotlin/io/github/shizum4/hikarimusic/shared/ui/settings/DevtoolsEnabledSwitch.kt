@@ -20,7 +20,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.devtools_switch_description
 import io.github.shizum4.hikarimusic.shared.generated.resources.devtools_title
 import io.github.shizum4.hikarimusic.shared.ui.components.ExpressiveSwitch
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -30,7 +30,7 @@ fun DevtoolsEnabledSwitch(
     onEnabledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     Surface(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         shape = RoundedCornerShape(20.dp),

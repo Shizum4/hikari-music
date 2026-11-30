@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.menu
@@ -72,7 +67,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuPrimaryActions
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.LyricsEditorScreen
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveMediaMenuHeader
 import io.github.shizum4.hikarimusic.shared.ui.menu.LyricsProviderDialog
 import io.github.shizum4.hikarimusic.shared.ui.menu.LyricsSearchDialog
@@ -205,7 +200,7 @@ fun LyricsMenu(
                         listOfNotNull(
                             onLyricsChanged?.let {
                                 PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Edit,
+                                    icon = HikariIcons.Outlined.Edit,
                                     title = stringResource(Res.string.edit),
                                     onClick = {
                                         editText = TextFieldValue(LyricsUtils.lyricsForEditing(rawLyrics, lyrics))
@@ -216,7 +211,7 @@ fun LyricsMenu(
                             },
                             onRefetchLyrics?.let { refetch ->
                                 PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Cached,
+                                    icon = HikariIcons.Outlined.Cached,
                                     title = stringResource(Res.string.refetch),
                                     onClick = {
                                         refetch(searchTitle, searchArtist)
@@ -226,7 +221,7 @@ fun LyricsMenu(
                             },
                             onLoadProviderResults?.let {
                                 PlayerMenuAction(
-                                    icon = MetrolistIcons.Outlined.Search,
+                                    icon = HikariIcons.Outlined.Search,
                                     title = stringResource(Res.string.sources),
                                     onClick = {
                                         showSearchDialog = true
@@ -234,7 +229,7 @@ fun LyricsMenu(
                                 )
                             },
                             PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.ContentCopy,
+                                icon = HikariIcons.Outlined.ContentCopy,
                                 title = stringResource(Res.string.copy),
                                 onClick = {
                                     scope.launch {
@@ -256,7 +251,7 @@ fun LyricsMenu(
                                 cardColors = menuCardColors,
                                 icon = {
                                     Icon(
-                                        imageVector = MetrolistIcons.Outlined.Translate,
+                                        imageVector = HikariIcons.Outlined.Translate,
                                         contentDescription = null,
                                     )
                                 },
@@ -284,7 +279,7 @@ fun LyricsMenu(
                                     cardColors = menuCardColors,
                                     icon = {
                                         Icon(
-                                            imageVector = MetrolistIcons.Outlined.Cached,
+                                            imageVector = HikariIcons.Outlined.Cached,
                                             contentDescription = null,
                                         )
                                     },
@@ -301,7 +296,7 @@ fun LyricsMenu(
                                     cardColors = menuCardColors,
                                     icon = {
                                         Icon(
-                                            imageVector = MetrolistIcons.Outlined.Translate,
+                                            imageVector = HikariIcons.Outlined.Translate,
                                             contentDescription = null,
                                         )
                                     },
@@ -333,7 +328,7 @@ fun LyricsMenu(
                                 cardColors = menuCardColors,
                                 icon = {
                                     Icon(
-                                        imageVector = MetrolistIcons.Outlined.Translate,
+                                        imageVector = HikariIcons.Outlined.Translate,
                                         contentDescription = null,
                                     )
                                 },
@@ -364,7 +359,7 @@ fun LyricsMenu(
                                     cardColors = menuCardColors,
                                     icon = {
                                         Icon(
-                                            imageVector = MetrolistIcons.Outlined.FastForward,
+                                            imageVector = HikariIcons.Outlined.FastForward,
                                             contentDescription = null,
                                         )
                                     },

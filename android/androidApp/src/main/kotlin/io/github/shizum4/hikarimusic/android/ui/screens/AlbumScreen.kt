@@ -88,7 +88,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.ContainedLoadingIndica
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.SongSelectionControls
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.screens.AlbumContent
 import io.github.shizum4.hikarimusic.shared.ui.screens.albumContentText
@@ -270,7 +270,7 @@ fun AlbumScreen(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                HikariIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
                             )
                         }
@@ -281,7 +281,7 @@ fun AlbumScreen(
                             onClick = { showMenu = true },
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
+                            Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
                         }
                     },
                     colors =
@@ -380,7 +380,7 @@ fun AlbumScreen(
                                             onClick = { selectedMenuSong = song },
                                             shapes = IconButtonDefaults.shapes(),
                                         ) {
-                                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                                            Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options))
                                         }
                                     }
                                 }

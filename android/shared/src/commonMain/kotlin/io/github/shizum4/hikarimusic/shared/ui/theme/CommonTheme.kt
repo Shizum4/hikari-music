@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:Suppress("FunctionName")
 
 package io.github.shizum4.hikarimusic.shared.ui.theme
@@ -30,7 +25,7 @@ import com.materialkolor.material3.dynamicColorScheme
 import com.materialkolor.score.Score
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.settings.ThemePaletteStyle
-import io.github.shizum4.hikarimusic.shared.ui.haptics.MetrolistHapticsProvider
+import io.github.shizum4.hikarimusic.shared.ui.haptics.HikariHapticsProvider
 import io.github.shizum4.hikarimusic.shared.ui.settings.IosAppearanceProvider
 import io.github.shizum4.hikarimusic.shared.utils.Logger
 import io.github.shizum4.hikarimusic.shared.utils.artworkColors
@@ -81,7 +76,7 @@ fun resolveThemeSeedColor(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MetrolistTheme(
+fun HikariTheme(
     seedColor: Color = DefaultThemeColor,
     darkTheme: Boolean = false,
     pureBlack: Boolean = false,
@@ -105,10 +100,10 @@ fun MetrolistTheme(
     IosAppearanceProvider {
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
-            typography = MetrolistTypography(),
-            shapes = MetrolistShapes,
+            typography = HikariTypography(),
+            shapes = HikariShapes,
             motionScheme = motionScheme,
-            content = { MetrolistHapticsProvider(content) },
+            content = { HikariHapticsProvider(content) },
         )
     }
 }

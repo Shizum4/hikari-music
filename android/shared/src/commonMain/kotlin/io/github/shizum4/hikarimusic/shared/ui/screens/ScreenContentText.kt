@@ -120,7 +120,7 @@ import io.github.shizum4.hikarimusic.shared.model.PlaylistSongSort
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.components.CollectionFilterBarText
 import io.github.shizum4.hikarimusic.shared.ui.components.PlaylistOrderControlsText
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -205,7 +205,7 @@ fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlayli
                         "liked",
                         stringResource(Res.string.liked),
                         stringResource(Res.string.library_favorite_songs),
-                        MetrolistIcons.Rounded.FavoriteBorder,
+                        HikariIcons.Rounded.FavoriteBorder,
                     ),
                 )
             }
@@ -215,7 +215,7 @@ fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlayli
                         "downloaded",
                         stringResource(Res.string.filter_downloaded),
                         stringResource(Res.string.library_offline_songs),
-                        MetrolistIcons.Outlined.Download,
+                        HikariIcons.Outlined.Download,
                     ),
                 )
             }
@@ -225,7 +225,7 @@ fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlayli
                         "top100",
                         stringResource(Res.string.my_top_100),
                         stringResource(Res.string.library_top_songs),
-                        MetrolistIcons.AutoMirrored.Outlined.TrendingUp,
+                        HikariIcons.AutoMirrored.Outlined.TrendingUp,
                     ),
                 )
             }
@@ -235,7 +235,7 @@ fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlayli
                         "cached",
                         stringResource(Res.string.cached_playlist),
                         stringResource(Res.string.library_cached_songs),
-                        MetrolistIcons.Outlined.Cached,
+                        HikariIcons.Outlined.Cached,
                     ),
                 )
             }
@@ -245,7 +245,7 @@ fun libraryAutoPlaylists(hasNewUploads: Boolean = false): List<LibraryAutoPlayli
                         "uploaded",
                         stringResource(Res.string.uploaded_playlist_name),
                         stringResource(Res.string.library_uploaded_songs),
-                        MetrolistIcons.Outlined.CloudUpload,
+                        HikariIcons.Outlined.CloudUpload,
                         badge = newLabel.takeIf { hasNewUploads },
                     ),
                 )

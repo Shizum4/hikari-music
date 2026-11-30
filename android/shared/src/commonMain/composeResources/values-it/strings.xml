@@ -485,7 +485,7 @@
     <string name="backup_restore_busy">Operazione in corso…</string>
     <string name="backup_sensitive_title">Backup con dati sensibili</string>
     <string name="backup_sensitive_message">I backup contengono le tue chiavi API, le credenziali dell'account, i cookie di autenticazione, i token di sessione e altre informazioni sensibili. Chiunque entri in possesso di questo file può accedere ai tuoi account. Conservalo al sicuro e non condividerlo mai.</string>
-    <string name="restore_in_progress">Ripristino del backup in corso…\nMetrolist si riavvierà automaticamente.</string>
+    <string name="restore_in_progress">Ripristino del backup in corso…\nHikari Music si riavvierà automaticamente.</string>
     <string name="scrobble_tap_to_disconnect">Tocca per disconnetterti</string>
     <string name="scrobble_enable">Scrobbling</string>
     <string name="scrobble_now_playing">Aggiornamenti sullo stato In riproduzione</string>
@@ -1490,7 +1490,7 @@
     <string name="sensitive_backup">Backup con dati sensibili</string>
     <string name="restore_backup_confirm">Ripristinare il backup?</string>
     <string name="restore">Ripristina</string>
-    <string name="restoring_backup">Ripristino del backup in corso…\nMetrolist si riavvierà automaticamente.</string>
+    <string name="restoring_backup">Ripristino del backup in corso…\nHikari Music si riavvierà automaticamente.</string>
     <string name="hidden_library_items">Elementi nascosti della libreria</string>
     <string name="delete_playlist_confirm">Eliminare la playlist?</string>
     <string name="join_room">Unisciti a una stanza</string>

@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @file:Suppress("FunctionName", "ktlint:standard:no-wildcard-imports")
 
@@ -52,7 +47,7 @@ import io.github.shizum4.hikarimusic.shared.api.lyrics.AiProviderPreset
 import io.github.shizum4.hikarimusic.shared.api.lyrics.AiProviderPresets
 import io.github.shizum4.hikarimusic.shared.generated.resources.*
 import io.github.shizum4.hikarimusic.shared.ui.components.BasicAlertDialog
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.utils.DragScrollableColumn
@@ -93,7 +88,7 @@ internal fun AiPickerRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(HikariIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -130,7 +125,7 @@ private fun AiChoiceRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.weight(1f)) { content() }
-        if (selected) Icon(MetrolistIcons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
+        if (selected) Icon(HikariIcons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 

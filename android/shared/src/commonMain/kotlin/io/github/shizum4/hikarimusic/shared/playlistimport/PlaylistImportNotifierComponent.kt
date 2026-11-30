@@ -52,7 +52,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.import_status_fe
 import io.github.shizum4.hikarimusic.shared.generated.resources.import_status_matching_tracks_short
 import io.github.shizum4.hikarimusic.shared.generated.resources.import_status_saving_tracks
 import io.github.shizum4.hikarimusic.shared.playlistimport.PlaylistImportManager
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Duration.Companion.milliseconds
@@ -123,7 +123,7 @@ fun PlaylistImportProgressCard(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    MetrolistIcons.Filled.Close,
+                    HikariIcons.Filled.Close,
                     contentDescription = stringResource(if (terminal) Res.string.dismiss else Res.string.cancel),
                     modifier = Modifier.size(16.dp),
                 )
@@ -176,7 +176,7 @@ fun PlaylistImportProgressIndicator(modifier: Modifier = Modifier) {
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    MetrolistIcons.Filled.Close,
+                    HikariIcons.Filled.Close,
                     contentDescription = stringResource(if (terminal) Res.string.dismiss else Res.string.cancel),
                     modifier = Modifier.size(14.dp),
                 )

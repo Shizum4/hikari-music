@@ -5,11 +5,11 @@ package io.github.shizum4.hikarimusic.shared.ui.icons
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /** Material Symbols used throughout the Android, shared, and desktop UI. */
-object MetrolistIcons {
-    val Filled: MetrolistIconsFilled = MetrolistIconsFilled
-    val Default: MetrolistIconsFilled = MetrolistIconsFilled
-    val Outlined: MetrolistIconsOutlined = MetrolistIconsOutlined
-    val Rounded: MetrolistIconsRounded = MetrolistIconsRounded
+object HikariIcons {
+    val Filled: HikariIconsFilled = HikariIconsFilled
+    val Default: HikariIconsFilled = HikariIconsFilled
+    val Outlined: HikariIconsOutlined = HikariIconsOutlined
+    val Rounded: HikariIconsRounded = HikariIconsRounded
 
     object AutoMirrored {
         object Filled {

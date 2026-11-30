@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsItemGroup
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsPageId
 import io.github.shizum4.hikarimusic.shared.ui.settings.SharedSettingsHost
-import io.github.shizum4.hikarimusic.shared.ui.settings.rememberMetrolistSettingsRegistry
+import io.github.shizum4.hikarimusic.shared.ui.settings.rememberHikariSettingsRegistry
 
 @Composable
 fun OnboardingPreferences(
@@ -22,7 +22,7 @@ fun OnboardingPreferences(
     host: SharedSettingsHost,
 ) {
     var settingsRevision by remember { mutableIntStateOf(0) }
-    val registry = rememberMetrolistSettingsRegistry(host, settingsRevision)
+    val registry = rememberHikariSettingsRegistry(host, settingsRevision)
     val entries =
         when (page) {
             OnboardingPage.LANGUAGE_LYRICS -> {

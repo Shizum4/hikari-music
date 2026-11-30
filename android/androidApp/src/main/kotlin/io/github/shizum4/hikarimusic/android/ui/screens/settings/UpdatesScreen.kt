@@ -117,7 +117,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.updates_size
 import io.github.shizum4.hikarimusic.shared.generated.resources.updates_status_current
 import io.github.shizum4.hikarimusic.shared.generated.resources.updates_title
 import io.github.shizum4.hikarimusic.shared.generated.resources.updates_version
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.settings.LocalSettingsPageHasTopBar
 import io.github.shizum4.hikarimusic.shared.ui.settings.settingsPageSubtitle
 import io.github.shizum4.hikarimusic.shared.ui.update.UpdateInfo
@@ -206,7 +206,7 @@ fun UpdatesScreen(
                 listOf(
                     SettingsSubScreenItem(
                         title = stringResource(Res.string.updates_share_apk),
-                        icon = MetrolistIcons.Outlined.Share,
+                        icon = HikariIcons.Outlined.Share,
                         onClick = {
                             scope.launch {
                                 try {
@@ -278,9 +278,9 @@ private fun statusItem(
             ),
         icon =
             when {
-                pending -> MetrolistIcons.Filled.NewReleases
-                state is AppUpdateState.Error -> MetrolistIcons.Filled.Error
-                else -> MetrolistIcons.Filled.Verified
+                pending -> HikariIcons.Filled.NewReleases
+                state is AppUpdateState.Error -> HikariIcons.Filled.Error
+                else -> HikariIcons.Filled.Verified
             },
         iconTint =
             when {
@@ -406,7 +406,7 @@ fun UpdateDetailsScreen(
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                HikariIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(if (crashRecovery) Res.string.crash_back else Res.string.back),
                             )
                         }

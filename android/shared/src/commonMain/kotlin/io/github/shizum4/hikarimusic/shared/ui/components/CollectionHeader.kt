@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.go_back
 import io.github.shizum4.hikarimusic.shared.generated.resources.more_options
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.theme.uiEnhanced
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -115,7 +115,7 @@ fun DetailBackButton(
         shapes = IconButtonDefaults.shapes(),
     ) {
         Icon(
-            MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+            HikariIcons.AutoMirrored.Filled.ArrowBack,
             contentDescription = stringResource(Res.string.go_back),
             tint = MaterialTheme.colorScheme.onSurface,
         )
@@ -156,7 +156,7 @@ fun CollectionHeaderNavigation(
                                 .navigationPopupSource(),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
-                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                        Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options))
                     }
                 }
             }

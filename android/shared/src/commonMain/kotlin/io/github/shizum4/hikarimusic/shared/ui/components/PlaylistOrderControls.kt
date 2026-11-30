@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.round
 import io.github.shizum4.hikarimusic.shared.model.PlaylistSongSort
 import io.github.shizum4.hikarimusic.shared.model.SortDirection
 import io.github.shizum4.hikarimusic.shared.model.allowsReordering
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -137,7 +137,7 @@ fun PlaylistOrderControls(
                             label = "Playlist sort direction icon rotation",
                         )
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                            imageVector = HikariIcons.Outlined.KeyboardArrowDown,
                             contentDescription = if (sortDirection == SortDirection.ASCENDING) text.descending else text.ascending,
                             modifier =
                                 Modifier

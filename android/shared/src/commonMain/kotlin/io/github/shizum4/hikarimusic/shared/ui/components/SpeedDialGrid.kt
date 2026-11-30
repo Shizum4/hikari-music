@@ -113,8 +113,8 @@ import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import io.github.shizum4.hikarimusic.shared.state.SongMetadataState
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.onSecondaryClick
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalRootContentActive
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
@@ -149,7 +149,7 @@ fun SpeedDialGrid(
     isPlaying: State<Boolean>,
     isItemEnabled: (YTItem) -> Boolean = { true },
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val enabledItems = items.filter(isItemEnabled)
     val showSurprise =
         showSurprise && enabledItems.isNotEmpty() && shouldShowSpeedDialSurprise(items.size, surprisePinned)
@@ -492,7 +492,7 @@ fun SpeedDialGridItem(
             )
             profileContentDescription?.let {
                 Icon(
-                    MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
+                    HikariIcons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = stringResource(it),
                     tint = Color.White,
                     modifier = Modifier.size(16.dp),

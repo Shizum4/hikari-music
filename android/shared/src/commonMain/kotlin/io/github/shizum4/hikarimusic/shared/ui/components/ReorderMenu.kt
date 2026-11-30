@@ -27,7 +27,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.move_to_bottom
 import io.github.shizum4.hikarimusic.shared.generated.resources.move_to_top
 import io.github.shizum4.hikarimusic.shared.generated.resources.move_up
 import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_reorder
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.groupedMenuItemShapes
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
@@ -60,7 +60,7 @@ internal fun ReorderMenu(
                 },
         ) {
             Icon(
-                MetrolistIcons.Outlined.DragIndicator,
+                HikariIcons.Outlined.DragIndicator,
                 stringResource(Res.string.playlist_reorder),
             )
         }

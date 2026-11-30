@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -37,7 +32,7 @@ import io.github.shizum4.hikarimusic.shared.settings.desktopDefaultOpenTabs
 import io.github.shizum4.hikarimusic.shared.settings.isDesktopMac
 import io.github.shizum4.hikarimusic.shared.settings.normalizeDefaultOpenTab
 import io.github.shizum4.hikarimusic.shared.settings.updateDefaultOpenTab
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
@@ -47,7 +42,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
     page(
         id = SettingsPageId.APPEARANCE,
         title = stringResource(Res.string.appearance_title),
-        icon = MetrolistIcons.Outlined.Palette,
+        icon = HikariIcons.Outlined.Palette,
         tone = SettingsTone.ORANGE,
         subtitle = stringResource(Res.string.settings_appearance_overview),
     ) {
@@ -444,7 +439,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             id = SettingsPageId.FONTS,
             title = stringResource(Res.string.fonts),
             subtitle = stringResource(Res.string.settings_fonts_overview),
-            icon = MetrolistIcons.Outlined.Tune,
+            icon = HikariIcons.Outlined.Tune,
             tone = SettingsTone.ORANGE,
         ) {
             if (host.fontPrimaryActions.isNotEmpty()) {
@@ -526,7 +521,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             id = SettingsPageId.PLAYER_STYLE,
             title = stringResource(Res.string.appearance_player_style),
             subtitle = stringResource(Res.string.appearance_player_style_description),
-            icon = MetrolistIcons.Outlined.Tune,
+            icon = HikariIcons.Outlined.Tune,
             tone = SettingsTone.ROSE,
         ) {
             group("layout", stringResource(Res.string.layout)) {
@@ -656,7 +651,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             id = SettingsPageId.PLAYER_ARTWORK,
             title = stringResource(Res.string.artwork),
             subtitle = stringResource(Res.string.settings_artwork_overview),
-            icon = MetrolistIcons.Outlined.Palette,
+            icon = HikariIcons.Outlined.Palette,
             tone = SettingsTone.ROSE,
         ) {
             val isAndroid = host.platform == SettingsPlatform.ANDROID
@@ -794,7 +789,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             id = SettingsPageId.MINI_PLAYER_STYLE,
             title = stringResource(Res.string.appearance_mini_player),
             subtitle = stringResource(Res.string.settings_mini_player_overview),
-            icon = MetrolistIcons.Outlined.PlayArrow,
+            icon = HikariIcons.Outlined.PlayArrow,
             tone = SettingsTone.ROSE,
         ) {
             group("style", stringResource(Res.string.appearance_style)) {

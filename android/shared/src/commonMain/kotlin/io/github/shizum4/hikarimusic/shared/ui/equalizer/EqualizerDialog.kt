@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.equalizer
@@ -77,7 +72,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.BasicAlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.toPolygonShape
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -171,7 +166,7 @@ private fun EqualizerProfileDialog(
                         )
                     }
                     IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                        Icon(HikariIcons.Default.Close, stringResource(Res.string.close))
                     }
                 }
                 if (!isAudioProcessingAvailable) {
@@ -197,7 +192,7 @@ private fun EqualizerProfileDialog(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Outlined.BarChart,
+                                        HikariIcons.Outlined.BarChart,
                                         null,
                                         Modifier.size(36.dp),
                                         tint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -334,13 +329,13 @@ private fun EqualizerProfileRow(
             Box {
                 var expanded by remember { mutableStateOf(false) }
                 IconButton(onClick = { expanded = true }, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                    Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options))
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     Text(name, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.edit_in_metroeq)) },
-                        leadingIcon = { Icon(MetrolistIcons.Outlined.Tune, null) },
+                        leadingIcon = { Icon(HikariIcons.Outlined.Tune, null) },
                         onClick = {
                             expanded = false
                             onEdit()
@@ -348,7 +343,7 @@ private fun EqualizerProfileRow(
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(Res.string.delete)) },
-                        leadingIcon = { Icon(MetrolistIcons.Outlined.Delete, null) },
+                        leadingIcon = { Icon(HikariIcons.Outlined.Delete, null) },
                         onClick = {
                             expanded = false
                             onDelete()

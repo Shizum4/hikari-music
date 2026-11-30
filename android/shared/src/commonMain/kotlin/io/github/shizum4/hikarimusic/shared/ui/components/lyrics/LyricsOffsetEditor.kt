@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.components.lyrics
@@ -70,7 +65,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.lyrics_offset_la
 import io.github.shizum4.hikarimusic.shared.generated.resources.milliseconds_unit
 import io.github.shizum4.hikarimusic.shared.generated.resources.settings_reset_to_default
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.playback.retainPlaybackKeyFocus
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
@@ -136,7 +131,7 @@ fun LyricsOffsetEditor(
             )
             IconButton(onClick = { setOffset(0) }, enabled = offsetMs != 0, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    MetrolistIcons.Outlined.Replay,
+                    HikariIcons.Outlined.Replay,
                     contentDescription = stringResource(Res.string.settings_reset_to_default),
                     tint = contentColor.copy(alpha = if (offsetMs != 0) 1f else 0.38f),
                 )
@@ -151,7 +146,7 @@ fun LyricsOffsetEditor(
                     colors = buttonColors,
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(MetrolistIcons.Filled.Check, contentDescription = stringResource(Res.string.done))
+                    Icon(HikariIcons.Filled.Check, contentDescription = stringResource(Res.string.done))
                 }
             }
         }
@@ -166,7 +161,7 @@ fun LyricsOffsetEditor(
                 shapes = IconButtonDefaults.shapes(),
                 modifier = Modifier.size(56.dp),
             ) {
-                Icon(MetrolistIcons.Filled.Remove, contentDescription = stringResource(Res.string.lyrics_offset_decrease, OFFSET_STEP_MS))
+                Icon(HikariIcons.Filled.Remove, contentDescription = stringResource(Res.string.lyrics_offset_decrease, OFFSET_STEP_MS))
             }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -266,7 +261,7 @@ fun LyricsOffsetEditor(
                 shapes = IconButtonDefaults.shapes(),
                 modifier = Modifier.size(56.dp),
             ) {
-                Icon(MetrolistIcons.Filled.Add, contentDescription = stringResource(Res.string.lyrics_offset_increase, OFFSET_STEP_MS))
+                Icon(HikariIcons.Filled.Add, contentDescription = stringResource(Res.string.lyrics_offset_increase, OFFSET_STEP_MS))
             }
         }
         val range = -OFFSET_SLIDER_LIMIT_MS.toFloat()..OFFSET_SLIDER_LIMIT_MS.toFloat()

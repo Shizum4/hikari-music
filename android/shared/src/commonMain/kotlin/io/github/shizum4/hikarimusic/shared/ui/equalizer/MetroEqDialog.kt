@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.equalizer
@@ -32,7 +27,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.close
 import io.github.shizum4.hikarimusic.shared.generated.resources.equalizer
 import io.github.shizum4.hikarimusic.shared.ui.components.BasicAlertDialog
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -63,7 +58,7 @@ fun MetroEqDialog(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                        Icon(HikariIcons.Default.Close, stringResource(Res.string.close))
                     }
                 }
                 Box(Modifier.weight(1f)) {

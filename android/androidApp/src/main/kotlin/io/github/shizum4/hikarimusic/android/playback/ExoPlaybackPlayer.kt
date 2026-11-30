@@ -87,7 +87,7 @@ import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import io.github.shizum4.hikarimusic.shared.state.SongMetadataState
 import io.github.shizum4.hikarimusic.shared.utils.normalizePlaybackTempo
 import io.github.shizum4.hikarimusic.shared.youtube.benchmark.PlaybackBenchmarkPlayer
-import io.github.shizum4.hikarimusic.shared.youtube.logging.MetrolistInnerTubeLogger
+import io.github.shizum4.hikarimusic.shared.youtube.logging.HikariInnerTubeLogger
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackBandwidthMeter
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventKind
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventLog
@@ -2554,7 +2554,7 @@ class ExoPlaybackPlayer(
                         bootstrap = bootstrap,
                         playbackPositionMs = position,
                         initialPlayerTimeMs = initial,
-                        logger = MetrolistInnerTubeLogger,
+                        logger = HikariInnerTubeLogger,
                     ).chunks()
                 },
                 tempDirectory = context.cacheDir,
@@ -3865,7 +3865,7 @@ private fun buildAudioMediaSource(
                                 diagnostics.httpStatus?.let(onResponseStatus)
                                 PlaybackBandwidthMeter.recordSample(diagnostics.responseBytes, diagnostics.networkReadMs)
                             },
-                            logger = MetrolistInnerTubeLogger,
+                            logger = HikariInnerTubeLogger,
                         )
                     },
                     tempDirectory = context.cacheDir,
@@ -3934,7 +3934,7 @@ internal fun buildVideoDataSourceFactory(
                             PlaybackBandwidthMeter.recordSample(diagnostics.responseBytes, diagnostics.networkReadMs)
                         },
                         initialPlayerTimeMs = initial,
-                        logger = MetrolistInnerTubeLogger,
+                        logger = HikariInnerTubeLogger,
                     ).chunks()
                 },
                 tempDirectory = context.cacheDir,

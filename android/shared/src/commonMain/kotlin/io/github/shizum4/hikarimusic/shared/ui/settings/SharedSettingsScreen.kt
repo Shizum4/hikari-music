@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -113,8 +108,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.SwipeBackLayout
 import io.github.shizum4.hikarimusic.shared.ui.components.focusOutline
 import io.github.shizum4.hikarimusic.shared.ui.components.singleLineMarquee
 import io.github.shizum4.hikarimusic.shared.ui.equalizer.MetroEqScreen
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.navigation.PredictiveNavigationContent
@@ -151,7 +146,7 @@ fun SharedSettingsScreen(
             },
         )
     SharedSettingsRegistryScreen(settingsHost, modifier) { settingsRevision ->
-        rememberMetrolistSettingsRegistry(settingsHost, settingsRevision)
+        rememberHikariSettingsRegistry(settingsHost, settingsRevision)
     }
 }
 
@@ -254,7 +249,7 @@ internal fun SharedSettingsRegistryScreen(
                     ) {
                         if (canNavigateBackFromSettings(pageStack, expanded = true)) {
                             IconButton(onClick = ::closePage, shapes = IconButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                                Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                             }
                         }
                         AnimatedContent(
@@ -272,7 +267,7 @@ internal fun SharedSettingsRegistryScreen(
                             )
                         }
                         IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                            Icon(HikariIcons.Default.Close, stringResource(Res.string.close))
                         }
                     }
                     Surface(
@@ -403,14 +398,14 @@ private fun CompactSettingsHome(
                                 },
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
                 },
                 actions = {
                     if (host.platform == SettingsPlatform.DESKTOP) {
                         IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                            Icon(HikariIcons.Default.Close, stringResource(Res.string.close))
                         }
                     }
                 },
@@ -489,7 +484,7 @@ private fun CompactSettingsDetail(
                             },
                         shapes = IconButtonDefaults.shapes(),
                     ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                        Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                     }
                 },
                 colors =
@@ -1003,7 +998,7 @@ internal fun SettingsNavigationRow(
     iconTint: Color? = null,
     titleFontSize: TextUnit = TextUnit.Unspecified,
     trailingContent: (@Composable () -> Unit)? = {
-        Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(HikariIcons.Outlined.ChevronRight, null, tint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant)
     },
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
 ) {
@@ -1126,7 +1121,7 @@ private fun SettingsItemRow(
     onSettingValueChanged: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     if (item.control == SettingsControl.MAIN_SWITCH) {
         SettingsMainSwitch(
             title = item.title,
@@ -1269,12 +1264,12 @@ private fun SettingsItemRow(
                         imageVector =
                             if (item.control == SettingsControl.CHOICE) {
                                 if (choiceMenuExpanded) {
-                                    MetrolistIcons.Outlined.KeyboardArrowUp
+                                    HikariIcons.Outlined.KeyboardArrowUp
                                 } else {
-                                    MetrolistIcons.Outlined.KeyboardArrowDown
+                                    HikariIcons.Outlined.KeyboardArrowDown
                                 }
                             } else {
-                                MetrolistIcons.Outlined.ChevronRight
+                                HikariIcons.Outlined.ChevronRight
                             },
                         contentDescription = null,
                         tint = descriptionColor.copy(alpha = if (item.enabled) 1f else 0.38f),
@@ -1292,7 +1287,7 @@ private fun SettingsItemRow(
                         )
                         Spacer(Modifier.width(8.dp))
                     }
-                    Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = descriptionColor)
+                    Icon(HikariIcons.Outlined.ChevronRight, null, tint = descriptionColor)
                 }
 
                 SettingsControl.ACTION -> {

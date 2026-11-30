@@ -95,8 +95,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.wrapped_flex
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.screens.StatisticsItem
 import io.github.shizum4.hikarimusic.shared.ui.statistics.StatisticsImageColors
 import io.github.shizum4.hikarimusic.shared.ui.statistics.StatisticsImageSection
@@ -699,7 +699,7 @@ internal fun WrappedSticker(
     tilt: Float = -2f,
     delayMillis: Long = 260,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val reveal =
         rememberWrappedReveal(visible, motionEnabled, delayMillis, Spring.StiffnessMedium, 0.6f) {
             haptics.perform(HapticEvent.SEGMENT_TICK)
@@ -824,7 +824,7 @@ internal fun WrappedShapedArtwork(
     val poke = remember { Animatable(0f) }
     val squish = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     Box(
         modifier
             // Without motion the artwork takes no taps, so they reach chapter navigation.
@@ -862,7 +862,7 @@ internal fun WrappedShapedArtwork(
         contentAlignment = Alignment.Center,
     ) {
         if (item.thumbnailUrl == null) {
-            Icon(MetrolistIcons.Outlined.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(HikariIcons.Outlined.MusicNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
         } else {
             AsyncImage(item.thumbnailUrl, Modifier.fillMaxSize(), contentDescription = null)
         }
@@ -916,7 +916,7 @@ internal fun WrappedArtwork(
 ) {
     Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape), contentAlignment = Alignment.Center) {
         if (item.thumbnailUrl == null) {
-            Icon(MetrolistIcons.Outlined.MusicNote, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(HikariIcons.Outlined.MusicNote, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
         } else {
             AsyncImage(item.thumbnailUrl, Modifier.fillMaxSize(), contentDescription = null, shape = shape)
         }

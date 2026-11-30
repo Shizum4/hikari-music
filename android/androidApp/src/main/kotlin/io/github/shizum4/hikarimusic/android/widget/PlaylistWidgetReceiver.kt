@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.widget
 
 import android.appwidget.AppWidgetManager
@@ -25,7 +20,7 @@ class PlaylistWidgetReceiver :
     AppWidgetProvider(),
     KoinComponent {
     private val playlistWidgetManager: PlaylistWidgetManager by inject()
-    private val widgetManager: MetrolistWidgetManager by inject()
+    private val widgetManager: HikariWidgetManager by inject()
 
     override fun onEnabled(context: Context) {
         CoroutineScope(Dispatchers.Main).launch {

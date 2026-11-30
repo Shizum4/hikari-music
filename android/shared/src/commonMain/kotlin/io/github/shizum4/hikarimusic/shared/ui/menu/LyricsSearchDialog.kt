@@ -66,7 +66,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.song_title
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.withStaticCorners
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -103,7 +103,7 @@ fun LyricsSearchDialog(
         onDismissRequest = onDismiss,
         // The online actions share one row, so each button draws its own focus outline.
         outlineActions = onSearchOnline == null,
-        icon = { Icon(MetrolistIcons.Default.Search, contentDescription = null) },
+        icon = { Icon(HikariIcons.Default.Search, contentDescription = null) },
         title = { Text(stringResource(Res.string.search_lyrics)) },
         text = {
             Column(
@@ -223,7 +223,7 @@ private fun LyricsSearchOnlineActions(
                     shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(ButtonDefaults.MinHeight).tvFocusHighlight(CircleShape),
                 ) {
-                    Icon(MetrolistIcons.Outlined.Close, contentDescription = cancelLabel)
+                    Icon(HikariIcons.Outlined.Close, contentDescription = cancelLabel)
                 }
             } else {
                 OutlinedButton(
@@ -288,7 +288,7 @@ private fun LyricsSearchTextField(
         label = { Text(label) },
         trailingIcon = {
             IconButton(onClick = state::clearText, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Default.Clear, stringResource(Res.string.clear))
+                Icon(HikariIcons.Default.Clear, stringResource(Res.string.clear))
             }
         },
         lineLimits = TextFieldLineLimits.SingleLine,

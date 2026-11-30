@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.components
@@ -97,8 +92,8 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.settings.displayName
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.design.expressive.components.ExpressiveMiniPlayer
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.getGradientColors
 import io.github.shizum4.hikarimusic.shared.ui.theme.rememberArtworkSeedColor
 import io.github.shizum4.hikarimusic.shared.ui.utils.artworkBlur
@@ -133,7 +128,7 @@ fun MiniPlayer(
     isActive: Boolean = true,
     playbackEnabled: Boolean = true,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val active = isActive && lifecycleState == Lifecycle.State.RESUMED
     val marqueeModifier = rememberTrackMarquee(song.id, active, 3_000L)
@@ -380,7 +375,7 @@ fun MiniPlayer(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = MetrolistIcons.Outlined.PlayArrow,
+                                    imageVector = HikariIcons.Outlined.PlayArrow,
                                     contentDescription = null,
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
@@ -489,7 +484,7 @@ fun MiniPlayer(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                    imageVector = if (isPlaying) HikariIcons.Rounded.Pause else HikariIcons.Rounded.PlayArrow,
                                     contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                                     tint = contentColor,
                                 )
@@ -507,7 +502,7 @@ fun MiniPlayer(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Rounded.SkipNext,
+                                imageVector = HikariIcons.Rounded.SkipNext,
                                 contentDescription = stringResource(Res.string.next),
                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             )

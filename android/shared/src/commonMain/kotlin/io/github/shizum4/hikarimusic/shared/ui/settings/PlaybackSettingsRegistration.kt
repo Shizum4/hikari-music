@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -18,7 +13,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.*
 import io.github.shizum4.hikarimusic.shared.settings.KeepScreenOnMode
 import io.github.shizum4.hikarimusic.shared.settings.LoudnessLevel
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.utils.formatPlaybackPitch
 import io.github.shizum4.hikarimusic.shared.utils.formatPlaybackSpeed
 import io.github.shizum4.hikarimusic.shared.utils.playbackPitchToSemitones
@@ -54,7 +49,7 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
         id = SettingsPageId.PLAYER,
         title = stringResource(Res.string.player_settings_title),
         subtitle = stringResource(Res.string.settings_player_audio_description),
-        icon = MetrolistIcons.Outlined.PlayArrow,
+        icon = HikariIcons.Outlined.PlayArrow,
         tone = SettingsTone.ROSE,
     ) {
         if (host.platform != SettingsPlatform.IOS) {

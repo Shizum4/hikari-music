@@ -2,7 +2,7 @@ package io.github.shizum4.hikarimusic.shared.discord
 
 import io.github.shizum4.hikarimusic.shared.network.hasHttpTransportFailureInCauseChain
 import io.github.shizum4.hikarimusic.shared.utils.Logger
-import io.github.shizum4.hikarimusic.shared.utils.MetrolistClock
+import io.github.shizum4.hikarimusic.shared.utils.HikariClock
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventKind
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
@@ -123,7 +123,7 @@ class DiscordGateway(
                         }
                         session = this
                         isOpen = true
-                        lastAckAtMs = MetrolistClock.nowMs()
+                        lastAckAtMs = HikariClock.nowMs()
                         connectedDeferred.complete(Unit)
 
                         try {
@@ -356,7 +356,7 @@ class DiscordGateway(
             }
 
             OP_HEARTBEAT_ACK -> {
-                lastAckAtMs = MetrolistClock.nowMs()
+                lastAckAtMs = HikariClock.nowMs()
             }
 
             OP_DISPATCH -> {
@@ -449,13 +449,13 @@ class DiscordGateway(
     private fun startHeartbeat(intervalMs: Long) {
         heartbeatJob?.cancel()
         val jittered = (intervalMs * 0.9).toLong()
-        lastAckAtMs = MetrolistClock.nowMs()
+        lastAckAtMs = HikariClock.nowMs()
         heartbeatJob =
             externalScope.launch {
                 while (isActive && isOpen) {
                     delay(jittered.milliseconds)
                     if (!isActive || !isOpen) break
-                    if (MetrolistClock.nowMs() - lastAckAtMs > intervalMs + 15000L) {
+                    if (HikariClock.nowMs() - lastAckAtMs > intervalMs + 15000L) {
                         Logger.w(TAG, "Heartbeat timeout")
                         close(4000, "heartbeat timeout")
                         break

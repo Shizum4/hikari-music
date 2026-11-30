@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.ui.theme
 
 import android.graphics.Bitmap
@@ -28,7 +23,7 @@ import io.github.shizum4.hikarimusic.android.extensions.findActivity
 import io.github.shizum4.hikarimusic.android.utils.isAndroidTv
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.components.FocusOutlineProvider
-import io.github.shizum4.hikarimusic.shared.ui.haptics.MetrolistHapticsProvider
+import io.github.shizum4.hikarimusic.shared.ui.haptics.HikariHapticsProvider
 import io.github.shizum4.hikarimusic.shared.ui.theme.HikariColorScheme
 import io.github.shizum4.hikarimusic.shared.ui.theme.HikariShapes
 import io.github.shizum4.hikarimusic.shared.ui.theme.ThemeColorExtractor
@@ -36,7 +31,7 @@ import io.github.shizum4.hikarimusic.shared.ui.theme.animateColorScheme
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MetrolistTheme(
+fun HikariTheme(
     // Hikari Music is AMOLED pure black only, including screens that use the defaults (onboarding).
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
@@ -72,7 +67,7 @@ fun MetrolistTheme(
         motionScheme = motionScheme,
     ) {
         CompositionLocalProvider(LocalIsTv provides isTv) {
-            MetrolistHapticsProvider {
+            HikariHapticsProvider {
                 FocusOutlineProvider(enabled = isTv, content = content)
             }
         }

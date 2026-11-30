@@ -1,7 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.screens
@@ -147,7 +143,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.RefreshIndicator
 import io.github.shizum4.hikarimusic.shared.ui.components.ScrollingAddButton
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberScrollingFabState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.groupedMenuItemShapes
 import io.github.shizum4.hikarimusic.shared.ui.menu.loadMediaItemSongs
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalRootContentActive
@@ -766,7 +762,7 @@ fun LibraryScreen(
                 AdaptiveModalBottomSheet(onDismissRequest = { menuItem = null }) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
                         ListItem(
-                            leadingContent = { Icon(MetrolistIcons.Filled.VisibilityOff, contentDescription = null) },
+                            leadingContent = { Icon(HikariIcons.Filled.VisibilityOff, contentDescription = null) },
                             modifier =
                                 Modifier
                                     .tvFocusHighlight(RoundedCornerShape(12.dp))

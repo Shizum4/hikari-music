@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     com.russhwolf.settings.ExperimentalSettingsApi::class,
     com.russhwolf.settings.ExperimentalSettingsImplementation::class,
@@ -17,7 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import io.github.shizum4.hikarimusic.shared.youtube.playback.AndroidContextProvider
 import com.russhwolf.settings.Settings as KmpSettings
 
-private val Context.metrolistPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.hikariPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 internal actual fun defaultKmpSettings(): KmpSettings {
     val appContext =
@@ -26,7 +21,7 @@ internal actual fun defaultKmpSettings(): KmpSettings {
         } catch (_: UninitializedPropertyAccessException) {
             null
         } ?: error("AndroidContextProvider.applicationContext must be assigned in Application.onCreate before Settings.shared is used")
-    val store = appContext.metrolistPreferencesDataStore
+    val store = appContext.hikariPreferencesDataStore
     val plaintextSettings = AndroidBatchSettings(store)
     return AndroidFileSettings(appContext, AndroidSecureSettings(appContext, plaintextSettings))
 }

@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.components
@@ -51,8 +46,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.repeat
 import io.github.shizum4.hikarimusic.shared.generated.resources.shuffle
 import io.github.shizum4.hikarimusic.shared.model.RepeatMode
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
 
@@ -91,7 +86,7 @@ fun VintagePlayerControls(
     playPauseFocusRequester: FocusRequester? = null,
 ) {
     val hasSecondaryControls = onShuffleClick != null || onRepeatClick != null
-    val haptic = rememberMetrolistHaptics()
+    val haptic = rememberHikariHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = remember { Animatable(1f) }
@@ -154,7 +149,7 @@ fun VintagePlayerControls(
                     shapes = IconButtonDefaults.toggleableShapes(),
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Rounded.Shuffle,
+                        imageVector = HikariIcons.Rounded.Shuffle,
                         contentDescription = stringResource(Res.string.shuffle),
                         modifier = Modifier.size(24.dp),
                     )
@@ -169,7 +164,7 @@ fun VintagePlayerControls(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Rounded.SkipPrevious,
+                    imageVector = HikariIcons.Rounded.SkipPrevious,
                     contentDescription = text.previous,
                     modifier = Modifier.size(iconSize),
                 )
@@ -204,7 +199,7 @@ fun VintagePlayerControls(
                     )
                 } else {
                     Icon(
-                        imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        imageVector = if (isPlaying) HikariIcons.Rounded.Pause else HikariIcons.Rounded.PlayArrow,
                         contentDescription = if (isPlaying) text.pause else text.play,
                         modifier = Modifier.size((playIconSize + 8.dp).coerceAtMost(playButtonSize)),
                         tint = sideButtonColor,
@@ -220,7 +215,7 @@ fun VintagePlayerControls(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Rounded.SkipNext,
+                    imageVector = HikariIcons.Rounded.SkipNext,
                     contentDescription = text.next,
                     modifier = Modifier.size(iconSize),
                 )
@@ -245,7 +240,7 @@ fun VintagePlayerControls(
                 ) {
                     Icon(
                         imageVector =
-                            if (repeatMode == RepeatMode.ONE) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                            if (repeatMode == RepeatMode.ONE) HikariIcons.Rounded.RepeatOne else HikariIcons.Rounded.Repeat,
                         contentDescription = stringResource(Res.string.repeat),
                         modifier = Modifier.size(24.dp),
                     )

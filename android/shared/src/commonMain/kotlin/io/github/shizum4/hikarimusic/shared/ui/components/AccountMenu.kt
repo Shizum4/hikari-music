@@ -84,7 +84,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.statistics
 import io.github.shizum4.hikarimusic.shared.generated.resources.switch_youtube_channel
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsNavigationRow
 import io.github.shizum4.hikarimusic.shared.ui.utils.segmentedGroupShape
@@ -225,7 +225,7 @@ internal fun AccountMenuContent(
                 if (showHistory) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.menu_history),
-                        icon = MetrolistIcons.Filled.MusicHistory,
+                        icon = HikariIcons.Filled.MusicHistory,
                         iconSize = 28.dp,
                         iconTint = colorScheme.primary,
                         trailingContent = null,
@@ -240,7 +240,7 @@ internal fun AccountMenuContent(
                 if (statisticsVisible) {
                     SettingsNavigationRow(
                         title = stringResource(Res.string.statistics),
-                        icon = MetrolistIcons.Filled.SsidChart,
+                        icon = HikariIcons.Filled.SsidChart,
                         iconSize = 28.dp,
                         iconTint = colorScheme.primary,
                         trailingContent = null,
@@ -259,7 +259,7 @@ internal fun AccountMenuContent(
             if (showIntegrations) {
                 SettingsNavigationRow(
                     title = stringResource(Res.string.integrations),
-                    icon = MetrolistIcons.Outlined.Api,
+                    icon = HikariIcons.Outlined.Api,
                     iconSize = 28.dp,
                     iconTint = colorScheme.primary,
                     trailingContent = null,
@@ -273,7 +273,7 @@ internal fun AccountMenuContent(
             }
             SettingsNavigationRow(
                 title = stringResource(Res.string.settings),
-                icon = MetrolistIcons.Outlined.Settings,
+                icon = HikariIcons.Outlined.Settings,
                 iconSize = 28.dp,
                 iconTint = colorScheme.primary,
                 trailingContent = null,

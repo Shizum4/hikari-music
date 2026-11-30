@@ -31,7 +31,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.devtools_capabil
 import io.github.shizum4.hikarimusic.shared.generated.resources.devtools_capability_passed
 import io.github.shizum4.hikarimusic.shared.generated.resources.devtools_capability_unavailable
 import io.github.shizum4.hikarimusic.shared.generated.resources.devtools_capability_untested
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -78,9 +78,9 @@ fun ClientAccessLabel(
 ) {
     val (icon, label) =
         when (policy) {
-            AuthenticationPolicy.OPTIONAL -> MetrolistIcons.Filled.Person to stringResource(Res.string.devtools_access_any)
-            AuthenticationPolicy.UNSUPPORTED -> MetrolistIcons.Filled.VisibilityOff to stringResource(Res.string.devtools_access_anonymous)
-            AuthenticationPolicy.REQUIRED -> MetrolistIcons.Filled.AccountCircle to stringResource(Res.string.devtools_access_logged_in)
+            AuthenticationPolicy.OPTIONAL -> HikariIcons.Filled.Person to stringResource(Res.string.devtools_access_any)
+            AuthenticationPolicy.UNSUPPORTED -> HikariIcons.Filled.VisibilityOff to stringResource(Res.string.devtools_access_anonymous)
+            AuthenticationPolicy.REQUIRED -> HikariIcons.Filled.AccountCircle to stringResource(Res.string.devtools_access_logged_in)
         }
     Row(
         modifier = modifier,
@@ -134,8 +134,8 @@ private fun CapabilitySupport.chipColors(): Pair<Color, Color> {
 
 private fun CapabilitySupport.icon(): ImageVector =
     when (this) {
-        CapabilitySupport.SUPPORTED -> MetrolistIcons.Filled.Check
-        CapabilitySupport.LIMITED -> MetrolistIcons.Filled.Warning
-        CapabilitySupport.UNKNOWN -> MetrolistIcons.Filled.QuestionMark
-        CapabilitySupport.UNSUPPORTED -> MetrolistIcons.Filled.Close
+        CapabilitySupport.SUPPORTED -> HikariIcons.Filled.Check
+        CapabilitySupport.LIMITED -> HikariIcons.Filled.Warning
+        CapabilitySupport.UNKNOWN -> HikariIcons.Filled.QuestionMark
+        CapabilitySupport.UNSUPPORTED -> HikariIcons.Filled.Close
     }

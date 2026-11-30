@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.screens
@@ -62,8 +57,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.ModalBottomSheet
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuPrimaryActions
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIconsBrand
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIconsBrand
 import org.jetbrains.compose.resources.stringResource as sharedStringResource
 
 @Composable
@@ -310,10 +305,10 @@ internal fun CommunitySection(
                 PlayerMenuAction(
                     icon =
                         when (link.kind) {
-                            AboutCommunityLinkKind.DISCORD -> MetrolistIconsBrand.Discord
-                            AboutCommunityLinkKind.TELEGRAM -> MetrolistIconsBrand.Telegram
-                            AboutCommunityLinkKind.REPOSITORY -> MetrolistIconsBrand.Github
-                            AboutCommunityLinkKind.LICENSE -> MetrolistIcons.Outlined.Info
+                            AboutCommunityLinkKind.DISCORD -> HikariIconsBrand.Discord
+                            AboutCommunityLinkKind.TELEGRAM -> HikariIconsBrand.Telegram
+                            AboutCommunityLinkKind.REPOSITORY -> HikariIconsBrand.Github
+                            AboutCommunityLinkKind.LICENSE -> HikariIcons.Outlined.Info
                         },
                     title = text.communityLabel(link.kind),
                     onClick = { onOpenLink(link) },
@@ -403,7 +398,7 @@ fun AuthorInfoSheet(
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(
-                                imageVector = MetrolistIcons.Outlined.Language,
+                                imageVector = HikariIcons.Outlined.Language,
                                 contentDescription = null,
                                 tint = colorScheme.onTertiaryContainer,
                                 modifier = Modifier.size(20.dp),
@@ -433,7 +428,7 @@ fun AuthorInfoSheet(
                             horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(
-                                imageVector = MetrolistIconsBrand.Github,
+                                imageVector = HikariIconsBrand.Github,
                                 contentDescription = null,
                                 tint = colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(20.dp),
@@ -464,7 +459,7 @@ fun AuthorInfoSheet(
                         ) {
                             if (url.contains("buymeacoffee.com", ignoreCase = true)) {
                                 Icon(
-                                    imageVector = MetrolistIconsBrand.BuyMeACoffee,
+                                    imageVector = HikariIconsBrand.BuyMeACoffee,
                                     contentDescription = null,
                                     tint = colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(20.dp),

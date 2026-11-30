@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.screens
@@ -101,7 +96,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.ChipShelf
 import io.github.shizum4.hikarimusic.shared.ui.components.HomeLoadingPlaceholder
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.RefreshIndicator
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalRootContentActive
 import io.github.shizum4.hikarimusic.shared.ui.screens.HomeContent
 import io.github.shizum4.hikarimusic.shared.ui.screens.HomeShelf
@@ -415,7 +410,7 @@ fun HomeScreen(
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.AudioCapture,
+                            imageVector = HikariIcons.Outlined.AudioCapture,
                             contentDescription = stringResource(Res.string.recognize_music),
                         )
                     }
@@ -424,7 +419,7 @@ fun HomeScreen(
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Rounded.Shuffle,
+                            imageVector = HikariIcons.Rounded.Shuffle,
                             contentDescription = stringResource(Res.string.shuffle),
                         )
                     }
@@ -469,7 +464,7 @@ private fun HomeSpeedDialSurpriseMenu(
             ListItem(
                 leadingContent = {
                     Icon(
-                        if (isPinned) MetrolistIcons.Outlined.KeepOff else MetrolistIcons.Filled.PushPin,
+                        if (isPinned) HikariIcons.Outlined.KeepOff else HikariIcons.Filled.PushPin,
                         contentDescription = null,
                     )
                 },

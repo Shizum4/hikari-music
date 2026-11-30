@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.menu
@@ -47,7 +42,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.action_like
 import io.github.shizum4.hikarimusic.shared.generated.resources.unlike
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.uiEnhanced
 import org.jetbrains.compose.resources.stringResource
 
@@ -158,7 +153,7 @@ private fun QueueMenuHeader(
         onLike?.let { action ->
             IconButton(onClick = action, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    imageVector = if (isLiked) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
                     contentDescription = stringResource(if (isLiked) Res.string.unlike else Res.string.action_like),
                     tint = if (isLiked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -22,7 +22,7 @@ import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,7 +54,7 @@ internal fun rememberPlaylistSyncAction(
         )
     }
     return PlayerMenuAction(
-        icon = MetrolistIcons.Outlined.Sync,
+        icon = HikariIcons.Outlined.Sync,
         title = label,
         isLoading = syncing,
         enabled = !syncing,

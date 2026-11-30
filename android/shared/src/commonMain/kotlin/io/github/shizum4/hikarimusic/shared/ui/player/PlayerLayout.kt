@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.player
@@ -165,8 +160,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.playerControlBlend
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberTrackMarquee
 import io.github.shizum4.hikarimusic.shared.ui.components.vintageOnButtonColor
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -231,7 +226,7 @@ internal fun TabletPlayerContent(
     val repeatMode = uiState.repeatMode
     val isShuffleOn = uiState.isShuffleOn
     val isTv = LocalIsTv.current
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val platform = LocalPlayerPlatform.current
     val playerConnection = LocalPlayerSession.current
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
@@ -722,7 +717,7 @@ private fun LandscapePlayerModeSwitcher(
                 )
             } else {
                 Icon(
-                    imageVector = if (songSelected) MetrolistIcons.Filled.Headphones else MetrolistIcons.Outlined.Headphones,
+                    imageVector = if (songSelected) HikariIcons.Filled.Headphones else HikariIcons.Outlined.Headphones,
                     contentDescription = songText,
                     modifier = Modifier.size(20.dp),
                 )
@@ -749,7 +744,7 @@ private fun LandscapePlayerModeSwitcher(
             } else {
                 Icon(
                     imageVector =
-                        if (isVideoActive) MetrolistIcons.Filled.SmartDisplay else MetrolistIcons.Outlined.SmartDisplay,
+                        if (isVideoActive) HikariIcons.Filled.SmartDisplay else HikariIcons.Outlined.SmartDisplay,
                     contentDescription = videoText,
                     modifier = Modifier.size(20.dp),
                 )
@@ -775,7 +770,7 @@ private fun LandscapePlayerCollapseButton(
         modifier = modifier.size(buttonSize).tvFocusHighlight(CircleShape).playerControlBlend(),
     ) {
         Icon(
-            imageVector = MetrolistIcons.Default.Close,
+            imageVector = HikariIcons.Default.Close,
             contentDescription = stringResource(Res.string.close),
             modifier = Modifier.size(24.dp),
         )
@@ -816,7 +811,7 @@ private fun LandscapePlayerCastButton(
                 ).playerControlBlend(),
     ) {
         Icon(
-            imageVector = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
+            imageVector = if (isCasting) HikariIcons.Filled.Cast else HikariIcons.Outlined.Cast,
             contentDescription = stringResource(Res.string.cast),
             modifier = Modifier.size(20.dp),
         )
@@ -895,7 +890,7 @@ internal fun LandscapePlayerContent(
         },
         MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val platform = LocalPlayerPlatform.current
     val controlsVisible = !uiState.isLyricsExpanded || !Settings.shared.lyricsHideStatusBarInFullscreen
     val playerConnection = LocalPlayerSession.current
@@ -948,7 +943,7 @@ internal fun LandscapePlayerContent(
                         .playerControlBlend(),
             ) {
                 Icon(
-                    MetrolistIcons.Default.MoreVert,
+                    HikariIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
                     modifier = Modifier.size(20.dp),
                 )
@@ -1604,7 +1599,7 @@ private fun PlayerActionButtons(
     onShowLyricsMenu: () -> Unit,
     onAltShareSong: (() -> Unit)? = null,
 ) {
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (uiState.isLyricsVisible) {
@@ -1616,7 +1611,7 @@ private fun PlayerActionButtons(
                 shape = CircleShape,
             ) {
                 Icon(
-                    MetrolistIcons.Default.MoreHoriz,
+                    HikariIcons.Default.MoreHoriz,
                     contentDescription = stringResource(Res.string.more_lyrics_options),
                     modifier = Modifier.size(24.dp),
                 )
@@ -1726,7 +1721,7 @@ internal fun PlayerActionRow(
                                 },
                     ) {
                         Icon(
-                            if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                            if (isLyricsExpanded) HikariIcons.Default.FullscreenExit else HikariIcons.Default.Fullscreen,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
@@ -1736,7 +1731,7 @@ internal fun PlayerActionRow(
                     DropdownMenuItem(
                         leadingIcon = {
                             Icon(
-                                if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                                if (isLyricsExpanded) HikariIcons.Default.FullscreenExit else HikariIcons.Default.Fullscreen,
                                 contentDescription = null,
                             )
                         },
@@ -1765,7 +1760,7 @@ internal fun PlayerActionRow(
                                 .navigationPopupSource(),
                     ) {
                         Icon(
-                            MetrolistIcons.Default.MoreHoriz,
+                            HikariIcons.Default.MoreHoriz,
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
@@ -1774,7 +1769,7 @@ internal fun PlayerActionRow(
                 menuContent = { menuState ->
                     DropdownMenuItem(
                         modifier = Modifier.navigationPopupSource(),
-                        leadingIcon = { Icon(MetrolistIcons.Default.MoreHoriz, contentDescription = null) },
+                        leadingIcon = { Icon(HikariIcons.Default.MoreHoriz, contentDescription = null) },
                         text = { Text(moreLyricsOptionsDescription) },
                         onClick = {
                             onShowLyricsMenu()

@@ -53,7 +53,7 @@ import io.github.shizum4.hikarimusic.shared.state.GlobalYouTube
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.components.ContainedLoadingIndicator
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.onboarding.OnboardingPage
 import io.github.shizum4.hikarimusic.shared.ui.onboarding.OnboardingPageContent
 import org.jetbrains.compose.resources.stringResource
@@ -140,7 +140,7 @@ private fun FinishActions(onRestore: () -> Unit) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shapes = ButtonDefaults.shapes(),
         ) {
-            Icon(MetrolistIcons.Outlined.SettingsBackupRestore, contentDescription = null)
+            Icon(HikariIcons.Outlined.SettingsBackupRestore, contentDescription = null)
             Text(stringResource(Res.string.onboarding_restore_backup), modifier = Modifier.padding(start = 10.dp))
         }
         Text(
@@ -162,7 +162,7 @@ private fun MigratedAccountsCard(
                 if (accounts.isEmpty()) {
                     listOf(
                         Material3SettingsItem(
-                            icon = MetrolistIcons.Filled.Info,
+                            icon = HikariIcons.Filled.Info,
                             title = { Text(stringResource(Res.string.onboarding_no_saved_accounts)) },
                         ),
                     )
@@ -223,7 +223,7 @@ private fun OnboardingAccountAvatar(
             modifier = Modifier.size(21.dp).align(Alignment.BottomEnd),
         ) {
             Icon(
-                if (migrated) MetrolistIcons.Filled.Check else MetrolistIcons.Filled.Info,
+                if (migrated) HikariIcons.Filled.Check else HikariIcons.Filled.Info,
                 contentDescription = stringResource(if (migrated) Res.string.migrated else Res.string.ready_to_migrate),
                 modifier = Modifier.padding(4.dp),
             )

@@ -25,7 +25,7 @@ import io.github.shizum4.hikarimusic.shared.model.isUploadedType
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -88,7 +88,7 @@ fun rememberDeleteUploadAction(
             },
         )
     }
-    return PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(Res.string.delete_upload)) {
+    return PlayerMenuAction(HikariIcons.Outlined.Delete, stringResource(Res.string.delete_upload)) {
         failed = false
         confirming = true
     }

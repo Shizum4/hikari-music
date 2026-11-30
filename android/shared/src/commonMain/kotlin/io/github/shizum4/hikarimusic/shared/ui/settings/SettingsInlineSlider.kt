@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -36,8 +31,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.settings_reset_to_default
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
 import io.github.shizum4.hikarimusic.shared.ui.haptics.SliderDetents
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.playback.retainPlaybackKeyFocus
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,7 +68,7 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
-            val haptics = rememberMetrolistHaptics()
+            val haptics = rememberHikariHaptics()
             val detents = remember(range, steps) { SliderDetents(range, steps, value) }
             detents.reset(value)
             val sliderState = remember(range, steps) { SliderState(value = value, trackRange = range, steps = steps) }
@@ -110,7 +105,7 @@ internal fun SettingsResetButton(
     onClick: () -> Unit,
 ) {
     IconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-        Icon(MetrolistIcons.Outlined.Replay, contentDescription = stringResource(Res.string.settings_reset_to_default))
+        Icon(HikariIcons.Outlined.Replay, contentDescription = stringResource(Res.string.settings_reset_to_default))
     }
 }
 

@@ -8,7 +8,7 @@ import com.metrolist.innertubex.sabr.SabrChunk
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTube
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
-import io.github.shizum4.hikarimusic.shared.youtube.logging.MetrolistInnerTubeLogger
+import io.github.shizum4.hikarimusic.shared.youtube.logging.HikariInnerTubeLogger
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +35,7 @@ suspend fun downloadSabrAudio(
                     checkNotNull(current.sabrBootstrap),
                     initialPlayerTimeMs = positionMs,
                     tokenSupplier = current.sabrTokenSupplier,
-                    logger = MetrolistInnerTubeLogger,
+                    logger = HikariInnerTubeLogger,
                 ).chunks()
             },
             renew = { current ->

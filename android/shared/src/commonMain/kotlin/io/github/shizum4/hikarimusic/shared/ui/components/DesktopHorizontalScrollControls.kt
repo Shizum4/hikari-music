@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.next
 import io.github.shizum4.hikarimusic.shared.generated.resources.previous
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.utils.isDesktop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -68,7 +68,7 @@ fun DesktopHorizontalScrollControls(
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             FilledTonalIconButton(onClick = { scroll(false) }, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.previous))
+                Icon(HikariIcons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.previous))
             }
         }
         AnimatedVisibility(
@@ -78,7 +78,7 @@ fun DesktopHorizontalScrollControls(
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
         ) {
             FilledTonalIconButton(onClick = { scroll(true) }, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.next))
+                Icon(HikariIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.next))
             }
         }
     }

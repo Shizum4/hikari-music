@@ -42,7 +42,7 @@ import io.github.shizum4.hikarimusic.shared.state.SongMetadataState
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberModalSheetState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.EditSongDialog
 import io.github.shizum4.hikarimusic.shared.ui.menu.LocalContextMenuAnchor
 import io.github.shizum4.hikarimusic.shared.ui.menu.MediaDownloadState
@@ -205,7 +205,7 @@ fun SongMenu(
                 listOfNotNull(
                     onRefetch?.let {
                         PlayerMenuAction(
-                            MetrolistIcons.Outlined.Refresh,
+                            HikariIcons.Outlined.Refresh,
                             stringResource(Res.string.refetch),
                             stringResource(Res.string.refetch_desc),
                         ) {

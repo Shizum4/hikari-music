@@ -56,7 +56,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.enter_fullscreen
 import io.github.shizum4.hikarimusic.shared.generated.resources.enter_pip
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsInPipMode
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
 
@@ -330,7 +330,7 @@ fun MusicVideoSurface(
                         shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Filled.PictureInPicture,
+                            imageVector = HikariIcons.Filled.PictureInPicture,
                             contentDescription = stringResource(Res.string.enter_pip),
                             modifier = Modifier.size(18.dp),
                         )
@@ -349,7 +349,7 @@ fun MusicVideoSurface(
                         shapes = IconButtonDefaults.shapes(shape = RoundedCornerShape(16.dp)),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Default.Fullscreen,
+                            imageVector = HikariIcons.Default.Fullscreen,
                             contentDescription = stringResource(Res.string.enter_fullscreen),
                             modifier = Modifier.size(20.dp),
                         )

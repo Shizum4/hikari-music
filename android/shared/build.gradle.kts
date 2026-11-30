@@ -360,7 +360,7 @@ val generateBuildConfig =
                     (name.contains("package", ignoreCase = true) && !name.contains("Debug", ignoreCase = true)) ||
                     name.contains("Distributable", ignoreCase = true)
             }
-        val metrolistDebugProp =
+        val hikariDebugProp =
             providers
                 .gradleProperty("metrolist.debug")
                 .orNull
@@ -370,7 +370,7 @@ val generateBuildConfig =
                 .environmentVariable("CONFIGURATION")
                 .orNull
                 ?.let { !it.equals("Release", ignoreCase = true) }
-        val debugValue: Boolean = metrolistDebugProp ?: xcodeDebug ?: !isReleaseTask
+        val debugValue: Boolean = hikariDebugProp ?: xcodeDebug ?: !isReleaseTask
         val lyprioBaseUrl =
             providers
                 .gradleProperty("LYPRIO_BASE_URL")

@@ -42,7 +42,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.delete
 import io.github.shizum4.hikarimusic.shared.generated.resources.edit
 import io.github.shizum4.hikarimusic.shared.generated.resources.more_options
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.groupedMenuItemShapes
 import io.github.shizum4.hikarimusic.shared.ui.menu.onSecondaryClick
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
@@ -169,7 +169,7 @@ fun HistoryEntryRow(
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
-                            MetrolistIcons.Outlined.MoreVert,
+                            HikariIcons.Outlined.MoreVert,
                             contentDescription = stringResource(Res.string.more_options),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -190,7 +190,7 @@ fun HistoryEntryRow(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            MetrolistIcons.Outlined.Edit,
+                                            HikariIcons.Outlined.Edit,
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -207,7 +207,7 @@ fun HistoryEntryRow(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            MetrolistIcons.Outlined.MoreVert,
+                                            HikariIcons.Outlined.MoreVert,
                                             contentDescription = null,
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -223,7 +223,7 @@ fun HistoryEntryRow(
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        MetrolistIcons.Outlined.Delete,
+                                        HikariIcons.Outlined.Delete,
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
                                         tint = MaterialTheme.colorScheme.error,
@@ -236,7 +236,7 @@ fun HistoryEntryRow(
             }
             onSongMenu?.takeUnless { isSelectMode || showInlineMenu }?.let { open ->
                 IconButton(modifier = Modifier.navigationPopupSource(), onClick = open, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
+                    Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options))
                 }
             }
         }

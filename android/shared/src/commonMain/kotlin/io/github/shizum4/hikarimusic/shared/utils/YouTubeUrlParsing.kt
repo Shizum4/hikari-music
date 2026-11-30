@@ -7,7 +7,7 @@ private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
 private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
 private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 
-fun normalizeMetrolistShareUrl(text: String): String {
+fun normalizeHikariShareUrl(text: String): String {
     val trimmed = text.trim()
     if (trimmed.startsWith("metrolist://", ignoreCase = true)) {
         val afterScheme = trimmed.substring("metrolist://".length).trimStart('/')
@@ -16,10 +16,10 @@ fun normalizeMetrolistShareUrl(text: String): String {
                 runCatching {
                     Url("https://metrolist.internal/?${afterScheme.substringAfter('?')}").parameters["url"]
                 }.getOrNull() ?: afterScheme.substringAfter("url=")
-            return normalizeMetrolistShareUrl(decoded)
+            return normalizeHikariShareUrl(decoded)
         }
         if (afterScheme.startsWith("http://", ignoreCase = true) || afterScheme.startsWith("https://", ignoreCase = true)) {
-            return normalizeMetrolistShareUrl(afterScheme)
+            return normalizeHikariShareUrl(afterScheme)
         }
         if (afterScheme.startsWith("artist/", ignoreCase = true)) {
             return "https://music.youtube.com/channel/${afterScheme.substring("artist/".length)}"
@@ -36,15 +36,15 @@ fun normalizeMetrolistShareUrl(text: String): String {
         }.getOrNull() ?: return trimmed
 
     val host = url.host.lowercase().removeSuffix(".")
-    val isMetrolistHost =
+    val isHikariHost =
         host == "metrolist.cc" || host.endsWith(".metrolist.cc")
 
-    if (isMetrolistHost) {
+    if (isHikariHost) {
         val path = url.encodedPath
         when {
             path == "/open" -> {
                 val target = url.parameters["url"]
-                if (target != null) return normalizeMetrolistShareUrl(target)
+                if (target != null) return normalizeHikariShareUrl(target)
             }
 
             path == "/watch" -> {
@@ -112,10 +112,10 @@ fun extractListenTogetherRoomCode(value: String?): String? {
 
     if (url != null) {
         val host = url.host.lowercase().removeSuffix(".")
-        val isMetrolistHost =
+        val isHikariHost =
             host == "metrolist.cc" || host.endsWith(".metrolist.cc")
 
-        if (isMetrolistHost) {
+        if (isHikariHost) {
             val path = url.encodedPath.trim('/')
             val rParam = url.parameters["r"] ?: url.parameters["code"]
             if (path == "party" || path.startsWith("party/")) {
@@ -151,7 +151,7 @@ fun extractListenTogetherRoomCode(value: String?): String? {
 fun isListenTogetherUrl(value: String?): Boolean = extractListenTogetherRoomCode(value) != null
 
 fun parseYouTubePodcastId(value: String): String? {
-    val normalized = normalizeMetrolistShareUrl(value)
+    val normalized = normalizeHikariShareUrl(value)
     val url = runCatching { Url(if (normalized.contains("://")) normalized else "https://$normalized") }.getOrNull() ?: return null
     val host = url.host.lowercase().removeSuffix(".")
     if (url.protocol.name !in setOf("http", "https") || (host != "youtube.com" && !host.endsWith(".youtube.com"))) return null
@@ -162,7 +162,7 @@ fun parseYouTubePodcastId(value: String): String? {
 
 fun parseYouTubeUrl(value: String): YouTubeUrlParser.ParsedUrl? {
     val text = value.trim()
-    val normalized = normalizeMetrolistShareUrl(text)
+    val normalized = normalizeHikariShareUrl(text)
     YouTubeUrlParser.parse(normalized)?.let { return it }
 
     val url =
@@ -195,7 +195,7 @@ fun parseYouTubeUrl(value: String): YouTubeUrlParser.ParsedUrl? {
 
 fun parseYouTubeStartPositionMs(value: String): Long {
     if (parseYouTubeUrl(value) !is YouTubeUrlParser.ParsedUrl.Video) return 0L
-    val text = normalizeMetrolistShareUrl(value)
+    val text = normalizeHikariShareUrl(value)
     val url = runCatching { Url(if (text.contains("://")) text else "https://$text") }.getOrNull() ?: return 0L
     val timestamp =
         url.parameters["t"] ?: url.parameters["start"]

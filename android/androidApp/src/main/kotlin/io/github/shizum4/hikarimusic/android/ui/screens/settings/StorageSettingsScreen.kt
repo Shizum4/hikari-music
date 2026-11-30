@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
@@ -104,7 +99,7 @@ import io.github.shizum4.hikarimusic.shared.storage.imageCacheLimitOptions
 import io.github.shizum4.hikarimusic.shared.storage.songCacheLimitIndex
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.settings.StorageConfirmationDialog
 import io.github.shizum4.hikarimusic.shared.ui.settings.StorageSliderRow
 import io.github.shizum4.hikarimusic.shared.ui.settings.StorageSummary
@@ -564,7 +559,7 @@ fun StorageSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.Download,
+                    icon = HikariIcons.Outlined.Download,
                     label = stringResource(Res.string.downloads),
                     sizeText = downloadSizeText,
                     progress = downloadProgress,
@@ -573,7 +568,7 @@ fun StorageSettingsScreen(
                     onClickLabel = stringResource(Res.string.clear_all_downloads),
                 )
                 CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.MusicNote,
+                    icon = HikariIcons.Outlined.MusicNote,
                     label = stringResource(Res.string.song_cache),
                     sizeText = songCacheSizeText,
                     progress = songCacheProgress,
@@ -581,7 +576,7 @@ fun StorageSettingsScreen(
                     onClickLabel = stringResource(Res.string.clear_song_cache),
                 )
                 CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.Image,
+                    icon = HikariIcons.Outlined.Image,
                     label = stringResource(Res.string.image_cache),
                     sizeText = imageCacheSizeText,
                     progress = imageCacheProgress,
@@ -589,7 +584,7 @@ fun StorageSettingsScreen(
                     onClickLabel = stringResource(Res.string.clear_image_cache),
                 )
                 CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.Equalizer,
+                    icon = HikariIcons.Outlined.Equalizer,
                     label = stringResource(Res.string.animated_artwork_cache),
                     sizeText = animatedCoverCacheSizeText,
                     progress = animatedCoverProgress,

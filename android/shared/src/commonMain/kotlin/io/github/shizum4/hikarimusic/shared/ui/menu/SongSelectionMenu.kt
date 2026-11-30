@@ -25,7 +25,7 @@ import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import io.github.shizum4.hikarimusic.shared.ui.components.ModalBottomSheet
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberModalSheetState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.pluralStringResource
@@ -66,24 +66,24 @@ fun songSelectionMenuModel(
         listOfNotNull(
             onLikeAll?.let {
                 PlayerMenuAction(
-                    icon = if (allLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    icon = if (allLiked) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
                     title = if (allLiked) dislikeAllLabel else likeAllLabel,
                     selected = allLiked,
                     onClick = it,
                 )
             },
             onPlay?.takeUnless { isGuest }?.let {
-                action(MetrolistIcons.Rounded.PlayArrow, playLabel, onDismiss, it, prominent = true)
+                action(HikariIcons.Rounded.PlayArrow, playLabel, onDismiss, it, prominent = true)
             },
         )
 
     val primaryActions =
         listOfNotNull(
             onShuffle?.takeUnless { isGuest }?.let {
-                action(MetrolistIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it)
+                action(HikariIcons.Outlined.Shuffle, shuffleLabel, onDismiss, it)
             },
             onAddToPlaylist?.let {
-                PlayerMenuAction(MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd, addToPlaylistLabel, onClick = it)
+                PlayerMenuAction(HikariIcons.AutoMirrored.Outlined.PlaylistAdd, addToPlaylistLabel, onClick = it)
             },
         )
 
@@ -93,7 +93,7 @@ fun songSelectionMenuModel(
             listOfNotNull(
                 downloadAction(downloadState, 0, false, onDismiss, onDownload),
                 onRemove?.let {
-                    action(MetrolistIcons.Outlined.Delete, removeLabel ?: removeFromPlaylistLabel, onDismiss, it)
+                    action(HikariIcons.Outlined.Delete, removeLabel ?: removeFromPlaylistLabel, onDismiss, it)
                 },
             ),
             additionalActions,
@@ -103,7 +103,7 @@ fun songSelectionMenuModel(
         title = title,
         subtitle = null,
         thumbnail = songs.firstOrNull()?.previewThumbnailUrlOrNull(),
-        fallbackIcon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+        fallbackIcon = HikariIcons.AutoMirrored.Outlined.QueueMusic,
         headerActions = headerActions,
         primaryActions = primaryActions,
         actionGroups = actionGroups,
@@ -151,18 +151,18 @@ fun historySelectionMenuModel(
         title = pluralStringResource(Res.plurals.n_selected, count, count),
         subtitle = null,
         thumbnail = null,
-        fallbackIcon = MetrolistIcons.Outlined.Delete,
+        fallbackIcon = HikariIcons.Outlined.Delete,
         actionGroups =
             listOf(
                 listOfNotNull(
                     action(
-                        if (allDisplayedSelected) MetrolistIcons.Outlined.Close else MetrolistIcons.Filled.Check,
+                        if (allDisplayedSelected) HikariIcons.Outlined.Close else HikariIcons.Filled.Check,
                         toggleSelectionLabel,
                         onDismiss,
                         onToggleDisplayedSelection,
                     ),
-                    action(MetrolistIcons.Outlined.Close, cancelLabel, onDismiss, onCancel),
-                    if (count > 0) action(MetrolistIcons.Outlined.Delete, deleteLabel, onDismiss, onDelete) else null,
+                    action(HikariIcons.Outlined.Close, cancelLabel, onDismiss, onCancel),
+                    if (count > 0) action(HikariIcons.Outlined.Delete, deleteLabel, onDismiss, onDelete) else null,
                 ),
             ),
     )

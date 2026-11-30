@@ -11,7 +11,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.filter_library
 import io.github.shizum4.hikarimusic.shared.generated.resources.home
 import io.github.shizum4.hikarimusic.shared.generated.resources.search
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 
 @Preview(
@@ -83,20 +83,20 @@ private fun AdaptiveNavigationPreview(formFactor: AdaptiveFormFactor) {
                 AdaptiveNavigationItem(
                     key = "home",
                     label = stringResource(Res.string.home),
-                    icon = MetrolistIcons.Outlined.Home,
-                    selectedIcon = MetrolistIcons.Filled.Home,
+                    icon = HikariIcons.Outlined.Home,
+                    selectedIcon = HikariIcons.Filled.Home,
                 ),
                 AdaptiveNavigationItem(
                     key = "search",
                     label = stringResource(Res.string.search),
-                    icon = MetrolistIcons.Outlined.Search,
-                    selectedIcon = MetrolistIcons.Filled.Search,
+                    icon = HikariIcons.Outlined.Search,
+                    selectedIcon = HikariIcons.Filled.Search,
                 ),
                 AdaptiveNavigationItem(
                     key = "library",
                     label = stringResource(Res.string.filter_library),
-                    icon = MetrolistIcons.Outlined.LibraryMusic,
-                    selectedIcon = MetrolistIcons.Filled.LibraryMusic,
+                    icon = HikariIcons.Outlined.LibraryMusic,
+                    selectedIcon = HikariIcons.Filled.LibraryMusic,
                 ),
             )
         AdaptiveNavigationScaffold(

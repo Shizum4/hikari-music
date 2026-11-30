@@ -51,7 +51,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_directi
 import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_direction_descending
 import io.github.shizum4.hikarimusic.shared.model.HistorySortMode
 import io.github.shizum4.hikarimusic.shared.model.SortDirection
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.theme.MdSpacing
@@ -121,7 +121,7 @@ fun HistoryFilterBar(
                         placeholder = { Text(text.searchLabel) },
                         leadingIcon = {
                             Icon(
-                                imageVector = MetrolistIcons.Default.Search,
+                                imageVector = HikariIcons.Default.Search,
                                 contentDescription = null,
                             )
                         },
@@ -129,7 +129,7 @@ fun HistoryFilterBar(
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
-                                        imageVector = MetrolistIcons.Default.Clear,
+                                        imageVector = HikariIcons.Default.Clear,
                                         contentDescription = stringResource(Res.string.clear_search),
                                     )
                                 }
@@ -217,7 +217,7 @@ fun HistoryFilterBar(
                                     label = "History sort arrow",
                                 )
                                 Icon(
-                                    imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                                    imageVector = HikariIcons.Outlined.KeyboardArrowDown,
                                     contentDescription =
                                         stringResource(
                                             if (sortDirection ==

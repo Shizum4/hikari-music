@@ -1,7 +1,4 @@
 /**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
  * LAN discovery via Android NsdManager. The local service advertises its opaque id,
  * display name, and coarse device type; authenticated metadata is exchanged after pairing.
  */

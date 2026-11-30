@@ -47,7 +47,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.sort_options
 import io.github.shizum4.hikarimusic.shared.model.PlaylistPickerSort
 import io.github.shizum4.hikarimusic.shared.model.SortDirection
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -129,7 +129,7 @@ fun PlaylistPickerOrderControls(modifier: Modifier = Modifier) {
                             label = "Playlist picker sort direction icon rotation",
                         )
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                            imageVector = HikariIcons.Outlined.KeyboardArrowDown,
                             contentDescription =
                                 stringResource(
                                     if (sortDirection ==

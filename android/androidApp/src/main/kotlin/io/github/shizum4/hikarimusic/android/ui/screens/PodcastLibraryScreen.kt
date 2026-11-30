@@ -1,7 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.screens
@@ -95,7 +91,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.EpisodePlayedIndicator
 import io.github.shizum4.hikarimusic.shared.ui.components.SongThumbnailPlayingIndicator
 import io.github.shizum4.hikarimusic.shared.ui.components.libraryCover
 import io.github.shizum4.hikarimusic.shared.ui.components.menuAnchorSemantics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.BuiltinPlaylistMenuButton
 import io.github.shizum4.hikarimusic.shared.ui.menu.groupedMenuItemShapes
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
@@ -209,7 +205,7 @@ fun PodcastLibraryScreen(
                         type = "podcasts",
                         title = stringResource(Res.string.new_episodes),
                         subtitle = stringResource(Res.string.auto_playlist),
-                        icon = MetrolistIcons.Outlined.Podcasts,
+                        icon = HikariIcons.Outlined.Podcasts,
                         onClick = { onNavigateToAutoPlaylist("podcasts") },
                     )
                 }
@@ -218,7 +214,7 @@ fun PodcastLibraryScreen(
                         type = "SE",
                         title = stringResource(Res.string.episodes_for_later),
                         subtitle = stringResource(Res.string.auto_playlist),
-                        icon = MetrolistIcons.AutoMirrored.Outlined.QueueMusic,
+                        icon = HikariIcons.AutoMirrored.Outlined.QueueMusic,
                         onClick = { onNavigateToAutoPlaylist("SE") },
                     )
                 }
@@ -309,7 +305,7 @@ fun PodcastLibraryScreen(
                         finite = true,
                     )
                 },
-                icon = { Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null) },
+                icon = { Icon(HikariIcons.Rounded.Shuffle, contentDescription = null) },
                 text = { Text(stringResource(Res.string.shuffle)) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = bottomInset + 16.dp),
             )
@@ -393,7 +389,7 @@ private fun AutoPlaylistCard(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             BuiltinPlaylist.fromId("auto:$type")?.let { BuiltinPlaylistMenuButton(it, koinInject<MusicDatabase>()) }
-            Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+            Icon(HikariIcons.Outlined.ChevronRight, contentDescription = null)
         }
     }
 }
@@ -445,7 +441,7 @@ private fun PodcastShowRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+            Icon(HikariIcons.Outlined.ChevronRight, contentDescription = null)
         }
     }
 }
@@ -478,7 +474,7 @@ private fun PodcastLibraryChannelRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+            Icon(HikariIcons.Outlined.ChevronRight, contentDescription = null)
         }
     }
 }
@@ -532,7 +528,7 @@ private fun DownloadSortHeader(
         }
         IconButton(onClick = onToggleDirection, shapes = IconButtonDefaults.shapes()) {
             Icon(
-                if (descending) MetrolistIcons.Outlined.KeyboardArrowDown else MetrolistIcons.Outlined.KeyboardArrowUp,
+                if (descending) HikariIcons.Outlined.KeyboardArrowDown else HikariIcons.Outlined.KeyboardArrowUp,
                 contentDescription =
                     stringResource(if (descending) Res.string.playlist_direction_descending else Res.string.playlist_direction_ascending),
             )
@@ -605,7 +601,7 @@ private fun PodcastLibraryEpisodeRow(
                     onClick = { expanded = true },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
+                    Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                 }
                 DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
                     DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
@@ -616,7 +612,7 @@ private fun PodcastLibraryEpisodeRow(
                                 expanded = false
                                 onPlayNext()
                             },
-                            leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
+                            leadingIcon = { Icon(HikariIcons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
                         )
                         onDownload?.let { download ->
                             DropdownMenuItem(
@@ -626,7 +622,7 @@ private fun PodcastLibraryEpisodeRow(
                                     expanded = false
                                     download()
                                 },
-                                leadingIcon = { Icon(MetrolistIcons.Outlined.Download, contentDescription = null) },
+                                leadingIcon = { Icon(HikariIcons.Outlined.Download, contentDescription = null) },
                             )
                         }
                     }

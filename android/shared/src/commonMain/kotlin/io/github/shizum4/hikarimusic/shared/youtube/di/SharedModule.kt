@@ -22,11 +22,11 @@ import io.github.shizum4.hikarimusic.shared.api.musicvideo.MusicVideoResolver
 import io.github.shizum4.hikarimusic.shared.repository.LyricsRepository
 import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTube
-import io.github.shizum4.hikarimusic.shared.youtube.logging.MetrolistInnerTubeLogger
+import io.github.shizum4.hikarimusic.shared.youtube.logging.HikariInnerTubeLogger
 import io.github.shizum4.hikarimusic.shared.youtube.lyrics.InnerTubeLyricsApi
 import io.github.shizum4.hikarimusic.shared.youtube.playback.DefaultStreamResolver
 import io.github.shizum4.hikarimusic.shared.youtube.playback.LocalAudioSource
-import io.github.shizum4.hikarimusic.shared.youtube.playback.MetrolistPlayerConfigRepository
+import io.github.shizum4.hikarimusic.shared.youtube.playback.HikariPlayerConfigRepository
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlatformTokenProvider
 import io.github.shizum4.hikarimusic.shared.youtube.playback.StreamResolver
 import io.github.shizum4.hikarimusic.shared.youtube.strategy.ClientHealthTracker
@@ -41,13 +41,13 @@ val sharedModule =
                 encodeDefaults = true
             }
         }
-        single { RemotePlayerConfigStore(get(), MetrolistPlayerConfigRepository, MetrolistInnerTubeLogger) }
+        single { RemotePlayerConfigStore(get(), HikariPlayerConfigRepository, HikariInnerTubeLogger) }
         single<YtConfigParser> {
             YtConfigParserImpl(
                 get(),
                 get(),
                 get(),
-                MetrolistInnerTubeLogger,
+                HikariInnerTubeLogger,
                 cipherService = get<YouTubeCipherService>(),
             )
         }
@@ -56,7 +56,7 @@ val sharedModule =
         single<ClientHealthMonitor> { get<ClientHealthTracker>() }
         single<ClientFallbackStrategy> { ContentAwareFallbackStrategy(get()) }
 
-        single { YouTubeCipherService(get(), get(), MetrolistInnerTubeLogger) }
+        single { YouTubeCipherService(get(), get(), HikariInnerTubeLogger) }
 
         single<TokenProvider> { PlatformTokenProvider() }
 
@@ -68,7 +68,7 @@ val sharedModule =
                 fallbackStrategy = get(),
                 tokenProvider = get<TokenProvider>(),
                 clientHealthMonitor = get(),
-                logger = MetrolistInnerTubeLogger,
+                logger = HikariInnerTubeLogger,
             )
         }
 

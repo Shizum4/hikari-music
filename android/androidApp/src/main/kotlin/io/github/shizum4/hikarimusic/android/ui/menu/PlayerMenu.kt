@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.menu
@@ -108,7 +103,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.TempoPitchControls
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberModalSheetState
 import io.github.shizum4.hikarimusic.shared.ui.equalizer.EqualizerDialog
 import io.github.shizum4.hikarimusic.shared.ui.equalizer.MetroEqSheet
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveMediaMenuHeader
 import io.github.shizum4.hikarimusic.shared.ui.menu.albumNavigationMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.menu.artistLinksText
@@ -419,7 +414,7 @@ fun PlayerMenu(
                                             )?.let(::add)
                                             add(
                                                 PlayerMenuAction(
-                                                    icon = MetrolistIcons.Outlined.Info,
+                                                    icon = HikariIcons.Outlined.Info,
                                                     title = stringResource(Res.string.song_details),
                                                     onClick = onShowSongDetails,
                                                 ),
@@ -434,7 +429,7 @@ fun PlayerMenu(
                                         actions =
                                             listOf(
                                                 PlayerMenuAction(
-                                                    icon = MetrolistIcons.Outlined.Tune,
+                                                    icon = HikariIcons.Outlined.Tune,
                                                     title = stringResource(Res.string.music_video_resolution),
                                                     description = stringResource(Res.string.music_video_resolution_desc),
                                                     onClick = { showVideoResolution = true },
@@ -452,9 +447,9 @@ fun PlayerMenu(
                                                 PlayerMenuAction(
                                                     icon =
                                                         if (isDownloaded) {
-                                                            MetrolistIcons.Outlined.OfflinePin
+                                                            HikariIcons.Outlined.OfflinePin
                                                         } else {
-                                                            MetrolistIcons.Outlined.Download
+                                                            HikariIcons.Outlined.Download
                                                         },
                                                     title =
                                                         stringResource(
@@ -541,7 +536,7 @@ fun PlayerMenu(
                                         actions =
                                             listOf(
                                                 PlayerMenuAction(
-                                                    icon = MetrolistIcons.Default.Groups,
+                                                    icon = HikariIcons.Default.Groups,
                                                     title = stringResource(Res.string.listen_together),
                                                     onClick = {
                                                         onDismiss()
@@ -643,7 +638,7 @@ private fun VideoResolutionPage(
                 actions =
                     selectableQualities.map { quality ->
                         PlayerMenuAction(
-                            icon = MetrolistIcons.Outlined.Tune,
+                            icon = HikariIcons.Outlined.Tune,
                             title = quality.displayName(),
                             description =
                                 if (

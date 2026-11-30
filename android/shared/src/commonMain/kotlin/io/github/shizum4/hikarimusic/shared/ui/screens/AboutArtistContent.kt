@@ -114,7 +114,7 @@ import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.ui.components.ExpandableText
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.loadingShimmer
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.carouselScroll
 import io.github.shizum4.hikarimusic.shared.utils.Logger
 import io.github.shizum4.hikarimusic.shared.utils.parseAudienceCount
@@ -530,7 +530,7 @@ fun AboutArtistContent(
                         title = { Text(artistName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         navigationIcon = {
                             IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                                Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),

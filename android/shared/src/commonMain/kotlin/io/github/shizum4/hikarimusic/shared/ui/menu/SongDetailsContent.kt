@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.shared.ui.menu
 
 import androidx.compose.foundation.background
@@ -98,7 +93,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.Scrollbar
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.loadingShimmer
 import io.github.shizum4.hikarimusic.shared.ui.components.playbackMarquee
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.screens.statisticsDuration
 import io.github.shizum4.hikarimusic.shared.ui.statistics.StatisticsFormatter
 import io.github.shizum4.hikarimusic.shared.ui.theme.currentAppLocaleList
@@ -313,9 +308,9 @@ fun SongDetailsContent(
             }
         val sections =
             listOf(
-                Triple(stringResource(Res.string.statistics), MetrolistIcons.Outlined.BarChart, statistics),
-                Triple(stringResource(Res.string.details), MetrolistIcons.Outlined.Info, details),
-                Triple(stringResource(Res.string.about), MetrolistIcons.Outlined.Description, information),
+                Triple(stringResource(Res.string.statistics), HikariIcons.Outlined.BarChart, statistics),
+                Triple(stringResource(Res.string.details), HikariIcons.Outlined.Info, details),
+                Triple(stringResource(Res.string.about), HikariIcons.Outlined.Description, information),
             ).filter { it.third.isNotEmpty() }
         val scrollState = rememberScrollState()
         Box(modifier.fillMaxWidth()) {

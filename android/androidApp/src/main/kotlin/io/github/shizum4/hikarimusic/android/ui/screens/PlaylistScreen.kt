@@ -154,7 +154,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.SongSelectionControls
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.screens.PlaylistContent
 import io.github.shizum4.hikarimusic.shared.ui.screens.playlistContentText
@@ -651,7 +651,7 @@ fun PlaylistScreen(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                HikariIcons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(Res.string.back),
                             )
                         }
@@ -662,7 +662,7 @@ fun PlaylistScreen(
                             onClick = { showMenu = true },
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
+                            Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
                         }
                     },
                     colors =
@@ -913,7 +913,7 @@ fun PlaylistScreen(
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
-                                        MetrolistIcons.Default.MoreVert,
+                                        HikariIcons.Default.MoreVert,
                                         contentDescription = stringResource(Res.string.more),
                                     )
                                 }
@@ -1328,7 +1328,7 @@ private fun AddSongResultRow(
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 SongMetadataRow(song)
             }
-            Icon(MetrolistIcons.Default.Add, contentDescription = stringResource(Res.string.add))
+            Icon(HikariIcons.Default.Add, contentDescription = stringResource(Res.string.add))
         }
     }
 }

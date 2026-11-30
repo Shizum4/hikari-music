@@ -23,7 +23,7 @@ import io.github.shizum4.hikarimusic.shared.state.saveBookmarkedAlbum
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -52,7 +52,7 @@ internal fun rememberAlbumSaveToAccountAction(albumId: String): PlayerMenuAction
     }
     if (!bookmarked || !repository.canManagePlaylists()) return null
     return PlayerMenuAction(
-        icon = MetrolistIcons.Outlined.CloudUpload,
+        icon = HikariIcons.Outlined.CloudUpload,
         title = label,
         isLoading = saving,
         enabled = !saving,

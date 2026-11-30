@@ -471,7 +471,7 @@
     <string name="backup_restore_busy">Arbetar…</string>
     <string name="backup_sensitive_title">Känslig säkerhetskopia</string>
     <string name="backup_sensitive_message">Säkerhetskopior innehåller dina API-nycklar, kontouppgifter, autentiseringscookies, sessionstoken och annan känslig information. Den som kommer över denna fil kommer att kunna få åtkomst till dina konton. Förvara den säkert och DELA DEN ALDRIG MED NÅGON.</string>
-    <string name="restore_in_progress">Återställer din säkerhetskopia…\nMetrolist startar om automatiskt.</string>
+    <string name="restore_in_progress">Återställer din säkerhetskopia…\nHikari Music startar om automatiskt.</string>
     <string name="scrobble_tap_to_disconnect">Tryck för att koppla från</string>
     <string name="scrobble_enable">Aktivera scrobbling</string>
     <string name="scrobble_now_playing">Spelar nu uppdateringar</string>

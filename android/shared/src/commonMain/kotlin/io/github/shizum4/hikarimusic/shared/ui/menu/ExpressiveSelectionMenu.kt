@@ -33,8 +33,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.ui.components.Scrollbar
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.tv.RequestTvFocus
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -54,7 +54,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
     optionSupportingText: (@Composable (T) -> String?)? = null,
     optionEnabled: (T) -> Boolean = { true },
 ) {
-    val haptic = rememberMetrolistHaptics()
+    val haptic = rememberHikariHaptics()
     Box(
         Modifier.matchParentSize().layout { measurable, constraints ->
             val placeable = measurable.measure(Constraints())
@@ -108,7 +108,7 @@ fun <T> BoxScope.ExpressiveSelectionMenu(
                                 enabled = optionEnabled(option),
                                 selectedLeadingIcon = {
                                     Icon(
-                                        MetrolistIcons.Filled.Check,
+                                        HikariIcons.Filled.Check,
                                         contentDescription = null,
                                         modifier = Modifier.size(MenuDefaults.LeadingIconSize),
                                     )

@@ -61,7 +61,7 @@ import io.github.shizum4.hikarimusic.android.models.decodePersistPlayerState
 import io.github.shizum4.hikarimusic.android.models.playbackPersistenceJson
 import io.github.shizum4.hikarimusic.android.utils.isAndroidTv
 import io.github.shizum4.hikarimusic.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
-import io.github.shizum4.hikarimusic.android.widget.MetrolistWidgetManager
+import io.github.shizum4.hikarimusic.android.widget.HikariWidgetManager
 import io.github.shizum4.hikarimusic.android.widget.MusicWidgetReceiver
 import io.github.shizum4.hikarimusic.android.widget.WIDGET_COMMAND_TOKEN
 import io.github.shizum4.hikarimusic.android.widget.WidgetControls
@@ -292,7 +292,7 @@ class MusicService :
     private val audioCacheManager: AudioCacheManager by inject()
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
-    private val widgetManager: MetrolistWidgetManager by inject()
+    private val widgetManager: HikariWidgetManager by inject()
 
     lateinit var player: AndroidPlaybackPlayer
         private set

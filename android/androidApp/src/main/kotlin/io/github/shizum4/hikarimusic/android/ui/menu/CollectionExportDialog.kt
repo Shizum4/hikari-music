@@ -45,7 +45,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.exporting_collec
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.BasicAlertDialog
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.utils.CollectionExportFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -125,7 +125,7 @@ fun CollectionExportDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(MetrolistIcons.Outlined.Share, contentDescription = null) },
+        icon = { Icon(HikariIcons.Outlined.Share, contentDescription = null) },
         title = { Text(stringResource(Res.string.export_collection, title)) },
         text = {
             Column(Modifier.fillMaxWidth()) {

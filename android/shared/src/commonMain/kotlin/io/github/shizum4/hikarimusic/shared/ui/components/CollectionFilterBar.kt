@@ -59,7 +59,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_directi
 import io.github.shizum4.hikarimusic.shared.model.CollectionSort
 import io.github.shizum4.hikarimusic.shared.model.SortDirection
 import io.github.shizum4.hikarimusic.shared.model.allowsReordering
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.trackPressPosition
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
@@ -146,7 +146,7 @@ fun CollectionFilterBar(
                         placeholder = { Text(text.searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = {
                             Icon(
-                                imageVector = MetrolistIcons.Default.Search,
+                                imageVector = HikariIcons.Default.Search,
                                 contentDescription = null,
                             )
                         },
@@ -154,7 +154,7 @@ fun CollectionFilterBar(
                             if (query.isNotEmpty()) {
                                 IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
-                                        imageVector = MetrolistIcons.Default.Clear,
+                                        imageVector = HikariIcons.Default.Clear,
                                         contentDescription = stringResource(Res.string.clear_search),
                                     )
                                 }
@@ -254,7 +254,7 @@ fun CollectionFilterBar(
                                 label = "Collection sort arrow",
                             )
                             Icon(
-                                imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                                imageVector = HikariIcons.Outlined.KeyboardArrowDown,
                                 contentDescription =
                                     stringResource(
                                         if (sortDirection ==

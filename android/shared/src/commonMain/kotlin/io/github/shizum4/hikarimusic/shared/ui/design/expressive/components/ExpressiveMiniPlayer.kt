@@ -1,7 +1,4 @@
 /**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
  * Expressive design: ported from Expressive's MiniPlayerContentInternal.
  */
 
@@ -90,8 +87,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberArtworkShapeRotation
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberTrackMarquee
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.rememberReducedMotion
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.launch
@@ -133,7 +130,7 @@ fun ExpressiveMiniPlayer(
 ) {
     val settings = Settings.shared
     val buttons = settings.expressiveMiniPlayerButtons
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val scheme = MaterialTheme.colorScheme
     val containerColor = scheme.primaryContainer
     val onContainer = scheme.onPrimaryContainer
@@ -321,7 +318,7 @@ fun ExpressiveMiniPlayer(
                             when (button) {
                                 ExpressiveMiniPlayerButton.PREVIOUS -> {
                                     ExpressiveMiniButton(
-                                        icon = MetrolistIcons.Rounded.SkipPrevious,
+                                        icon = HikariIcons.Rounded.SkipPrevious,
                                         description = stringResource(Res.string.previous),
                                         background = scheme.onPrimary,
                                         tint = scheme.primary,
@@ -334,7 +331,7 @@ fun ExpressiveMiniPlayer(
                                     ExpressiveMiniButton(
                                         icon =
                                             playbackActionIcon
-                                                ?: if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                                                ?: if (isPlaying) HikariIcons.Rounded.Pause else HikariIcons.Rounded.PlayArrow,
                                         description = playLabel,
                                         background = scheme.primary,
                                         tint = scheme.onPrimary,
@@ -345,7 +342,7 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.NEXT -> {
                                     ExpressiveMiniButton(
-                                        icon = MetrolistIcons.Rounded.SkipNext,
+                                        icon = HikariIcons.Rounded.SkipNext,
                                         description = stringResource(Res.string.next),
                                         background = scheme.onPrimary,
                                         tint = scheme.primary,
@@ -356,7 +353,7 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.PLAYLIST -> {
                                     ExpressiveMiniButton(
-                                        icon = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                        icon = HikariIcons.AutoMirrored.Outlined.PlaylistAdd,
                                         description = stringResource(Res.string.add_to_playlist),
                                         background = scheme.onPrimary,
                                         tint = scheme.primary,
@@ -372,9 +369,9 @@ fun ExpressiveMiniPlayer(
                                     ExpressiveMiniButton(
                                         icon =
                                             if (isArtistSubscribed) {
-                                                MetrolistIcons.Filled.PersonRemove
+                                                HikariIcons.Filled.PersonRemove
                                             } else {
-                                                MetrolistIcons.Filled.PersonAdd
+                                                HikariIcons.Filled.PersonAdd
                                             },
                                         description =
                                             stringResource(
@@ -396,7 +393,7 @@ fun ExpressiveMiniPlayer(
 
                                 ExpressiveMiniPlayerButton.LIKE -> {
                                     ExpressiveMiniButton(
-                                        icon = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                                        icon = if (isLiked) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
                                         description =
                                             stringResource(
                                                 if (isLiked) Res.string.remove_from_favorites else Res.string.add_to_favorites,

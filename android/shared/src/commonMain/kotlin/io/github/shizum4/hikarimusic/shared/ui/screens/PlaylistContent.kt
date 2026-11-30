@@ -83,8 +83,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.rememberItemPlayback
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberScrollingFabState
 import io.github.shizum4.hikarimusic.shared.ui.components.totalDurationText
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.artworkMenuActions
 import io.github.shizum4.hikarimusic.shared.ui.menu.onSecondaryClick
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
@@ -362,7 +362,7 @@ fun PlaylistContent(
                     remember(songKeys, reorderMode) {
                         if (reorderMode) songKeys.withIndex().associate { (index, key) -> key to index } else emptyMap()
                     }
-                val haptics = rememberMetrolistHaptics()
+                val haptics = rememberHikariHaptics()
                 val reorderableState =
                     if (reorderMode) {
                         rememberReorderableLazyListState(activeListState) { from, to ->
@@ -841,7 +841,7 @@ private fun LazyItemScope.PlaylistSongItem(
             occurrenceKey = song.playlistOccurrenceIdentity(),
             currentOccurrenceKey = currentSongOccurrenceKey,
         )
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     if (reorderableState == null) {
         container {
             SongListItem(
@@ -1029,7 +1029,7 @@ private fun PlaylistSuggestionItemRow(
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    MetrolistIcons.Default.Add,
+                                    HikariIcons.Default.Add,
                                     contentDescription = stringResource(Res.string.add_to_playlist),
                                     modifier = Modifier.size(20.dp),
                                 )

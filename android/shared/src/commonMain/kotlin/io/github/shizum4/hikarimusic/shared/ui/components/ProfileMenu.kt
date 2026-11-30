@@ -29,7 +29,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.profile_add
 import io.github.shizum4.hikarimusic.shared.generated.resources.profile_in_use
 import io.github.shizum4.hikarimusic.shared.profiles.Profile
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsNavigationRow
 import org.jetbrains.compose.resources.stringResource
 
@@ -78,7 +78,7 @@ fun ProfileMenuSection(
             SettingsNavigationRow(
                 title = profile.name,
                 subtitle = if (current) stringResource(Res.string.profile_in_use) else null,
-                icon = MetrolistIcons.Filled.AccountCircle,
+                icon = HikariIcons.Filled.AccountCircle,
                 iconSize = 32.dp,
                 customIcon = { ProfileAvatar(profile, 40.dp) },
                 first = profile == profiles.first(),
@@ -86,14 +86,14 @@ fun ProfileMenuSection(
                 onClick = { onSwitch(profile) },
                 trailingContent = {
                     IconButton(onClick = { onEdit(profile) }) {
-                        Icon(MetrolistIcons.Outlined.Edit, stringResource(Res.string.edit))
+                        Icon(HikariIcons.Outlined.Edit, stringResource(Res.string.edit))
                     }
                 },
             )
         }
         SettingsNavigationRow(
             title = stringResource(Res.string.profile_add),
-            icon = MetrolistIcons.Filled.Add,
+            icon = HikariIcons.Filled.Add,
             iconSize = 28.dp,
             iconTint = MaterialTheme.colorScheme.primary,
             first = profiles.isEmpty(),

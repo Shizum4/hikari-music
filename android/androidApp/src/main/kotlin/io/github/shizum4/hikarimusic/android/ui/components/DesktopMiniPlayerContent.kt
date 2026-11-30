@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.components
@@ -62,7 +57,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.LiveBadge
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerPrimaryControls
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.PlaybackProgressSlider
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.rememberPendingSeekPosition
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.utils.formatDuration
 import org.jetbrains.compose.resources.stringResource
 
@@ -157,14 +152,14 @@ internal fun DesktopMiniPlayerContent(
                 volumeSliderState.value = volume
                 IconButton(onClick = player::toggleShuffle, enabled = !isGuest, shapes = IconButtonDefaults.shapes()) {
                     Icon(
-                        MetrolistIcons.Rounded.Shuffle,
+                        HikariIcons.Rounded.Shuffle,
                         stringResource(Res.string.shuffle),
                         tint = if (shuffled) MaterialTheme.colorScheme.primary else secondaryContentColor,
                     )
                 }
                 IconButton(onClick = player::cycleRepeatMode, enabled = !isGuest, shapes = IconButtonDefaults.shapes()) {
                     Icon(
-                        if (repeatMode == Player.REPEAT_MODE_ONE) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                        if (repeatMode == Player.REPEAT_MODE_ONE) HikariIcons.Rounded.RepeatOne else HikariIcons.Rounded.Repeat,
                         stringResource(
                             when (repeatMode) {
                                 Player.REPEAT_MODE_ONE -> Res.string.repeat_mode_one

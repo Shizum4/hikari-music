@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @file:Suppress("ktlint:standard:no-wildcard-imports")
 
@@ -75,12 +70,12 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTube
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIconsBrand
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIconsBrand
 import io.github.shizum4.hikarimusic.shared.ui.mobile.MobileListenTogetherScreen
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
 import io.github.shizum4.hikarimusic.shared.ui.playback.wholeSecondPosition
-import io.github.shizum4.hikarimusic.shared.utils.MetrolistClock
+import io.github.shizum4.hikarimusic.shared.utils.HikariClock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -299,7 +294,7 @@ private fun buildIntegrationsRegistry(
                     requiresAccount = true,
                 ),
             ),
-        icon = MetrolistIconsBrand.Discord,
+        icon = HikariIconsBrand.Discord,
         tone = SettingsTone.ORANGE,
     ) {
         group("discordMaster", "") {
@@ -563,7 +558,7 @@ private fun buildIntegrationsRegistry(
                 stringResource(Res.string.settings_lastfm_overview),
                 integrationStatus(settings.lastFmEnabled, lastFmAccount?.account, requiresAccount = true),
             ),
-        icon = MetrolistIconsBrand.LastFm,
+        icon = HikariIconsBrand.LastFm,
         tone = SettingsTone.ROSE,
     ) {
         group("lastFmMaster", "") {
@@ -672,7 +667,7 @@ private fun buildIntegrationsRegistry(
                 stringResource(Res.string.settings_listenbrainz_overview),
                 integrationStatus(settings.listenBrainzEnabled, listenBrainzAccount?.account, requiresAccount = true),
             ),
-        icon = MetrolistIcons.Outlined.MusicNote,
+        icon = HikariIcons.Outlined.MusicNote,
         tone = SettingsTone.PURPLE,
     ) {
         group("listenBrainzMaster", "") {
@@ -724,7 +719,7 @@ private fun buildIntegrationsRegistry(
                 stringResource(Res.string.settings_listen_together_overview),
                 integrationStatus(settings.listenTogetherEnabled, settings.listenTogetherUsername, requiresAccount = true),
             ),
-            MetrolistIcons.Outlined.Headphones,
+            HikariIcons.Outlined.Headphones,
             SettingsTone.BLUE,
             searchTerms =
                 listOf(
@@ -744,7 +739,7 @@ private fun buildIntegrationsRegistry(
             SettingsPageId.CAR_LIGHTS,
             stringResource(Res.string.car_lights_title),
             stringResource(Res.string.settings_car_lights_overview),
-            MetrolistIcons.Outlined.DirectionsCar,
+            HikariIcons.Outlined.DirectionsCar,
             SettingsTone.ORANGE,
             searchTerms =
                 listOf(
@@ -793,7 +788,7 @@ internal fun buildMobileDiscordPlaybackUpdate(
     unknownAlbum: String,
     button1Default: String,
     button2Default: String,
-    now: Long = MetrolistClock.nowMs(),
+    now: Long = HikariClock.nowMs(),
     settingsVisible: Boolean = false,
 ): DiscordPlaybackUpdate =
     DiscordPlaybackUpdate(
@@ -815,7 +810,7 @@ internal fun buildDiscordActivity(
     unknownAlbum: String = "",
     button1Default: String,
     button2Default: String,
-    now: Long = MetrolistClock.nowMs(),
+    now: Long = HikariClock.nowMs(),
 ): DiscordActivity {
     val song = playback.song
     val artist = song.artists.joinToString { it.name }.ifBlank { unknownArtist }
@@ -926,15 +921,15 @@ private fun DiscordErrorPanel(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(MetrolistIcons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
+            Icon(HikariIcons.Outlined.Warning, null, tint = MaterialTheme.colorScheme.error)
             Spacer(Modifier.width(12.dp))
             Text(message, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
             IconButton(onClick = DiscordRpcManager::clearLastError, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.dismiss))
+                Icon(HikariIcons.Default.Close, stringResource(Res.string.dismiss))
             }
         }
         TextButton(onClick = { host.onCopyText(errorTitle, message) }, enabled = enabled, shapes = ButtonDefaults.shapes()) {
-            Icon(MetrolistIcons.Outlined.ContentCopy, null)
+            Icon(HikariIcons.Outlined.ContentCopy, null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(Res.string.copy))
         }
@@ -1030,7 +1025,7 @@ private fun ScrobbleLoginDialog(
                     TextButton(onClick = { onOpenUrl("https://listenbrainz.org/settings/") }, shapes = ButtonDefaults.shapes()) {
                         Text(stringResource(Res.string.listenbrainz_user_token))
                         Spacer(Modifier.width(8.dp))
-                        Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
+                        Icon(HikariIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
                     }
                 }
                 TextButton(
@@ -1047,7 +1042,7 @@ private fun ScrobbleLoginDialog(
                 ) {
                     Text(stringResource(Res.string.scrobble_create_account))
                     Spacer(Modifier.width(8.dp))
-                    Icon(MetrolistIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
+                    Icon(HikariIcons.AutoMirrored.Filled.OpenInNew, stringResource(Res.string.open_website))
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }

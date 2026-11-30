@@ -57,9 +57,9 @@ import io.github.shizum4.hikarimusic.android.playback.prefetchIncomingAudio
 import io.github.shizum4.hikarimusic.android.playback.resolveIncomingPlaybackSong
 import io.github.shizum4.hikarimusic.android.playback.toAndroidContentHints
 import io.github.shizum4.hikarimusic.android.ui.IncomingDestination
-import io.github.shizum4.hikarimusic.android.ui.MetrolistApp
+import io.github.shizum4.hikarimusic.android.ui.HikariApp
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.DiscordLoginFlow
-import io.github.shizum4.hikarimusic.android.ui.theme.MetrolistTheme
+import io.github.shizum4.hikarimusic.android.ui.theme.HikariTheme
 import io.github.shizum4.hikarimusic.android.ui.toIncomingDestination
 import io.github.shizum4.hikarimusic.android.utils.CrashHandler
 import io.github.shizum4.hikarimusic.android.utils.isAndroidTv
@@ -149,7 +149,7 @@ class MainActivity : ComponentActivity() {
                     splashReleased = true
                     endStartupTrace()
                     Log.i(
-                        "MetrolistStartup",
+                        "HikariStartup",
                         "splash released elapsedMs=${now - startedAt} home=${startupPresentation.homeRequired} " +
                             "cacheReady=${startupPresentation.homeCacheReady} avatarReady=${startupPresentation.avatarReady} " +
                             "recovery=${recovery.isRecovering} restore=${app.restoringBackup}",
@@ -309,7 +309,7 @@ class MainActivity : ComponentActivity() {
                 var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { startupPresentation.contentLaidOut = true }) {
                     if (onboardingComplete) {
-                        MetrolistApp(
+                        HikariApp(
                             navigationSaveKey = navigationRestoration.saveKey,
                             incomingIntent = incomingIntentState.value,
                             incomingPlaybackSong = incomingPlaybackSong,
@@ -324,7 +324,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         val tvDevice = remember { isAndroidTv() }
                         CompositionLocalProvider(LocalIsTv provides tvDevice) {
-                            MetrolistTheme {
+                            HikariTheme {
                                 OnboardingScreen(
                                     migration = app.legacyInstallMigration,
                                     hasLegacyInstallationOverride = app.hadLegacyInstallationAtStartup,

@@ -90,7 +90,7 @@ import io.github.shizum4.hikarimusic.shared.repository.LyricsRepository
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.BasicAlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.playback.LocalPlaybackController
 import io.github.shizum4.hikarimusic.shared.ui.utils.setText
 import kotlinx.coroutines.CoroutineScope
@@ -237,7 +237,7 @@ fun LyricsEditorScreen(
                         IconButton(
                             onClick = ::close,
                             enabled = !busy,
-                        ) { Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back)) }
+                        ) { Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back)) }
                     },
                 )
             },
@@ -256,7 +256,7 @@ fun LyricsEditorScreen(
                         }
                     }, enabled = ready && !busy) {
                         Icon(
-                            MetrolistIcons.Outlined.Delete,
+                            HikariIcons.Outlined.Delete,
                             stringResource(Res.string.lyrics_editor_delete_line),
                         )
                     }
@@ -266,13 +266,13 @@ fun LyricsEditorScreen(
                         }
                     }, enabled = ready && !busy && editor.canUndo) {
                         Icon(
-                            MetrolistIcons.Outlined.Replay,
+                            HikariIcons.Outlined.Replay,
                             stringResource(Res.string.lyrics_editor_undo),
                         )
                     }
                     IconButton(onClick = { update { editor.redo() } }, enabled = ready && !busy && editor.canRedo) {
                         Icon(
-                            MetrolistIcons.Outlined.Replay,
+                            HikariIcons.Outlined.Replay,
                             stringResource(Res.string.lyrics_editor_redo),
                             Modifier.graphicsLayer {
                                 scaleX =
@@ -285,7 +285,7 @@ fun LyricsEditorScreen(
                             more = true
                         }, enabled = ready && !busy) {
                             Icon(
-                                MetrolistIcons.Outlined.MoreVert,
+                                HikariIcons.Outlined.MoreVert,
                                 stringResource(Res.string.lyrics_editor_more),
                             )
                         }

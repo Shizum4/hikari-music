@@ -26,7 +26,7 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.BuiltinPlaylistMenuButton
 import io.github.shizum4.hikarimusic.shared.ui.screens.DeleteHistoryDialog
 import io.github.shizum4.hikarimusic.shared.ui.screens.EditHistoryDialog
@@ -109,14 +109,14 @@ fun HistoryScreen(
             showEditAction = false,
             leadingPrimaryActions =
                 listOf(
-                    PlayerMenuAction(MetrolistIcons.Outlined.Edit, stringResource(Res.string.edit)) {
+                    PlayerMenuAction(HikariIcons.Outlined.Edit, stringResource(Res.string.edit)) {
                         menuEntry = null
                         editEntry = entry
                     },
                 ),
             trailingPrimaryActions =
                 listOf(
-                    PlayerMenuAction(MetrolistIcons.Outlined.Delete, stringResource(Res.string.delete)) {
+                    PlayerMenuAction(HikariIcons.Outlined.Delete, stringResource(Res.string.delete)) {
                         menuEntry = null
                         deleteEntry = entry
                     },

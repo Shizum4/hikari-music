@@ -26,7 +26,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.rememberWavePhase
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalContentObscured
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalRootContentActive
 import kotlinx.coroutines.launch
@@ -42,7 +42,7 @@ fun NowPlayingBars(
 ) {
     if (!isPlaying) {
         Icon(
-            MetrolistIcons.Default.Pause,
+            HikariIcons.Default.Pause,
             contentDescription = playbackStateDescription,
             tint = color,
             modifier = modifier.size(20.dp),

@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.player
@@ -123,7 +118,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.ActiveLyricsLin
 import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberSheetBackProgress
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.collectPlaybackDisplayState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.blockInput
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.theme.uiEnhanced
@@ -476,7 +471,7 @@ private fun FullscreenControlsOverlay(
                         shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(
-                            imageVector = MetrolistIcons.Rounded.KeyboardArrowDown,
+                            imageVector = HikariIcons.Rounded.KeyboardArrowDown,
                             contentDescription = stringResource(Res.string.close),
                             tint = Color.White,
                             modifier = Modifier.size(32.dp),
@@ -553,7 +548,7 @@ private fun FullscreenControlsOverlay(
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
-                                        imageVector = MetrolistIcons.Filled.PictureInPicture,
+                                        imageVector = HikariIcons.Filled.PictureInPicture,
                                         contentDescription = stringResource(Res.string.enter_pip),
                                         tint = Color.White,
                                         modifier = Modifier.size(18.dp),
@@ -567,7 +562,7 @@ private fun FullscreenControlsOverlay(
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
                                 Icon(
-                                    imageVector = MetrolistIcons.Default.FullscreenExit,
+                                    imageVector = HikariIcons.Default.FullscreenExit,
                                     contentDescription = stringResource(Res.string.exit_fullscreen),
                                     tint = Color.White,
                                     modifier = Modifier.size(20.dp),
@@ -644,7 +639,7 @@ private fun FullscreenControlsOverlay(
                             shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
-                                MetrolistIcons.Default.MoreVert,
+                                HikariIcons.Default.MoreVert,
                                 contentDescription = stringResource(Res.string.more_options),
                                 tint = Color.White,
                                 modifier = Modifier.size(24.dp),

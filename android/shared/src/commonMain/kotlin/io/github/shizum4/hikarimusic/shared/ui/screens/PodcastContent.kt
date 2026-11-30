@@ -113,7 +113,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.SongThumbnailPlayingIn
 import io.github.shizum4.hikarimusic.shared.ui.components.episodeProgressFraction
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.loadingShimmer
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.CursorDropdownMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.contextMenuAnchor
 import io.github.shizum4.hikarimusic.shared.ui.menu.groupedMenuItemShapes
@@ -216,7 +216,7 @@ fun PodcastContent(
                 navigationIcon = {
                     if (onBackClick != null) {
                         IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
                 },
@@ -414,7 +414,7 @@ private fun PodcastHeader(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Button(onClick = onPlay, enabled = page.episodes.any { !it.isUnavailable }, shapes = ButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                Icon(HikariIcons.Rounded.PlayArrow, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(Res.string.play_latest))
             }
@@ -446,14 +446,14 @@ private fun PodcastHeader(
                 modifier = Modifier.size(36.dp),
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Default.Search, stringResource(Res.string.search_episodes))
+                Icon(HikariIcons.Default.Search, stringResource(Res.string.search_episodes))
             }
             FilledTonalIconButton(
                 onClick = onMenuClick,
                 modifier = Modifier.size(36.dp).navigationPopupSource(),
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))
+                Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.podcast_actions))
             }
         }
     }
@@ -580,7 +580,7 @@ private fun EpisodeRow(
                         modifier = Modifier.size(36.dp).navigationPopupSource(),
                         shapes = IconButtonDefaults.shapes(),
                     ) {
-                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.episode_actions), Modifier.size(20.dp))
+                        Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.episode_actions), Modifier.size(20.dp))
                     }
                     val menuContent: @Composable ColumnScope.() -> Unit = {
                         val menuItemCount = if (onDownload == null) 4 else 5
@@ -686,7 +686,7 @@ private fun EpisodeDetailsBody(
                 modifier = Modifier.size(56.dp),
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Rounded.PlayArrow, stringResource(Res.string.play), Modifier.size(32.dp))
+                Icon(HikariIcons.Rounded.PlayArrow, stringResource(Res.string.play), Modifier.size(32.dp))
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

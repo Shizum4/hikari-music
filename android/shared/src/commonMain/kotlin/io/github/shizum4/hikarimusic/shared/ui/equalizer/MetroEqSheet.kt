@@ -33,7 +33,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.tempo_and_pitch
 import io.github.shizum4.hikarimusic.shared.ui.components.ModalBottomSheet
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuActionGroup
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberModalSheetState
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.tempoPitchMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.navigation.PredictiveNavigationContent
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +66,7 @@ fun MetroEqSheet(
                 ) {
                     if (tempoPitch) {
                         IconButton(onClick = { showTempoPitch = false }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
                     Text(
@@ -81,7 +81,7 @@ fun MetroEqSheet(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                        Icon(HikariIcons.Default.Close, stringResource(Res.string.close))
                     }
                 }
                 if (tempoPitch) {

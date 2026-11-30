@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.di
 
 import coil3.ImageLoader
@@ -14,7 +9,7 @@ import io.github.shizum4.hikarimusic.android.playback.SongDownloadManager
 import io.github.shizum4.hikarimusic.android.profiles.HikariLibrary
 import io.github.shizum4.hikarimusic.android.soundcloud.NewPipeSoundCloud
 import io.github.shizum4.hikarimusic.android.sync.HubSync
-import io.github.shizum4.hikarimusic.android.widget.MetrolistWidgetManager
+import io.github.shizum4.hikarimusic.android.widget.HikariWidgetManager
 import io.github.shizum4.hikarimusic.android.widget.PlaylistWidgetManager
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
@@ -32,7 +27,7 @@ import io.github.shizum4.hikarimusic.shared.db.getDatabaseBuilder
 import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
 import io.github.shizum4.hikarimusic.shared.youtube.benchmark.PlaybackBenchmarkEnvironment
 import io.github.shizum4.hikarimusic.shared.youtube.benchmark.PlaybackBenchmarkRunner
-import io.github.shizum4.hikarimusic.shared.youtube.logging.MetrolistInnerTubeLogger
+import io.github.shizum4.hikarimusic.shared.youtube.logging.HikariInnerTubeLogger
 import io.github.shizum4.hikarimusic.shared.youtube.playback.DefaultStreamResolver
 import io.github.shizum4.hikarimusic.shared.youtube.playback.LocalAudioSource
 import io.github.shizum4.hikarimusic.shared.youtube.strategy.ClientHealthTracker
@@ -104,8 +99,8 @@ val appModule =
             )
         }
 
-        single<MetrolistWidgetManager> {
-            MetrolistWidgetManager(
+        single<HikariWidgetManager> {
+            HikariWidgetManager(
                 context = androidContext(),
                 playlistWidgetManager = get(),
                 imageLoader = get(),
@@ -128,7 +123,7 @@ val appModule =
                                     innerTube.httpClient,
                                     benchmarkInnerTube,
                                     get<RemotePlayerConfigStore>(),
-                                    MetrolistInnerTubeLogger,
+                                    HikariInnerTubeLogger,
                                     cipherService = cipherService,
                                 ),
                             cipherService = cipherService,
@@ -136,7 +131,7 @@ val appModule =
                             fallbackStrategy = ContentAwareFallbackStrategy(benchmarkHealthTracker),
                             tokenProvider = tokenProvider,
                             clientHealthMonitor = benchmarkHealthTracker,
-                            logger = MetrolistInnerTubeLogger,
+                            logger = HikariInnerTubeLogger,
                         )
                     PlaybackBenchmarkEnvironment(
                         httpClient = benchmarkInnerTube.httpClient,

@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -44,7 +39,7 @@ import io.github.shizum4.hikarimusic.shared.settings.HiddenLibraryItems
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import io.github.shizum4.hikarimusic.shared.ui.components.CollectionPreviews
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.utils.isCrashReportingAvailable
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -57,7 +52,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
         id = SettingsPageId.PRIVACY,
         title = stringResource(Res.string.privacy_settings_title),
         subtitle = stringResource(Res.string.settings_privacy_description),
-        icon = MetrolistIcons.Outlined.Security,
+        icon = HikariIcons.Outlined.Security,
         tone = SettingsTone.CYAN,
     ) {
         group("history", stringResource(Res.string.history)) {
@@ -208,7 +203,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             id = SettingsPageId.HIDDEN_HOME_ITEMS,
             title = stringResource(Res.string.hidden_home_items),
             subtitle = stringResource(Res.string.hidden_home_items_desc),
-            icon = MetrolistIcons.Filled.VisibilityOff,
+            icon = HikariIcons.Filled.VisibilityOff,
             tone = SettingsTone.CYAN,
         ) {
             group("hiddenHomeItems", stringResource(Res.string.hidden_home_items)) {
@@ -247,7 +242,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             id = SettingsPageId.HIDDEN_LIBRARY_ITEMS,
             title = stringResource(Res.string.hidden_playlists),
             subtitle = stringResource(Res.string.hidden_playlists_desc),
-            icon = MetrolistIcons.Filled.Visibility,
+            icon = HikariIcons.Filled.Visibility,
             tone = SettingsTone.CYAN,
         ) {
             group("hiddenItems", stringResource(Res.string.hidden_playlists)) {
@@ -302,7 +297,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             id = SettingsPageId.BLOCKED_ARTISTS,
             title = stringResource(Res.string.blocked_artists),
             subtitle = stringResource(Res.string.blocked_artists_desc),
-            icon = MetrolistIcons.Outlined.Block,
+            icon = HikariIcons.Outlined.Block,
             tone = SettingsTone.CYAN,
         ) {
             group("blockedArtists", stringResource(Res.string.blocked_artists)) {
@@ -343,7 +338,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
                                                 },
                                                 shapes = IconButtonDefaults.shapes(),
                                             ) {
-                                                Icon(MetrolistIcons.Filled.Remove, stringResource(Res.string.unblock))
+                                                Icon(HikariIcons.Filled.Remove, stringResource(Res.string.unblock))
                                             }
                                         }
                                     },
@@ -362,7 +357,7 @@ internal fun SettingsUiRegistryBuilder.registerPrivacySettings(host: SharedSetti
             id = SettingsPageId.BLOCKED_SONGS,
             title = stringResource(Res.string.blocked_songs),
             subtitle = stringResource(Res.string.blocked_songs_desc),
-            icon = MetrolistIcons.Outlined.Block,
+            icon = HikariIcons.Outlined.Block,
             tone = SettingsTone.CYAN,
         ) {
             group("blockedSongs", stringResource(Res.string.blocked_songs)) {
@@ -450,7 +445,7 @@ private fun HiddenItemRow(
             onClick = onRemove,
             shapes = IconButtonDefaults.shapes(),
         ) {
-            Icon(MetrolistIcons.Filled.Remove, stringResource(Res.string.show_again))
+            Icon(HikariIcons.Filled.Remove, stringResource(Res.string.show_again))
         }
     }
 }

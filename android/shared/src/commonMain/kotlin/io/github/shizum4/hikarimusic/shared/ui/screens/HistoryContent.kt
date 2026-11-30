@@ -111,7 +111,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.HistoryFilterBarText
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.RefreshIndicator
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.SongSelectionMenuSheet
 import io.github.shizum4.hikarimusic.shared.ui.menu.historySelectionMenuModel
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
@@ -243,7 +243,7 @@ fun HistoryContent(
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
-                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                        HikariIcons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(Res.string.back),
                     )
                 }
@@ -519,7 +519,7 @@ private fun EmptyHistory(onRefresh: (() -> Unit)?) {
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            MetrolistIcons.Outlined.History,
+            HikariIcons.Outlined.History,
             null,
             modifier = Modifier.size(MdSpacing.xl),
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
@@ -533,7 +533,7 @@ private fun EmptyHistory(onRefresh: (() -> Unit)?) {
         if (onRefresh != null) {
             Spacer(Modifier.height(MdSpacing.xs))
             FilledTonalIconButton(onClick = onRefresh, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.history_refresh))
+                Icon(HikariIcons.Outlined.Refresh, stringResource(Res.string.history_refresh))
             }
         }
     }

@@ -1,6 +1,6 @@
 package io.github.shizum4.hikarimusic.shared.discord
 
-import io.github.shizum4.hikarimusic.shared.utils.MetrolistClock
+import io.github.shizum4.hikarimusic.shared.utils.HikariClock
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -161,7 +161,7 @@ object DiscordPresence {
             put("name", activity.name.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS))
             put("type", activity.type)
             activity.applicationId?.let { put("application_id", it) }
-            put("created_at", MetrolistClock.nowMs())
+            put("created_at", HikariClock.nowMs())
             activity.details?.let { put("details", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
             activity.state?.let { put("state", it.truncateDiscordField(MAX_ACTIVITY_TEXT_CODE_UNITS)) }
             activityUrl?.let { put("url", it) }

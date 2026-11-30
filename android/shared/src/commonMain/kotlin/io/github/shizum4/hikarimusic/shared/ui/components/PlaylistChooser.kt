@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.components
@@ -54,7 +49,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.song_count
 import io.github.shizum4.hikarimusic.shared.model.sortedForPlaylistPicker
 import io.github.shizum4.hikarimusic.shared.settings.LibraryFilterType
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
 import io.github.shizum4.hikarimusic.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.pluralStringResource
@@ -183,7 +178,7 @@ fun PlaylistChooserContent(
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Outlined.Close,
+                        imageVector = HikariIcons.Outlined.Close,
                         contentDescription = stringResource(Res.string.close),
                     )
                 }
@@ -227,7 +222,7 @@ fun PlaylistChooserContent(
                                     title = { Text(stringResource(Res.string.create_playlist)) },
                                     icon = {
                                         Icon(
-                                            imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                                            imageVector = HikariIcons.AutoMirrored.Outlined.PlaylistAdd,
                                             contentDescription = null,
                                         )
                                     },

@@ -179,7 +179,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.loadingShimmer
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberCurrentSongArtworkRotation
 import io.github.shizum4.hikarimusic.shared.ui.components.squareArtworkSlot
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.icons.SongStatusIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.artworkMenuActions
 import io.github.shizum4.hikarimusic.shared.ui.menu.onSecondaryClick
@@ -334,7 +334,7 @@ private fun ArtistScreenLayout(
         if (!hasContent && !isLoading && onBackClick != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                    Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                 }
             }
         }
@@ -612,14 +612,14 @@ private fun ArtistScreenContent(
                 navigationIcon = {
                     if (onBackClick != null) {
                         IconButton(onClick = onBackClick, modifier = buttonModifier, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = iconColor)
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = iconColor)
                         }
                     }
                 },
                 actions = {
                     if (onRefreshClick != null) {
                         IconButton(onClick = onRefreshClick, modifier = buttonModifier, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.artist_refresh), tint = iconColor)
+                            Icon(HikariIcons.Outlined.Refresh, stringResource(Res.string.artist_refresh), tint = iconColor)
                         }
                     }
                     if (barMenuClick != null) {
@@ -628,7 +628,7 @@ private fun ArtistScreenContent(
                             modifier = buttonModifier.navigationPopupSource(),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), tint = iconColor)
+                            Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.artist_actions), tint = iconColor)
                         }
                     }
                 },
@@ -1212,7 +1212,7 @@ private fun ArtistActionRow(
                                         contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
                                     ) {
                                         Icon(
-                                            if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Rounded.Shuffle,
+                                            if (index == 0) HikariIcons.Outlined.Sensors else HikariIcons.Rounded.Shuffle,
                                             if (showLabel) null else label,
                                             Modifier.size(24.dp),
                                         )
@@ -1236,7 +1236,7 @@ private fun ArtistActionRow(
                                     shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
                                     contentPadding = PaddingValues(0.dp),
                                 ) {
-                                    Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
+                                    Icon(HikariIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
                                 }
                             },
                             menuContent = {
@@ -1252,7 +1252,7 @@ private fun ArtistActionRow(
                     modifier = Modifier.size(rowHeight).navigationPopupSource(),
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
+                    Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
                 }
             }
         }
@@ -1273,7 +1273,7 @@ private fun ArtistUnblockButton(
         contentPadding = PaddingValues(horizontal = horizontalPadding),
         shapes = ButtonDefaults.shapes(),
     ) {
-        Icon(MetrolistIcons.Filled.Remove, null, modifier = Modifier.size(20.dp))
+        Icon(HikariIcons.Filled.Remove, null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(Res.string.unblock), fontWeight = FontWeight.Bold, maxLines = 1)
     }
@@ -1371,7 +1371,7 @@ private fun ArtistSectionContent(
                     ) {
                         if (onPlayItem != null) {
                             Button(onClick = { onPlayItem(release) }, shapes = ButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
+                                Icon(HikariIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(Res.string.play))
                             }
@@ -1717,7 +1717,7 @@ private fun ArtistSongListItem(
         if (onLikeClick != null) {
             IconButton(onClick = onLikeClick, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                    imageVector = if (isLiked) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
                     contentDescription = stringResource(if (isLiked) Res.string.unlike else Res.string.action_like),
                     tint =
                         if (isCurrent) {
@@ -1733,7 +1733,7 @@ private fun ArtistSongListItem(
         }
         IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp).navigationPopupSource(), shapes = IconButtonDefaults.shapes()) {
             Icon(
-                MetrolistIcons.Default.MoreVert,
+                HikariIcons.Default.MoreVert,
                 stringResource(Res.string.artist_actions),
                 tint = subtitleColor,
             )
@@ -1794,7 +1794,7 @@ private fun ArtistAboutCard(
                     ) {
                         ArtistAboutCardText(artist, description, descriptionLines, Modifier.weight(1f))
                         Icon(
-                            MetrolistIcons.AutoMirrored.Filled.ArrowForward,
+                            HikariIcons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
                             modifier = Modifier.padding(bottom = 2.dp).size(28.dp),
                             tint = MaterialTheme.colorScheme.onSurface,

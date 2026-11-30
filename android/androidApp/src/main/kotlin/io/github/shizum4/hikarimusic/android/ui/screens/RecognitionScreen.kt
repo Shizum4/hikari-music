@@ -183,7 +183,7 @@ import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.HistoryEntryGroupPosition
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.rememberWavePhase
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalContentObscured
 import io.github.shizum4.hikarimusic.shared.ui.navigation.LocalRootContentActive
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
@@ -313,7 +313,7 @@ fun RecognitionScreen(
         actions = {
             IconButton(onClick = onNavigateToHistory, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.History,
+                    imageVector = HikariIcons.Outlined.History,
                     contentDescription = stringResource(Res.string.recognition_history),
                 )
             }
@@ -504,7 +504,7 @@ fun RecognitionHistoryContent(
                     },
                     leadingIcon = {
                         Icon(
-                            imageVector = MetrolistIcons.Default.Search,
+                            imageVector = HikariIcons.Default.Search,
                             contentDescription = null,
                         )
                     },
@@ -512,7 +512,7 @@ fun RecognitionHistoryContent(
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
                                 Icon(
-                                    imageVector = MetrolistIcons.Default.Clear,
+                                    imageVector = HikariIcons.Default.Clear,
                                     contentDescription = stringResource(Res.string.clear_search),
                                 )
                             }
@@ -640,7 +640,7 @@ private fun RecognitionHistoryRow(
             }
             IconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.Delete,
+                    imageVector = HikariIcons.Outlined.Delete,
                     contentDescription = stringResource(Res.string.delete),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -657,7 +657,7 @@ private fun RecognitionHistoryEmptyState(isSearching: Boolean) {
         verticalArrangement = Arrangement.Center,
     ) {
         RecognitionBlobIcon(
-            icon = MetrolistIcons.Outlined.History,
+            icon = HikariIcons.Outlined.History,
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             blobSize = 140.dp,
@@ -852,10 +852,10 @@ private fun RecognitionHero(
                 Crossfade(targetState = kind, animationSpec = tween(250), label = "hero_icon") { target ->
                     val icon =
                         when (target) {
-                            HeroKind.Capture, HeroKind.NoMic -> MetrolistIcons.Rounded.Mic
-                            HeroKind.Processing -> MetrolistIcons.Rounded.MusicNote
-                            HeroKind.NoMatch -> MetrolistIcons.Filled.SearchOff
-                            HeroKind.Error -> MetrolistIcons.Filled.Error
+                            HeroKind.Capture, HeroKind.NoMic -> HikariIcons.Rounded.Mic
+                            HeroKind.Processing -> HikariIcons.Rounded.MusicNote
+                            HeroKind.NoMatch -> HikariIcons.Filled.SearchOff
+                            HeroKind.Error -> HikariIcons.Filled.Error
                             HeroKind.None -> null
                         }
                     val tint =
@@ -944,7 +944,7 @@ private fun RecognitionCaptureFooter(
                     shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Outlined.Close,
+                        imageVector = HikariIcons.Outlined.Close,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
@@ -1078,7 +1078,7 @@ private fun RecognitionSuccessState(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Filled.Check,
+                    imageVector = HikariIcons.Filled.Check,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                 )
@@ -1269,7 +1269,7 @@ private fun RecognitionResultActions(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Rounded.PlayArrow,
+                    imageVector = HikariIcons.Rounded.PlayArrow,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
@@ -1293,7 +1293,7 @@ private fun RecognitionResultActions(
                     modifier = Modifier.width(ResultIconButtonWidth),
                 ) {
                     Icon(
-                        imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                        imageVector = if (isLiked) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                     )
@@ -1308,7 +1308,7 @@ private fun RecognitionResultActions(
                     modifier = Modifier.width(ResultIconButtonWidth),
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.AutoMirrored.Outlined.PlaylistAdd,
+                        imageVector = HikariIcons.AutoMirrored.Outlined.PlaylistAdd,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                     )
@@ -1329,7 +1329,7 @@ private fun RecognitionResultActions(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Rounded.Mic,
+                    imageVector = HikariIcons.Rounded.Mic,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
@@ -1349,7 +1349,7 @@ private fun RecognitionResultActions(
                 modifier = Modifier.width(ResultIconButtonWidth),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.Close,
+                    imageVector = HikariIcons.Outlined.Close,
                     contentDescription = null,
                     modifier = Modifier.size(24.dp),
                 )
@@ -1432,7 +1432,7 @@ private fun RecognitionMessageContent(
                 shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.Refresh,
+                    imageVector = HikariIcons.Outlined.Refresh,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )

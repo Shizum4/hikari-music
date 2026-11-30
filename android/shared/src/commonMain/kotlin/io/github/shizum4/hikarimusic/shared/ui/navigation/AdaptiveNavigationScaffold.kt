@@ -96,8 +96,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.drag_to_reorder_x
 import io.github.shizum4.hikarimusic.shared.generated.resources.expand_sidebar
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.DragScrollableColumn
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.reorderable.ReorderableItem
@@ -493,7 +493,7 @@ private fun <T> DesktopWideNavigationRail(
                                         shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
-                                            MetrolistIcons.Filled.Menu,
+                                            HikariIcons.Filled.Menu,
                                             contentDescription = stringResource(Res.string.expand_sidebar),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(24.dp),
@@ -522,7 +522,7 @@ private fun <T> DesktopWideNavigationRail(
                             },
                     ) {
                         if (isEditing && onReorderFinished != null && onToggleVisibility != null) {
-                            val haptics = rememberMetrolistHaptics()
+                            val haptics = rememberHikariHaptics()
                             val itemKeys = items.map { it.key }
                             var itemOrder by remember(itemKeys) { mutableStateOf(itemKeys) }
                             var pendingReorder by remember { mutableStateOf(false) }
@@ -802,7 +802,7 @@ private fun <T> EditingSidebarNavItem(
         }
 
         Icon(
-            MetrolistIcons.Default.DragIndicator,
+            HikariIcons.Default.DragIndicator,
             contentDescription = stringResource(Res.string.drag_to_reorder_x, item.label),
             tint = if (isDragging || isHandleHovered) colorScheme.primary else colorScheme.onSurfaceVariant,
             modifier =

@@ -138,7 +138,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.ScrollingFabState
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberScrollingFabState
 import io.github.shizum4.hikarimusic.shared.ui.components.withStaticCorners
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.artworkMenuActions
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
 import io.github.shizum4.hikarimusic.shared.ui.navigation.acceptsInput
@@ -378,7 +378,7 @@ fun StatisticsScreen(
                                                         .tvFocusHighlight(CircleShape),
                                                 shapes = ButtonDefaults.shapes(),
                                             ) {
-                                                Icon(MetrolistIcons.Rounded.Shuffle, null)
+                                                Icon(HikariIcons.Rounded.Shuffle, null)
                                                 Spacer(Modifier.width(8.dp))
                                                 Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
                                             }
@@ -463,7 +463,7 @@ fun StatisticsScreen(
                                 expanded = fabState == ScrollingFabState.Expanded,
                                 icon = {
                                     Icon(
-                                        MetrolistIcons.Outlined.Share,
+                                        HikariIcons.Outlined.Share,
                                         shareLabel.takeUnless { fabState == ScrollingFabState.Expanded },
                                     )
                                 },
@@ -480,7 +480,7 @@ fun StatisticsScreen(
 @Composable
 private fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = IconButtonDefaults.shapes()) {
-        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+        Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
     }
 }
 
@@ -537,7 +537,7 @@ private fun PeriodButtons(
                         },
                     ),
                 )
-                Icon(MetrolistIcons.Outlined.KeyboardArrowDown, null)
+                Icon(HikariIcons.Outlined.KeyboardArrowDown, null)
             })
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 StatisticsPeriodMode.entries.forEach { mode ->
@@ -789,7 +789,7 @@ fun StatisticsDetailScreen(
                         }
                         onItemMenu?.let { menu ->
                             IconButton(onClick = { menu(item) }, enabled = !isLoading, shapes = IconButtonDefaults.shapes()) {
-                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options_for, item.title))
+                                Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options_for, item.title))
                             }
                         }
                     }
@@ -908,7 +908,7 @@ private fun StatisticsCarousel(
                 color = MaterialTheme.colorScheme.primary,
             )
             FilledIconButton(onClick = onOpenDetail, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.see_all))
+                Icon(HikariIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.see_all))
             }
         }
         if (items.isEmpty()) {

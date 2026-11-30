@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.components
@@ -60,8 +55,8 @@ import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.loading
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import org.jetbrains.compose.resources.stringResource
@@ -99,7 +94,7 @@ fun VintageClassicControls(
     buttonSize: Dp = 72.dp,
     playPauseFocusRequester: FocusRequester? = null,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val playPauseRoundness by animateDpAsState(
         targetValue = if (isPlaying) buttonSize / 3 else buttonSize / 2,
         animationSpec = tween(durationMillis = 90, easing = LinearEasing),
@@ -123,7 +118,7 @@ fun VintageClassicControls(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = if (repeatMode == 1) MetrolistIcons.Rounded.RepeatOne else MetrolistIcons.Rounded.Repeat,
+                    imageVector = if (repeatMode == 1) HikariIcons.Rounded.RepeatOne else HikariIcons.Rounded.Repeat,
                     contentDescription = text.repeat,
                     modifier = Modifier.size(24.dp),
                 )
@@ -139,7 +134,7 @@ fun VintageClassicControls(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Rounded.SkipPrevious,
+                    imageVector = HikariIcons.Rounded.SkipPrevious,
                     contentDescription = text.previous,
                     modifier = Modifier.size(32.dp),
                 )
@@ -173,7 +168,7 @@ fun VintageClassicControls(
                 )
             } else {
                 Icon(
-                    imageVector = if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                    imageVector = if (isPlaying) HikariIcons.Rounded.Pause else HikariIcons.Rounded.PlayArrow,
                     contentDescription = null,
                     tint = onButtonColor,
                     modifier = Modifier.size(IconButtonDefaults.extraLargeIconSize.coerceAtMost(buttonSize)),
@@ -192,7 +187,7 @@ fun VintageClassicControls(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Rounded.SkipNext,
+                    imageVector = HikariIcons.Rounded.SkipNext,
                     contentDescription = text.next,
                     modifier = Modifier.size(32.dp),
                 )
@@ -210,7 +205,7 @@ fun VintageClassicControls(
                 shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
-                    imageVector = if (isLiked) MetrolistIcons.Rounded.Favorite else MetrolistIcons.Rounded.FavoriteBorder,
+                    imageVector = if (isLiked) HikariIcons.Rounded.Favorite else HikariIcons.Rounded.FavoriteBorder,
                     contentDescription = if (isLiked) text.unlike else text.like,
                     modifier = Modifier.size(24.dp),
                 )
@@ -247,7 +242,7 @@ fun VintageClassicActionButtons(
             if (showLyrics) {
                 if (showExpandButton) {
                     VintageCircleButton(
-                        icon = if (isLyricsExpanded) MetrolistIcons.Default.FullscreenExit else MetrolistIcons.Default.Fullscreen,
+                        icon = if (isLyricsExpanded) HikariIcons.Default.FullscreenExit else HikariIcons.Default.Fullscreen,
                         description = if (isLyricsExpanded) collapseDescription else expandDescription,
                         onClick = onToggleLyricsExpanded,
                         buttonColor = buttonColor,
@@ -256,7 +251,7 @@ fun VintageClassicActionButtons(
                 }
             } else if (!isTv) {
                 VintageCircleButton(
-                    icon = MetrolistIcons.Default.Share,
+                    icon = HikariIcons.Default.Share,
                     description = shareDescription,
                     onClick = onShareClick,
                     buttonColor = buttonColor,
@@ -267,7 +262,7 @@ fun VintageClassicActionButtons(
 
         AnimatedContent(targetState = isLyricsVisible, label = "VintageSecondAction") { showLyrics ->
             VintageCircleButton(
-                icon = MetrolistIcons.Default.MoreHoriz,
+                icon = HikariIcons.Default.MoreHoriz,
                 description = if (showLyrics) moreLyricsDescription else moreDescription,
                 onClick = if (showLyrics) onShowLyricsMenu else onShowPlayerMenu,
                 buttonColor = buttonColor,
@@ -380,7 +375,7 @@ fun VintageClassicBottomBar(
                     .padding(horizontal = spec.outerPadding, vertical = verticalPadding),
         ) {
             VintageBottomBarItem(
-                icon = MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+                icon = HikariIcons.AutoMirrored.Filled.QueueMusic,
                 label = queueText,
                 showLabel = spec.showLabels,
                 spec = spec,
@@ -389,7 +384,7 @@ fun VintageClassicBottomBar(
             )
             if (onSleepTimerClick != null) {
                 VintageBottomBarItem(
-                    icon = MetrolistIcons.Default.Bedtime,
+                    icon = HikariIcons.Default.Bedtime,
                     label = sleepLabel,
                     showLabel = spec.showLabels || sleepTimerActive,
                     spec = spec,
@@ -399,7 +394,7 @@ fun VintageClassicBottomBar(
                 )
             }
             VintageBottomBarItem(
-                icon = MetrolistIcons.Default.Lyrics,
+                icon = HikariIcons.Default.Lyrics,
                 label = lyricsText,
                 showLabel = spec.showLabels,
                 spec = spec,
@@ -492,7 +487,7 @@ fun VintageAudioVideoModeSwitcher(
             selected = !isVideoActive,
             enabled = !isResolving,
             description = songDescription,
-            icon = if (isVideoActive) MetrolistIcons.Outlined.Headphones else MetrolistIcons.Filled.Headphones,
+            icon = if (isVideoActive) HikariIcons.Outlined.Headphones else HikariIcons.Filled.Headphones,
             showProgress = isResolving && isVideoActive,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             selectedContentColor = selectedIconColor,
@@ -504,7 +499,7 @@ fun VintageAudioVideoModeSwitcher(
             selected = isVideoActive,
             enabled = !isResolving,
             description = videoDescription,
-            icon = if (isVideoActive) MetrolistIcons.Filled.SmartDisplay else MetrolistIcons.Outlined.SmartDisplay,
+            icon = if (isVideoActive) HikariIcons.Filled.SmartDisplay else HikariIcons.Outlined.SmartDisplay,
             showProgress = isResolving && !isVideoActive,
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             selectedContentColor = selectedIconColor,

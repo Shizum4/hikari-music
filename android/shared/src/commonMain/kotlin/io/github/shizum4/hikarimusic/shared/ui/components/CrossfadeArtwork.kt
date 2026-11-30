@@ -32,7 +32,7 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import coil3.size.Scale
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.player.LocalPlayerTrackArtwork
 import io.github.shizum4.hikarimusic.shared.ui.player.ShareMiniPlayerArtwork
 
@@ -90,7 +90,7 @@ private fun LoadingArtwork(
                 )
             } else {
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.MusicNote,
+                    imageVector = HikariIcons.Outlined.MusicNote,
                     contentDescription = contentDescription,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(28.dp),
@@ -151,7 +151,7 @@ private fun LoadingArtwork(
         )
         if (state is AsyncImagePainter.State.Error) {
             Icon(
-                imageVector = MetrolistIcons.Outlined.MusicNote,
+                imageVector = HikariIcons.Outlined.MusicNote,
                 contentDescription = contentDescription,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(28.dp),

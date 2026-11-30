@@ -29,7 +29,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.clear_recognitio
 import io.github.shizum4.hikarimusic.shared.generated.resources.recognition_history
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -56,7 +56,7 @@ fun RecognitionHistoryScreen(onNavigateBack: () -> Unit) {
         actions = {
             IconButton(onClick = { confirmClearHistory = true }, enabled = history.isNotEmpty(), shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.Delete,
+                    imageVector = HikariIcons.Outlined.Delete,
                     contentDescription = stringResource(Res.string.clear),
                 )
             }

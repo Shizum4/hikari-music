@@ -7,7 +7,7 @@ import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventKind
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventLevel
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackEventLog
 
-object MetrolistInnerTubeLogger : InnerTubeLogger {
+object HikariInnerTubeLogger : InnerTubeLogger {
     override fun log(event: InnerTubeLogEvent) {
         if (event.tag.contains("Sabr", ignoreCase = true)) {
             when (event.level) {

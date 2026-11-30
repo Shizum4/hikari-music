@@ -19,7 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.more_options
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.onSecondaryClick
 import io.github.shizum4.hikarimusic.shared.ui.theme.gridCellInset
 import io.github.shizum4.hikarimusic.shared.ui.theme.gridCellShape
@@ -48,7 +48,7 @@ fun LibraryItemContainer(
                 modifier = Modifier.width(60.dp).height(48.dp),
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
+                Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
             }
         }
     }

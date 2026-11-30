@@ -57,7 +57,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.spotify_sign_in_
 import io.github.shizum4.hikarimusic.shared.playlistimport.awaitProviderCredentials
 import io.github.shizum4.hikarimusic.shared.spotifyimport.spotifySessionCookie
 import io.github.shizum4.hikarimusic.shared.ui.components.ContainedLoadingIndicator
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.utils.BlockScreenshots
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -117,7 +117,7 @@ fun SpotifyLoginScreen(
                     title = { Text(stringResource(Res.string.spotify_sign_in)) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),

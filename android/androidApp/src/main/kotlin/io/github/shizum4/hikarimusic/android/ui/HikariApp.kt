@@ -237,7 +237,7 @@ import io.github.shizum4.hikarimusic.android.ui.screens.settings.StatsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.StorageSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.UpdateDetailsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.UpdatesScreen
-import io.github.shizum4.hikarimusic.android.ui.theme.MetrolistTheme
+import io.github.shizum4.hikarimusic.android.ui.theme.HikariTheme
 import io.github.shizum4.hikarimusic.android.ui.utils.appBarScrollBehavior
 import io.github.shizum4.hikarimusic.android.ui.utils.resetHeightOffset
 import io.github.shizum4.hikarimusic.android.update.AppUpdateManager
@@ -337,8 +337,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.LyricsTranslati
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberBottomSheetState
 import io.github.shizum4.hikarimusic.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.listentogether.ListenTogetherGlobalEvents
 import io.github.shizum4.hikarimusic.shared.ui.menu.ContentUndoHintsSnackbar
 import io.github.shizum4.hikarimusic.shared.ui.menu.HiddenHomeItemsSnackbar
@@ -413,7 +413,7 @@ private const val NAVIGATION_ROUTE_METADATA_KEY = "metrolist:route"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
-fun MetrolistApp(
+fun HikariApp(
     navigationSaveKey: String,
     incomingIntent: Intent? = null,
     incomingPlaybackSong: Deferred<SongItem>? = null,
@@ -465,7 +465,7 @@ fun MetrolistApp(
         BlockScreenshots()
     }
 
-    MetrolistTheme(darkTheme = darkTheme) {
+    HikariTheme(darkTheme = darkTheme) {
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
@@ -932,7 +932,7 @@ fun MetrolistApp(
                                     modifier = Modifier.size(captionSize).systemGestureExclusion(),
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
-                                    Icon(MetrolistIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
+                                    Icon(HikariIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
                                 }
                             } else {
                                 Row(
@@ -946,7 +946,7 @@ fun MetrolistApp(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(MetrolistIcons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(HikariIcons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Text(stringResource(Res.string.search), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                 }
                             }
@@ -1001,7 +1001,7 @@ fun MetrolistApp(
                     val spotifyNoMatch = stringResource(Res.string.spotify_no_match)
                     val focusManager = LocalFocusManager.current
                     val keyboardController = LocalSoftwareKeyboardController.current
-                    val hapticManager = rememberMetrolistHaptics()
+                    val hapticManager = rememberHikariHaptics()
 
                     val isPlayerExpandedOrExpanding by remember(playerBottomSheetState) {
                         derivedStateOf {
@@ -1318,7 +1318,7 @@ fun MetrolistApp(
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
                             LocalImmersiveContent provides immersiveContent,
                         ) {
-                            MetrolistNavigationScaffold(
+                            HikariNavigationScaffold(
                                 navigator = navigator,
                                 navigationState = navigationState,
                                 adaptiveLayout = adaptiveLayout,
@@ -1438,7 +1438,7 @@ fun MetrolistApp(
                                                             ),
                                                     ) {
                                                         Icon(
-                                                            MetrolistIcons.Outlined.Search,
+                                                            HikariIcons.Outlined.Search,
                                                             contentDescription = stringResource(Res.string.search),
                                                             modifier = Modifier.size(24.dp),
                                                         )
@@ -1451,7 +1451,7 @@ fun MetrolistApp(
                                                             onClick = { navigator.navigate(Screen.Downloads) },
                                                         ) {
                                                             Icon(
-                                                                MetrolistIcons.Outlined.Download,
+                                                                HikariIcons.Outlined.Download,
                                                                 contentDescription = stringResource(Res.string.downloads),
                                                             )
                                                         }
@@ -1468,7 +1468,7 @@ fun MetrolistApp(
                                                                 ),
                                                         ) {
                                                             Icon(
-                                                                MetrolistIcons.Outlined.Settings,
+                                                                HikariIcons.Outlined.Settings,
                                                                 contentDescription = stringResource(Res.string.devtools_title),
                                                                 modifier = Modifier.size(24.dp),
                                                             )
@@ -1970,7 +1970,7 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
             onDismissRequest = { request = null },
             icon = {
                 Icon(
-                    imageVector = MetrolistIcons.Filled.Groups,
+                    imageVector = HikariIcons.Filled.Groups,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                 )

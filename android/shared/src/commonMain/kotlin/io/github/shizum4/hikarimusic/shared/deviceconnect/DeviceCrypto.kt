@@ -1,7 +1,4 @@
 /**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
  * DeviceConnect cryptography contract.
  *
  * The actual implementations use platform javax.crypto (Android + Desktop JVM),

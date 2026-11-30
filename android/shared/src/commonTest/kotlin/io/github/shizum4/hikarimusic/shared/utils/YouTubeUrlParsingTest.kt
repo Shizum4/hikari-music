@@ -46,7 +46,7 @@ class YouTubeUrlParsingTest {
     }
 
     @Test
-    fun metrolistWatchLinksPreserveFragmentTimestamp() {
+    fun hikariWatchLinksPreserveFragmentTimestamp() {
         assertEquals(120_000L, parseYouTubeStartPositionMs("https://metrolist.cc/watch?v=R93xV3v718s#t=2m"))
     }
 
@@ -134,13 +134,13 @@ class YouTubeUrlParsingTest {
     }
 
     @Test
-    fun parsesMetrolistCcWatchUrl() {
+    fun parsesHikariCcWatchUrl() {
         val parsed = parseYouTubeUrl("https://metrolist.cc/watch?v=R93xV3v718s")
         assertEquals("R93xV3v718s", assertIs<YouTubeUrlParser.ParsedUrl.Video>(parsed).id)
     }
 
     @Test
-    fun parsesMetrolistCustomScheme() {
+    fun parsesHikariCustomScheme() {
         val parsed = parseYouTubeUrl("metrolist://watch?v=R93xV3v718s")
         assertEquals("R93xV3v718s", assertIs<YouTubeUrlParser.ParsedUrl.Video>(parsed).id)
     }
@@ -154,13 +154,13 @@ class YouTubeUrlParsingTest {
             "METROLIST://OPEN?url=$encoded&source=share",
             "metrolist://open?source=share&url=$encoded",
         )) {
-            assertEquals(target, normalizeMetrolistShareUrl(link), link)
+            assertEquals(target, normalizeHikariShareUrl(link), link)
             assertEquals("R93xV3v718s", assertIs<YouTubeUrlParser.ParsedUrl.Video>(parseYouTubeUrl(link)).id)
         }
     }
 
     @Test
-    fun parsesMetrolistCustomSchemeNineDigitId() {
+    fun parsesHikariCustomSchemeNineDigitId() {
         val parsed = parseYouTubeUrl("metrolist://watch?v=123456789")
         assertEquals("123456789", assertIs<YouTubeUrlParser.ParsedUrl.Video>(parsed).id)
     }
@@ -193,7 +193,7 @@ class YouTubeUrlParsingTest {
                 "channel/UC1234567890abcdef",
             )) {
                 val url = "https://$host/$path"
-                assertEquals(url, normalizeMetrolistShareUrl(url))
+                assertEquals(url, normalizeHikariShareUrl(url))
                 assertNull(parseYouTubeUrl(url), url)
                 assertNull(parseYouTubePodcastId(url), url)
             }

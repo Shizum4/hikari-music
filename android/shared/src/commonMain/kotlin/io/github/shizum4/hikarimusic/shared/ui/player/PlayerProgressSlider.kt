@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.shared.ui.player
 
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +39,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.sliders.collectPlaybac
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.progressAtPixel
 import io.github.shizum4.hikarimusic.shared.ui.components.sliders.rememberPendingSeekPosition
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
 import io.github.shizum4.hikarimusic.shared.utils.Logger
 import io.github.shizum4.hikarimusic.shared.utils.formatDuration
 import io.github.shizum4.hikarimusic.shared.viewmodels.PlayerViewModel
@@ -132,7 +127,7 @@ internal fun PlayerProgressSlider(
         position = { currentPosition },
         renderedPosition = { displayedPosition },
     )
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     val displayedSecond =
         when {
             isDraggingSlider -> (sliderValue.toDouble() * duration).toLong() / 1_000L

@@ -9,7 +9,7 @@ HSPLio/github/shizum4/hikarimusic/android/locale/**->**(**)**
 HSPLio/github/shizum4/hikarimusic/android/ui/theme/**->**(**)**
 HSPLio/github/shizum4/hikarimusic/shared/settings/**->**(**)**
 HSPLio/github/shizum4/hikarimusic/shared/ui/theme/**->**(**)**
-HSPLio/github/shizum4/hikarimusic/android/ui/MetrolistAppKt**->**(**)**
+HSPLio/github/shizum4/hikarimusic/android/ui/HikariAppKt**->**(**)**
 HSPLio/github/shizum4/hikarimusic/android/ui/screens/HomeScreenKt**->**(**)**
 HSPLio/github/shizum4/hikarimusic/shared/ui/screens/HomeContentKt**->**(**)**
 HSPLio/github/shizum4/hikarimusic/shared/ui/components/SpeedDialGridKt**->**(**)**

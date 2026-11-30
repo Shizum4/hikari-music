@@ -259,7 +259,7 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.Dialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsChoice
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsPageId
@@ -530,7 +530,7 @@ internal fun listenTogetherSettingsPage(
         id = SettingsPageId.LISTEN_TOGETHER,
         title = stringResource(Res.string.listen_together),
         subtitle = settingsPageSubtitle(stringResource(Res.string.settings_listen_together_overview), integrationStatus(enabled, username)),
-        icon = MetrolistIcons.Outlined.Headphones,
+        icon = HikariIcons.Outlined.Headphones,
         tone = SettingsTone.BLUE,
     ) {
         group("listenTogetherMaster", "") {
@@ -653,7 +653,7 @@ fun ListenTogetherServerScreen(
                 modifier = Modifier.navigationPopupSource(),
                 onClick = { showCustomServerDialog = true },
                 shape = ButtonRadius,
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                icon = { Icon(HikariIcons.Default.Add, contentDescription = null) },
                 text = { Text(stringResource(Res.string.listen_together_add_custom_server)) },
             )
         },
@@ -765,7 +765,7 @@ fun ListenTogetherBlockedUsersScreen(
                 modifier = Modifier.navigationPopupSource(),
                 onClick = { showBlockDialog = true },
                 shape = ButtonRadius,
-                icon = { Icon(MetrolistIcons.Default.Add, contentDescription = null) },
+                icon = { Icon(HikariIcons.Default.Add, contentDescription = null) },
                 text = { Text(stringResource(Res.string.block)) },
             )
         },
@@ -786,7 +786,7 @@ fun ListenTogetherBlockedUsersScreen(
                             title = username,
                             trailingContent = {
                                 IconButton(onClick = { manager.unblockUser(username) }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = stringResource(Res.string.unblock))
+                                    Icon(HikariIcons.Rounded.LockOpen, contentDescription = stringResource(Res.string.unblock))
                                 }
                             },
                         )
@@ -840,7 +840,7 @@ fun ListenTogetherLogsScreen(
             ExtendedFloatingActionButton(
                 onClick = { manager.clearLogs() },
                 shape = ButtonRadius,
-                icon = { Icon(MetrolistIcons.Filled.Close, contentDescription = null) },
+                icon = { Icon(HikariIcons.Filled.Close, contentDescription = null) },
                 text = { Text(stringResource(Res.string.clear)) },
             )
         },
@@ -856,7 +856,7 @@ fun ListenTogetherLogsScreen(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shapes = ButtonDefaults.shapes(),
                 ) {
-                    Icon(MetrolistIcons.Outlined.Share, contentDescription = null)
+                    Icon(HikariIcons.Outlined.Share, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(Res.string.listen_together_share_logs))
                 }
@@ -867,7 +867,7 @@ fun ListenTogetherLogsScreen(
                 modifier = Modifier.size(48.dp),
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(Res.string.copy_logs))
+                Icon(HikariIcons.Default.ContentCopy, contentDescription = stringResource(Res.string.copy_logs))
             }
         }
         Surface(
@@ -1164,7 +1164,7 @@ private fun HeroHeader(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = MetrolistIcons.Outlined.Group,
+                imageVector = HikariIcons.Outlined.Group,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(if (compact) 32.dp else 40.dp),
@@ -1240,7 +1240,7 @@ private fun UsernameRow(
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 ) {
                     Icon(
-                        imageVector = MetrolistIcons.Outlined.Edit,
+                        imageVector = HikariIcons.Outlined.Edit,
                         contentDescription = null,
                         modifier = Modifier.size(ButtonDefaults.IconSize),
                     )
@@ -1555,7 +1555,7 @@ private fun ListenTogetherRoomScreen(
                             )
                         },
             ) {
-                Icon(MetrolistIcons.Outlined.Share, contentDescription = copyLinkLabel)
+                Icon(HikariIcons.Outlined.Share, contentDescription = copyLinkLabel)
             }
         },
     ) { paddingValues ->
@@ -1806,7 +1806,7 @@ private fun LeaveRoomButton(
                 ),
         ) {
             Icon(
-                imageVector = MetrolistIcons.AutoMirrored.Outlined.Logout,
+                imageVector = HikariIcons.AutoMirrored.Outlined.Logout,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )
@@ -1832,7 +1832,7 @@ private fun ListenTogetherScaffold(
     val navigationIcon: @Composable () -> Unit = {
         if (onNavigateBack != null) {
             IconButton(onClick = onNavigateBack, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
         }
     }
@@ -1868,7 +1868,7 @@ private fun SettingsNavigationCard(onClick: () -> Unit) {
                     description = stringResource(Res.string.listen_together_settings_description),
                     leadingContent = {
                         Icon(
-                            imageVector = MetrolistIcons.Outlined.Settings,
+                            imageVector = HikariIcons.Outlined.Settings,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp),
@@ -1876,7 +1876,7 @@ private fun SettingsNavigationCard(onClick: () -> Unit) {
                     },
                     trailingContent = {
                         Icon(
-                            imageVector = MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight,
+                            imageVector = HikariIcons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -2053,7 +2053,7 @@ private fun ConnectedUserAvatar(
             if (showKick) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.kick_user)) },
-                    leadingIcon = { Icon(MetrolistIcons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                    leadingIcon = { Icon(HikariIcons.AutoMirrored.Filled.Logout, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onKick()
@@ -2063,7 +2063,7 @@ private fun ConnectedUserAvatar(
             if (showBlock) {
                 DropdownMenuItem(
                     text = { Text(stringResource(Res.string.block)) },
-                    leadingIcon = { Icon(MetrolistIcons.Outlined.Block, contentDescription = null) },
+                    leadingIcon = { Icon(HikariIcons.Outlined.Block, contentDescription = null) },
                     onClick = {
                         menuExpanded = false
                         onBlock()
@@ -2193,7 +2193,7 @@ private fun PendingActionRow(
         PendingActionButton(
             enabled = enabled,
             onClick = onApprove,
-            icon = MetrolistIcons.Filled.Check,
+            icon = HikariIcons.Filled.Check,
             contentDescription = stringResource(Res.string.approve),
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -2202,7 +2202,7 @@ private fun PendingActionRow(
         PendingActionButton(
             enabled = enabled,
             onClick = onReject,
-            icon = MetrolistIcons.Filled.Close,
+            icon = HikariIcons.Filled.Close,
             contentDescription = stringResource(Res.string.reject),
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -2313,13 +2313,13 @@ private fun ServerRow(
         }
         onEdit?.let {
             IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.listen_together_edit_server))
+                Icon(HikariIcons.Default.Edit, contentDescription = stringResource(Res.string.listen_together_edit_server))
             }
         }
         onRemove?.let {
             IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    MetrolistIcons.Default.Delete,
+                    HikariIcons.Default.Delete,
                     contentDescription = stringResource(Res.string.remove_server),
                 )
             }

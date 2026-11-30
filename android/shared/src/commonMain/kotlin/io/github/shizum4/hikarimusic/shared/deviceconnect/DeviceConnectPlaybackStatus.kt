@@ -38,7 +38,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.device_connect_u
 import io.github.shizum4.hikarimusic.shared.generated.resources.listen_together_blocked_by_host
 import io.github.shizum4.hikarimusic.shared.generated.resources.listen_together_error
 import io.github.shizum4.hikarimusic.shared.generated.resources.unavailable
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -50,12 +50,12 @@ fun DeviceConnectDeviceTypeIcon(
 ) {
     val icon =
         when (deviceType) {
-            DeviceConnectDeviceType.ANDROID_PHONE -> MetrolistIcons.Outlined.PhoneAndroid
-            DeviceConnectDeviceType.DESKTOP -> MetrolistIcons.Outlined.Computer
-            DeviceConnectDeviceType.ANDROID_AUTO -> MetrolistIcons.Outlined.DirectionsCar
-            DeviceConnectDeviceType.WEAR_OS -> MetrolistIcons.Outlined.Watch
-            DeviceConnectDeviceType.IOS -> MetrolistIcons.Outlined.PhoneIphone
-            DeviceConnectDeviceType.UNKNOWN -> MetrolistIcons.Outlined.DeviceUnknown
+            DeviceConnectDeviceType.ANDROID_PHONE -> HikariIcons.Outlined.PhoneAndroid
+            DeviceConnectDeviceType.DESKTOP -> HikariIcons.Outlined.Computer
+            DeviceConnectDeviceType.ANDROID_AUTO -> HikariIcons.Outlined.DirectionsCar
+            DeviceConnectDeviceType.WEAR_OS -> HikariIcons.Outlined.Watch
+            DeviceConnectDeviceType.IOS -> HikariIcons.Outlined.PhoneIphone
+            DeviceConnectDeviceType.UNKNOWN -> HikariIcons.Outlined.DeviceUnknown
         }
     Surface(
         modifier = modifier.size(40.dp),

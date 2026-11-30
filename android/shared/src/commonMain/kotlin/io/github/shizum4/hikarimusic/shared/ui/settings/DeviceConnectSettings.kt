@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:Suppress("ktlint:standard:no-wildcard-imports")
 
 package io.github.shizum4.hikarimusic.shared.ui.settings
@@ -24,7 +19,7 @@ import io.github.shizum4.hikarimusic.shared.deviceconnect.deviceConnectDeviceMet
 import io.github.shizum4.hikarimusic.shared.deviceconnect.deviceConnectPeerStatus
 import io.github.shizum4.hikarimusic.shared.generated.resources.*
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.stringResource
 
@@ -57,7 +52,7 @@ internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSett
         id = SettingsPageId.DEVICE_CONNECT,
         title = stringResource(Res.string.device_connect_title),
         subtitle = settingsPageSubtitle(stringResource(Res.string.settings_device_connect_overview), integrationStatus(enabled)),
-        icon = MetrolistIcons.Outlined.AccountTree,
+        icon = HikariIcons.Outlined.AccountTree,
         tone = SettingsTone.BLUE,
     ) {
         group("deviceConnectMaster", "") {

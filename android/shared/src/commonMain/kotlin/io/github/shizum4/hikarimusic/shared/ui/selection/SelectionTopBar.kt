@@ -24,7 +24,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.deselect_all
 import io.github.shizum4.hikarimusic.shared.generated.resources.menu
 import io.github.shizum4.hikarimusic.shared.generated.resources.n_selected
 import io.github.shizum4.hikarimusic.shared.generated.resources.select_all
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -61,7 +61,7 @@ fun SelectionTopBar(
             if (showClose) {
                 {
                     IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
-                        Icon(MetrolistIcons.Filled.Close, contentDescription = stringResource(Res.string.cancel))
+                        Icon(HikariIcons.Filled.Close, contentDescription = stringResource(Res.string.cancel))
                     }
                 }
             } else {
@@ -84,7 +84,7 @@ fun SelectionTopBar(
                 enabled = moreEnabled,
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.menu))
+                Icon(HikariIcons.Default.MoreVert, contentDescription = stringResource(Res.string.menu))
             }
         },
         colors =

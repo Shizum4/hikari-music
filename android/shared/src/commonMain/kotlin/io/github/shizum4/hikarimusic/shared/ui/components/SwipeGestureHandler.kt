@@ -23,8 +23,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.remove_from_play
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.playback.LocalPlaybackController
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
 import me.saket.swipe.SwipeAction
@@ -49,7 +49,7 @@ fun SwipeGestureHandler(
     }
 
     val inheritedFeedback = LocalHapticFeedback.current
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val thresholdHaptics =
         remember(haptics) {
             object : HapticFeedback {
@@ -82,7 +82,7 @@ fun SwipeGestureHandler(
                 onSwipe = { commit(currentOnSwipeRight, playNext) },
                 icon = {
                     Icon(
-                        MetrolistIcons.AutoMirrored.Filled.PlaylistPlay,
+                        HikariIcons.AutoMirrored.Filled.PlaylistPlay,
                         contentDescription = playNext,
                         modifier = Modifier.padding(16.dp),
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -97,7 +97,7 @@ fun SwipeGestureHandler(
                 onSwipe = { commit(currentOnSwipeLeft, leftAction) },
                 icon = {
                     Icon(
-                        if (removeOnSwipeLeft) MetrolistIcons.Outlined.Delete else MetrolistIcons.AutoMirrored.Filled.QueueMusic,
+                        if (removeOnSwipeLeft) HikariIcons.Outlined.Delete else HikariIcons.AutoMirrored.Filled.QueueMusic,
                         contentDescription = leftAction,
                         modifier = Modifier.padding(16.dp),
                         tint = MaterialTheme.colorScheme.onSecondaryContainer,

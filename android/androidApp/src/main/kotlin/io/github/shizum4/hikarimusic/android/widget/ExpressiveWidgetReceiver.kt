@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.widget
 
 import android.appwidget.AppWidgetManager
@@ -21,7 +16,7 @@ import timber.log.Timber
 class ExpressiveWidgetReceiver :
     AppWidgetProvider(),
     KoinComponent {
-    private val widgetManager: MetrolistWidgetManager by inject()
+    private val widgetManager: HikariWidgetManager by inject()
 
     override fun onUpdate(
         context: Context,

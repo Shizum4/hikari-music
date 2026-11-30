@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.shared.ui.theme
 
 import androidx.compose.material3.Typography
@@ -36,7 +31,7 @@ internal fun resolveAppLocaleList(
 expect fun localeAwareSystemFontFamily(languageTag: String): FontFamily
 
 @Composable
-fun MetrolistTypography(localeList: LocaleList = currentAppLocaleList()): Typography {
+fun HikariTypography(localeList: LocaleList = currentAppLocaleList()): Typography {
     val font = localeAwareSystemFontFamily(localeList[0].toLanguageTag())
 
     return Typography(

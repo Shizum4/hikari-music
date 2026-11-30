@@ -90,8 +90,8 @@ import io.github.shizum4.hikarimusic.shared.settings.PlayerBackgroundStyle
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
@@ -149,7 +149,7 @@ fun PlayerPrimaryControls(
     nextText: String = stringResource(Res.string.next),
     showLoadingIndicator: Boolean = true,
 ) {
-    val haptics = rememberMetrolistHaptics()
+    val haptics = rememberHikariHaptics()
     val prevInteractionSource = remember { MutableInteractionSource() }
     val nextInteractionSource = remember { MutableInteractionSource() }
     val playPauseInteractionSource = remember { MutableInteractionSource() }
@@ -250,7 +250,7 @@ fun PlayerPrimaryControls(
                     .tvFocusHighlight(sideShape, scale = 1f)
                     .playerControlBlend(),
         ) {
-            Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
+            Icon(HikariIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(iconSize))
         }
 
         Spacer(Modifier.width(if (isCompact) 6.dp else 8.dp))
@@ -298,7 +298,7 @@ fun PlayerPrimaryControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        if (isPlaying) HikariIcons.Rounded.Pause else HikariIcons.Rounded.PlayArrow,
                         if (showLabels) {
                             null
                         } else if (isPlaying) {
@@ -381,7 +381,7 @@ fun PlayerPrimaryControls(
                     .tvFocusHighlight(sideShape, scale = 1f)
                     .playerControlBlend(),
         ) {
-            Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
+            Icon(HikariIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(iconSize))
         }
     }
 }
@@ -409,7 +409,7 @@ fun PlayerLikeShareButtons(
 
     val shareInteractionSource = remember { MutableInteractionSource() }
     val likeInteractionSource = remember { MutableInteractionSource() }
-    val hapticFeedback = rememberMetrolistHaptics()
+    val hapticFeedback = rememberHikariHaptics()
 
     val linkCopiedDesc = stringResource(Res.string.link_copied_to_clipboard)
     val shareDesc = stringResource(Res.string.share)
@@ -516,7 +516,7 @@ fun PlayerLikeShareButtons(
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 Icon(
-                                    if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
+                                    if (isCopied) HikariIcons.Default.Check else HikariIcons.Outlined.Share,
                                     contentDescription = null,
                                     modifier = Modifier.size(iconSize),
                                 )
@@ -527,7 +527,7 @@ fun PlayerLikeShareButtons(
                         DropdownMenuItem(
                             leadingIcon = {
                                 Icon(
-                                    if (isCopied) MetrolistIcons.Default.Check else MetrolistIcons.Outlined.Share,
+                                    if (isCopied) HikariIcons.Default.Check else HikariIcons.Outlined.Share,
                                     contentDescription = null,
                                 )
                             },
@@ -571,7 +571,7 @@ fun PlayerLikeShareButtons(
                                 ).semantics { contentDescription = likeDesc },
                     ) {
                         Icon(
-                            if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                            if (isLiked) HikariIcons.Default.Favorite else HikariIcons.Outlined.FavoriteBorder,
                             contentDescription = null,
                             modifier = Modifier.size(iconSize),
                         )
@@ -581,7 +581,7 @@ fun PlayerLikeShareButtons(
                     DropdownMenuItem(
                         leadingIcon = {
                             Icon(
-                                if (isLiked) MetrolistIcons.Default.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+                                if (isLiked) HikariIcons.Default.Favorite else HikariIcons.Outlined.FavoriteBorder,
                                 contentDescription = null,
                             )
                         },
@@ -611,7 +611,7 @@ fun PlayerLikeShareButtons(
                         .navigationPopupSource(),
             ) {
                 Icon(
-                    MetrolistIcons.Default.MoreVert,
+                    HikariIcons.Default.MoreVert,
                     contentDescription = null,
                     modifier = Modifier.size(iconSize),
                 )

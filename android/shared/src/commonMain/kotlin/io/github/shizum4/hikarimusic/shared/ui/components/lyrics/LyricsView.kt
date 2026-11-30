@@ -1,7 +1,4 @@
 /*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
  * Some UI stuff inside of this file are using YouLyPlus code under MIT code
  */
 
@@ -132,7 +129,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.expressiveEntrance
 import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.words.LocalLyricsAnimationVisible
 import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.words.LyricsAnimationStyle
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
 import io.github.shizum4.hikarimusic.shared.ui.utils.DragScrollableColumn
 import io.github.shizum4.hikarimusic.shared.ui.utils.artworkVerticalProgressiveBlur
@@ -1720,7 +1717,7 @@ fun LyricsView(
                 shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(24.dp)),
             ) {
                 Icon(
-                    imageVector = MetrolistIcons.Default.Sync,
+                    imageVector = HikariIcons.Default.Sync,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )

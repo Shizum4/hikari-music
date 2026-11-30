@@ -23,10 +23,10 @@ ROOT = Path(__file__).resolve().parent.parent
 ICON_DIR = ROOT / "shared/src/commonMain/kotlin/io/github/shizum4/hikarimusic/shared/ui/icons"
 UPSTREAM_REVISION = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7"
 ICON_FILES = (
-    "MetrolistIconsOutlined.kt",
-    "MetrolistIconsFilled.kt",
-    "MetrolistIconsRounded.kt",
-    "MetrolistIcons.kt",
+    "HikariIconsOutlined.kt",
+    "HikariIconsFilled.kt",
+    "HikariIconsRounded.kt",
+    "HikariIcons.kt",
     "SongStatusIcons.kt",
 )
 ALIASES = {
@@ -134,7 +134,7 @@ def refresh(revision: str, verify: bool, styles: list[str] | None = None, fill: 
 
 
 def add_icons(revision: str, style: str, names: list[str], fill: int | None = None) -> None:
-    path = ICON_DIR / f"MetrolistIcons{style.capitalize()}.kt"
+    path = ICON_DIR / f"HikariIcons{style.capitalize()}.kt"
     source = path.read_text()
     entries = {}
     for prop in names:

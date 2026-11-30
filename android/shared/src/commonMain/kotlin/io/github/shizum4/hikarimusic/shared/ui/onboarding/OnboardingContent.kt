@@ -89,7 +89,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.onboarding_step_
 import io.github.shizum4.hikarimusic.shared.generated.resources.pause
 import io.github.shizum4.hikarimusic.shared.generated.resources.play
 import io.github.shizum4.hikarimusic.shared.ui.components.GroupedListItem
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.PredictiveNavigationContent
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -211,7 +211,7 @@ private fun OnboardingPageLayout(
                                 Spacer(Modifier.weight(1f))
                                 IconButton(onClick = { onPausedChange(!paused) }, shapes = IconButtonDefaults.shapes()) {
                                     Icon(
-                                        if (paused) MetrolistIcons.Filled.PlayArrow else MetrolistIcons.Filled.Pause,
+                                        if (paused) HikariIcons.Filled.PlayArrow else HikariIcons.Filled.Pause,
                                         contentDescription = stringResource(if (paused) Res.string.play else Res.string.pause),
                                     )
                                 }
@@ -260,17 +260,17 @@ private fun OnboardingPageLayout(
                                     when (pageContent.page) {
                                         OnboardingPage.CRASH_REPORTS -> {
                                             listOf(
-                                                MetrolistIcons.Outlined.Tune to stringResource(Res.string.onboarding_sentry_opt_in),
-                                                MetrolistIcons.Outlined.Info to stringResource(Res.string.onboarding_sentry_diagnostics),
-                                                MetrolistIcons.Rounded.Lock to stringResource(Res.string.onboarding_sentry_private),
+                                                HikariIcons.Outlined.Tune to stringResource(Res.string.onboarding_sentry_opt_in),
+                                                HikariIcons.Outlined.Info to stringResource(Res.string.onboarding_sentry_diagnostics),
+                                                HikariIcons.Rounded.Lock to stringResource(Res.string.onboarding_sentry_private),
                                             )
                                         }
 
                                         OnboardingPage.NOTIFICATIONS -> {
                                             listOf(
-                                                MetrolistIcons.Outlined.PlayArrow to
+                                                HikariIcons.Outlined.PlayArrow to
                                                     stringResource(Res.string.onboarding_notification_playback),
-                                                MetrolistIcons.Outlined.Download to
+                                                HikariIcons.Outlined.Download to
                                                     stringResource(Res.string.onboarding_notification_downloads),
                                             )
                                         }
@@ -362,7 +362,7 @@ private fun OnboardingBottomActions(
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         content.onBack?.let { back ->
             IconButton(onClick = back, enabled = !content.isWorking, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = content.backLabel)
+                Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = content.backLabel)
             }
         }
         if (content.page != OnboardingPage.WELCOME) {
@@ -389,7 +389,7 @@ private fun OnboardingBottomActions(
             Text(content.primaryLabel)
             if (content.page == OnboardingPage.WELCOME) {
                 Spacer(Modifier.width(8.dp))
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                Icon(HikariIcons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
             }
         }
     }

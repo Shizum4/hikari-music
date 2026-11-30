@@ -36,7 +36,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.refresh
 import io.github.shizum4.hikarimusic.shared.generated.resources.retry
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import io.github.shizum4.hikarimusic.shared.ui.components.ExpressiveFilterChip
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.ExpressiveSelectionMenu
 import io.github.shizum4.hikarimusic.shared.ui.utils.carouselScroll
 import io.github.shizum4.hikarimusic.shared.viewmodels.DownloadPlaylistFilter
@@ -115,7 +115,7 @@ fun DownloadPlaylistFilterBar(
                     label = { Text(stringResource(Res.string.download_filter_not_in_playlist)) },
                 )
                 IconButton(onClick = filter::refresh, enabled = !state.loading, shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Outlined.Refresh, stringResource(if (state.failed) Res.string.retry else Res.string.refresh))
+                    Icon(HikariIcons.Outlined.Refresh, stringResource(if (state.failed) Res.string.retry else Res.string.refresh))
                 }
             }
         }

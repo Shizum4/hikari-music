@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalMaterial3ExpressiveApi::class,
@@ -178,7 +173,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.libraryCover
 import io.github.shizum4.hikarimusic.shared.ui.components.rememberDownloadPlaylistFilter
 import io.github.shizum4.hikarimusic.shared.ui.components.topPlaylistOrderControlsText
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.localizedErrorMessage
 import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import io.github.shizum4.hikarimusic.shared.ui.screens.PlaylistContent
@@ -747,7 +742,7 @@ fun AutoPlaylistScreen(
                             modifier = Modifier.tvFocusHighlight(CircleShape),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                            Icon(HikariIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                         }
                     },
                     actions = {
@@ -756,7 +751,7 @@ fun AutoPlaylistScreen(
                             modifier = Modifier.tvFocusHighlight(CircleShape),
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(MetrolistIcons.Outlined.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
+                            Icon(HikariIcons.Outlined.Edit, contentDescription = stringResource(Res.string.edit_playlist_cover))
                         }
                         val action =
                             when (currentType) {
@@ -771,7 +766,7 @@ fun AutoPlaylistScreen(
                                 modifier = Modifier.tvFocusHighlight(CircleShape),
                                 shapes = IconButtonDefaults.shapes(),
                             ) {
-                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_actions))
+                                Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more_actions))
                             }
                         }
                         if (action != null) {
@@ -791,9 +786,9 @@ fun AutoPlaylistScreen(
                                     Icon(
                                         imageVector =
                                             when (currentType) {
-                                                "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
-                                                "uploaded" -> MetrolistIcons.Outlined.CloudUpload
-                                                else -> MetrolistIcons.Default.MoreVert
+                                                "downloaded", "cached" -> HikariIcons.Outlined.Delete
+                                                "uploaded" -> HikariIcons.Outlined.CloudUpload
+                                                else -> HikariIcons.Default.MoreVert
                                             },
                                         contentDescription =
                                             when (currentType) {
@@ -911,7 +906,7 @@ fun AutoPlaylistScreen(
                                     onClick = { selectedMenuSong = song },
                                     shapes = IconButtonDefaults.shapes(),
                                 ) {
-                                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more))
+                                    Icon(HikariIcons.Default.MoreVert, stringResource(Res.string.more))
                                 }
                             }
                         }
@@ -1192,7 +1187,7 @@ fun AutoPlaylistScreen(
             playlist =
                 BuiltinPlaylist.fromId("auto:$currentType")?.playlist(title)
                     ?: PlaylistItem(id = "auto:$currentType", title = title, thumbnail = null),
-            fallbackIcon = MetrolistIcons.Filled.Favorite,
+            fallbackIcon = HikariIcons.Filled.Favorite,
             onDismiss = { showCollectionMenu = false },
             onPlay = {
                 launchCollectionAction(isPlayback = true) {

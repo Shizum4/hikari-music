@@ -61,7 +61,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuPrimaryActions
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.lyrics.LyricsEditorScreen
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
 import io.github.shizum4.hikarimusic.shared.ui.utils.setText
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
@@ -168,7 +168,7 @@ fun LyricsMenu(
                 actions =
                     listOf(
                         PlayerMenuAction(
-                            icon = MetrolistIcons.Outlined.Edit,
+                            icon = HikariIcons.Outlined.Edit,
                             title = stringResource(Res.string.edit),
                             onClick = {
                                 editText = TextFieldValue(LyricsUtils.lyricsForEditing(lyricsUiState.rawLyrics, lyricsUiState.lyrics))
@@ -177,7 +177,7 @@ fun LyricsMenu(
                             },
                         ),
                         PlayerMenuAction(
-                            icon = MetrolistIcons.Outlined.Cached,
+                            icon = HikariIcons.Outlined.Cached,
                             title = stringResource(Res.string.refetch),
                             onClick = {
                                 onRefetch(queryTitle, queryArtist)
@@ -185,7 +185,7 @@ fun LyricsMenu(
                             },
                         ),
                         PlayerMenuAction(
-                            icon = MetrolistIcons.Outlined.Search,
+                            icon = HikariIcons.Outlined.Search,
                             title = stringResource(Res.string.sources),
                             onClick = {
                                 showSearchDialog = true
@@ -202,7 +202,7 @@ fun LyricsMenu(
                                 title = { Text(stringResource(Res.string.ai_translation_for_track)) },
                                 icon = {
                                     Icon(
-                                        imageVector = MetrolistIcons.Outlined.Translate,
+                                        imageVector = HikariIcons.Outlined.Translate,
                                         contentDescription = null,
                                     )
                                 },
@@ -231,7 +231,7 @@ fun LyricsMenu(
                                 title = { Text(stringResource(Res.string.lyrics_show_translations)) },
                                 icon = {
                                     Icon(
-                                        imageVector = MetrolistIcons.Outlined.Translate,
+                                        imageVector = HikariIcons.Outlined.Translate,
                                         contentDescription = null,
                                     )
                                 },
@@ -262,7 +262,7 @@ fun LyricsMenu(
                             },
                             icon = {
                                 Icon(
-                                    imageVector = MetrolistIcons.Outlined.Translate,
+                                    imageVector = HikariIcons.Outlined.Translate,
                                     contentDescription = null,
                                 )
                             },
@@ -295,7 +295,7 @@ fun LyricsMenu(
                                 },
                                 icon = {
                                     Icon(
-                                        imageVector = MetrolistIcons.Outlined.FastForward,
+                                        imageVector = HikariIcons.Outlined.FastForward,
                                         contentDescription = null,
                                     )
                                 },
@@ -321,7 +321,7 @@ fun LyricsMenu(
                             },
                             icon = {
                                 Icon(
-                                    imageVector = MetrolistIcons.Outlined.ContentCopy,
+                                    imageVector = HikariIcons.Outlined.ContentCopy,
                                     contentDescription = null,
                                 )
                             },

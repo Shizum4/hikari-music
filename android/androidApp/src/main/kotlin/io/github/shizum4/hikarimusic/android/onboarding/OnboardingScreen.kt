@@ -56,8 +56,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.settings_playbac
 import io.github.shizum4.hikarimusic.shared.generated.resources.side_menu_welcome
 import io.github.shizum4.hikarimusic.shared.generated.resources.yes
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIconsBrand
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIconsBrand
 import io.github.shizum4.hikarimusic.shared.ui.onboarding.OnboardingPage
 import io.github.shizum4.hikarimusic.shared.ui.onboarding.OnboardingPageContent
 import io.github.shizum4.hikarimusic.shared.ui.onboarding.OnboardingPreferences
@@ -172,14 +172,14 @@ internal fun OnboardingScreen(
                 },
             icon =
                 when (page) {
-                    OnboardingPage.WELCOME -> MetrolistIcons.Outlined.MusicNote
-                    OnboardingPage.MIGRATION -> MetrolistIcons.Outlined.LibraryMusic
-                    OnboardingPage.MIGRATION_COMPLETE -> MetrolistIcons.Filled.Check
-                    OnboardingPage.CRASH_REPORTS -> MetrolistIcons.Outlined.Security
-                    OnboardingPage.NOTIFICATIONS -> MetrolistIcons.Outlined.NotificationsNone
-                    OnboardingPage.LANGUAGE_LYRICS -> MetrolistIcons.Outlined.Language
-                    OnboardingPage.PLAYBACK -> MetrolistIcons.Outlined.PlayArrow
-                    OnboardingPage.FINISH -> MetrolistIcons.Filled.Check
+                    OnboardingPage.WELCOME -> HikariIcons.Outlined.MusicNote
+                    OnboardingPage.MIGRATION -> HikariIcons.Outlined.LibraryMusic
+                    OnboardingPage.MIGRATION_COMPLETE -> HikariIcons.Filled.Check
+                    OnboardingPage.CRASH_REPORTS -> HikariIcons.Outlined.Security
+                    OnboardingPage.NOTIFICATIONS -> HikariIcons.Outlined.NotificationsNone
+                    OnboardingPage.LANGUAGE_LYRICS -> HikariIcons.Outlined.Language
+                    OnboardingPage.PLAYBACK -> HikariIcons.Outlined.PlayArrow
+                    OnboardingPage.FINISH -> HikariIcons.Filled.Check
                 },
             step = index + 1,
             stepCount = pages.size,
@@ -421,7 +421,7 @@ private fun savedAccounts(): List<OnboardingAccount> {
                     service = lastFm,
                     displayName = Settings.shared.lastFmUsername.ifBlank { lastFm },
                     imageUrl = null,
-                    fallbackIcon = MetrolistIconsBrand.LastFm,
+                    fallbackIcon = HikariIconsBrand.LastFm,
                     fetchLastFmImage = true,
                 ),
             )
@@ -436,7 +436,7 @@ private fun savedAccounts(): List<OnboardingAccount> {
                     service = discord,
                     displayName = Settings.shared.discordName.ifBlank { Settings.shared.discordUsername },
                     imageUrl = Settings.shared.discordAvatar.ifBlank { null },
-                    fallbackIcon = MetrolistIconsBrand.Discord,
+                    fallbackIcon = HikariIconsBrand.Discord,
                 ),
             )
         }

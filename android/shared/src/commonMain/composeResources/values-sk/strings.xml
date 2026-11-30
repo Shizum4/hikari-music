@@ -481,7 +481,7 @@
     <string name="app_font_applied">Používanie %1$s</string>
     <string name="app_font_picker_desc">Vyberte súbor TTF alebo OTF. Aplikácia Metrolist ho skopíruje do svojho súkromného úložiska.</string>
     <string name="android_auto_pinned_playlist_mode">Prehrávanie playlistov</string>
-    <string name="restore_in_progress">Obnovovanie zálohy…\nMetrolist sa automaticky reštartuje.</string>
+    <string name="restore_in_progress">Obnovovanie zálohy…\nHikari Music sa automaticky reštartuje.</string>
     <string name="privacy_blocklists">Blocklisty</string>
     <string name="appearance_show_home_tab">Zobraziť kartu Domov</string>
     <string name="appearance_show_uploaded_playlist">Zobraziť nahraný playlist</string>

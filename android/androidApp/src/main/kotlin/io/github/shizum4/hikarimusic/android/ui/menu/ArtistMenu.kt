@@ -16,7 +16,7 @@ import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.settings.BlockedContent
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.MediaMenuSheetContent
 import io.github.shizum4.hikarimusic.shared.ui.menu.artistMediaMenuModel
 import kotlinx.coroutines.CancellationException
@@ -96,7 +96,7 @@ fun ArtistMenu(
             onHideFromLibrary = onHideFromLibrary,
             additionalActions = if (artist.id.startsWith("local_")) emptyList() else listOf(
                 PlayerMenuAction(
-                    MetrolistIcons.Outlined.Download,
+                    HikariIcons.Outlined.Download,
                     stringResource(Res.string.action_download),
                     onClick = download.invoke,
                 ),

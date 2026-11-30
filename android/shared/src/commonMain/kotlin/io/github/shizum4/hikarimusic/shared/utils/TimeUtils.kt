@@ -1,6 +1,6 @@
 package io.github.shizum4.hikarimusic.shared.utils
 
-fun getCurrentTimeMillis(): Long = MetrolistClock.nowMs()
+fun getCurrentTimeMillis(): Long = HikariClock.nowMs()
 
 fun formatDuration(
     durationMs: Long,

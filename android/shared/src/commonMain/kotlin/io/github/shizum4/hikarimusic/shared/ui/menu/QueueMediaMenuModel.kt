@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.shared.ui.menu
 
 import androidx.compose.runtime.Composable
@@ -16,7 +11,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.remove_from_queu
 import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -67,13 +62,13 @@ fun queueMediaMenuModel(
                 listOfNotNull(
                     dislikeMenuAction(isDisliked, onDismiss, onDislike),
                     onRemoveFromQueue?.let {
-                        action(MetrolistIcons.Outlined.Delete, stringResource(Res.string.remove_from_queue), onDismiss, it)
+                        action(HikariIcons.Outlined.Delete, stringResource(Res.string.remove_from_queue), onDismiss, it)
                     },
                 ) + queueActions(onDismiss, onPlayNext, onAddToQueue),
                 listOfNotNull(downloadAction(MediaDownloadState.NOT_DOWNLOADED, 0, false, onDismiss, onDownload), deleteUploadAction),
                 listOfNotNull(
                     onNavigateToListenTogether?.takeIf { Settings.shared.listenTogetherEnabled }?.let {
-                        action(MetrolistIcons.Outlined.Group, stringResource(Res.string.listen_together), onDismiss, it)
+                        action(HikariIcons.Outlined.Group, stringResource(Res.string.listen_together), onDismiss, it)
                     },
                 ),
                 listOfNotNull(
@@ -83,7 +78,7 @@ fun queueMediaMenuModel(
                 listOfNotNull(
                     onRefetch?.let {
                         action(
-                            MetrolistIcons.Outlined.Refresh,
+                            HikariIcons.Outlined.Refresh,
                             stringResource(Res.string.refetch),
                             onDismiss,
                             it,
@@ -92,7 +87,7 @@ fun queueMediaMenuModel(
                     },
                     onShowInfo?.let {
                         PlayerMenuAction(
-                            MetrolistIcons.Outlined.Info,
+                            HikariIcons.Outlined.Info,
                             stringResource(Res.string.details),
                             stringResource(Res.string.details_desc),
                             onClick = it,

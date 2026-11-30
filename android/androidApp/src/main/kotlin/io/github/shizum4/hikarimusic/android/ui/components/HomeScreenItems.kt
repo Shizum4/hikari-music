@@ -82,7 +82,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.SongThumbnailPlayOverl
 import io.github.shizum4.hikarimusic.shared.ui.components.focusedItemBorder
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.components.isAutoPlaylistIcon
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.icons.SongStatusIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.artworkMenuActions
 import io.github.shizum4.hikarimusic.shared.ui.theme.gridCellInset

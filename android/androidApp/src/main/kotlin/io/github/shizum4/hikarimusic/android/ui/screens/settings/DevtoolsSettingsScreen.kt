@@ -65,7 +65,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.settings_crash_r
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.components.AlertDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.settings.CapabilityStatusKey
 import io.github.shizum4.hikarimusic.shared.ui.settings.ClientAccessKey
 import io.github.shizum4.hikarimusic.shared.ui.settings.ClientAccessLabel
@@ -201,7 +201,7 @@ private fun DevtoolsMasterCard(onTurnOff: () -> Unit) {
                 Material3SettingsItem(
                     title = { Text(stringResource(Res.string.cd_devtools)) },
                     description = { Text(stringResource(Res.string.devtools_switch_description)) },
-                    icon = MetrolistIcons.Default.Settings,
+                    icon = HikariIcons.Default.Settings,
                     checked = true,
                     trailingContent = { ExpressiveSwitch(checked = true, onCheckedChange = null) },
                     onClick = onTurnOff,
@@ -219,8 +219,8 @@ private fun PlaybackBenchmarkEntry(onOpen: () -> Unit) {
                 Material3SettingsItem(
                     title = { Text(stringResource(Res.string.devtools_playback_benchmark_title)) },
                     description = { Text(stringResource(Res.string.devtools_playback_benchmark_description)) },
-                    icon = MetrolistIcons.Default.Speed,
-                    trailingContent = { Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null) },
+                    icon = HikariIcons.Default.Speed,
+                    trailingContent = { Icon(HikariIcons.Outlined.ChevronRight, contentDescription = null) },
                     onClick = onOpen,
                 ),
             ),

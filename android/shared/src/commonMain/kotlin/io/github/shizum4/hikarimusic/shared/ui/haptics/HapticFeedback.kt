@@ -21,7 +21,7 @@ enum class HapticEvent {
     DICE_ROLL,
 }
 
-class MetrolistHaptics(
+class HikariHaptics(
     private val enabled: () -> Boolean,
     private val platformFeedback: (HapticEvent) -> Unit,
 ) {
@@ -33,17 +33,17 @@ class MetrolistHaptics(
 }
 
 @Composable
-fun rememberMetrolistHaptics(): MetrolistHaptics {
+fun rememberHikariHaptics(): HikariHaptics {
     val platformFeedback = rememberPlatformHaptics()
-    return remember(platformFeedback) { MetrolistHaptics({ Settings.shared.enableHapticFeedback }, platformFeedback) }
+    return remember(platformFeedback) { HikariHaptics({ Settings.shared.enableHapticFeedback }, platformFeedback) }
 }
 
 @Composable
 internal expect fun rememberPlatformHaptics(): (HapticEvent) -> Unit
 
 @Composable
-fun MetrolistHapticsProvider(content: @Composable () -> Unit) {
-    val haptics = rememberMetrolistHaptics()
+fun HikariHapticsProvider(content: @Composable () -> Unit) {
+    val haptics = rememberHikariHaptics()
     val feedback =
         remember(haptics) {
             object : HapticFeedback {

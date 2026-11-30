@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android.ui.component
 
 import androidx.compose.animation.animateContentSize
@@ -30,7 +25,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import timber.log.Timber
 
@@ -119,7 +114,7 @@ fun Material3CardsGroup(
 
 @Composable
 private fun Material3CardItemRow(item: Material3CardItem) {
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
 
     Row(
         modifier =

@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.components
@@ -124,7 +119,7 @@ import io.github.shizum4.hikarimusic.shared.playback.sleepTimerDurationMs
 import io.github.shizum4.hikarimusic.shared.playback.sleepTimerFieldValue
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.LocalIsTv
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.playback.retainPlaybackKeyFocus
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
 import io.github.shizum4.hikarimusic.shared.ui.utils.segmentedGroupShape
@@ -166,7 +161,7 @@ fun SleepTimerDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Icon(MetrolistIcons.Outlined.Bedtime, contentDescription = null, tint = AlertDialogDefaults.iconContentColor)
+                Icon(HikariIcons.Outlined.Bedtime, contentDescription = null, tint = AlertDialogDefaults.iconContentColor)
                 Text(stringResource(Res.string.sleep_timer), style = MaterialTheme.typography.headlineSmall)
                 Column(
                     modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
@@ -247,7 +242,7 @@ fun SleepTimerDialog(
                                         shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
-                                            MetrolistIcons.Outlined.KeyboardArrowDown,
+                                            HikariIcons.Outlined.KeyboardArrowDown,
                                             stringResource(if (expanded) Res.string.collapse else Res.string.expand),
                                             Modifier.rotate(rotation),
                                         )

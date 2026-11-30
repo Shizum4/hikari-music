@@ -1,7 +1,4 @@
 /**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- *
  * DeviceConnect manager (shared). Orchestrates:
  *  - a local WebSocket server (accepts peer links),
  *  - LAN service discovery (finds peers),

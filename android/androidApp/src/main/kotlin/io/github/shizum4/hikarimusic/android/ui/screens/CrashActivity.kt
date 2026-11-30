@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.android.ui.screens
@@ -124,7 +119,7 @@ import io.github.shizum4.hikarimusic.shared.ui.components.ContainedLoadingIndica
 import io.github.shizum4.hikarimusic.shared.ui.crash.CrashLogsScreen
 import io.github.shizum4.hikarimusic.shared.ui.crash.CrashScreenshotHint
 import io.github.shizum4.hikarimusic.shared.ui.crash.CrashScreenshotHintText
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvHorizontalScrollFocus
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvVerticalScrollFocus
 import io.github.shizum4.hikarimusic.shared.ui.utils.setText
@@ -326,7 +321,7 @@ private fun CrashScreen(
                 actions = {
                     IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
                         Icon(
-                            MetrolistIcons.Outlined.Close,
+                            HikariIcons.Outlined.Close,
                             contentDescription = stringResource(Res.string.crash_close),
                         )
                     }
@@ -342,7 +337,7 @@ private fun CrashScreen(
                 onClick = { onShare(paste) },
                 icon = {
                     Icon(
-                        MetrolistIcons.Outlined.Share,
+                        HikariIcons.Outlined.Share,
                         contentDescription = null,
                     )
                 },

@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.player
@@ -225,8 +220,8 @@ import io.github.shizum4.hikarimusic.shared.ui.components.rememberTrackMarquee
 import io.github.shizum4.hikarimusic.shared.ui.components.sheetBackContent
 import io.github.shizum4.hikarimusic.shared.ui.components.vintageOnButtonColor
 import io.github.shizum4.hikarimusic.shared.ui.haptics.HapticEvent
-import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberMetrolistHaptics
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.haptics.rememberHikariHaptics
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
 import io.github.shizum4.hikarimusic.shared.ui.navigation.blockInput
 import io.github.shizum4.hikarimusic.shared.ui.theme.ComponentShapes
@@ -419,7 +414,7 @@ internal fun SeekFeedbackOverlay(
             Box(modifier = Modifier.size(32.dp)) {
                 if (supportsBlur) {
                     Icon(
-                        imageVector = MetrolistIcons.Outlined.FastForward,
+                        imageVector = HikariIcons.Outlined.FastForward,
                         contentDescription = null,
                         tint = Color.Black.copy(alpha = 0.45f),
                         modifier =
@@ -434,7 +429,7 @@ internal fun SeekFeedbackOverlay(
                     )
                 }
                 Icon(
-                    imageVector = MetrolistIcons.Outlined.FastForward,
+                    imageVector = HikariIcons.Outlined.FastForward,
                     contentDescription = null,
                     tint = Color.White,
                     modifier =
@@ -591,7 +586,7 @@ fun PlayerScreen(
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
-    val hapticManager = rememberMetrolistHaptics()
+    val hapticManager = rememberHikariHaptics()
     var seekFeedback by remember { mutableStateOf<SeekFeedback?>(null) }
     var seekFeedbackVisible by remember { mutableStateOf(false) }
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
@@ -967,9 +962,9 @@ fun PlayerScreen(
                                 PlayerMenuAction(
                                     icon =
                                         if (isVideoModeActive) {
-                                            MetrolistIcons.Outlined.Headphones
+                                            HikariIcons.Outlined.Headphones
                                         } else {
-                                            MetrolistIcons.Outlined.SmartDisplay
+                                            HikariIcons.Outlined.SmartDisplay
                                         },
                                     title =
                                         stringResource(
@@ -986,7 +981,7 @@ fun PlayerScreen(
                         if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
                             add(
                                 PlayerMenuAction(
-                                    icon = if (castState.isConnected) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
+                                    icon = if (castState.isConnected) HikariIcons.Filled.Cast else HikariIcons.Outlined.Cast,
                                     title = stringResource(Res.string.cast),
                                     onClick = {
                                         showPlayerMenu = false
@@ -1533,9 +1528,9 @@ fun PlayerScreen(
                                                                             Icon(
                                                                                 imageVector =
                                                                                     if (songSelected) {
-                                                                                        MetrolistIcons.Filled.Headphones
+                                                                                        HikariIcons.Filled.Headphones
                                                                                     } else {
-                                                                                        MetrolistIcons.Outlined.Headphones
+                                                                                        HikariIcons.Outlined.Headphones
                                                                                     },
                                                                                 contentDescription = songText,
                                                                                 modifier = Modifier.size(20.dp),
@@ -1555,9 +1550,9 @@ fun PlayerScreen(
                                                                                 Icon(
                                                                                     imageVector =
                                                                                         if (songSelected) {
-                                                                                            MetrolistIcons.Filled.Headphones
+                                                                                            HikariIcons.Filled.Headphones
                                                                                         } else {
-                                                                                            MetrolistIcons.Outlined.Headphones
+                                                                                            HikariIcons.Outlined.Headphones
                                                                                         },
                                                                                     contentDescription = null,
                                                                                 )
@@ -1614,9 +1609,9 @@ fun PlayerScreen(
                                                                             Icon(
                                                                                 imageVector =
                                                                                     if (isVideoActive) {
-                                                                                        MetrolistIcons.Filled.SmartDisplay
+                                                                                        HikariIcons.Filled.SmartDisplay
                                                                                     } else {
-                                                                                        MetrolistIcons.Outlined.SmartDisplay
+                                                                                        HikariIcons.Outlined.SmartDisplay
                                                                                     },
                                                                                 contentDescription = videoText,
                                                                                 modifier = Modifier.size(20.dp),
@@ -1636,9 +1631,9 @@ fun PlayerScreen(
                                                                                 Icon(
                                                                                     imageVector =
                                                                                         if (isVideoActive) {
-                                                                                            MetrolistIcons.Filled.SmartDisplay
+                                                                                            HikariIcons.Filled.SmartDisplay
                                                                                         } else {
-                                                                                            MetrolistIcons.Outlined.SmartDisplay
+                                                                                            HikariIcons.Outlined.SmartDisplay
                                                                                         },
                                                                                     contentDescription = null,
                                                                                 )
@@ -1702,7 +1697,7 @@ fun PlayerScreen(
                                                                 .playerControlBlend(),
                                                     ) {
                                                         Icon(
-                                                            imageVector = MetrolistIcons.Outlined.KeyboardArrowDown,
+                                                            imageVector = HikariIcons.Outlined.KeyboardArrowDown,
                                                             contentDescription = stringResource(Res.string.collapse),
                                                             modifier = Modifier.size(24.dp),
                                                         )
@@ -1742,9 +1737,9 @@ fun PlayerScreen(
                                                                 Icon(
                                                                     imageVector =
                                                                         if (castState.isConnected) {
-                                                                            MetrolistIcons.Filled.Cast
+                                                                            HikariIcons.Filled.Cast
                                                                         } else {
-                                                                            MetrolistIcons.Outlined.Cast
+                                                                            HikariIcons.Outlined.Cast
                                                                         },
                                                                     contentDescription = stringResource(Res.string.cast),
                                                                     modifier = Modifier.size(20.dp),

@@ -1,8 +1,3 @@
-/*
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 package io.github.shizum4.hikarimusic.android
 
 import androidx.lifecycle.Lifecycle
@@ -59,7 +54,7 @@ import io.github.shizum4.hikarimusic.android.utils.SentryManager
 import io.github.shizum4.hikarimusic.android.utils.createAppImageLoader
 import io.github.shizum4.hikarimusic.android.utils.isAndroidTv
 import io.github.shizum4.hikarimusic.android.widget.ExpressiveWidgetReceiver
-import io.github.shizum4.hikarimusic.android.widget.MetrolistWidgetManager
+import io.github.shizum4.hikarimusic.android.widget.HikariWidgetManager
 import io.github.shizum4.hikarimusic.android.widget.MusicWidgetReceiver
 import io.github.shizum4.hikarimusic.android.widget.PlaylistWidgetReceiver
 import io.github.shizum4.hikarimusic.android.widget.RecognizerWidgetReceiver
@@ -285,7 +280,7 @@ class App :
 
     private suspend fun refreshInstalledWidgetsTheme() {
         runCatching {
-            get<MetrolistWidgetManager>().refreshWidgetsTheme()
+            get<HikariWidgetManager>().refreshWidgetsTheme()
         }.onFailure { error ->
             if (error is CancellationException) throw error
             Timber.tag(TAG).w(error, "Failed to refresh widgets after theme change")

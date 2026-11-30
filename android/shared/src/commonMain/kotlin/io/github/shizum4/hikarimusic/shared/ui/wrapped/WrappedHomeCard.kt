@@ -42,7 +42,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.wrapped_home_bod
 import io.github.shizum4.hikarimusic.shared.generated.resources.wrapped_home_card_dismissed
 import io.github.shizum4.hikarimusic.shared.generated.resources.wrapped_home_title
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.utils.toPolygonShape
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -134,7 +134,7 @@ private fun WrappedHomeCardContent(
                 )
                 Text(stringResource(Res.string.wrapped_home_body), style = MaterialTheme.typography.bodyMedium)
             }
-            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, null)
+            Icon(HikariIcons.AutoMirrored.Filled.ArrowForward, null)
         }
     }
 }

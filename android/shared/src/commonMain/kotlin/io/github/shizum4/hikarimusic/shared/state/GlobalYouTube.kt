@@ -11,7 +11,7 @@ import io.github.shizum4.hikarimusic.shared.db.OfflineSongAvailability
 import io.github.shizum4.hikarimusic.shared.network.createHttpClient
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.utils.Logger
-import io.github.shizum4.hikarimusic.shared.youtube.logging.MetrolistInnerTubeLogger
+import io.github.shizum4.hikarimusic.shared.youtube.logging.HikariInnerTubeLogger
 import io.github.shizum4.hikarimusic.shared.youtube.playback.StreamResolver
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.channels.BufferOverflow
@@ -54,7 +54,7 @@ val coreModule =
 
 object GlobalYouTube {
     val client = createHttpClient()
-    val innerTube: InnerTube = InnerTube(client, logger = MetrolistInnerTubeLogger)
+    val innerTube: InnerTube = InnerTube(client, logger = HikariInnerTubeLogger)
     private val resolvedContentLocale = atomic(innerTube.locale)
 
     // Services outside InnerTube must retain the user's language even when YouTube rejects it.

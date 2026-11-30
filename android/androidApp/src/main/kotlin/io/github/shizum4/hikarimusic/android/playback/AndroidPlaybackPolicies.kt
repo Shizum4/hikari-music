@@ -42,7 +42,7 @@ import io.github.shizum4.hikarimusic.android.models.PlaybackPersistenceWriter
 import io.github.shizum4.hikarimusic.android.models.playbackPersistenceJson
 import io.github.shizum4.hikarimusic.android.ui.GlobalPlaybackNetworkMonitor
 import io.github.shizum4.hikarimusic.android.widget.EXTRA_WIDGET_COMMAND_TOKEN
-import io.github.shizum4.hikarimusic.android.widget.MetrolistWidgetManager
+import io.github.shizum4.hikarimusic.android.widget.HikariWidgetManager
 import io.github.shizum4.hikarimusic.android.widget.MusicWidgetReceiver
 import io.github.shizum4.hikarimusic.android.widget.WIDGET_COMMAND_TOKEN
 import com.metrolist.innertubex.extraction.AudioQuality

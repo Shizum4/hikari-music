@@ -1,8 +1,3 @@
-/**
- * Metrolist Project (C) 2026
- * Licensed under GPL-3.0 | See git history for contributors
- */
-
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
 package io.github.shizum4.hikarimusic.shared.ui.components
@@ -116,7 +111,7 @@ import io.github.shizum4.hikarimusic.shared.settings.displayTitle
 import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import io.github.shizum4.hikarimusic.shared.state.SongMetadataState
 import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
-import io.github.shizum4.hikarimusic.shared.ui.icons.MetrolistIcons
+import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.menu.artworkMenuActions
 import io.github.shizum4.hikarimusic.shared.ui.menu.onSecondaryClick
 import io.github.shizum4.hikarimusic.shared.ui.navigation.AlbumArtworkSource
@@ -314,7 +309,7 @@ fun SongListItem(
             ) {
                 if (isCurrent && !hasArtwork) {
                     Icon(
-                        imageVector = if (isPlaying) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Default.Pause,
+                        imageVector = if (isPlaying) HikariIcons.Rounded.PlayArrow else HikariIcons.Default.Pause,
                         contentDescription = null,
                         tint = contentColor,
                         modifier = Modifier.size(20.dp),
@@ -416,7 +411,7 @@ fun SongListItem(
             if (!song.isLocal && !song.isPodcast) SongLikeButton(song, tint = if (isCurrent) contentColor else LocalContentColor.current)
             IconButton(modifier = Modifier.navigationPopupSource(), onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    MetrolistIcons.Default.MoreVert,
+                    HikariIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
                     tint = if (isCurrent) contentColor else LocalContentColor.current,
                 )
@@ -573,24 +568,24 @@ fun YTGridItem(
                         imageVector =
                             when (item) {
                                 is ArtistItem -> {
-                                    MetrolistIcons.Outlined.AccountCircle
+                                    HikariIcons.Outlined.AccountCircle
                                 }
 
                                 is PlaylistItem -> {
-                                    MetrolistIcons.Outlined.LibraryMusic
+                                    HikariIcons.Outlined.LibraryMusic
                                 }
 
                                 is BrowseItem -> {
                                     when {
-                                        item.id.startsWith("FEmusic_new_releases") -> MetrolistIcons.Outlined.NewReleases
-                                        item.id.startsWith("FEmusic_charts") -> MetrolistIcons.Outlined.BarChart4Bars
-                                        item.id.startsWith("FEmusic_moods_and_genres") -> MetrolistIcons.Outlined.Palette
-                                        else -> MetrolistIcons.Outlined.MusicNote
+                                        item.id.startsWith("FEmusic_new_releases") -> HikariIcons.Outlined.NewReleases
+                                        item.id.startsWith("FEmusic_charts") -> HikariIcons.Outlined.BarChart4Bars
+                                        item.id.startsWith("FEmusic_moods_and_genres") -> HikariIcons.Outlined.Palette
+                                        else -> HikariIcons.Outlined.MusicNote
                                     }
                                 }
 
                                 else -> {
-                                    MetrolistIcons.Outlined.MusicNote
+                                    HikariIcons.Outlined.MusicNote
                                 }
                             },
                         contentDescription = null,
@@ -966,7 +961,7 @@ fun YTListItem(
             if (item is SongItem && !item.isLocal && !item.isPodcast) SongLikeButton(item, tint = contentColor)
             IconButton(modifier = Modifier.navigationPopupSource(), onClick = onShowMenu, shapes = IconButtonDefaults.shapes()) {
                 Icon(
-                    MetrolistIcons.Default.MoreVert,
+                    HikariIcons.Default.MoreVert,
                     contentDescription = stringResource(Res.string.more_options),
                     tint = if (currentSong) contentColor else LocalContentColor.current,
                 )
@@ -1256,7 +1251,7 @@ fun SongLikeButton(
     val liked = SongLikeState.isLiked(song.id)
     IconButton(onClick = { SongLikeState.toggleLike(song) }, shapes = IconButtonDefaults.shapes()) {
         Icon(
-            if (liked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
+            if (liked) HikariIcons.Filled.Favorite else HikariIcons.Outlined.FavoriteBorder,
             contentDescription = stringResource(if (liked) Res.string.unlike else Res.string.action_like),
             tint = if (liked) MaterialTheme.colorScheme.secondary else tint,
         )
