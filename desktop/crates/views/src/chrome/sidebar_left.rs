@@ -21,8 +21,6 @@ const NAV: [(NavEntry, &str, Destination); 3] = [
         Destination::Library(LibraryTab::Playlists),
     ),
 ];
-/// The height of a section row, as on YouTube Music's sidebar.
-
 /// Wide enough for the menu button and the logo in the top bar above it.
 const MIN_WIDTH: Pixels = px(220.);
 const MAX_WIDTH: Pixels = px(400.);

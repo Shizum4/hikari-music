@@ -808,7 +808,6 @@ impl ArtistView {
     }
 
     fn listed(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = *cx.theme();
         let expanded = self.shown.get() > LISTED;
         let more = (self.popular.len() > LISTED).then(|| {
             Button::new("artist-popular-more")
