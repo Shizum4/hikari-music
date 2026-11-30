@@ -1,12 +1,12 @@
 use std::rc::Rc;
 
 use gpui::prelude::*;
-use gpui::{App, ClickEvent, Entity, MouseDownEvent, Pixels, SharedString, Window, div};
+use gpui::{App, ClickEvent, Entity, MouseDownEvent, Pixels, SharedString, Window, div, px};
 use music::{GenreItem, Track};
 use state::Playback;
-use ui::{ActiveTheme as _, Button, Card, eyebrow, heading, snapped, vacant};
+use ui::{ActiveTheme as _, Button, Card, eyebrow, snapped, vacant};
 
-use crate::shared::cards;
+use crate::shared::{cards, shelves};
 use crate::shared::track_card::{ContextHandler, StartHandler, TrackCard};
 
 const DEFAULT_ROWS: usize = 5;
@@ -220,26 +220,21 @@ impl RenderOnce for Picks {
             .flex()
             .flex_col()
             .overflow_hidden()
-            .rounded(theme.radius)
-            .border_1()
-            .border_color(theme.border)
+            .gap_4()
+            // headed like every other shelf, YouTube Music draws no box around Quick picks
             .child(
                 div()
                     .flex()
                     .items_end()
                     .justify_between()
                     .gap_4()
-                    .px_3()
-                    .py_2()
-                    .border_b_1()
-                    .border_color(theme.border)
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap_0p5()
                             .children(self.eyebrow.map(|label| eyebrow(label, cx)))
-                            .child(heading(i18n::lookup(self.title, None), cx)),
+                            .child(shelves::shelf_title(i18n::lookup(self.title, None), window, cx)),
                     )
                     .child(
                         div()
@@ -250,6 +245,9 @@ impl RenderOnce for Picks {
                                 Button::new(SharedString::from(format!("{id}-previous")))
                                     .small()
                                     .outline()
+                                    .rounded_full()
+                                    .size(shelves::NAV_BUTTON)
+                                    .px_0()
                                     .icon("icons/chevron-left.svg")
                                     .tooltip("common-previous")
                                     .disabled(empty || page == 0)
@@ -263,6 +261,9 @@ impl RenderOnce for Picks {
                                 Button::new(SharedString::from(format!("{id}-next")))
                                     .small()
                                     .outline()
+                                    .rounded_full()
+                                    .size(shelves::NAV_BUTTON)
+                                    .px_0()
                                     .icon("icons/chevron-right.svg")
                                     .tooltip("common-next")
                                     .disabled(empty || page + 1 >= shape.pages)
@@ -278,11 +279,11 @@ impl RenderOnce for Picks {
                 this.child(vacant(i18n::lookup(self.vacancy, None), cx))
             })
             .when(!barren, |this| {
-                this.child(div().flex().gap_2().p_2().when_else(
+                this.child(div().flex().gap(px(24.)).when_else(
                     empty,
                     |this| {
                         this.children((0..shape.columns).map(|column| {
-                            column_shell(column, theme.border).children(
+                            column_shell().children(
                                 (0..shape.rows)
                                     .map(|slot| skeleton(id, column * shape.rows + slot)),
                             )
@@ -290,7 +291,7 @@ impl RenderOnce for Picks {
                     },
                     |this| {
                         this.children((0..shape.columns).map(|column| {
-                            column_shell(column, theme.border).children((0..shape.rows).map(
+                            column_shell().children((0..shape.rows).map(
                                 |slot| {
                                     let place = start + column * shape.rows + slot;
                                     match &rows {
@@ -333,16 +334,8 @@ impl RenderOnce for Picks {
     }
 }
 
-fn column_shell(column: usize, border: gpui::Hsla) -> gpui::Div {
-    div()
-        .flex()
-        .flex_1()
-        .min_w_0()
-        .flex_col()
-        .gap_1()
-        .when(column > 0, |this| {
-            this.border_l_1().border_color(border).pl_2()
-        })
+fn column_shell() -> gpui::Div {
+    div().flex().flex_1().min_w_0().flex_col().gap_1()
 }
 
 fn skeleton(id: &'static str, place: usize) -> impl IntoElement {

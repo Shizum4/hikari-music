@@ -108,6 +108,15 @@ impl Chrome {
         (window.viewport_size().width - chrome.sidebar_left - chrome.sidebar_right).max(MIN_CONTENT)
     }
 
+    /// YouTube Music's page gutter: 106 px on each side of a wide content column (measured at
+    /// 1280, 1600 and 1920 wide windows), easing down to the inset as the column narrows.
+    pub fn gutter(window: &Window, cx: &App) -> Pixels {
+        let theme = cx.theme();
+        ((Self::content(window, cx) - theme.zoomed(800.)) / 2.)
+            .min(theme.zoomed(106.))
+            .max(theme.metrics.inset)
+    }
+
     pub fn room(window: &Window, cx: &App) -> Room {
         Room::of(Self::content(window, cx))
     }

@@ -703,6 +703,11 @@ impl Theme {
         px((self.font_size / px(1.) * step.ratio()).round())
     }
 
+    /// A design size given at the default 14 px body, scaled with the zoom like every metric.
+    pub fn zoomed(&self, value: f32) -> Pixels {
+        px((value * (self.font_size / px(14.))).round())
+    }
+
     pub fn init(look: Look, overrides: &ThemeOverrides, cx: &mut App) {
         cx.set_global(Self::for_look(resolve(look, cx), overrides));
     }

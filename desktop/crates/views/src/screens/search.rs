@@ -113,6 +113,7 @@ impl SearchView {
         let input = cx.new(|cx| {
             Input::new("search-placeholder", cx)
                 .icon("icons/search.svg")
+                .large()
                 .clearable()
         });
 

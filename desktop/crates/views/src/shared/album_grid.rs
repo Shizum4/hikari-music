@@ -6,13 +6,16 @@ use ui::Card;
 
 use crate::shared::cards;
 
-pub(crate) const CARD_MIN: Pixels = px(130.);
-pub(crate) const CARD_MAX: Pixels = px(190.);
-const CARD_GAP: Pixels = px(32.);
-/// The home shelves keep one card size, big enough that about six fill the room, so a
-/// row never ends on a cut card or on tiles of different sizes.
-pub(crate) const ROOMY_CARD: Pixels = px(210.);
-pub(crate) const ROOMY_GAP: Pixels = px(16.);
+/// YouTube Music's grids: 24 px between items, which stretch to fill the row. A 1148 px
+/// column (a 1600 px window) holds six 171 px items, an 828 px one five 146 px items.
+pub(crate) const CARD_MIN: Pixels = px(160.);
+pub(crate) const CARD_MAX: Pixels = px(240.);
+const CARD_GAP: Pixels = px(24.);
+/// The narrowest item a carousel shelf keeps before it drops a column, and the most columns
+/// it shows at once.
+pub(crate) const ROOMY_CARD: Pixels = px(140.);
+pub(crate) const ROOMY_GAP: Pixels = px(24.);
+const ROOMY_COLUMNS: usize = 6;
 
 #[derive(Clone, Copy)]
 pub(crate) struct CardLayout {
@@ -26,14 +29,18 @@ impl CardLayout {
         Self::packed(available, CARD_MIN, CARD_MAX)
     }
 
+    /// A carousel shelf: up to six items stretched across the column, as YouTube Music lays
+    /// its shelves out at every width it was measured at.
     pub(crate) fn roomy(available: Pixels) -> Self {
         let columns = (((available + ROOMY_GAP) / (ROOMY_CARD + ROOMY_GAP))
             .floor()
-            .max(1.)) as usize;
+            .max(1.) as usize)
+            .min(ROOMY_COLUMNS);
+        let count = columns as f32;
 
         Self {
             columns,
-            card: ROOMY_CARD,
+            card: ((available - ROOMY_GAP * (count - 1.)) / count).floor(),
             gap: ROOMY_GAP,
         }
     }
@@ -186,6 +193,17 @@ mod tests {
 
         assert_eq!(layout.card, CARD_MAX);
         assert!(layout.gap > CARD_GAP);
+    }
+
+    #[test]
+    fn shelves_match_youtube_music() {
+        // (column width, items, item width) measured on music.youtube.com
+        for (width, columns, card) in [(828., 5, 146.), (1148., 6, 171.), (1468., 6, 224.)] {
+            let layout = CardLayout::roomy(px(width));
+            assert_eq!(layout.columns, columns, "{width}");
+            assert_eq!(layout.card, px(card), "{width}");
+            assert_eq!(layout.gap, ROOMY_GAP);
+        }
     }
 
     #[test]

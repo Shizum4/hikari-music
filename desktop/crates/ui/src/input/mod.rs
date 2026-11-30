@@ -185,6 +185,8 @@ pub struct Input {
     hint: SharedString,
     icon: Option<SharedString>,
     compact: bool,
+    /// YouTube Music's top bar search: 42 px tall, 16 px text, a 24 px icon.
+    large: bool,
     tucked: bool,
     blurred: bool,
     clearable: bool,
@@ -207,6 +209,7 @@ impl Input {
             hint: hint.into(),
             icon: None,
             compact: false,
+            large: false,
             tucked: false,
             blurred: false,
             clearable: false,
@@ -225,6 +228,11 @@ impl Input {
 
     pub fn icon(mut self, path: impl Into<SharedString>) -> Self {
         self.icon = Some(path.into());
+        self
+    }
+
+    pub fn large(mut self) -> Self {
+        self.large = true;
         self
     }
 

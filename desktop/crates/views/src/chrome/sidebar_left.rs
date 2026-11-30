@@ -22,7 +22,6 @@ const NAV: [(NavEntry, &str, Destination); 3] = [
     ),
 ];
 /// The height of a section row, as on YouTube Music's sidebar.
-const NAV_ROW: Pixels = px(48.);
 
 /// Wide enough for the menu button and the logo in the top bar above it.
 const MIN_WIDTH: Pixels = px(220.);
@@ -175,7 +174,10 @@ impl SidebarLeft {
                 .fill(theme.muted, theme.secondary_hover)
                 .rounded_full()
                 .h(theme.metrics.field)
-                .my_2()
+                .mx(theme.zoomed(16.))
+                .mb(theme.zoomed(16.))
+                .text_size(theme.text(ui::Text::Body))
+                .font_weight(gpui::FontWeight::MEDIUM)
                 .on_click(|_, window, cx| {
                     PlaylistEditor::open(
                         Edit::Create {
@@ -196,27 +198,47 @@ impl SidebarLeft {
         rows
     }
 
-    /// One of the active provider's playlists.
+    /// One of the profile's playlists, two lines like YouTube Music's guide: the name, then the
+    /// owner, or the song count where there is none.
     fn playlist_row(&self, playlist: &Playlist, cx: &mut Context<Self>) -> AnyElement {
         let theme = *cx.theme();
         let accent = theme.sidebar_accent;
         let destination = Destination::Playlist(playlist.id.clone().into());
         let active = destination == self.trail.read(cx).current();
-        let tint = match active {
-            true => theme.foreground,
-            false => theme.muted_foreground,
+        let byline: gpui::SharedString = match playlist.owner.trim() {
+            "" => i18n::t!("count-songs", count = playlist.track_count),
+            owner => owner.to_owned().into(),
         };
 
-        Button::new(format!("service-playlist-{}", playlist.id))
-            .ghost()
-            .label(playlist.name.clone())
-            .icon("icons/list-music.svg")
-            .tint(tint)
-            .gap_2p5()
-            .justify_start()
+        div()
+            .id(ElementId::Name(format!("service-playlist-{}", playlist.id).into()))
+            .flex()
+            .flex_col()
+            .justify_center()
+            .flex_none()
+            .w_full()
+            .h(theme.zoomed(56.))
+            .px(theme.zoomed(16.))
+            .rounded(theme.zoomed(8.))
+            .cursor_pointer()
             .hover(move |style| style.bg(accent))
             .active(move |style| style.bg(accent))
-            .when(active, |button| button.bg(accent))
+            .when(active, |row| row.bg(accent))
+            .child(
+                div()
+                    .truncate()
+                    .text_size(theme.text(ui::Text::Body))
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(theme.foreground)
+                    .child(playlist.name.clone()),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .text_size(theme.text(ui::Text::Small))
+                    .text_color(theme.muted_foreground)
+                    .child(byline),
+            )
             .on_click(move |_, _, cx| navigate(destination.clone(), cx))
             .into_any_element()
     }
@@ -228,15 +250,15 @@ impl SidebarLeft {
         let (entry, icon, destination) = NAV[index].clone();
         let current = self.trail.read(cx).current();
         let active = destination.same_section(&current);
-        let tint = match active {
-            true => theme.foreground,
-            false => theme.muted_foreground,
-        };
+        let tint = theme.foreground;
 
         nav_row(index, entry.key(), tint, accent)
             .icon(icon)
             .icon_large()
-            .h(NAV_ROW)
+            .text_size(theme.zoomed(16.))
+            .font_weight(gpui::FontWeight::MEDIUM)
+            .rounded(theme.zoomed(8.))
+            .h(theme.zoomed(48.))
             .px_4()
             .gap_5()
             .when(active, |button| button.bg(accent))
@@ -302,9 +324,8 @@ impl Render for SidebarLeft {
                                 div()
                                     .flex()
                                     .flex_col()
-                                    .gap_1()
                                     .w_full()
-                                    .p_3()
+                                    .p_2()
                                     // Leave the last row somewhere to go, clear of the
                                     // button that floats over the bottom.
                                     .pb(ui::perch_room(cx))
@@ -344,10 +365,10 @@ impl Render for SidebarLeft {
 fn separator(cx: &App) -> AnyElement {
     div()
         .flex_none()
-        .w_full()
+        .mx(cx.theme().zoomed(16.))
         .h(px(1.))
         .bg(cx.theme().sidebar_border)
-        .my_1()
+        .my(cx.theme().zoomed(24.))
         .into_any_element()
 }
 
