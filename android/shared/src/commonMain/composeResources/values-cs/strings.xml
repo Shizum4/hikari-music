@@ -263,7 +263,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Stav</string>
     <string name="discord_button1_text_default">Poslouchejte na YouTube Music</string>
-    <string name="discord_button2_text_default">Navštivte Hikari Music</string>
     <string name="discord_status_authorizing">Probíhá autorizace…</string>
     <string name="discord_status_not_initialized">Neinicializováno</string>
     <string name="discord_status_authorized">Autorizováno</string>

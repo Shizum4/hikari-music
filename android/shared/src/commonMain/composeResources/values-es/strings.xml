@@ -255,7 +255,6 @@
     <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">Estado</string>
     <string name="discord_button1_text_default">Escucha en YouTube Music</string>
-    <string name="discord_button2_text_default">Visita Hikari Music</string>
     <string name="discord_status_authorizing">Autorizando…</string>
     <string name="discord_status_not_initialized">No inicializado</string>
     <string name="discord_status_authorized">Autorizado</string>

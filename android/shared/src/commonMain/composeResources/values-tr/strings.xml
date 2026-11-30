@@ -251,7 +251,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Durum</string>
     <string name="discord_button1_text_default">YouTube Music’te dinle</string>
-    <string name="discord_button2_text_default">Hikari Music ziyaret et</string>
     <string name="discord_status_authorizing">Yetkilendiriliyor…</string>
     <string name="discord_status_not_initialized">Başlatılmadı</string>
     <string name="discord_status_authorized">Yetkilendirildi</string>

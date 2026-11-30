@@ -263,7 +263,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Состояние</string>
     <string name="discord_button1_text_default">Слушать в YouTube Music</string>
-    <string name="discord_button2_text_default">Посетить Hikari Music</string>
     <string name="discord_status_authorizing">Авторизация…</string>
     <string name="discord_status_not_initialized">Не инициализировано</string>
     <string name="discord_status_authorized">Авторизован</string>

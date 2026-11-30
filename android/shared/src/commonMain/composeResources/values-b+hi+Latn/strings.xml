@@ -247,7 +247,6 @@
     <string name="discord_rich_presence">Sunne ki jaankari</string>
     <string name="discord_state">Sthiti</string>
     <string name="discord_button1_text_default">YouTube Music me sune</string>
-    <string name="discord_button2_text_default">Hikari Music ko dekhe</string>
     <string name="discord_status_authorizing">Anumati di jaa rahi…</string>
     <string name="discord_status_not_initialized">Shuru nahi hui</string>
     <string name="discord_status_authorized">Anumati mil gayi</string>

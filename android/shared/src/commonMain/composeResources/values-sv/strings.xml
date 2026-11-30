@@ -243,7 +243,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Läge</string>
     <string name="discord_button1_text_default">Lyssna på YouTube Music</string>
-    <string name="discord_button2_text_default">Besök Hikari Music</string>
     <string name="discord_status_authorizing">Auktoriserar…</string>
     <string name="discord_status_not_initialized">Inte initierad</string>
     <string name="discord_status_authorized">Auktoriserad</string>

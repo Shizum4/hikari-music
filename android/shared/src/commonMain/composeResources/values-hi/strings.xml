@@ -247,7 +247,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">स्थिति</string>
     <string name="discord_button1_text_default">YouTube Music पर सुनें</string>
-    <string name="discord_button2_text_default">Hikari Music पर जाएं</string>
     <string name="discord_status_authorizing">अनुमति दे रहा है…</string>
     <string name="discord_status_not_initialized">प्रारंभ नहीं हुआ</string>
     <string name="discord_status_authorized">अधिकृत</string>

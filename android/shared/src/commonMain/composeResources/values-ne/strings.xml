@@ -247,7 +247,6 @@
     <string name="discord_rich_presence">रिच प्रेजेन्स</string>
     <string name="discord_state">स्थिति</string>
     <string name="discord_button1_text_default">YouTube Music मा सुन्नुहोस्</string>
-    <string name="discord_button2_text_default">Hikari Music हेर्नुहोस्</string>
     <string name="discord_status_authorizing">अनुमति दिँदै…</string>
     <string name="discord_status_not_initialized">प्रारम्भ नभएको</string>
     <string name="discord_status_authorized">अनुमति दिइएको</string>

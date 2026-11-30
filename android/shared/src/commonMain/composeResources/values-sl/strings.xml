@@ -262,7 +262,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Stanje</string>
     <string name="discord_button1_text_default">Poslušajte na YouTube Music</string>
-    <string name="discord_button2_text_default">Obiščite Hikari Music</string>
     <string name="discord_status_authorizing">Povezovanje…</string>
     <string name="discord_status_not_initialized">Ni inicializirano</string>
     <string name="discord_status_authorized">Povezano</string>

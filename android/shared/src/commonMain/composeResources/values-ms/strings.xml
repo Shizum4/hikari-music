@@ -234,7 +234,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Keadaan</string>
     <string name="discord_button1_text_default">Dengar di YouTube Music</string>
-    <string name="discord_button2_text_default">Lawati Hikari Music</string>
     <string name="discord_status_authorizing">Memberi kebenaran…</string>
     <string name="discord_status_not_initialized">Tidak dimulakan</string>
     <string name="discord_status_authorized">Dibenarkan</string>

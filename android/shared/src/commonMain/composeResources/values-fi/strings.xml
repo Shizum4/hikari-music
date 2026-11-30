@@ -247,7 +247,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Tila</string>
     <string name="discord_button1_text_default">Kuuntele Youtube Musicissa</string>
-    <string name="discord_button2_text_default">Vieraile Hikari Music sivuilla</string>
     <string name="discord_status_authorizing">Valtuutetaan…</string>
     <string name="discord_status_not_initialized">Ei aloitettu</string>
     <string name="discord_status_authorized">Valtuutettu</string>

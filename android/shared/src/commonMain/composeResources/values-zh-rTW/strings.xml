@@ -234,7 +234,6 @@
     <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">狀態</string>
     <string name="discord_button1_text_default">在YouTube Music上收聽</string>
-    <string name="discord_button2_text_default">造訪 Hikari Music</string>
     <string name="discord_status_authorizing">授權中…</string>
     <string name="discord_status_not_initialized">未啟動</string>
     <string name="discord_status_authorized">已授權</string>

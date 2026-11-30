@@ -2776,7 +2776,7 @@ internal fun sanitizeDeviceName(value: String): String =
 internal fun deviceConnectAad(
     type: String,
     seq: Long,
-): ByteArray = "hikari-device-connect-v2:$type:$seq".encodeToByteArray()
+): ByteArray = "metrolist-device-connect-v2:$type:$seq".encodeToByteArray()
 
 internal fun isHeartbeatExpired(
     lastReceivedAt: Long,

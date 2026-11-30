@@ -246,7 +246,6 @@
     <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">స్థితి</string>
     <string name="discord_button1_text_default">Youtube Music లో వినండి</string>
-    <string name="discord_button2_text_default">Hikari Music కి వెళ్ళండి</string>
     <string name="discord_status_authorizing">అనుమతి ఇస్తున్నాము…</string>
     <string name="discord_status_not_initialized">మొదలు అవ్వలేదు</string>
     <string name="discord_status_authorized">అనుమతించింది</string>

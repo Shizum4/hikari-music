@@ -244,7 +244,6 @@
     <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">Status</string>
     <string name="discord_button1_text_default">Makinig sa YouTube Music</string>
-    <string name="discord_button2_text_default">Bisitahin ang Hikari Music</string>
     <string name="discord_status_authorizing">Nag-a-authorize…</string>
     <string name="discord_status_not_initialized">Hindi pa nasisimulan</string>
     <string name="discord_status_authorized">Awtorisado</string>

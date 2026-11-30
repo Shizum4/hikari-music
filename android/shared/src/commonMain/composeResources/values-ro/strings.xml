@@ -255,7 +255,6 @@
     <string name="discord_rich_presence">Rich presence</string>
     <string name="discord_state">Stare</string>
     <string name="discord_button1_text_default">Ascultă pe YouTube Music</string>
-    <string name="discord_button2_text_default">Vizitează Hikari Music</string>
     <string name="discord_status_authorizing">Se autorizează…</string>
     <string name="discord_status_not_initialized">Neinițializat</string>
     <string name="discord_status_authorized">Autorizat</string>

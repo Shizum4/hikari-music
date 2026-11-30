@@ -11,7 +11,8 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
   public default server (hub or a custom server only). Kept on purpose: the `com.metrolist.innertubex`
   dependency (YouTube extraction), the faraday player-config registry, the Discord app id and its
   `metrolist-auth://` redirect, and on-disk names (prefs files, Keystore aliases, `Metrolist/Cache`,
-  `METROLIST_LOCAL` lyrics rows, queue-source tags, `#metrolist-refresh` artwork fragment). App start
+  `METROLIST_LOCAL` lyrics rows, queue-source tags, `#metrolist-refresh` artwork fragment, Device Connect
+  crypto labels, which feed pairing fingerprints). App start
   re-enqueues WorkManager jobs once (`hikari_migrations` prefs) because 0.1.4 stored the old class
   names. Upgrading from 0.1.4 drops placed widgets and the home-screen icon (new component names).
 - **2026-11-30: the Library is virtual on both platforms.** Liking a song, following a playlist

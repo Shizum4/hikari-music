@@ -269,7 +269,6 @@
     <string name="discord_login_description">اتصال به حساب دیسکورد</string>
     <string name="discord_state">حالت</string>
     <string name="discord_button1_text_default">گوش دادن در YouTube Music</string>
-    <string name="discord_button2_text_default">دیدار از Hikari Music</string>
     <string name="discord_status_authorizing">درحال تایید اعتبار…</string>
     <string name="discord_status_not_initialized">انجام نشده</string>
     <string name="discord_status_authorized">متصل شده</string>
