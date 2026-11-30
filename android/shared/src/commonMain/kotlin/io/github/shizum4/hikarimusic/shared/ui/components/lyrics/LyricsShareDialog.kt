@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -123,7 +124,9 @@ fun LyricsShareDialog(
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val shareUrl = ShareUrls.song(songId).takeUnless { isLocal }
+    val shareUrl by produceState<String?>(initialValue = null, songId, isLocal) {
+        value = if (isLocal) null else ShareUrls.resolveMedia(songId) { ShareUrls.song(songId) }
+    }
     val shareText = stringResource(Res.string.lyrics_share_text, text, title, artist, shareUrl.orEmpty())
     var style by remember {
         mutableStateOf(

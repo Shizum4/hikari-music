@@ -1,8 +1,10 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use anyhow::{Context as _, Result};
+use futures::{StreamExt as _, stream};
 use gpui::{Context, Entity, EventEmitter};
 use music::{LyricsProvider, LyricsQuery, MusicApi, Track};
 
@@ -11,7 +13,9 @@ use crate::{Io, Outcome, Session, Toasts, join};
 /// How many finished downloads the queue page remembers. The files themselves stay on
 /// disk; this is only the session's own feedback.
 const RECENT: usize = 30;
-static FETCH_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
+const PARALLEL_DOWNLOADS: usize = 3;
+const RETRY_DELAYS: [u64; 3] = [0, 1, 2];
+static FETCH_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(PARALLEL_DOWNLOADS);
 
 /// What the vault hears about a finished download.
 pub enum DownloadEvent {
@@ -26,7 +30,7 @@ impl EventEmitter<DownloadEvent> for Downloads {}
 /// lists what is waiting, what is under way and what finished.
 pub struct Downloads {
     session: Entity<Session>,
-    downloading: HashSet<String>,
+    downloading: HashMap<String, Arc<AtomicU32>>,
     queue: VecDeque<Track>,
     recent: Vec<Track>,
     listing: Vec<Track>,
@@ -42,7 +46,7 @@ impl Downloads {
         Self {
             session,
             lyrics,
-            downloading: HashSet::new(),
+            downloading: HashMap::new(),
             queue: VecDeque::new(),
             recent: Vec::new(),
             listing: Vec::new(),
@@ -51,7 +55,12 @@ impl Downloads {
 
     /// Whether `id` is being downloaded right now.
     pub fn is_downloading(&self, id: &str) -> bool {
-        self.downloading.contains(id)
+        self.downloading.contains_key(id)
+    }
+
+    /// Updated directly by the transfer. A negative value means the size is too early to know.
+    pub fn progress(&self, id: &str) -> Option<Arc<AtomicU32>> {
+        self.downloading.get(id).cloned()
     }
 
     /// Whether anything is waiting or under way, which the player bar shows as a progress icon.
@@ -65,26 +74,29 @@ impl Downloads {
         &self.listing
     }
 
-    /// Downloads `tracks` one after another on the tokio runtime, skipping local tracks and
+    /// Downloads `tracks` with bounded concurrency on the tokio runtime, skipping local tracks and
     /// whatever is already on disk or under way.
     pub fn download(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let mut wanted = Vec::new();
         for track in tracks {
             if track.playable
                 && let Some(id) = track.id.as_ref().filter(|id| !music::is_local_id(id))
-                && self.downloading.insert(id.clone())
+                && !self.downloading.contains_key(id)
             {
-                wanted.push(track);
+                let progress = Arc::new(AtomicU32::new((-1_f32).to_bits()));
+                self.downloading.insert(id.clone(), progress.clone());
+                wanted.push((track, progress));
             }
         }
         if wanted.is_empty() {
             return;
         }
-        self.queue.extend(wanted.iter().cloned());
+        self.queue
+            .extend(wanted.iter().map(|(track, _)| track.clone()));
         self.relist();
         cx.notify();
         let Some(client) = self.session.read(cx).client() else {
-            for track in &wanted {
+            for (track, _) in &wanted {
                 self.settled(track.clone(), Err(anyhow::anyhow!("signed out")), cx);
             }
             return;
@@ -94,15 +106,19 @@ impl Downloads {
         let lyrics = self.lyrics.clone();
         cx.spawn(async move |this, cx| {
             let mut failed = 0;
-            let first = wanted.first().map(|track| track.name.clone());
-            for track in wanted {
-                let result = join(io.spawn({
-                    let client = client.clone();
-                    let track = track.clone();
-                    let lyrics = lyrics.clone();
-                    async move { fetch(client, lyrics, &track).await }
-                }))
-                .await;
+            let first = wanted.first().map(|(track, _)| track.name.clone());
+            let mut transfers = stream::iter(wanted)
+                .map(|(track, progress)| {
+                    let job = io.spawn({
+                        let client = client.clone();
+                        let track = track.clone();
+                        let lyrics = lyrics.clone();
+                        async move { fetch(client, lyrics, &track, progress).await }
+                    });
+                    async move { (track, join(job).await) }
+                })
+                .buffer_unordered(PARALLEL_DOWNLOADS);
+            while let Some((track, result)) = transfers.next().await {
                 if result.is_err() {
                     failed += 1;
                     if let Err(error) = &result {
@@ -210,14 +226,17 @@ async fn fetch(
     client: Arc<dyn MusicApi>,
     lyrics: Vec<Arc<dyn LyricsProvider>>,
     track: &Track,
+    progress: Arc<AtomicU32>,
 ) -> Result<PathBuf> {
     let _slot = FETCH_SLOTS.acquire().await?;
     let id = track.id.as_deref().context("the track has no id")?;
-    let download = client.download(id).await?;
-    let cover = match track.cover.as_deref() {
-        Some(url) => music::downloads::fetch_cover(url).await,
-        None => None,
-    };
+    let (download, cover) = tokio::join!(download_audio(&*client, id, &progress), async {
+        match track.cover.as_deref() {
+            Some(url) => music::downloads::fetch_cover(url).await,
+            None => None,
+        }
+    });
+    let download = download?;
     let tags = track.clone();
     let path = tokio::task::spawn_blocking(move || {
         music::downloads::store(&tags, &download, cover.as_deref())
@@ -230,6 +249,34 @@ async fn fetch(
     )
     .await;
     Ok(path)
+}
+
+/// Re-resolves the source after transient resolver or transfer errors.
+async fn download_audio(
+    client: &dyn MusicApi,
+    id: &str,
+    progress: &AtomicU32,
+) -> Result<music::downloads::Download> {
+    let mut last = None;
+    for delay in RETRY_DELAYS {
+        if delay > 0 {
+            tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
+        }
+        progress.store((-1_f32).to_bits(), Ordering::Relaxed);
+        match client
+            .download_with_progress(id, &|received, total| {
+                if let Some(total) = total.filter(|total| *total > 0) {
+                    let fraction = (received as f32 / total as f32).clamp(0., 1.);
+                    progress.store(fraction.to_bits(), Ordering::Relaxed);
+                }
+            })
+            .await
+        {
+            Ok(download) => return Ok(download),
+            Err(error) => last = Some(error),
+        }
+    }
+    Err(last.context("no download attempt was made")?)
 }
 
 /// Writes the best lyrics the providers find next to `path`. Missing lyrics are not an error.

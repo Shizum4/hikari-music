@@ -569,7 +569,7 @@ fun PlayerScreen(
     val isVideoModeResolving by playerConnection?.isVideoModeResolving?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(false) }
     val showVideoButton =
-        Settings.shared.showPlayerVideoButton && platform.supportsVideoPlayback &&
+        platform.showManualVideoSwitch && Settings.shared.showPlayerVideoButton && platform.supportsVideoPlayback &&
             shouldShowVideoButton(
                 isListenTogetherGuest = isListenTogetherGuest,
                 hideVideoSongs = Settings.shared.hideVideoSongs,
@@ -705,7 +705,9 @@ fun PlayerScreen(
     LaunchedEffect(currentSong?.appleMusicAnimatedCoverUrl) {
         canvasLayers.failed = canvasLayers.failed.filterNot { it.first == CanvasContentSource.APPLE_MUSIC.name }.toSet()
     }
-    val playerBackground = Settings.shared.playerBackgroundStyle
+    val songAmbience = Settings.shared.songAmbienceOverrides.lineSequence().any { it == currentSong?.id }
+    val playerBackground =
+        if (songAmbience) PlayerBackgroundStyle.ANIMATED_GRADIENT else Settings.shared.playerBackgroundStyle
     val useRoundedRectPlayButton = Settings.shared.useRoundedRectPlayButton
     val playPauseFocusRequester = remember { FocusRequester() }
     val showControlsInFullscreen = !Settings.shared.lyricsHideStatusBarInFullscreen

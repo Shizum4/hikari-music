@@ -374,11 +374,12 @@ class PlayerViewModel(
         viewModelScope.launch {
             combine(
                 playerConnection.currentSong.map { it?.id to it?.thumbnail }.distinctUntilChanged(),
-                snapshotFlow { Settings.shared.playerBackgroundStyle },
-            ) { (id, thumbnail), style ->
+                snapshotFlow { Settings.shared.playerBackgroundStyle to Settings.shared.songAmbienceOverrides },
+            ) { (id, thumbnail), (style, ambienceSongs) ->
                 id to
                     thumbnail.takeIf {
-                        style == PlayerBackgroundStyle.GRADIENT || style == PlayerBackgroundStyle.ANIMATED_GRADIENT
+                        style == PlayerBackgroundStyle.GRADIENT || style == PlayerBackgroundStyle.ANIMATED_GRADIENT ||
+                            ambienceSongs.lineSequence().any { it == id }
                     }
             }.distinctUntilChanged().collectLatestWhileVisible(artworkVisible) { (id, thumbnail) ->
                 extractColors(id, thumbnail)
@@ -1258,24 +1259,23 @@ class PlayerViewModel(
 
     fun shareSong() {
         val song = _uiState.value.currentSong ?: return
-        platform.shareText(ShareUrls.song(song.id))
+        viewModelScope.launch { ShareUrls.resolveMedia(song.id) { ShareUrls.song(song.id) }?.let(platform::shareText) }
     }
 
     fun shareSong(song: SongItem) {
-        platform.shareText(ShareUrls.song(song.id))
+        viewModelScope.launch { ShareUrls.resolveMedia(song.id) { ShareUrls.song(song.id) }?.let(platform::shareText) }
     }
 
-    fun copySongLink(): String? {
-        val song = _uiState.value.currentSong ?: return null
-        return copySongLink(song.id)
+    fun copySongLink() {
+        _uiState.value.currentSong?.let { copySongLink(it.id) }
     }
 
-    fun copySongLink(song: SongItem): String = copySongLink(song.id)
+    fun copySongLink(song: SongItem) = copySongLink(song.id)
 
-    private fun copySongLink(songId: String): String {
-        val url = ShareUrls.song(songId)
-        platform.copyText(url)
-        return url
+    private fun copySongLink(songId: String) {
+        viewModelScope.launch {
+            ShareUrls.resolveMedia(songId) { ShareUrls.song(songId) }?.let(platform::copyText)
+        }
     }
 
     fun toggleShuffle() {

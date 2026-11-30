@@ -38,6 +38,7 @@ pub struct Vault {
     io: Io,
     last_played: Option<(String, String)>,
     importing: Option<Task<()>>,
+    moving_music: bool,
     _sync: Task<()>,
 }
 
@@ -124,6 +125,7 @@ impl Vault {
             io,
             last_played: None,
             importing: None,
+            moving_music: false,
             _sync,
         };
         let current = vault.profiles.read(cx).current().clone();
@@ -422,7 +424,13 @@ impl Vault {
         self.store.defer();
         let wanted: Vec<Track> = tracks
             .into_iter()
-            .filter(|track| track.playable && track.id.as_deref().is_some_and(|id| !music::is_local_id(id)))
+            .filter(|track| {
+                track.playable
+                    && track
+                        .id
+                        .as_deref()
+                        .is_some_and(|id| !music::is_local_id(id))
+            })
             .map(single)
             .filter(|track| self.store.hold(profile, track, DOWNLOADED))
             .collect();
@@ -608,8 +616,10 @@ impl Vault {
             let tracks = join(io.spawn(async move { client.album_tracks(&album_id).await })).await;
             match tracks {
                 Ok(tracks) => {
-                    this.update(cx, |this, cx| this.add_for(&profile, &id, &tracks, false, cx))
-                        .ok();
+                    this.update(cx, |this, cx| {
+                        this.add_for(&profile, &id, &tracks, false, cx)
+                    })
+                    .ok();
                 }
                 Err(error) => log::warn!("vault: cannot read the album: {error:#}"),
             }
@@ -695,13 +705,23 @@ impl Vault {
                             music::youtube::account::forget();
                         }
                         if announce {
-                            Toasts::about(Outcome::Done, "toast-account-imported", added.to_string(), cx);
+                            Toasts::about(
+                                Outcome::Done,
+                                "toast-account-imported",
+                                added.to_string(),
+                                cx,
+                            );
                         }
                     }
                     Err(error) => {
                         log::warn!("vault: account import failed: {error:#}");
                         if announce {
-                            Toasts::about(Outcome::Failed, "toast-import-failed", format!("{error:#}"), cx);
+                            Toasts::about(
+                                Outcome::Failed,
+                                "toast-import-failed",
+                                format!("{error:#}"),
+                                cx,
+                            );
                         }
                     }
                 }
@@ -729,7 +749,9 @@ impl Vault {
         cx: &gpui::App,
         work: impl FnOnce(
             Arc<dyn MusicApi>,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<()>> + Send>>,
+        ) -> std::pin::Pin<
+            Box<dyn std::future::Future<Output = anyhow::Result<()>> + Send>,
+        >,
     ) {
         if account_mode() != Some(AccountMode::Full) {
             return;
@@ -860,6 +882,61 @@ impl Vault {
         cx.notify();
     }
 
+    /// How many downloaded files a move of the music folder would carry.
+    pub fn placed_count(&self) -> usize {
+        self.store.placed_paths().len()
+    }
+
+    /// Moves every downloaded file to `to`, then makes it the music folder. Refused while an
+    /// import, a move or a download runs, since a file landing mid-move would be left behind.
+    pub fn relocate(&mut self, to: std::path::PathBuf, cx: &mut Context<Self>) {
+        if self.importing.is_some() || self.downloads.read(cx).active() {
+            Toasts::about(Outcome::Failed, "toast-relocate-busy", String::new(), cx);
+            return;
+        }
+        let from = self.store.root().to_owned();
+        if from == to {
+            return;
+        }
+        self.moving_music = true;
+        let files = self.store.placed_paths();
+        let io = self.io.clone();
+        let target = to.clone();
+        self.importing = Some(cx.spawn(async move |this, cx| {
+            let result = io
+                .spawn_blocking(move || {
+                    let target = target.canonicalize()?;
+                    let moved = music::downloads::relocate_music_dir(&from, &target, &files)?;
+                    Ok::<_, anyhow::Error>((target, moved))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.importing = None;
+                this.moving_music = false;
+                match result {
+                    Ok(Ok((target, moved))) => {
+                        this.store.set_root(target);
+                        Toasts::about(Outcome::Done, "toast-relocated", moved.to_string(), cx);
+                    }
+                    Ok(Err(error)) => {
+                        log::warn!("vault: moving the music folder failed: {error:#}");
+                        Toasts::about(
+                            Outcome::Failed,
+                            "toast-relocate-failed",
+                            format!("{error:#}"),
+                            cx,
+                        );
+                    }
+                    Err(error) => log::warn!("vault: move task failed: {error}"),
+                }
+                this.resume(cx);
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
     // Internals.
 
     fn client(&self, cx: &gpui::App) -> Option<Arc<dyn MusicApi>> {
@@ -867,7 +944,7 @@ impl Vault {
     }
 
     fn fetch(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
-        if tracks.is_empty() {
+        if tracks.is_empty() || self.moving_music {
             return;
         }
         self.downloads
@@ -1014,9 +1091,13 @@ fn single(mut track: Track) -> Track {
 }
 
 fn ref_of(id: &str, title: &str, subtitle: &str, cover: Option<String>) -> DocRef {
+    let (source, id) = match id.strip_prefix("soundcloud:album:") {
+        Some(number) => ("sc", format!("album-{number}")),
+        None => ("yt", id.to_owned()),
+    };
     DocRef {
-        source: "yt".to_owned(),
-        id: id.to_owned(),
+        source: source.to_owned(),
+        id,
         title: title.chars().take(500).collect(),
         subtitle: (!subtitle.is_empty()).then(|| subtitle.chars().take(500).collect()),
         cover: cover.filter(|cover| cover.len() <= 2000),
@@ -1025,7 +1106,10 @@ fn ref_of(id: &str, title: &str, subtitle: &str, cover: Option<String>) -> DocRe
 
 fn album_of(item: &DocRef) -> Album {
     Album {
-        id: item.id.clone(),
+        id: match (item.source.as_str(), item.id.strip_prefix("album-")) {
+            ("sc", Some(number)) => format!("soundcloud:album:{number}"),
+            _ => item.id.clone(),
+        },
         name: item.title.clone(),
         artists: item.subtitle.clone().unwrap_or_default(),
         artist_refs: Vec::new(),
@@ -1341,9 +1425,18 @@ mod newest_first_tests {
         let entries = [("a", 5), ("b", 9), ("c", 1)]
             .into_iter()
             .map(|(id, at)| (id.to_owned(), Entry::Live { at, item: id }))
-            .chain([("d".to_owned(), Entry::Gone(Tombstone { at: 20, deleted: true }))])
+            .chain([(
+                "d".to_owned(),
+                Entry::Gone(Tombstone {
+                    at: 20,
+                    deleted: true,
+                }),
+            )])
             .collect();
-        let order: Vec<_> = super::newest_first(&entries).into_iter().map(|(_, id)| *id).collect();
+        let order: Vec<_> = super::newest_first(&entries)
+            .into_iter()
+            .map(|(_, id)| *id)
+            .collect();
         assert_eq!(order, ["b", "a", "c"]);
     }
 }
@@ -1373,7 +1466,11 @@ mod account_import_tests {
     fn merges_without_duplicates_or_resurrecting_removed_likes() {
         let dir = tempfile::tempdir().unwrap();
         let mut store = Store::load(dir.path().join("state"), dir.path().join("music"));
-        let (a, b, c) = (track("aaaaaaaaaaa", "A"), track("bbbbbbbbbbb", "B"), track("ccccccccccc", "C"));
+        let (a, b, c) = (
+            track("aaaaaaaaaaa", "A"),
+            track("bbbbbbbbbbb", "B"),
+            track("ccccccccccc", "C"),
+        );
         store.like_track("p", &a);
         store.like_track("p", &c);
         store.unlike_track("p", "ccccccccccc");
@@ -1382,7 +1479,10 @@ mod account_import_tests {
         let library = AccountLibrary {
             likes: vec![b.clone(), a.clone(), c.clone()],
             playlists: vec![
-                (playlist("PLroad", "road"), vec![a.clone(), b.clone(), b.clone()]),
+                (
+                    playlist("PLroad", "road"),
+                    vec![a.clone(), b.clone(), b.clone()],
+                ),
                 (playlist("PLnew", "New"), vec![c.clone()]),
             ],
             ..AccountLibrary::default()

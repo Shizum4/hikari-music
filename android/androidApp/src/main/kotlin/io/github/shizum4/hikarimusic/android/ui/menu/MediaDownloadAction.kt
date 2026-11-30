@@ -26,7 +26,6 @@ import io.github.shizum4.hikarimusic.shared.db.loadAndCachePlaylist
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.cancel
 import io.github.shizum4.hikarimusic.shared.generated.resources.home_load_item_failed
-import io.github.shizum4.hikarimusic.shared.generated.resources.queued_downloads
 import io.github.shizum4.hikarimusic.shared.generated.resources.remove
 import io.github.shizum4.hikarimusic.shared.generated.resources.removed_downloads
 import io.github.shizum4.hikarimusic.shared.generated.resources.stored_remove_selected_message
@@ -177,13 +176,7 @@ internal fun rememberMediaDownloadAction(
                                     } else {
                                         loadSongs()
                                     }
-                                val count = downloadManager.downloadAll(songs, profile)
-                                Toast
-                                    .makeText(
-                                        context,
-                                        getPluralString(Res.plurals.queued_downloads, count, count),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
+                                downloadManager.downloadAll(songs, profile)
                                 refreshKey++
                             } catch (error: CancellationException) {
                                 throw error

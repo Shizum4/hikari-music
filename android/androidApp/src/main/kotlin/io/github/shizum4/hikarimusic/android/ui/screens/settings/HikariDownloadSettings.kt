@@ -31,6 +31,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.download_locatio
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_app
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_custom
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_music
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_invalid
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_root
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_action
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_done
@@ -89,6 +90,7 @@ internal fun HikariDownloadSettings(
     // Moves run in the app scope: leaving Settings must not stop one halfway (each song is moved atomically anyway).
     val appScope: CoroutineScope = koinInject()
     val rootLabel = stringResource(Res.string.download_location_root)
+    val invalidDownloadFolder = stringResource(Res.string.download_location_invalid)
     var location by remember { mutableStateOf(Settings.shared.downloadLocation) }
     var folderLabel by remember { mutableStateOf(audioCacheManager.downloadDirectoryLabel(rootLabel)) }
     var moveCount by remember { mutableStateOf(0) }
@@ -100,10 +102,15 @@ internal fun HikariDownloadSettings(
     ) {
         if (tree != null) {
             // Never released: songs kept in an earlier custom folder still play from it.
-            context.contentResolver.takePersistableUriPermission(
-                tree,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    tree,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            } catch (_: SecurityException) {
+                Toast.makeText(context, invalidDownloadFolder, Toast.LENGTH_LONG).show()
+                return
+            }
             Settings.shared.customDownloadPath = tree.toString()
         }
         Settings.shared.downloadLocation = next
@@ -113,6 +120,7 @@ internal fun HikariDownloadSettings(
     }
 
     fun moveDownloads() {
+        moveProgress = 0 to moveCount
         moveCount = 0
         appScope.launch {
             val message =

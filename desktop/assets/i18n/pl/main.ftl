@@ -881,3 +881,17 @@ settings-account-mode-import = Importuj raz
 settings-account-mode-downloads = Tylko pobieranie
 settings-account-mode-full = Wszystko
 toast-account-imported = Zaimportowano { $name } pozycji z konta YouTube Music
+
+settings-music-folder = Folder muzyki
+settings-music-folder-open = Otwórz
+settings-music-folder-change = Zmień…
+settings-music-folder-moving = Przenoszenie…
+confirm-move-music-title = Przenieść muzykę?
+confirm-move-music-detail = { $count ->
+    [one] Przenieść 1 pobrany utwór do { $folder }? Oryginał zostanie usunięty dopiero po sprawdzeniu kopii.
+   *[other] Przenieść { $count } pobranych utworów do { $folder }? Oryginały zostaną usunięte dopiero po sprawdzeniu każdej kopii.
+}
+confirm-move-music-action = Przenieś
+toast-relocated = Folder muzyki przeniesiony ({ $name } plików)
+toast-relocate-failed = Nie przeniesiono folderu muzyki. { $name }
+toast-relocate-busy = Poczekaj na koniec pobierania i importu, zanim przeniesiesz folder muzyki

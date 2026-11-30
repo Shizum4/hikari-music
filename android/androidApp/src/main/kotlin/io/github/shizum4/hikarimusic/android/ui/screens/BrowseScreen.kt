@@ -26,7 +26,6 @@ import io.github.shizum4.hikarimusic.android.viewmodels.BrowseViewModel
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.error
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_album
-import io.github.shizum4.hikarimusic.shared.generated.resources.share_song
 import io.github.shizum4.hikarimusic.shared.model.AlbumItem
 import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.model.PlaylistItem
@@ -57,7 +56,6 @@ fun BrowseScreen(
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
 ) {
     val shareAlbumText = stringResource(Res.string.share_album)
-    val shareSongText = stringResource(Res.string.share_song)
     val viewModel: BrowseViewModel =
         koinViewModel(
             key = listOf(browseId, params).joinToString("|"),
@@ -213,18 +211,6 @@ fun BrowseScreen(
             onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
             onAddToQueue = { playerConnection?.addToQueue(song) },
             onLike = { SongLikeState.toggleLike(song) },
-            onShare = {
-                val chooser =
-                    Intent
-                        .createChooser(
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
-                            },
-                            shareSongText,
-                        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                context.startActivitySafely(chooser)
-            },
             onGoToAlbum = { song.album?.id?.let(onNavigateToAlbum) },
             onGoToArtist = onNavigateToArtist,
         )

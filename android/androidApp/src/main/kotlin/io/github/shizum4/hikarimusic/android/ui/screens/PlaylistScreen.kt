@@ -115,7 +115,6 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_cover_u
 import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_name
 import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_update_failed
 import io.github.shizum4.hikarimusic.shared.generated.resources.playlist_update_partially_failed
-import io.github.shizum4.hikarimusic.shared.generated.resources.queued_songs
 import io.github.shizum4.hikarimusic.shared.generated.resources.refresh
 import io.github.shizum4.hikarimusic.shared.generated.resources.remove_custom_image
 import io.github.shizum4.hikarimusic.shared.generated.resources.remove_from_library
@@ -172,7 +171,6 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
@@ -584,14 +582,7 @@ fun PlaylistScreen(
     fun downloadSongs(targetSongs: List<SongItem>) {
         requireDownloadNotifications {
             coroutineScope.launch {
-                val completed = downloadManager.downloadAll(targetSongs)
-                val total = targetSongs.distinctBy { it.id }.size
-                Toast
-                    .makeText(
-                        context,
-                        getPluralString(Res.plurals.queued_songs, total, completed, total),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                downloadManager.downloadAll(targetSongs)
             }
         }
     }

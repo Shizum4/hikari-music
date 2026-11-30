@@ -2,6 +2,8 @@ package io.github.shizum4.hikarimusic.shared.viewmodels
 
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import io.github.shizum4.hikarimusic.shared.api.YouTubeRepository
+import io.github.shizum4.hikarimusic.shared.model.AlbumItem
+import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.model.SearchFilter
 import io.github.shizum4.hikarimusic.shared.model.SearchResultPage
 import io.github.shizum4.hikarimusic.shared.model.SearchSuggestions
@@ -35,7 +37,6 @@ import org.koin.mp.KoinPlatform
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Title key of the SoundCloud section in a search summary; the UI shows its localized name. */
-const val SOUNDCLOUD_SEARCH_SECTION = "soundcloud"
 
 class SearchViewModel(
     private val scope: CoroutineScope,
@@ -228,12 +229,30 @@ class SearchViewModel(
                 _uiState.update { it.copy(isSearching = true, selectedFilter = filter, searchFailed = false) }
 
                 try {
+                    val cloud = async {
+                        val source = soundCloud ?: return@async emptyList()
+                        when (filter) {
+                            SearchFilter.SONG -> searchSoundCloud { source.search(currentQuery) }
+                            SearchFilter.ALBUM -> searchSoundCloud { source.searchCollections(currentQuery) }.filterIsInstance<AlbumItem>()
+                            SearchFilter.ARTIST -> searchSoundCloud { source.searchCollections(currentQuery) }.filterIsInstance<ArtistItem>()
+                            else -> emptyList()
+                        }
+                    }
                     val result =
                         repository.searchFiltered(
                             currentQuery,
                             filter,
                             recordSearchHistory = recordSearchHistory,
-                        )
+                        ).let { page ->
+                            val cloudItems = cloud.await()
+                            val items = mergeSoundCloudResults(
+                                listOf(SearchSummary(filter.label, page.items)),
+                                cloudItems.filterIsInstance<SongItem>(),
+                                filter.label,
+                                cloudItems.filterNot { it is SongItem },
+                            ).flatMap { it.items }
+                            page.copy(items = items, onlineSearchFailed = page.onlineSearchFailed && items.isEmpty())
+                        }
                     if (isCurrentSearchRequest(_uiState.value, currentQuery, filter)) {
                         _uiState.update { state ->
                             state.copy(
@@ -609,7 +628,11 @@ class SearchViewModel(
     private fun SearchSummaryPage.withSoundCloud(
         songs: List<SongItem>,
         collections: List<YTItem>,
-    ): SearchSummaryPage = copy(summaries = mergeSoundCloudResults(summaries, songs, SOUNDCLOUD_SEARCH_SECTION, collections))
+    ): SearchSummaryPage =
+        copy(
+            summaries = mergeSoundCloudResults(summaries, songs, SearchFilter.SONG.label, collections),
+            onlineSearchFailed = onlineSearchFailed && songs.isEmpty() && collections.isEmpty(),
+        )
 
     private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage =
         copy(

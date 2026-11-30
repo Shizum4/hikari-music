@@ -3,7 +3,17 @@ package io.github.shizum4.hikarimusic.shared.utils
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.settings.SongShareLink
 
+import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
+import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudId
+import org.koin.mp.KoinPlatform
+
 object ShareUrls {
+    suspend fun resolveMedia(id: String, youtube: () -> String): String? =
+        if (isSoundCloudId(id)) {
+            KoinPlatform.getKoinOrNull()?.getOrNull<SoundCloudSource>()?.permalink(id)
+        } else {
+            youtube()
+        }
     private const val MUSIC_DOMAIN = "https://music.youtube.com"
 
     /** Link for sharing a song in the format chosen in settings. song.link has no timestamps, so those stay on YouTube Music. */

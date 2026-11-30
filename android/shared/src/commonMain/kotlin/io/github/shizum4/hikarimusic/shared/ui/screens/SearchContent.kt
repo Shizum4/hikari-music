@@ -157,7 +157,6 @@ import io.github.shizum4.hikarimusic.shared.ui.utils.supportsNativeBlur
 import io.github.shizum4.hikarimusic.shared.utils.formatDuration
 import io.github.shizum4.hikarimusic.shared.utils.monthlyAudienceText
 import io.github.shizum4.hikarimusic.shared.utils.withoutPlaybackCountLabel
-import io.github.shizum4.hikarimusic.shared.viewmodels.SOUNDCLOUD_SEARCH_SECTION
 import io.github.shizum4.hikarimusic.shared.viewmodels.SearchPresentation
 import io.github.shizum4.hikarimusic.shared.viewmodels.SearchViewModel.SearchUiState
 import io.github.shizum4.hikarimusic.shared.viewmodels.searchPresentation
@@ -2137,7 +2136,6 @@ private fun searchSectionTitle(
         summary.title.equals("Episodes", ignoreCase = true) -> text.filterEpisodes
         summary.title.equals("Browse", ignoreCase = true) -> text.browse
         summary.title.equals("Verified Artists", ignoreCase = true) -> text.verifiedArtists
-        summary.title == SOUNDCLOUD_SEARCH_SECTION -> text.soundCloud
         else -> summary.title
     }
 

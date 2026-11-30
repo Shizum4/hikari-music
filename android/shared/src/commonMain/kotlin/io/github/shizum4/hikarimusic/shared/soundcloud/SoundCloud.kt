@@ -39,6 +39,9 @@ interface SoundCloudSource {
     /** A playable stream for a local `sc:` song id. */
     suspend fun stream(songId: String): PlaybackResource
 
+    /** Canonical public permalink for a track, album or artist. */
+    suspend fun permalink(id: String): String?
+
     /** A track for a soundcloud.com or on.soundcloud.com link, null when the link is not a track. */
     suspend fun track(url: String): SongItem?
 

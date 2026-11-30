@@ -9,9 +9,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Downloads retry temporary failures before reporting them and process up to three songs at once.
+- SoundCloud songs and albums appear alongside YouTube Music results, and copy link uses their SoundCloud URL.
+- Favorites and playlist views offer Date added when the entries have a recorded date.
+
 - Starting a large playlist download batches library writes before adding tracks to the download queue.
 
 ### Added
+
+- Settings can choose a download folder and move existing files there.
+- The Now Playing page can show a matching music video when FFmpeg is available, or an animated background selected for the current song.
 
 - Hikari Connect in the player bar controls the active device and moves playback and its queue
   to another device on the same hub profile.

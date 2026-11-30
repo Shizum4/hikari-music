@@ -7,14 +7,81 @@ use reqwest::Url;
 use serde::Deserialize;
 
 use super::http::Host;
-use crate::{ArtistRef, Track};
+use crate::{Album, ArtistRef, ReleaseType, Track};
 
+pub(super) const ALBUM_PREFIX: &str = "soundcloud:album:";
 pub(super) const PREFIX: &str = "soundcloud:";
 const DURATION_TOLERANCE: u64 = 2_000;
 
 #[derive(Deserialize)]
 pub(super) struct Search {
     pub collection: Vec<PublicTrack>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct AlbumSearch {
+    pub collection: Vec<PublicAlbum>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct PublicAlbum {
+    pub id: u64,
+    title: Option<String>,
+    artwork_url: Option<String>,
+    release_date: Option<String>,
+    published_at: Option<String>,
+    track_count: Option<u32>,
+    pub permalink_url: Option<String>,
+    user: Option<User>,
+    #[serde(default)]
+    pub tracks: Vec<PublicTrack>,
+}
+
+impl PublicAlbum {
+    pub fn map(&self) -> Option<Album> {
+        let cover = self
+            .artwork_url
+            .as_deref()
+            .and_then(artwork)
+            .or_else(|| {
+                self.tracks
+                    .iter()
+                    .find_map(|track| track.artwork_url.as_deref().and_then(artwork))
+            })
+            .or_else(|| self.user.as_ref()?.avatar_url.as_deref().and_then(artwork));
+        let artists = self
+            .user
+            .as_ref()
+            .and_then(|user| user.username.clone())
+            .unwrap_or_default();
+        let release_date = self
+            .release_date
+            .clone()
+            .or_else(|| self.published_at.clone())
+            .unwrap_or_default();
+        let year = release_date
+            .get(..4)
+            .and_then(|year| year.parse().ok())
+            .unwrap_or_default();
+        Some(Album {
+            id: format!("{ALBUM_PREFIX}{}", self.id),
+            name: self.title.clone()?,
+            artist_refs: vec![ArtistRef {
+                name: artists.clone(),
+                id: None,
+            }],
+            artists,
+            cover_large: cover.clone(),
+            cover,
+            release_type: ReleaseType::Album,
+            year,
+            track_count: self.track_count.unwrap_or_default(),
+            release_date,
+            label: String::new(),
+            copyrights: Vec::new(),
+            added_at: None,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -154,7 +221,12 @@ impl PublicTrack {
         }
         let name = self.title.as_ref()?.clone();
         let publisher = self.publisher_metadata.as_ref();
-        let filled = |value: Option<&String>| value.map(|text| text.trim()).filter(|text| !text.is_empty()).map(str::to_owned);
+        let filled = |value: Option<&String>| {
+            value
+                .map(|text| text.trim())
+                .filter(|text| !text.is_empty())
+                .map(str::to_owned)
+        };
         let artists = filled(publisher.and_then(|meta| meta.artist.as_ref()))
             .or_else(|| self.user.as_ref().and_then(|user| user.username.clone()))
             .unwrap_or_default();

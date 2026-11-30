@@ -103,6 +103,7 @@ data class SharedSettingsHost(
     val onOpenArtist: (String) -> Unit = {},
     val title: String? = null,
     val bottomContentPadding: Dp = 0.dp,
+    val currentSongId: String? = null,
     val storageSummary: String? = null,
     val updateSummary: String? = null,
     val availablePages: Set<SettingsPageId> = emptySet(),

@@ -156,6 +156,7 @@ import io.github.shizum4.hikarimusic.shared.ui.screens.libraryContentText
 import io.github.shizum4.hikarimusic.shared.ui.screens.rememberLibrarySearchScrollState
 import io.github.shizum4.hikarimusic.shared.ui.theme.gridCellShape
 import io.github.shizum4.hikarimusic.shared.ui.tv.tvFocusHighlight
+import io.github.shizum4.hikarimusic.android.ui.utils.resolveMediaLink
 import io.github.shizum4.hikarimusic.shared.utils.ShareUrls
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -687,7 +688,11 @@ fun LibraryScreen(
                     onPlayNext = { playerConnection?.addToQueue(item, playNext = true) },
                     onAddToQueue = { playerConnection?.addToQueue(item) },
                     onLike = { SongLikeState.toggleLike(item) },
-                    onShare = { share(ShareUrls.song(item.id), shareSongText) },
+                    onShare = {
+                        scope.launch {
+                            context.resolveMediaLink(item.id) { ShareUrls.song(item.id) }?.let { share(it, shareSongText) }
+                        }
+                    },
                     onGoToAlbum = item.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onGoToArtist = onNavigateToArtist,
                     onHideFromLibrary = hideFromLibrary,

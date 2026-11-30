@@ -43,6 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -556,9 +561,23 @@ fun YTGridItem(
             ) {
                 if (item is PlaylistItem) {
                     PlaylistCoverImage(item, Modifier.fillMaxSize())
-                } else if (item.thumbnail != null) {
+                } else if (!item.thumbnail.isNullOrBlank()) {
+                    val note = rememberVectorPainter(HikariIcons.Outlined.MusicNote)
+                    val tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    val fallback = remember(note, tint) {
+                        object : Painter() {
+                            override val intrinsicSize = note.intrinsicSize
+
+                            override fun DrawScope.onDraw() {
+                                inset(size.width * 0.28f, size.height * 0.28f) {
+                                    with(note) { draw(size, colorFilter = ColorFilter.tint(tint)) }
+                                }
+                            }
+                        }
+                    }
                     AsyncImage(
                         url = if (squareArtwork) item.thumbnail else item.displayThumbnailUrl,
+                        error = fallback,
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop,

@@ -121,7 +121,6 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.remove_from_spee
 import io.github.shizum4.hikarimusic.shared.generated.resources.search_history_removal_failed
 import io.github.shizum4.hikarimusic.shared.generated.resources.share
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_podcast
-import io.github.shizum4.hikarimusic.shared.generated.resources.share_song
 import io.github.shizum4.hikarimusic.shared.generated.resources.shuffle_playlist
 import io.github.shizum4.hikarimusic.shared.generated.resources.unable_to_load_podcast
 import io.github.shizum4.hikarimusic.shared.generated.resources.voice_search_prompt
@@ -150,6 +149,7 @@ import io.github.shizum4.hikarimusic.shared.ui.navigation.PredictiveNavigationCo
 import io.github.shizum4.hikarimusic.shared.ui.navigation.Screen
 import io.github.shizum4.hikarimusic.shared.ui.screens.SearchScreen
 import io.github.shizum4.hikarimusic.shared.ui.screens.searchScreenText
+import io.github.shizum4.hikarimusic.android.ui.utils.resolveMediaLink
 import io.github.shizum4.hikarimusic.shared.utils.ShareUrls
 import io.github.shizum4.hikarimusic.shared.utils.parseYouTubeStartPositionMs
 import io.github.shizum4.hikarimusic.shared.utils.parseYouTubeUrl
@@ -171,7 +171,6 @@ fun SearchScreen(
 ) {
     val voiceSearchPromptText = stringResource(Res.string.voice_search_prompt)
     val voiceSearchUnavailableText = stringResource(Res.string.voice_search_unavailable)
-    val shareSongText = stringResource(Res.string.share_song)
     val albumLinkText = stringResource(Res.string.album_link)
     val artistLinkText = stringResource(Res.string.artist_link)
     val playlistLinkText = stringResource(Res.string.playlist_link)
@@ -621,16 +620,6 @@ fun SearchScreen(
             onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
             onAddToQueue = { playerConnection?.addToQueue(song) },
             onLike = { SongLikeState.toggleLike(song) },
-            onShare = {
-                val shareIntent =
-                    Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
-                    }
-                val chooser = Intent.createChooser(shareIntent, shareSongText)
-                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivitySafely(chooser)
-            },
             onGoToAlbum = song.album?.id?.let { albumId -> { navigator.navigate(Screen.Album(albumId)) } },
             onGoToArtist = { navigator.navigate(Screen.Artist(it)) },
         )
@@ -657,7 +646,10 @@ fun SearchScreen(
             },
             onShare = {
                 showAlbumMenu = null
-                context.copyTextToClipboard(albumLinkText, ShareUrls.album(album.id))
+                scope.launch {
+                    val url = context.resolveMediaLink(album.id) { ShareUrls.album(album.id) } ?: return@launch
+                    context.copyTextToClipboard(albumLinkText, url)
+                }
             },
         )
     }
@@ -676,7 +668,10 @@ fun SearchScreen(
             },
             onShare = {
                 showArtistMenu = null
-                context.copyTextToClipboard(artistLinkText, ShareUrls.artist(artist.id))
+                scope.launch {
+                    val url = context.resolveMediaLink(artist.id) { ShareUrls.artist(artist.id) } ?: return@launch
+                    context.copyTextToClipboard(artistLinkText, url)
+                }
             },
         )
     }

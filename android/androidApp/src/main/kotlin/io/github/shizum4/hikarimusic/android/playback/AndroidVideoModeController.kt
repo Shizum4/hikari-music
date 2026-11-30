@@ -232,6 +232,7 @@ internal class AndroidVideoModeController(
             videoModePositionMap = null
         }
         _isVideoModeActive.value = hasVideo
+        setVideoViewerVisible(hasVideo)
         videoModeSongId = song.id.takeIf { hasVideo }
     }
 

@@ -338,6 +338,8 @@ struct Appearance {
     adaptive_theme: bool,
     ambient: bool,
     ambient_motion: bool,
+    play_videos: bool,
+    song_ambience: std::collections::BTreeSet<String>,
     visualizer: bool,
     visualizer_style: String,
     /// Whether the visualizer draws the track at its own level rather than at the volume.
@@ -606,6 +608,8 @@ impl Default for Appearance {
             adaptive_theme: true,
             ambient: true,
             ambient_motion: true,
+            play_videos: false,
+            song_ambience: Default::default(),
             visualizer: true,
             visualizer_style: ui::VisualizerStyle::default().id().to_owned(),
             visualizer_absolute: false,
@@ -1000,6 +1004,28 @@ impl AppSettings {
     }
 
     /// Whether fullscreen paints the ambient background sampled from the cover.
+    pub fn play_videos(&self) -> bool {
+        self.values.appearance.play_videos
+    }
+
+    pub fn set_play_videos(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.values.appearance.play_videos = enabled;
+        self.schedule_save(cx);
+    }
+
+    pub fn song_ambience(&self, id: &str) -> bool {
+        self.values.appearance.song_ambience.contains(id)
+    }
+
+    pub fn set_song_ambience(&mut self, id: String, on: bool, cx: &mut Context<Self>) {
+        if on {
+            self.values.appearance.song_ambience.insert(id);
+        } else {
+            self.values.appearance.song_ambience.remove(&id);
+        }
+        self.schedule_save(cx);
+    }
+
     pub fn ambient(&self) -> bool {
         false
     }

@@ -76,6 +76,7 @@ import io.github.shizum4.hikarimusic.android.widget.widgetScreenInteractive
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.sabr.findSabrProtocolException
+import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudId
 import io.github.shizum4.hikarimusic.shared.BuildConfig
 import io.github.shizum4.hikarimusic.shared.api.PlaylistPage
 import io.github.shizum4.hikarimusic.shared.api.musicvideo.MusicVideoResolver
@@ -1858,7 +1859,7 @@ class MusicService :
                             isQueuePlaybackModeCurrent(
                                 song = request.song,
                                 requestedWantVideo = expectedWantVideo,
-                                currentVideoViewerVisible = Settings.shared.videoViewerVisible,
+                                currentVideoViewerVisible = request.song.canAutoplayVideo(),
                                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                             )
                     )
@@ -1939,7 +1940,7 @@ class MusicService :
         val wantVideo =
             shouldRequestQueueVideo(
                 isVideoSong = request.song.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
+                isVideoModeActive = request.song.canAutoplayVideo(),
                 videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                 isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
                 isPodcast = request.song.isPodcast,
@@ -2360,7 +2361,7 @@ class MusicService :
                     isQueuePlaybackModeCurrent(
                         song = request.song,
                         requestedWantVideo = expectedWantVideo,
-                        currentVideoViewerVisible = Settings.shared.videoViewerVisible,
+                        currentVideoViewerVisible = request.song.canAutoplayVideo(),
                         videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
                     )
             )
@@ -3935,3 +3936,5 @@ internal fun shouldAdvanceAfterPlaybackFailure(
         category = category,
         originalCategory = originalCategory,
     )
+
+private fun SongItem.canAutoplayVideo(): Boolean = !isPodcast && !isUploaded && !isSoundCloudId(id)

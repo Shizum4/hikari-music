@@ -58,6 +58,12 @@ impl PlayerBar {
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
         cx.observe(&queue, |_, _, cx| cx.notify()).detach();
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
+        cx.observe(&Sonora::global(cx).downloads.clone(), |_, _, cx| {
+            cx.notify()
+        })
+        .detach();
+        cx.observe(&Sonora::global(cx).vault.clone(), |_, _, cx| cx.notify())
+            .detach();
         cx.observe(&settings, |_, _, cx| cx.notify()).detach();
         cx.observe(&Sonora::global(cx).together.clone(), |_, _, cx| cx.notify())
             .detach();
@@ -93,7 +99,9 @@ impl PlayerBar {
             .tooltip_above("connect-title")
             .selected(self.devices_at.is_some())
             // orange while another device plays and this bar mirrors it, white otherwise
-            .when(self.remote(cx).is_some(), |button| button.tint(CONNECT_ORANGE))
+            .when(self.remote(cx).is_some(), |button| {
+                button.tint(CONNECT_ORANGE)
+            })
             .on_click(cx.listener(|this, _, window, cx| {
                 this.context_menu = None;
                 this.devices_at = match this.devices_at {
@@ -460,6 +468,54 @@ impl PlayerBar {
         })
     }
 
+    /// Downloads the current song and shows the same transfer ring as the track table.
+    fn track_download(&self, track: &music::Track, cx: &gpui::App) -> Option<AnyElement> {
+        let id = track.id.as_deref()?;
+        let app = Sonora::global(cx);
+        if music::is_local_id(id)
+            || !track.playable
+            || !app.session.read(cx).capabilities().downloads
+        {
+            return None;
+        }
+        if let Some(progress) = app.downloads.read(cx).progress(id) {
+            return Some(
+                div()
+                    .flex_none()
+                    .child(crate::shared::tracks::download_ring(
+                        Some(progress),
+                        false,
+                        cx,
+                    ))
+                    .into_any_element(),
+            );
+        }
+        if app.vault.read(cx).file(id, cx).is_some() {
+            return Some(
+                Button::new("player-track-downloaded")
+                    .ghost()
+                    .small()
+                    .icon("icons/circle-check.svg")
+                    .tooltip_above("nav-downloads")
+                    .on_click(|_, _, cx| navigate(Destination::Downloading, cx))
+                    .into_any_element(),
+            );
+        }
+        let track = track.clone();
+        let vault = app.vault.clone();
+        Some(
+            Button::new("player-download-track")
+                .ghost()
+                .small()
+                .icon("icons/download.svg")
+                .tooltip_above("menu-download")
+                .on_click(move |_, _, cx| {
+                    vault.update(cx, |vault, cx| vault.download(vec![track.clone()], cx))
+                })
+                .into_any_element(),
+        )
+    }
+
     fn now_playing(&self, room: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
@@ -470,6 +526,9 @@ impl PlayerBar {
         let cover = track.as_ref().and_then(|track| track.cover.clone());
         let explicit = track.as_ref().is_some_and(|track| track.explicit);
         let like = like(track.clone(), cx);
+        let download = track
+            .as_ref()
+            .and_then(|track| self.track_download(track, cx));
 
         div()
             .flex()
@@ -545,7 +604,8 @@ impl PlayerBar {
                                 .when(explicit, |this| {
                                     this.child(div().flex_none().child(ExplicitBadge::new()))
                                 })
-                                .child(like),
+                                .child(like)
+                                .children(download),
                         )
                         .when_some(track.clone(), |this, track| {
                             this.child(
@@ -857,7 +917,12 @@ impl Render for PlayerBar {
 
 /// One of the bar's right-hand toggles at YouTube Music's 40 px with a 24 px glyph.
 /// The Connect button's colour while another device is the one playing.
-const CONNECT_ORANGE: gpui::Hsla = gpui::Hsla { h: 30. / 360., s: 0.95, l: 0.55, a: 1. };
+const CONNECT_ORANGE: gpui::Hsla = gpui::Hsla {
+    h: 30. / 360.,
+    s: 0.95,
+    l: 0.55,
+    a: 1.,
+};
 
 fn bar_button(button: Button, cx: &gpui::App) -> Button {
     let theme = cx.theme();

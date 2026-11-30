@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -175,11 +176,12 @@ internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
         }
     }
     if (confirmFull) {
+        val likedSongs by SongLikeState.likedSongsFlow.collectAsState()
         AlertDialog(
             onDismissRequest = { confirmFull = false },
             title = { Text(stringResource(Res.string.ytm_account_full_confirm_title)) },
             text = {
-                Text(stringResource(Res.string.ytm_account_full_confirm_text, SongLikeState.likedSongsFlow.value.size))
+                Text(stringResource(Res.string.ytm_account_full_confirm_text, likedSongs.size))
             },
             confirmButton = {
                 TextButton(onClick = {

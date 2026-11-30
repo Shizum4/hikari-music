@@ -845,7 +845,8 @@ class Settings(
     var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
 
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
-    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
+    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, false)
+    var songAmbienceOverrides by preference("")
     var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
     var youtubeCanvasQuality by preference(YouTubeCanvasQualityKey, MusicVideoQuality.P480)
     var youtubeCanvasMode by preference(YouTubeCanvasModeKey, YouTubeCanvasMode.SHORT_CLIPS)

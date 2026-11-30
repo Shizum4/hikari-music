@@ -117,6 +117,7 @@ enum Slot {
     DownloadLikes,
     Account,
     AccountMode,
+    MusicFolder,
     ImportFolder,
     ImportTakeout,
     Visualizer,
@@ -148,6 +149,8 @@ enum Slot {
     SkipSilence,
     Sleep,
     StayAwake,
+    SongAmbience,
+    PlayVideos,
     Equalizer,
     EqualizerPreset,
     EqualizerBands,
@@ -449,6 +452,7 @@ impl SettingsView {
                 Slot::Title("settings-group-downloads"),
                 Slot::DownloadLikes,
                 Slot::UnlikeAction,
+                Slot::MusicFolder,
                 Slot::ImportFolder,
                 Slot::ImportTakeout,
                 Slot::Title("settings-group-library"),
@@ -495,6 +499,8 @@ impl SettingsView {
                     Slot::SkipSilence,
                     Slot::Sleep,
                     Slot::StayAwake,
+                    Slot::SongAmbience,
+                    Slot::PlayVideos,
                 ];
                 slots.extend([Slot::Title("settings-group-equalizer"), Slot::Equalizer]);
                 if self.playback.read(cx).equalizer() {
@@ -538,15 +544,9 @@ impl SettingsView {
                         slots.push(Slot::RollbackUpdate);
                     }
                 }
+                slots.extend([Slot::Log, Slot::License]);
                 slots
             }
-            SettingsTab::About => vec![
-                Slot::Title("settings-tab-general"),
-                Slot::Version,
-                Slot::Log,
-                Slot::Title("settings-group-project"),
-                Slot::License,
-            ],
         }
     }
 
@@ -573,7 +573,20 @@ impl SettingsView {
                 t!("settings-download-likes-detail"),
             ),
             Slot::Account => (t!("settings-account"), t!("settings-account-detail")),
-            Slot::AccountMode => (t!("settings-account-mode"), t!("settings-account-mode-detail")),
+            Slot::AccountMode => (
+                t!("settings-account-mode"),
+                t!("settings-account-mode-detail"),
+            ),
+            Slot::MusicFolder => (
+                t!("settings-music-folder"),
+                Sonora::global(cx)
+                    .vault
+                    .read(cx)
+                    .music_root()
+                    .display()
+                    .to_string()
+                    .into(),
+            ),
             Slot::ImportFolder => (t!("settings-import"), t!("settings-import-detail")),
             Slot::ImportTakeout => (t!("settings-takeout"), t!("settings-takeout-detail")),
             Slot::LocalFolder => (
@@ -650,6 +663,14 @@ impl SettingsView {
                 t!("settings-skip-silence-detail"),
             ),
             Slot::Sleep => (t!("settings-sleep"), t!("settings-sleep-detail")),
+            Slot::PlayVideos => (
+                t!("settings-play-videos"),
+                t!("settings-play-videos-detail"),
+            ),
+            Slot::SongAmbience => (
+                t!("settings-song-ambience"),
+                t!("settings-song-ambience-detail"),
+            ),
             Slot::StayAwake => (t!("settings-stay-awake"), t!("settings-stay-awake-detail")),
             Slot::Equalizer => (t!("settings-equalizer"), t!("settings-equalizer-detail")),
             Slot::EqualizerPreset => (
@@ -794,6 +815,7 @@ impl SettingsView {
             Slot::DownloadLikes => self.download_likes_row(cx).element,
             Slot::Account => self.account_row(cx).element,
             Slot::AccountMode => self.account_mode_row(cx).element,
+            Slot::MusicFolder => self.music_folder_row(cx).element,
             Slot::ImportFolder => self.import_row(cx).element,
             Slot::ImportTakeout => self.takeout_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
@@ -824,6 +846,8 @@ impl SettingsView {
             Slot::Crossfade => self.crossfade_row(cx).element,
             Slot::SkipSilence => self.skip_silence_row(cx).element,
             Slot::Sleep => self.sleep_row(cx).element,
+            Slot::PlayVideos => self.play_videos_row(cx).element,
+            Slot::SongAmbience => self.song_ambience_row(cx).element,
             Slot::StayAwake => self.stay_awake_row(cx).element,
             Slot::Equalizer => self.equalizer_row(cx).element,
             Slot::EqualizerPreset => self.equalizer_preset_row(cx).element,
@@ -964,6 +988,47 @@ impl SettingsView {
 
     /// Settings > Downloads > Import folder: pick a folder, confirm, then move its audio files
     /// into the music folder (verified before anything is deleted).
+    /// Settings > Downloads > Music folder: where downloads live, with a way to move them.
+    fn music_folder_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let vault = Sonora::global(cx).vault.read(cx);
+        let busy = vault.importing();
+        let root = vault.music_root().to_owned();
+        let buttons = div()
+            .flex()
+            .gap(px(8.))
+            .child(
+                Button::new("open-music-folder")
+                    .label(t!("settings-music-folder-open"))
+                    .small()
+                    .outline()
+                    .on_click(move |_, _, _| {
+                        if let Err(error) = open_path(&root) {
+                            log::warn!("settings: cannot open {}: {error}", root.display());
+                        }
+                    }),
+            )
+            .child(
+                Button::new("change-music-folder")
+                    .label(match busy {
+                        true => t!("settings-music-folder-moving"),
+                        false => t!("settings-music-folder-change"),
+                    })
+                    .icon("icons/folder-plus.svg")
+                    .small()
+                    .outline()
+                    .disabled(busy)
+                    .on_click(|_, _, cx| change_music_folder(cx)),
+            );
+        self.row(
+            t!("settings-music-folder"),
+            vault.music_root().display().to_string().into(),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            buttons.into_any_element(),
+        )
+    }
+
     fn import_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -1723,6 +1788,51 @@ impl SettingsView {
         )
     }
 
+    fn play_videos_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let on = self.settings.read(cx).play_videos();
+        self.row(
+            t!("settings-play-videos"),
+            t!("settings-play-videos-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Switch::new("play-videos", on)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings
+                        .update(cx, |settings, cx| settings.set_play_videos(!on, cx));
+                }))
+                .into_any_element(),
+        )
+    }
+
+    fn song_ambience_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let id = self
+            .playback
+            .read(cx)
+            .track()
+            .and_then(|track| track.id.clone());
+        let on = id
+            .as_deref()
+            .is_some_and(|id| self.settings.read(cx).song_ambience(id));
+        let switch = Switch::new("song-ambience", on)
+            .disabled(id.is_none())
+            .when_some(id, |switch, id| {
+                switch.on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings.update(cx, |settings, cx| {
+                        settings.set_song_ambience(id.clone(), !on, cx)
+                    });
+                }))
+            });
+        self.row(
+            t!("settings-song-ambience"),
+            t!("settings-song-ambience-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            switch.into_any_element(),
+        )
+    }
+
     fn playback_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -2180,7 +2290,11 @@ impl SettingsView {
         let account = music::youtube::account::load();
         let busy = self.account_task.is_some() || Sonora::global(cx).vault.read(cx).importing();
         let mode = account.as_ref().map(|account| {
-            i18n::lookup(&format!("settings-account-mode-{}", account.mode.id()), None).to_string()
+            i18n::lookup(
+                &format!("settings-account-mode-{}", account.mode.id()),
+                None,
+            )
+            .to_string()
         });
         let detail = match (&self.account_error, &account) {
             (Some(error), _) => error.clone(),
@@ -2264,13 +2378,19 @@ impl SettingsView {
             None => self.settings.read(cx).ytm_account_mode().to_owned(),
         };
         let label = |id: &str| i18n::lookup(&format!("settings-account-mode-{id}"), None);
-        let picker = Picker::new(ACCOUNT_MODE, &self.popovers, label(&current))
-            .items([AccountMode::Import, AccountMode::Downloads, AccountMode::Full].map(|mode| {
+        let picker = Picker::new(ACCOUNT_MODE, &self.popovers, label(&current)).items(
+            [
+                AccountMode::Import,
+                AccountMode::Downloads,
+                AccountMode::Full,
+            ]
+            .map(|mode| {
                 MenuItem::new(mode.id(), label(mode.id()))
                     .selected(mode.id() == current)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.settings
-                            .update(cx, |settings, cx| settings.set_ytm_account_mode(mode.id(), cx));
+                        this.settings.update(cx, |settings, cx| {
+                            settings.set_ytm_account_mode(mode.id(), cx)
+                        });
                         if music::youtube::account::load().is_some() {
                             if let Err(error) = music::youtube::account::set_mode(mode) {
                                 this.account_error = Some(format!("{error:#}").into());
@@ -2285,7 +2405,8 @@ impl SettingsView {
                         }
                         cx.notify();
                     }))
-            }));
+            }),
+        );
         self.row(
             t!("settings-account-mode"),
             t!("settings-account-mode-detail"),
@@ -2471,7 +2592,7 @@ impl SettingsView {
         )
     }
 
-    /// The About row that opens the current log file in whatever the system reads text with.
+    /// Opens the current log file in whatever the system reads text with.
     /// The button is disabled when the platform names no state or cache folder to log into.
     fn log_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
@@ -3513,7 +3634,7 @@ impl Render for SettingsView {
         }
 
         let general = self.tab == SettingsTab::General && !searching;
-        let about = self.tab == SettingsTab::About && !searching;
+        let updates = self.tab == SettingsTab::Updates && !searching;
         let view = cx.entity().downgrade();
 
         div()
@@ -3566,9 +3687,7 @@ impl Render for SettingsView {
                                     .child(Separator::horizontal().w_full())
                             })
                             .child(self.panel(window, cx))
-                            .when(about, |this| {
-                                this.child(self.notice(cx))
-                            }),
+                            .when(updates, |this| this.child(self.notice(cx))),
                     ),
             )
             .when(self.account_prompt, |this| {
@@ -3775,6 +3894,38 @@ fn hertz(frequency: f32) -> SharedString {
         ),
         false => t!("settings-equalizer-hertz", hz = frequency.round() as i64),
     }
+}
+
+/// Asks for a new music folder, then moves every download there once the listener confirms.
+fn change_music_folder(cx: &mut App) {
+    let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: None,
+    });
+    cx.spawn(async move |cx| {
+        let Ok(Ok(Some(paths))) = receiver.await else {
+            return;
+        };
+        let Some(folder) = paths.into_iter().next() else {
+            return;
+        };
+        cx.update(|cx| {
+            let vault = Sonora::global(cx).vault.clone();
+            let count = vault.read(cx).placed_count();
+            let shown = folder.display().to_string().into();
+            crate::shared::confirm::Confirm::ask(
+                crate::shared::confirm::Kind::MoveMusic {
+                    folder: shown,
+                    count,
+                },
+                move |cx| vault.update(cx, |vault, cx| vault.relocate(folder, cx)),
+                cx,
+            );
+        });
+    })
+    .detach();
 }
 
 /// Asks for an extracted Takeout folder and imports it into the current profile.

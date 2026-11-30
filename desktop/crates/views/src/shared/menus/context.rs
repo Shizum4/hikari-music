@@ -978,10 +978,19 @@ fn copy_link(kind: MediaKind, id: &str, cx: &mut App) {
     let Some(client) = client else {
         return;
     };
-    let Some(url) = client.share_url(kind, id) else {
+    if let Some(url) = client.share_url(kind, id) {
+        cx.write_to_clipboard(ClipboardItem::new_string(url));
         return;
-    };
-    cx.write_to_clipboard(ClipboardItem::new_string(url));
+    }
+    let id = id.to_owned();
+    let task =
+        state::Io::global(cx).spawn(async move { client.resolve_share_url(kind, &id).await });
+    cx.spawn(async move |cx| {
+        if let Ok(Some(url)) = task.await {
+            cx.update(|cx| cx.write_to_clipboard(ClipboardItem::new_string(url)));
+        }
+    })
+    .detach();
 }
 
 fn playlist_library_item(playlist: Playlist, cx: &App) -> MenuItem {

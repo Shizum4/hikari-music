@@ -144,12 +144,22 @@ impl SoundCloudClient {
         Err(last_error.unwrap_or_else(|| anyhow::anyhow!("no supported SoundCloud audio stream")))
     }
 
-    pub(super) async fn fetch_download(&self, id: &str) -> Result<Download> {
+    pub(super) async fn fetch_download(
+        &self,
+        id: &str,
+        progress: &crate::downloads::Progress<'_>,
+    ) -> Result<Download> {
         let (mut source, extension, _) = self.open_audio(id).await?;
+        let total = match &source.input {
+            Input::Progressive(response) => response.content_length(),
+            Input::Segments(_) => None,
+        };
         let mut bytes = Vec::new();
         while let Some(chunk) = source.chunk().await? {
             bytes.extend_from_slice(&chunk);
+            progress(bytes.len() as u64, total);
         }
+        progress(bytes.len() as u64, Some(bytes.len() as u64));
         ensure!(!bytes.is_empty(), "SoundCloud returned empty audio");
         Ok(Download { bytes, extension })
     }

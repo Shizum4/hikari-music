@@ -732,3 +732,16 @@ settings-account-mode-import = 导入一次
 settings-account-mode-downloads = 仅下载
 settings-account-mode-full = 全部
 toast-account-imported = 已从 YouTube Music 账号导入 { $name } 项
+
+settings-music-folder = 音乐文件夹
+settings-music-folder-open = 打开
+settings-music-folder-change = 更改…
+settings-music-folder-moving = 正在移动…
+confirm-move-music-title = 移动你的音乐？
+confirm-move-music-detail = { $count ->
+   *[other] 将你下载的 { $count } 首歌曲移动到 { $folder }？只有在副本校验通过后才会删除原文件。
+}
+confirm-move-music-action = 移动
+toast-relocated = 音乐文件夹已移动（{ $name } 个文件）
+toast-relocate-failed = 音乐文件夹未移动。{ $name }
+toast-relocate-busy = 请等待下载和导入完成后再移动音乐文件夹

@@ -20,6 +20,7 @@ import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudId
 import io.github.shizum4.hikarimusic.shared.soundcloud.soundCloudSongId
 import io.github.shizum4.hikarimusic.shared.soundcloud.soundCloudTrackId
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -88,9 +89,36 @@ class NewPipeSoundCloud(
 
     override suspend fun searchCollections(query: String): List<YTItem> =
         io {
-            val users = collection(apiGet("search/users", "q" to query, "limit" to "5")).mapNotNull { parseUser(it) }
-            val albums = collection(apiGet("search/albums", "q" to query, "limit" to "5")).mapNotNull { parseSet(it) }
-            users + albums
+            kotlinx.coroutines.supervisorScope {
+                val users = async { searchCollection("search/users", query, ::parseUser) }
+                val albums = async { searchCollection("search/albums", query, ::parseSet) }
+                users.await() + albums.await()
+            }
+        }
+
+    private fun <T : YTItem> searchCollection(path: String, query: String, parse: (JsonObject) -> T?): List<T> =
+        try {
+            collection(apiGet(path, "q" to query, "limit" to "10")).mapNotNull(parse)
+        } catch (error: Exception) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
+            Timber.tag(TAG).w("SoundCloud %s failed: %s", path, error.javaClass.simpleName)
+            emptyList()
+        }
+
+    override suspend fun permalink(id: String): String? =
+        io {
+            val path = when {
+                id.startsWith(SOUNDCLOUD_USER_PREFIX) -> "users/" + id.removePrefix(SOUNDCLOUD_USER_PREFIX)
+                id.startsWith(SOUNDCLOUD_SET_PREFIX) -> "playlists/" + id.removePrefix(SOUNDCLOUD_SET_PREFIX)
+                isSoundCloudId(id) -> "tracks/" + soundCloudTrackId(id)
+                else -> return@io null
+            }
+            try {
+                apiGet(path).jsonObject.str("permalink_url")?.takeIf(::isSoundCloudLink)
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                null
+            }
         }
 
     override suspend fun artist(id: String): SoundCloudArtist =

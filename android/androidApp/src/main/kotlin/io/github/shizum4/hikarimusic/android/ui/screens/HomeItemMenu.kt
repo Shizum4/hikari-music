@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +49,7 @@ import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupContent
 import io.github.shizum4.hikarimusic.shared.ui.menu.BuiltinPlaylistMenu
 import io.github.shizum4.hikarimusic.shared.ui.menu.loadMediaItemSongs
+import io.github.shizum4.hikarimusic.android.ui.utils.resolveMediaLink
 import io.github.shizum4.hikarimusic.shared.utils.ShareUrls
 import io.github.shizum4.hikarimusic.shared.utils.evictArtworkCache
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackNetworkStateStore
@@ -78,6 +81,7 @@ internal fun HomeItemMenu(
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val imageLoader: ImageLoader = koinInject()
     val scope = rememberCoroutineScope()
+    val shareScope = LocalLifecycleOwner.current.lifecycleScope
     var detailsSong by remember { mutableStateOf<SongItem?>(null) }
     var exportItem by remember { mutableStateOf<YTItem?>(null) }
 
@@ -154,10 +158,9 @@ internal fun HomeItemMenu(
                     onAddToQueue = { playerConnection?.addToQueue(song) },
                     onLike = { SongLikeState.toggleLike(song) },
                     onShare = {
-                        share(
-                            ShareUrls.song(song.id),
-                            shareSongText,
-                        )
+                        shareScope.launch {
+                            context.resolveMediaLink(song.id) { ShareUrls.song(song.id) }?.let { share(it, shareSongText) }
+                        }
                     },
                     onGoToAlbum =
                         if (item is EpisodeItem) {
@@ -219,10 +222,9 @@ internal fun HomeItemMenu(
                         playerConnection?.playAlbum(item.id, item.title, shuffle = true)
                     },
                     onShare = {
-                        share(
-                            ShareUrls.album(item.id),
-                            shareAlbumText,
-                        )
+                        shareScope.launch {
+                            context.resolveMediaLink(item.id) { ShareUrls.album(item.id) }?.let { share(it, shareAlbumText) }
+                        }
                     },
                     onPlayNext = { queueCollection(item, playNext = true) },
                     onAddToQueue = { queueCollection(item, playNext = false) },
@@ -241,10 +243,9 @@ internal fun HomeItemMenu(
                         }
                     },
                     onShare = {
-                        share(
-                            ShareUrls.artist(item.id),
-                            shareArtistText,
-                        )
+                        shareScope.launch {
+                            context.resolveMediaLink(item.id) { ShareUrls.artist(item.id) }?.let { share(it, shareArtistText) }
+                        }
                     },
                 )
             }

@@ -126,7 +126,12 @@ internal fun PlayerBottomControls(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(modifier = Modifier.height(8.dp))
-        Box(Modifier.height(NowPlayingTabsHeight - 8.dp), contentAlignment = Alignment.Center) { PlayerVolumeControl() }
+        Row(Modifier.height(NowPlayingTabsHeight - 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { PlayerVolumeControl() }
+            LocalPlayerSession.current?.currentSong?.collectAsState()?.value?.let {
+                LocalPlayerPlatform.current.DownloadButton(it)
+            }
+        }
         Spacer(modifier = Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),

@@ -13,6 +13,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -49,6 +51,7 @@ import io.github.shizum4.hikarimusic.shared.ui.menu.MediaDownloadState
 import io.github.shizum4.hikarimusic.shared.ui.menu.MediaMenuSheetContent
 import io.github.shizum4.hikarimusic.shared.ui.menu.rememberDeleteUploadAction
 import io.github.shizum4.hikarimusic.shared.ui.menu.songMediaMenuModel
+import io.github.shizum4.hikarimusic.android.ui.utils.resolveMediaLink
 import io.github.shizum4.hikarimusic.shared.utils.ShareUrls
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -105,6 +108,7 @@ fun SongMenu(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDetails by remember(song.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val shareScope = LocalLifecycleOwner.current.lifecycleScope
     val menuSheetState = rememberModalSheetState(confirmValueChange = { it != SheetValue.Hidden || !downloadAction.isConfirming() })
     val isTv = LocalIsTv.current
     val isMouseInput = LocalContextMenuAnchor.current.isMouseInput
@@ -157,19 +161,25 @@ fun SongMenu(
             },
             onShare =
                 onShare ?: {
-                    val intent =
-                        Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, ShareUrls.song(song.id))
-                        }
-                    val chooser = Intent.createChooser(intent, shareSongText).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                    context.startActivitySafely(chooser)
+                    shareScope.launch {
+                        val url = context.resolveMediaLink(song.id) { ShareUrls.song(song.id) } ?: return@launch
+                        val intent =
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, url)
+                            }
+                        val chooser = Intent.createChooser(intent, shareSongText).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                        context.startActivitySafely(chooser)
+                    }
                     Unit
                 },
             onAltShare =
                 onAltShare ?: {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    clipboard?.setPrimaryClip(ClipData.newPlainText("Hikari Music", ShareUrls.song(song.id)))
+                    shareScope.launch {
+                        val url = context.resolveMediaLink(song.id) { ShareUrls.song(song.id) } ?: return@launch
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("Hikari Music", url))
+                    }
                     Unit
                 },
             onSuggestToHost = {

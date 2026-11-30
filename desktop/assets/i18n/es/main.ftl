@@ -826,3 +826,17 @@ settings-account-mode-import = Importar una vez
 settings-account-mode-downloads = Solo descargas
 settings-account-mode-full = Todo
 toast-account-imported = Se importaron { $name } elementos de tu cuenta de YouTube Music
+
+settings-music-folder = Carpeta de música
+settings-music-folder-open = Abrir
+settings-music-folder-change = Cambiar…
+settings-music-folder-moving = Moviendo…
+confirm-move-music-title = ¿Mover tu música?
+confirm-move-music-detail = { $count ->
+    [one] ¿Mover tu canción descargada a { $folder }? El original se borra solo después de verificar su copia.
+   *[other] ¿Mover tus { $count } canciones descargadas a { $folder }? Los originales se borran solo después de verificar cada copia.
+}
+confirm-move-music-action = Mover
+toast-relocated = Carpeta de música movida ({ $name } archivos)
+toast-relocate-failed = No se movió la carpeta de música. { $name }
+toast-relocate-busy = Espera a que terminen las descargas e importaciones antes de mover la carpeta de música

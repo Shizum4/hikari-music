@@ -13,11 +13,11 @@ use std::time::Duration;
 use anyhow::{Context as _, Result, ensure};
 use tokio::sync::Semaphore;
 
-use crate::Track;
 use crate::downloads::Download;
+use crate::{Album, AlbumDetail, Track};
 
 use self::http::{Host, Http};
-use self::wire::{PREFIX, PublicTrack, Search, track_number};
+use self::wire::{ALBUM_PREFIX, AlbumSearch, PublicAlbum, PublicTrack, Search, track_number};
 
 const SEARCH_LIMIT: usize = 25;
 const SHARE_CACHE_LIMIT: usize = 256;
@@ -27,7 +27,13 @@ pub fn is_public_link(url: &str) -> bool {
 }
 
 pub fn is_track_id(id: &str) -> bool {
-    id.starts_with(PREFIX)
+    track_number(id).is_ok()
+}
+
+pub(super) fn is_album_id(id: &str) -> bool {
+    id.strip_prefix(ALBUM_PREFIX)
+        .and_then(|number| number.parse::<u64>().ok())
+        .is_some()
 }
 
 pub struct SoundCloudClient {
@@ -67,6 +73,87 @@ impl SoundCloudClient {
             .collect())
     }
 
+    pub async fn search_albums(&self, query: &str) -> Result<Vec<Album>> {
+        let result: AlbumSearch = tokio::time::timeout(
+            Duration::from_secs(25),
+            self.http
+                .api("search/albums", &[("q", query), ("limit", "12")]),
+        )
+        .await
+        .context("SoundCloud album search timed out")??;
+        Ok(result
+            .collection
+            .iter()
+            .filter_map(|raw| self.map_album(raw))
+            .collect())
+    }
+
+    pub async fn album(&self, id: &str) -> Result<AlbumDetail> {
+        let number: u64 = id
+            .strip_prefix(ALBUM_PREFIX)
+            .context("invalid SoundCloud album id")?
+            .parse()?;
+        let raw: PublicAlbum = self.http.api(&format!("playlists/{number}"), &[]).await?;
+        let mut album = self
+            .map_album(&raw)
+            .context("SoundCloud album has no title")?;
+        let missing = raw
+            .tracks
+            .iter()
+            .filter(|track| track.track().is_none())
+            .filter_map(|track| track.id)
+            .collect::<Vec<_>>();
+        let mut filled = std::collections::HashMap::new();
+        for chunk in missing.chunks(50) {
+            let ids = chunk
+                .iter()
+                .map(u64::to_string)
+                .collect::<Vec<_>>()
+                .join(",");
+            let tracks: Vec<PublicTrack> = self.http.api("tracks", &[("ids", &ids)]).await?;
+            filled.extend(
+                tracks
+                    .into_iter()
+                    .filter_map(|track| Some((track.id?, self.map_track(&track)?))),
+            );
+        }
+        let tracks: Vec<_> = raw
+            .tracks
+            .iter()
+            .filter_map(|raw| self.map_track(raw).or_else(|| filled.remove(&raw.id?)))
+            .enumerate()
+            .map(|(index, mut track)| {
+                track.album = album.name.clone();
+                track.album_id = Some(album.id.clone());
+                track.track_number = (index + 1) as u32;
+                track
+            })
+            .collect();
+        if album.cover.is_none() {
+            album.cover = tracks.first().and_then(|track| track.cover.clone());
+            album.cover_large = album.cover.clone();
+        }
+        Ok(AlbumDetail { album, tracks })
+    }
+
+    pub(crate) async fn resolve_share_url(&self, id: &str) -> Option<String> {
+        if let Some(url) = self.share_url(id) {
+            return Some(url);
+        }
+        if is_album_id(id) {
+            let number = id.strip_prefix(ALBUM_PREFIX)?;
+            let raw: PublicAlbum = self
+                .http
+                .api(&format!("playlists/{number}"), &[])
+                .await
+                .ok()?;
+            self.map_album(&raw)?;
+        } else {
+            self.track(id).await.ok()?;
+        }
+        self.share_url(id)
+    }
+
     pub async fn resolve(&self, link: &str) -> Result<Track> {
         tokio::time::timeout(Duration::from_secs(40), async {
             let url = self.http.canonical_link(link).await?;
@@ -87,7 +174,15 @@ impl SoundCloudClient {
     }
 
     pub async fn download(&self, id: &str) -> Result<Download> {
-        self.fetch_download(id).await
+        self.download_with_progress(id, &|_, _| {}).await
+    }
+
+    pub(crate) async fn download_with_progress(
+        &self,
+        id: &str,
+        progress: &crate::downloads::Progress<'_>,
+    ) -> Result<Download> {
+        self.fetch_download(id, progress).await
     }
 
     pub(crate) fn share_url(&self, id: &str) -> Option<String> {
@@ -111,18 +206,27 @@ impl SoundCloudClient {
 
     fn map_track(&self, raw: &PublicTrack) -> Option<Track> {
         let track = raw.track()?;
-        if let Some(id) = &track.id
-            && let Some(url) = raw.permalink_url.as_deref()
+        self.remember_share(track.id.as_deref()?, raw.permalink_url.as_deref());
+        Some(track)
+    }
+
+    fn map_album(&self, raw: &PublicAlbum) -> Option<Album> {
+        let album = raw.map()?;
+        self.remember_share(&album.id, raw.permalink_url.as_deref());
+        Some(album)
+    }
+
+    fn remember_share(&self, id: &str, url: Option<&str>) {
+        if let Some(url) = url
             && let Ok(mut url) = Host::Link.parse(url)
             && let Ok(mut shares) = self.shares.lock()
         {
             url.set_query(None);
             url.set_fragment(None);
             shares.retain(|(known, _)| known != id);
-            shares.push_front((id.clone(), url.into()));
+            shares.push_front((id.to_owned(), url.into()));
             shares.truncate(SHARE_CACHE_LIMIT);
         }
-        Some(track)
     }
 }
 
@@ -245,7 +349,13 @@ mod blend_tests {
             song("c", "Other", "X", 100, true),
         ];
         let cloud = vec![
-            song("soundcloud:1", "Aoi - Blue Sky (Official Audio)", "aoi_music", 201, true),
+            song(
+                "soundcloud:1",
+                "Aoi - Blue Sky (Official Audio)",
+                "aoi_music",
+                201,
+                true,
+            ),
             song("soundcloud:2", "Night", "Kuro Official", 182, true),
             song("soundcloud:3", "Something Else", "Y", 150, true),
             song("soundcloud:4", "Blue Sky", "Aoi", 260, true),

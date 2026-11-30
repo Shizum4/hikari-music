@@ -884,7 +884,7 @@
     <!-- Translators: Supporting text beneath the restore option in the settings. -->
     <string name="settings_backup_restore_description">Back up your library or import it from other apps</string>
     <!-- Translators: Option or section label for application about in the settings. -->
-    <string name="settings_application_about">Application &amp; about</string>
+    <string name="settings_application_about">Application</string>
     <!-- Translators: Heading for open supported links in the settings. -->
     <string name="settings_open_supported_links_title">Open supported links</string>
     <!-- Translators: Heading for updates in the settings. -->
@@ -5078,7 +5078,7 @@
     <string name="show_player_video_button">Audio/video picker</string>
     <string name="onboarding_language_lyrics_description">Choose the app language and how lyrics appear.</string>
     <string name="onboarding_playback_description">Choose whether to play music on TVs and speakers.</string>
-    <string name="play_music_videos_description">Show the video for songs that have one (uses more data)</string>
+    <string name="play_music_videos_description">Play a music video when available. Otherwise, show the cover.</string>
     <string name="cast_description">Play music on your TV, Chromecast or Sonos speakers using the same Wi-Fi</string>
     <!-- Translators: Short heading and switch label for TV and speaker playback in the Player settings. -->
     <string name="settings_cast_title">Cast</string>
@@ -5802,4 +5802,9 @@
     <string name="download_move_progress">Moving %1$d of %2$d…</string>
     <string name="download_move_done">Downloads moved</string>
     <string name="download_move_failed">Some downloads could not be moved and stay where they were</string>
+    <string name="settings_song_ambience">Ambience for this song</string>
+    <string name="settings_song_ambience_description">Animate the player background with colors from the cover.</string>
+    <string name="download_in_progress">Downloading</string>
+    <string name="soundcloud_share_unavailable">Couldn’t get the SoundCloud link</string>
+    <string name="download_location_invalid">Hikari Music couldn’t get write access to this folder.</string>
 </resources>

@@ -155,6 +155,7 @@ class AuthManager {
 
         fun failed() {
             if (hasSupportedYouTubeAuthCookie(expectedCookie) &&
+                Settings.shared.accountName.isBlank() &&
                 expectedCookie == Settings.shared.innerTubeCookie &&
                 expectedDataSyncId == Settings.shared.dataSyncId && expectedAuthUser == Settings.shared.innerTubeAuthUser
             ) {

@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.ContextCompat
@@ -57,7 +56,6 @@ import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
 import io.github.shizum4.hikarimusic.shared.db.entities.KIND_DOWNLOAD
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.cast_permission_required
-import io.github.shizum4.hikarimusic.shared.generated.resources.queued_songs
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_lyrics
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_song_to_story
 import io.github.shizum4.hikarimusic.shared.generated.resources.unknown
@@ -76,7 +74,6 @@ import io.github.shizum4.hikarimusic.shared.ui.player.PlayerPlatform
 import io.github.shizum4.hikarimusic.shared.viewmodels.PlayerViewModel
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import io.github.shizum4.hikarimusic.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
@@ -480,24 +477,20 @@ class AndroidPlayerPlatform(
         return remember(downloaded) { downloaded.mapTo(mutableSetOf()) { it.songId } }
     }
 
+    override val showManualVideoSwitch = false
+
+    @Composable
+    override fun DownloadButton(song: SongItem) = PlayerDownloadButton(song)
+
     @Composable
     override fun rememberSongDownloader(): (List<SongItem>) -> Unit {
-        val context = LocalContext.current
-        val resources = LocalResources.current
         val downloadManager: SongDownloadManager = koinInject()
         val requireDownloadNotifications = rememberDownloadPermissionGate()
         val coroutineScope = rememberCoroutineScope()
         return { songs ->
             requireDownloadNotifications {
                 coroutineScope.launch {
-                    val requested = songs.distinctBy { it.id }.size
-                    val completed = downloadManager.downloadAll(songs)
-                    Toast
-                        .makeText(
-                            context,
-                            getPluralString(Res.plurals.queued_songs, requested, completed, requested),
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                    downloadManager.downloadAll(songs)
                 }
             }
         }

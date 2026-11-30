@@ -15,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import timber.log.Timber
@@ -93,7 +94,13 @@ class DownloadService : Service() {
                     manager.resetInterruptedDownloads()
                     var completedStartId = 0
                     do {
-                        while (isActive && manager.processNext()) {
+                        coroutineScope {
+                            repeat(3) {
+                                launch {
+                                    while (isActive && manager.processNext()) {
+                                    }
+                                }
+                            }
                         }
                     } while (
                         synchronized(drainLock) {

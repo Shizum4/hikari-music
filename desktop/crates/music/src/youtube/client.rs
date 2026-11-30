@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use tokio::task::JoinSet;
 use ytmusic::YtMusic;
 
-use crate::soundcloud::{SoundCloudClient, is_track_id};
+use crate::soundcloud::{SoundCloudClient, is_album_id, is_track_id};
 use crate::youtube::{genres, radio, subscriptions, wire};
 use crate::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, Feed, Genre,
@@ -126,7 +126,7 @@ impl YouTubeClient {
 #[async_trait]
 impl MusicApi for YouTubeClient {
     fn share_url(&self, kind: MediaKind, id: &str) -> Option<String> {
-        if kind == MediaKind::Track && is_track_id(id) {
+        if is_track_id(id) || is_album_id(id) {
             return self.soundcloud.as_ref()?.share_url(id);
         }
         let id = escape::component(id);
@@ -137,6 +137,83 @@ impl MusicApi for YouTubeClient {
             MediaKind::Playlist => format!("https://music.youtube.com/playlist?list={id}"),
         };
         Some(url)
+    }
+
+    async fn music_video(&self, track: &Track) -> Result<Option<String>> {
+        let Some(id) = track
+            .id
+            .as_deref()
+            .filter(|id| id.len() == 11 && !track.duration.is_zero())
+        else {
+            return Ok(None);
+        };
+        let response = self.api.execute(
+            "search",
+            ytmusic::Client::Music,
+            serde_json::json!({ "query": format!("{} {}", track.name, track.artists), "params": "EgWKAQIQAWoKEAkQBRAKEAMQBA%3D%3D" }),
+        ).await?;
+        let candidates = ytmusic::parse::find_renderers(&response, "musicShelfRenderer")
+            .into_iter()
+            .flat_map(|shelf| {
+                shelf
+                    .get("contents")
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+            })
+            .filter_map(ytmusic::parse::list_item_track)
+            .filter(|candidate| candidate.available && candidate.is_video());
+        let match_id = candidates
+            .filter(|video| {
+                video.video_id.as_deref() == Some(id)
+                    || (video.title.eq_ignore_ascii_case(&track.name)
+                        && video.artists.iter().any(|artist| {
+                            track
+                                .artist_refs
+                                .iter()
+                                .any(|known| known.name.eq_ignore_ascii_case(&artist.name))
+                        })
+                        && video.duration.is_some_and(|duration| {
+                            duration.abs_diff(track.duration).as_secs_f64() < 2.
+                        }))
+            })
+            .find_map(|video| video.video_id);
+        let Some(video) = match_id else {
+            return Ok(None);
+        };
+        let response = self
+            .stream
+            .player_response(&video, ytmusic::Client::VisionOs)
+            .await?;
+        let format = response
+            .pointer("/streamingData/adaptiveFormats")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|format| {
+                let height = format.get("height")?.as_u64()?;
+                let mime = format.get("mimeType")?.as_str()?;
+                let url = reqwest::Url::parse(format.get("url")?.as_str()?).ok()?;
+                (height <= 480
+                    && mime.starts_with("video/mp4")
+                    && url.scheme() == "https"
+                    && url
+                        .host_str()
+                        .is_some_and(|host| host.ends_with(".googlevideo.com"))
+                    && url.username().is_empty()
+                    && url.password().is_none()
+                    && url.port().is_none())
+                .then_some((height, url.to_string()))
+            })
+            .max_by_key(|(height, _)| *height);
+        Ok(format.map(|(_, url)| url))
+    }
+
+    async fn resolve_share_url(&self, kind: MediaKind, id: &str) -> Option<String> {
+        if is_track_id(id) || is_album_id(id) {
+            return self.soundcloud.as_ref()?.resolve_share_url(id).await;
+        }
+        self.share_url(kind, id)
     }
 
     async fn profile(&self) -> Result<UserProfile> {
@@ -209,17 +286,26 @@ impl MusicApi for YouTubeClient {
     /// serves one (stored as Ogg Opus after a remux), else what the player would play, which
     /// is AAC.
     async fn download(&self, track_id: &str) -> Result<crate::downloads::Download> {
+        self.download_with_progress(track_id, &|_, _| {}).await
+    }
+
+    async fn download_with_progress(
+        &self,
+        track_id: &str,
+        progress: &crate::downloads::Progress<'_>,
+    ) -> Result<crate::downloads::Download> {
         if is_track_id(track_id) {
             return self
                 .soundcloud
                 .as_ref()
                 .context("SoundCloud is unavailable")?
-                .download(track_id)
+                .download_with_progress(track_id, progress)
                 .await;
         }
         match self.best_opus(track_id).await {
             Ok(Some(format)) => match self.stream.download(&format).await {
                 Ok(bytes) => {
+                    progress(bytes.len() as u64, Some(bytes.len() as u64));
                     return Ok(crate::downloads::Download {
                         bytes,
                         extension: "webm",
@@ -230,7 +316,13 @@ impl MusicApi for YouTubeClient {
             Ok(None) => {}
             Err(error) => log::debug!("youtube: no opus stream for {track_id}: {error:#}"),
         }
-        let (format, bytes) = self.stream.load_audio(track_id).await?;
+        let (format, mut body) = self.stream.open_audio(track_id).await?;
+        let total = body.total();
+        let mut bytes = Vec::new();
+        while let Some(chunk) = body.chunk().await? {
+            bytes.extend_from_slice(&chunk);
+            progress(bytes.len() as u64, total);
+        }
         let extension = match format.mime.split(';').next().unwrap_or_default() {
             "audio/mp4" => "m4a",
             "audio/webm" => "webm",
@@ -397,6 +489,14 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn album(&self, album_id: &str) -> Result<AlbumDetail> {
+        if is_album_id(album_id) {
+            return self
+                .soundcloud
+                .as_ref()
+                .context("SoundCloud is unavailable")?
+                .album(album_id)
+                .await;
+        }
         let mut detail = self.api.album(album_id).await?;
         detail.tracks = self.api.swap_playable(detail.tracks).await;
         Ok(wire::album_detail(detail))
@@ -487,7 +587,7 @@ impl MusicApi for YouTubeClient {
         match (youtube, soundcloud) {
             (Ok(tracks), Ok(public)) => Ok(crate::soundcloud::blend(tracks, public)),
             (Ok(tracks), Err(error)) => {
-                log::debug!("SoundCloud search unavailable: {error:#}");
+                log::warn!("SoundCloud search unavailable: {error:#}");
                 Ok(tracks)
             }
             (Err(_), Ok(public)) if !public.is_empty() => Ok(public),
@@ -496,13 +596,26 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn search_albums(&self, query: &str) -> Result<Vec<Album>> {
-        Ok(self
-            .api
-            .search_albums(query)
-            .await?
-            .into_iter()
-            .map(wire::album)
-            .collect())
+        let (youtube, cloud) = tokio::join!(self.api.search_albums(query), async {
+            match &self.soundcloud {
+                Some(source) => source.search_albums(query).await.unwrap_or_default(),
+                None => Vec::new(),
+            }
+        });
+        let mut albums: Vec<Album> = match youtube {
+            Ok(albums) => albums.into_iter().map(wire::album).collect(),
+            Err(error) if cloud.is_empty() => return Err(error),
+            Err(_) => Vec::new(),
+        };
+        for album in cloud {
+            if !albums.iter().any(|known| {
+                known.name.eq_ignore_ascii_case(&album.name)
+                    && known.artists.eq_ignore_ascii_case(&album.artists)
+            }) {
+                albums.push(album);
+            }
+        }
+        Ok(albums)
     }
 
     async fn search_playlists(&self, query: &str) -> Result<Vec<Playlist>> {

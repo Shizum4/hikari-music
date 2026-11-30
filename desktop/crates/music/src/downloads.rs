@@ -5,6 +5,9 @@ use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context as _, Result};
 
+/// Called when another part of the audio has arrived. The length can be unknown.
+pub type Progress<'a> = dyn Fn(u64, Option<u64>) + Send + Sync + 'a;
+
 /// A track's bytes fetched to keep, with the file extension they are stored under.
 pub struct Download {
     pub bytes: Vec<u8>,
@@ -39,7 +42,7 @@ pub fn music_dir() -> PathBuf {
     }
     if let Some(dir) = std::fs::read_to_string(music_dir_setting())
         .ok()
-        .map(|text| PathBuf::from(text.trim()))
+        .map(|text| PathBuf::from(text.strip_suffix('\n').unwrap_or(&text)))
         .filter(|dir| dir.is_absolute())
     {
         return dir;
@@ -66,35 +69,66 @@ fn music_dir_setting() -> PathBuf {
 }
 
 /// Saves `dir` as the music folder for every later `music_dir()` call.
-pub fn set_music_dir(dir: &Path) -> Result<()> {
+fn set_music_dir(dir: &Path) -> Result<()> {
     let setting = music_dir_setting();
     if let Some(parent) = setting.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(&setting, format!("{}\n", dir.display()))
-        .with_context(|| format!("cannot write {}", setting.display()))
+    let mut pending =
+        tempfile::NamedTempFile::new_in(setting.parent().context("missing settings directory")?)?;
+    use std::io::Write as _;
+    anyhow::ensure!(dir.is_dir(), "the music folder is not a directory");
+    writeln!(
+        pending,
+        "{}",
+        dir.to_str().context("music folder must be valid UTF-8")?
+    )?;
+    pending.as_file().sync_all()?;
+    pending
+        .persist(&setting)
+        .with_context(|| format!("cannot write {}", setting.display()))?;
+    Ok(())
 }
 
 /// Moves `files` (relative paths, plus their `.lrc` sidecars) from `from` to the same place under
-/// `to`. A rename that fails (another filesystem) falls back to a copy checked by hash. Any
-/// failure undoes every step, and no original is deleted before every copy is verified.
+/// `to`. A hard link avoids copying on the same filesystem. Other files are copied and
+/// verified before the settings change is committed and originals are removed.
 /// Returns how many files moved.
-pub fn relocate(from: &Path, to: &Path, files: &[PathBuf]) -> Result<usize> {
-    relocate_with(from, to, files, &|a, b| std::fs::rename(a, b), &|_| {})
+pub fn relocate_music_dir(from: &Path, to: &Path, files: &[PathBuf]) -> Result<usize> {
+    let _writes = FILE_WRITES
+        .lock()
+        .map_err(|_| anyhow::anyhow!("music folder is busy"))?;
+    let from = from.canonicalize().unwrap_or_else(|_| from.to_owned());
+    let to = to
+        .canonicalize()
+        .context("cannot open the selected music folder")?;
+    if from == to {
+        return Ok(0);
+    }
+    relocate_with(
+        &from,
+        &to,
+        files,
+        &|a, b| std::fs::hard_link(a, b),
+        &|_| {},
+        &|| set_music_dir(&to),
+    )
 }
 
 fn relocate_with(
     from: &Path,
     to: &Path,
     files: &[PathBuf],
-    rename: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
+    link: &dyn Fn(&Path, &Path) -> std::io::Result<()>,
     after_copy: &dyn Fn(&Path),
+    commit: &dyn Fn() -> Result<()>,
 ) -> Result<usize> {
     anyhow::ensure!(
         !to.starts_with(from) && !from.starts_with(to),
         "the new folder cannot be inside the old one, or the other way round"
     );
     let mut jobs = Vec::new();
+    let mut planned = std::collections::HashSet::new();
     for relative in files {
         anyhow::ensure!(
             relative.is_relative()
@@ -104,7 +138,7 @@ fn relocate_with(
         );
         for path in [relative.clone(), relative.with_extension("lrc")] {
             let source = from.join(&path);
-            if source.is_file() && !jobs.iter().any(|(s, _)| *s == source) {
+            if source.is_file() && planned.insert(source.clone()) {
                 let target = to.join(&path);
                 anyhow::ensure!(
                     target.symlink_metadata().is_err(),
@@ -115,58 +149,46 @@ fn relocate_with(
             }
         }
     }
-    enum Done {
-        Renamed(PathBuf, PathBuf),
-        Copied(PathBuf, PathBuf),
-    }
     let mut done = Vec::new();
-    let step = |source: &Path, target: &Path, done: &mut Vec<Done>| -> Result<()> {
-        std::fs::create_dir_all(target.parent().unwrap_or(to))?;
-        if rename(source, target).is_ok() {
-            done.push(Done::Renamed(source.to_owned(), target.to_owned()));
-            return Ok(());
+    let mut stage = |source: &Path, target: &Path| -> Result<()> {
+        let parent = target.parent().unwrap_or(to);
+        std::fs::create_dir_all(parent)?;
+        if link(source, target).is_err() {
+            let pending = tempfile::NamedTempFile::new_in(parent)?;
+            std::fs::copy(source, pending.path())
+                .with_context(|| format!("cannot copy {}", source.display()))?;
+            after_copy(pending.path());
+            anyhow::ensure!(
+                crate::import::hash(source)? == crate::import::hash(pending.path())?,
+                "{} did not copy intact",
+                source.display()
+            );
+            pending.as_file().sync_all()?;
+            pending
+                .persist_noclobber(target)
+                .with_context(|| format!("cannot place {}", target.display()))?;
         }
-        std::fs::copy(source, target)
-            .with_context(|| format!("cannot copy {}", source.display()))?;
-        done.push(Done::Copied(source.to_owned(), target.to_owned()));
-        after_copy(target);
-        anyhow::ensure!(
-            crate::import::hash(source)? == crate::import::hash(target)?,
-            "{} did not copy intact",
-            source.display()
-        );
+        done.push(target.to_owned());
         Ok(())
     };
-    for (source, target) in &jobs {
-        if let Err(error) = step(source, target, &mut done) {
-            for undo in done.iter().rev() {
-                match undo {
-                    Done::Renamed(source, target) => {
-                        if let Err(error) = std::fs::rename(target, source) {
-                            log::error!("cannot move {} back: {error}", target.display());
-                            continue;
-                        }
-                    }
-                    Done::Copied(_, target) => {
-                        std::fs::remove_file(target).ok();
-                    }
-                }
-                let target = match undo {
-                    Done::Renamed(_, target) | Done::Copied(_, target) => target,
-                };
-                prune_empty(to, target.parent());
-            }
-            return Err(error);
+    if let Err(error) = jobs
+        .iter()
+        .try_for_each(|(source, target)| stage(source, target))
+        .and_then(|()| commit())
+    {
+        for target in done.iter().rev() {
+            std::fs::remove_file(target).ok();
+            prune_empty(to, target.parent());
         }
+        return Err(error);
     }
-    for item in &done {
-        let source = match item {
-            Done::Copied(source, _) => {
-                std::fs::remove_file(source).ok();
-                source
-            }
-            Done::Renamed(source, _) => source,
-        };
+    for (source, _) in &jobs {
+        if let Err(error) = std::fs::remove_file(source) {
+            log::warn!(
+                "could not remove {} after moving it: {error}",
+                source.display()
+            );
+        }
         prune_empty(from, source.parent());
     }
     Ok(jobs.len())
@@ -505,17 +527,34 @@ mod relocate_tests {
     #[test]
     fn moves_files_and_sidecars_keeping_the_layout() {
         let (_dir, from, to, files) = setup();
-        assert_eq!(super::relocate(&from, &to, &files).unwrap(), 2);
+        assert_eq!(
+            super::relocate_with(
+                &from,
+                &to,
+                &files,
+                &|a, b| std::fs::hard_link(a, b),
+                &|_| {},
+                &|| Ok(())
+            )
+            .unwrap(),
+            2
+        );
         assert_eq!(std::fs::read(to.join(&files[0])).unwrap(), b"audio");
         assert!(to.join("Artist/Album/01 - Song.lrc").is_file());
-        assert!(!from.join("Artist").exists(), "empty old folders are pruned");
+        assert!(
+            !from.join("Artist").exists(),
+            "empty old folders are pruned"
+        );
     }
 
     #[test]
     fn another_filesystem_falls_back_to_a_verified_copy() {
         let (_dir, from, to, files) = setup();
         let exdev = |_: &Path, _: &Path| Err(std::io::Error::from_raw_os_error(18));
-        assert_eq!(super::relocate_with(&from, &to, &files, &exdev, &|_| {}).unwrap(), 2);
+        assert_eq!(
+            super::relocate_with(&from, &to, &files, &exdev, &|_| {}, &|| Ok(())).unwrap(),
+            2
+        );
         assert_eq!(std::fs::read(to.join(&files[0])).unwrap(), b"audio");
         assert!(!from.join(&files[0]).exists());
     }
@@ -525,7 +564,7 @@ mod relocate_tests {
         let (_dir, from, to, files) = setup();
         let exdev = |_: &Path, _: &Path| Err(std::io::Error::from_raw_os_error(18));
         let damage = |copy: &Path| std::fs::write(copy, b"broken").unwrap();
-        assert!(super::relocate_with(&from, &to, &files, &exdev, &damage).is_err());
+        assert!(super::relocate_with(&from, &to, &files, &exdev, &damage, &|| Ok(())).is_err());
         assert_eq!(std::fs::read(from.join(&files[0])).unwrap(), b"audio");
         assert!(from.join("Artist/Album/01 - Song.lrc").is_file());
         assert!(!to.join(&files[0]).exists(), "the bad copy is removed");
@@ -539,7 +578,17 @@ mod relocate_tests {
         std::fs::write(from.join("Other/02 - Two.opus"), b"two").unwrap();
         std::fs::create_dir_all(to.join("Other")).unwrap();
         std::fs::write(to.join("Other/02 - Two.opus"), b"taken").unwrap();
-        assert!(super::relocate(&from, &to, &files).is_err());
+        assert!(
+            super::relocate_with(
+                &from,
+                &to,
+                &files,
+                &|a, b| std::fs::hard_link(a, b),
+                &|_| {},
+                &|| Ok(())
+            )
+            .is_err()
+        );
         assert_eq!(std::fs::read(from.join(&files[0])).unwrap(), b"audio");
         assert!(!to.join(&files[0]).exists());
     }
@@ -547,7 +596,16 @@ mod relocate_tests {
     #[test]
     fn nested_folders_are_refused() {
         let (_dir, from, _to, files) = setup();
-        assert!(super::relocate(&from, &from.join("inner"), &files).is_err());
+        assert!(
+            super::relocate_with(
+                &from,
+                &from.join("inner"),
+                &files,
+                &|a, b| std::fs::hard_link(a, b),
+                &|_| {},
+                &|| Ok(())
+            )
+            .is_err()
+        );
     }
 }
-

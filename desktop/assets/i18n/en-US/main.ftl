@@ -1013,3 +1013,23 @@ settings-account-mode-import = Import once
 settings-account-mode-downloads = Downloads only
 settings-account-mode-full = Everything
 toast-account-imported = Imported { $name } items from your YouTube Music account
+
+settings-music-folder = Music folder
+settings-music-folder-open = Open
+settings-music-folder-change = Change…
+settings-music-folder-moving = Moving…
+confirm-move-music-title = Move your music?
+confirm-move-music-detail = { $count ->
+    [one] Move your 1 downloaded song to { $folder }? The original is deleted only after its copy is verified.
+   *[other] Move your { $count } downloaded songs to { $folder }? The originals are deleted only after every copy is verified.
+}
+confirm-move-music-action = Move
+toast-relocated = Music folder moved ({ $name } files)
+toast-relocate-failed = Music folder not moved. { $name }
+toast-relocate-busy = Wait for downloads and imports to finish before moving the music folder
+
+settings-song-ambience = Ambience for this song
+settings-song-ambience-detail = Animate the Now Playing background using the cover colors.
+
+settings-play-videos = Play videos
+settings-play-videos-detail = Play a matching music video in Now Playing when available.

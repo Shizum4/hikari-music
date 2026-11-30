@@ -337,7 +337,6 @@ fun SettingsScreen(
                 add(SettingsPageId.UPDATES)
                 add(SettingsPageId.UPDATE_DETAILS)
             }
-            add(SettingsPageId.ABOUT)
             add(SettingsPageId.SUPPORTED_LINKS)
             if (SharedPreferences.shared.devtoolsUnlocked) {
                 add(SettingsPageId.DEVTOOLS)
@@ -369,6 +368,7 @@ fun SettingsScreen(
             host =
                 SharedSettingsHost(
                     platform = SettingsPlatform.ANDROID,
+                    currentSongId = playerConnection?.currentSong?.collectAsState()?.value?.id,
                     lyricsPreview = { modifier ->
                         val viewModel: PlayerViewModel = koinInject()
                         val castState = playerConnection?.castState?.collectAsState()?.value
@@ -541,7 +541,7 @@ fun SettingsScreen(
                             }
 
                             SettingsChangeEffect.VIDEO_PLAYBACK -> {
-                                if (value == false) playerConnection?.setVideoMode(false)
+                                value?.let { playerConnection?.setVideoMode(it) }
                             }
 
                             SettingsChangeEffect.SENTRY -> {

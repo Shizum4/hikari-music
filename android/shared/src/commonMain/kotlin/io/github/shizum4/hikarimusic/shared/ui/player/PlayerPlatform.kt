@@ -117,6 +117,11 @@ interface PlayerPlatform {
     @Composable
     fun ConnectButton() {}
 
+    val showManualVideoSwitch: Boolean get() = true
+
+    @Composable
+    fun DownloadButton(song: SongItem) {}
+
     @Composable
     fun DeviceConnectSheet(
         onDismiss: () -> Unit,

@@ -297,12 +297,12 @@ class SongDownloadManager(
                 if (!downloadFromCache(song, task.control, onProgress)) {
                     // A failed SABR transfer retries over plain ranges, never SABR again (POCO 2026-11-30:
                     // SABR failed every time there, and the old retry preferred SABR, so downloads always failed).
-                    var lastWasSabr = false
+                    var triedSabr = false
                     downloadWithResourceRefresh(
-                        resolve = { refresh -> resolve(song, refresh, refresh && lastWasSabr) },
+                        resolve = { refresh -> resolve(song, refresh, triedSabr) },
                         isCancelled = { task.control.isCancelled },
                     ) { resource ->
-                        lastWasSabr = resource.isSabr
+                        triedSabr = triedSabr || resource.isSabr
                         audioCacheManager.downloadSong(song = song, resource = resource, control = task.control, onProgress = onProgress)
                     }
                 }
@@ -685,6 +685,8 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 ) {
     var lastFailure: Exception? = null
     repeat(DOWNLOAD_RESOURCE_ATTEMPTS) { attempt ->
+        if (attempt > 0) kotlinx.coroutines.delay(attempt * 500L)
+        check(!isCancelled()) { "Download cancelled" }
         val resource =
             try {
                 requireNotNull(resolve(attempt > 0)) { "No playback resource available" }
@@ -710,7 +712,7 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 
 internal fun trackablePlaylistId(playlistId: String): String? = trackedDownloadPlaylistId(playlistId)
 
-private const val DOWNLOAD_RESOURCE_ATTEMPTS = 3
+private const val DOWNLOAD_RESOURCE_ATTEMPTS = 4
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,

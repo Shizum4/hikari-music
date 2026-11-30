@@ -113,7 +113,8 @@ pub(crate) const LIBRARY_COLUMNS: &[ColumnSpec<TrackField>] =
 
 /// A playlist read as two-line rows: cover, a title of name over artists and album,
 /// and length. No index, no header.
-pub(crate) const PLAYLIST_COLUMNS_TALL: &[ColumnSpec<TrackField>] = &[COVER_LARGE, TITLE, DURATION];
+pub(crate) const PLAYLIST_COLUMNS_TALL: &[ColumnSpec<TrackField>] =
+    &[COVER_LARGE, TITLE, ADDED_AT, DURATION];
 
 pub(crate) const HISTORY_COLUMNS: &[ColumnSpec<TrackField>] =
     &[INDEX, COVER, TITLE, ARTISTS, ALBUM, PLAYED_AT, DURATION];

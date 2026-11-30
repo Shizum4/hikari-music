@@ -1,10 +1,13 @@
 //! YouTube Music's now playing page: the big cover on the left and a panel with Up next,
 //! Lyrics and Related on the right, inside the shell so the top bar and player bar stay.
 
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
 use gpui::prelude::*;
 use gpui::{Context, Entity, Pixels, Render, SharedString, Window, div, px};
 use i18n::t;
-use state::{Playback, Queue, SideTab};
+use state::{Playback, PlaybackState, Queue, SideTab, VideoFrames};
 use ui::{ActiveTheme as _, Artwork, Text};
 
 use crate::chrome::Aside;
@@ -31,7 +34,12 @@ pub(crate) struct NowPlayingView {
     playback: Entity<Playback>,
     queue: Entity<Queue>,
     aside: Entity<Aside>,
+    ambient: Entity<crate::shared::ambient::Ambient>,
     tab: Tab,
+    video_id: Option<String>,
+    video_from: Option<(Duration, Instant)>,
+    video_task: Option<gpui::Task<()>>,
+    video_frame: Option<Arc<gpui::RenderImage>>,
 }
 
 impl NowPlayingView {
@@ -40,16 +48,90 @@ impl NowPlayingView {
         queue: Entity<Queue>,
         cx: &mut Context<Self>,
     ) -> Self {
-        cx.observe(&playback, |_, _, cx| cx.notify()).detach();
+        cx.observe(&playback, |this, _, cx| {
+            this.refresh_video(cx);
+            cx.notify();
+        })
+        .detach();
+        cx.observe(&router::trail(cx), |this, _, cx| this.refresh_video(cx))
+            .detach();
         cx.observe(&queue, |_, _, cx| cx.notify()).detach();
+        cx.observe(
+            &state::Sonora::global(cx).settings.clone(),
+            |this, _, cx| {
+                this.refresh_video(cx);
+                cx.notify();
+            },
+        )
+        .detach();
+        let ambient = cx.new(crate::shared::ambient::Ambient::new);
         let aside = cx.new(|cx| Aside::new(queue.clone(), playback.clone(), SideTab::Queue, cx));
         aside.update(cx, |aside, _| aside.strip());
         Self {
             playback,
             queue,
             aside,
+            ambient,
             tab: Tab::UpNext,
+            video_id: None,
+            video_from: None,
+            video_task: None,
+            video_frame: None,
         }
+    }
+
+    /// Keeps the video on the audio clock when the page, track or playback position changes.
+    fn refresh_video(&mut self, cx: &mut Context<Self>) {
+        let settings = state::Sonora::global(cx).settings.read(cx);
+        let on_page = router::trail(cx).read(cx).current() == router::Destination::NowPlaying;
+        let playback = self.playback.read(cx);
+        let track = playback
+            .track()
+            .filter(|_| on_page && settings.play_videos())
+            .cloned();
+        let playing = *playback.state() == PlaybackState::Playing;
+        let position = playback.live_position();
+        let id = track.as_ref().and_then(|track| track.id.clone());
+        let changed = id != self.video_id;
+        if changed {
+            self.video_id = id;
+            self.video_from = None;
+            self.video_task = None;
+            if let Some(frame) = self.video_frame.take() {
+                cx.drop_image(frame, None);
+            }
+            cx.notify();
+        }
+        let Some(track) = track else { return };
+        if !playing {
+            self.video_task = None;
+            self.video_from = None;
+            return;
+        }
+        if self.video_from.is_some_and(|(start, time)| {
+            (start + time.elapsed()).abs_diff(position) < Duration::from_secs(2)
+        }) {
+            return;
+        }
+        self.video_from = Some((position, Instant::now()));
+        let Some(mut stream) = VideoFrames::start(track, position, cx) else {
+            return;
+        };
+        self.video_task = Some(cx.spawn(async move |this, cx| {
+            while let Some(frame) = stream.next().await {
+                if this
+                    .update(cx, |this, cx| {
+                        if let Some(old) = this.video_frame.replace(frame) {
+                            cx.drop_image(old, None);
+                        }
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        }));
     }
 
     fn select(&mut self, tab: Tab, cx: &mut Context<Self>) {
@@ -133,6 +215,15 @@ impl Render for NowPlayingView {
             .max(COVER_MIN);
         let track = self.playback.read(cx).track().cloned();
         let cover = track.as_ref().and_then(|track| track.cover.clone());
+        let ambient = track
+            .as_ref()
+            .and_then(|track| track.id.as_deref())
+            .is_some_and(|id| {
+                state::Sonora::global(cx)
+                    .settings
+                    .read(cx)
+                    .song_ambience(id)
+            });
         let tab = self.tab;
         let tabs = [
             (Tab::UpNext, "side-tab-up-next"),
@@ -142,10 +233,12 @@ impl Render for NowPlayingView {
 
         div()
             .flex()
+            .relative()
             .size_full()
             .gap(PAGE_PAD)
             .p(PAGE_PAD)
             .bg(theme.background)
+            .when(ambient, |this| this.child(self.ambient.clone()))
             .child(
                 div()
                     .flex()
@@ -155,11 +248,17 @@ impl Render for NowPlayingView {
                     .items_center()
                     .justify_center()
                     .gap_4()
-                    .child(
-                        Artwork::new(cover)
+                    .child(match self.video_frame.clone() {
+                        Some(frame) => gpui::img(frame)
+                            .w(side)
+                            .h(side * (9. / 16.))
+                            .rounded(theme.radius)
+                            .into_any_element(),
+                        None => Artwork::new(cover)
                             .size(side)
-                            .corner_radius(theme.radius * 1.5),
-                    )
+                            .corner_radius(theme.radius * 1.5)
+                            .into_any_element(),
+                    })
                     .when_some(track, |this, track| {
                         this.child(
                             div()
@@ -217,9 +316,9 @@ impl Render for NowPlayingView {
                                     .child(SharedString::from(
                                         i18n::lookup(key, None).to_uppercase(),
                                     ))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.select(which, cx)
-                                    }))
+                                    .on_click(
+                                        cx.listener(move |this, _, _, cx| this.select(which, cx)),
+                                    )
                             })),
                     )
                     .child(match tab {

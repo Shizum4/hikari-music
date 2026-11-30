@@ -163,6 +163,30 @@ pub trait MusicApi: Send + Sync {
     async fn download(&self, _track_id: &str) -> Result<downloads::Download> {
         anyhow::bail!("downloads are not supported")
     }
+    /// Downloads audio and reports bytes from providers that expose transfer progress.
+    async fn download_with_progress(
+        &self,
+        id: &str,
+        progress: &downloads::Progress<'_>,
+    ) -> Result<downloads::Download> {
+        let download = self.download(id).await?;
+        progress(
+            download.bytes.len() as u64,
+            Some(download.bytes.len() as u64),
+        );
+        Ok(download)
+    }
+
+    /// Resolves a matching music video that can follow the current audio clock.
+    async fn music_video(&self, _track: &Track) -> Result<Option<String>> {
+        Ok(None)
+    }
+
+    /// Resolves public permalinks that are absent from the current session cache.
+    async fn resolve_share_url(&self, kind: MediaKind, id: &str) -> Option<String> {
+        self.share_url(kind, id)
+    }
+
     async fn track(&self, track_id: &str) -> Result<Track>;
 
     /// Delete a track file from disk (only for local provider)

@@ -914,6 +914,19 @@ private fun SettingsGroupRegistryBuilder.videoPlaybackSettings(host: SharedSetti
                 },
             )
         }
+    val currentSong = host.currentSongId
+    if (currentSong != null) {
+        switch(
+            id = "songAmbience",
+            title = stringResource(Res.string.settings_song_ambience),
+            description = stringResource(Res.string.settings_song_ambience_description),
+            checked = currentSong in settings.songAmbienceOverrides.lineSequence(),
+        ) { enabled ->
+            val songs = settings.songAmbienceOverrides.lineSequence().filter(String::isNotBlank).toMutableSet()
+            if (enabled) songs.add(currentSong) else songs.remove(currentSong)
+            settings.songAmbienceOverrides = songs.joinToString("\n")
+        }
+    }
     switch(
         id = "musicVideoPlaybackEnabled",
         title = stringResource(Res.string.play_music_videos),

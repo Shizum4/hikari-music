@@ -6,15 +6,13 @@ use i18n::t;
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::rc::Rc;
-use std::time::Duration;
 use ui::{ActiveTheme as _, Filter, FilterChange, FlagAxis, RangeAxis, Unit};
 
 use crate::shared::menus::{ItemMenu, TrackColumns};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, ClickEvent, Entity, Focusable as _, Hsla,
-    InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, Styled as _, WeakEntity, div, ease_in_out,
-    px, svg,
+    AnyElement, App, ClickEvent, Entity, Focusable as _, Hsla, InteractiveElement as _,
+    IntoElement as _, ParentElement as _, SharedString, Styled as _, WeakEntity, div, px, svg,
 };
 use music::{Shape, Track};
 use router::Destination;
@@ -156,38 +154,79 @@ fn forget(
     });
 }
 
-/// The download mark at the end of a row. While downloading it pulses, the way a
-/// skeleton does, since there is no progress to show.
-fn status_icon(downloading: bool, large: bool, cx: &App) -> AnyElement {
-    let icon = div().child(
-        svg()
-            .path(icons::path("icons/download.svg"))
-            .size(px(match large {
-                true => MARK_LARGE,
-                false => MARK,
-            }))
-            .flex_none()
-            .text_color(cx.theme().primary),
-    );
-    match downloading {
-        true => icon
-            .with_animation(
-                "download-pulse",
-                Animation::new(PULSE).repeat().with_easing(ease_in_out),
-                |this, delta| {
-                    let fade = 1. - (delta * std::f32::consts::TAU).cos().abs() * 0.5;
-                    this.opacity(0.4 + fade * 0.3)
-                },
-            )
-            .into_any_element(),
-        false => icon.into_any_element(),
-    }
+/// The download ring tracks bytes when the stream advertises a length and spins otherwise.
+pub(crate) fn download_ring(
+    progress: Option<std::sync::Arc<std::sync::atomic::AtomicU32>>,
+    large: bool,
+    cx: &App,
+) -> AnyElement {
+    let size = px(if large { MARK_LARGE } else { MARK });
+    let color = cx.theme().primary;
+    let Some(progress) = progress else {
+        return svg()
+            .path(icons::path("icons/circle-check.svg"))
+            .size(size)
+            .text_color(color)
+            .into_any_element();
+    };
+
+    gpui::canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            window.request_animation_frame();
+            let fraction = f32::from_bits(progress.load(std::sync::atomic::Ordering::Relaxed));
+            let center = bounds.center();
+            let radius = (size - px(3.)) / 2.;
+            let indeterminate = fraction < 0.;
+            let spin = if indeterminate {
+                download_ring_phase()
+            } else {
+                0.
+            };
+            let start = -std::f32::consts::FRAC_PI_2;
+            let sweep = if indeterminate { 0.22 } else { fraction };
+            let mut outline = gpui::PathBuilder::stroke(px(1.5));
+            let mut arc = gpui::PathBuilder::stroke(px(1.5));
+            for segment in 0..=32 {
+                let point_at = |part: f32, offset: f32| {
+                    let angle =
+                        start + std::f32::consts::TAU * (offset + part * segment as f32 / 32.);
+                    gpui::point(
+                        center.x + radius * angle.cos(),
+                        center.y + radius * angle.sin(),
+                    )
+                };
+                if segment == 0 {
+                    outline.move_to(point_at(1., 0.));
+                    arc.move_to(point_at(sweep, spin));
+                } else {
+                    outline.line_to(point_at(1., 0.));
+                    arc.line_to(point_at(sweep, spin));
+                }
+            }
+            if let Ok(path) = outline.build() {
+                window.paint_path(path, color.opacity(0.25));
+            }
+            if let Ok(path) = arc.build() {
+                window.paint_path(path, color);
+            }
+        },
+    )
+    .size(size)
+    .into_any_element()
+}
+
+fn download_ring_phase() -> f32 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs_f32()
+        .fract()
 }
 
 type Whence = Rc<dyn Fn(&App) -> Option<Origin>>;
 
-/// How long one pulse of the downloading mark takes.
-const PULSE: Duration = Duration::from_millis(1400);
 /// The status mark beside a standard row, and beside a tall one.
 const MARK: f32 = 16.;
 const MARK_LARGE: f32 = 20.;
@@ -546,7 +585,12 @@ impl TrackSource {
                             }),
                     )
                     .when_some(sub, |this, sub| {
-                        this.child(div().truncate().text_color(theme.muted_foreground).child(sub))
+                        this.child(
+                            div()
+                                .truncate()
+                                .text_color(theme.muted_foreground)
+                                .child(sub),
+                        )
                     }),
             )
             .children(self.download_status(track, cx))
@@ -608,11 +652,11 @@ impl TrackSource {
             return None;
         }
         let state = downloads.read(cx);
-        if state.is_downloading(id) {
-            return Some(status_icon(true, self.roomy, cx));
+        if let Some(progress) = state.progress(id) {
+            return Some(download_ring(Some(progress), self.roomy, cx));
         }
         match Sonora::global(cx).vault.read(cx).file(id, cx).is_some() {
-            true => Some(status_icon(false, self.roomy, cx)),
+            true => Some(download_ring(None, self.roomy, cx)),
             false => None,
         }
     }
