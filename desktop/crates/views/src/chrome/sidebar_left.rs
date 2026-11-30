@@ -208,11 +208,36 @@ impl SidebarLeft {
             owner => owner.to_owned().into(),
         };
 
+        let group: gpui::SharedString = format!("sidebar-playlist-{}", playlist.id).into();
+        let origin = state::Origin {
+            whence: state::Whence::Playlist,
+            id: playlist.id.clone(),
+            name: Some(playlist.name.clone().into()),
+        };
+        let play = div()
+            .flex_none()
+            .invisible()
+            .group_hover(group.clone(), |style| style.visible())
+            .child(
+                Button::new(ElementId::Name(format!("sidebar-play-{}", playlist.id).into()))
+                    .ghost()
+                    .small()
+                    .icon("icons/play-filled.svg")
+                    .tooltip("play-resume")
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        let playback = Sonora::global(cx).playback.clone();
+                        let origin = origin.clone();
+                        playback.update(cx, |playback, cx| playback.play_origin(origin, cx));
+                    }),
+            );
+
         div()
             .id(ElementId::Name(format!("service-playlist-{}", playlist.id).into()))
+            .group(group)
             .flex()
-            .flex_col()
-            .justify_center()
+            .items_center()
+            .gap_1()
             .flex_none()
             .w_full()
             .h(theme.zoomed(48.))
@@ -224,19 +249,28 @@ impl SidebarLeft {
             .when(active, |row| row.bg(accent))
             .child(
                 div()
-                    .truncate()
-                    .text_size(theme.text(ui::Text::Body))
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(theme.foreground)
-                    .child(playlist.name.clone()),
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(theme.text(ui::Text::Body))
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_color(theme.foreground)
+                            .child(playlist.name.clone()),
+                    )
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(theme.text(ui::Text::Small))
+                            .text_color(theme.muted_foreground)
+                            .child(byline),
+                    ),
             )
-            .child(
-                div()
-                    .truncate()
-                    .text_size(theme.text(ui::Text::Small))
-                    .text_color(theme.muted_foreground)
-                    .child(byline),
-            )
+            .child(play)
             .on_click(move |_, _, cx| navigate(destination.clone(), cx))
             .into_any_element()
     }

@@ -19,6 +19,8 @@ const EPISODES: &str = "SE";
 
 pub struct YouTubeClient {
     api: Arc<YtMusic>,
+    /// What downloads go through: the account's client in Downloads mode, else `api`.
+    stream: Arc<YtMusic>,
     account: String,
     soundcloud: Option<Arc<SoundCloudClient>>,
 }
@@ -26,10 +28,16 @@ pub struct YouTubeClient {
 impl YouTubeClient {
     pub fn new(api: Arc<YtMusic>) -> Self {
         Self {
+            stream: api.clone(),
             api,
             account: String::new(),
             soundcloud: None,
         }
+    }
+
+    pub(super) fn streaming_with(mut self, stream: Arc<YtMusic>) -> Self {
+        self.stream = stream;
+        self
     }
 
     pub(super) fn with_soundcloud(mut self, client: Arc<SoundCloudClient>) -> Self {
@@ -78,7 +86,7 @@ impl YouTubeClient {
     /// `ytmusic::YtMusic::load_audio` always prefers AAC, so downloads ask for Opus here.
     async fn best_opus(&self, track_id: &str) -> Result<Option<ytmusic::AudioFormat>> {
         let client = ytmusic::Client::VisionOs;
-        let response = self.api.player_response(track_id, client).await?;
+        let response = self.stream.player_response(track_id, client).await?;
         let formats = response
             .pointer("/streamingData/adaptiveFormats")
             .and_then(serde_json::Value::as_array)
@@ -210,7 +218,7 @@ impl MusicApi for YouTubeClient {
                 .await;
         }
         match self.best_opus(track_id).await {
-            Ok(Some(format)) => match self.api.download(&format).await {
+            Ok(Some(format)) => match self.stream.download(&format).await {
                 Ok(bytes) => {
                     return Ok(crate::downloads::Download {
                         bytes,
@@ -222,7 +230,7 @@ impl MusicApi for YouTubeClient {
             Ok(None) => {}
             Err(error) => log::debug!("youtube: no opus stream for {track_id}: {error:#}"),
         }
-        let (format, bytes) = self.api.load_audio(track_id).await?;
+        let (format, bytes) = self.stream.load_audio(track_id).await?;
         let extension = match format.mime.split(';').next().unwrap_or_default() {
             "audio/mp4" => "m4a",
             "audio/webm" => "webm",
@@ -477,10 +485,7 @@ impl MusicApi for YouTubeClient {
         let (youtube, soundcloud) =
             tokio::join!(self.search_youtube(query), soundcloud.search(query));
         match (youtube, soundcloud) {
-            (Ok(mut tracks), Ok(public)) => {
-                tracks.extend(public);
-                Ok(tracks)
-            }
+            (Ok(tracks), Ok(public)) => Ok(crate::soundcloud::blend(tracks, public)),
             (Ok(tracks), Err(error)) => {
                 log::debug!("SoundCloud search unavailable: {error:#}");
                 Ok(tracks)

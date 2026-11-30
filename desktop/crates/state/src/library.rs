@@ -637,6 +637,17 @@ impl Library {
             let saved = S::saved_now(self, &id).is_none();
             self.vault
                 .update(cx, |vault, cx| S::keep(vault, item, saved, cx));
+            // a like made here also goes to the account in Full mode, never in the others
+            if crate::vault::account_mode() == Some(music::youtube::account::AccountMode::Full)
+                && !music::soundcloud::is_track_id(&id)
+                && let Some(client) = self.session.read(cx).client()
+            {
+                self.io.spawn(async move {
+                    if let Err(error) = S::ask(client, id, saved).await {
+                        log::warn!("library: cannot update the account's {}: {error:#}", S::TROUBLE);
+                    }
+                });
+            }
             return;
         }
         let Some(client) = self.session.read(cx).client_of(Shelf::of(&id)) else {
@@ -771,7 +782,16 @@ impl Savable for Track {
 
     fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>) {
         match (saved, item.id.clone()) {
-            (true, _) => vault.like_track(item, cx),
+            (true, _) => {
+                // a like made here, from now on: synced likes and imports never come this way
+                let download = cx
+                    .try_global::<crate::Sonora>()
+                    .is_some_and(|app| app.settings.read(cx).download_likes());
+                vault.like_track(item.clone(), cx);
+                if download {
+                    vault.download(vec![item], cx);
+                }
+            }
             (false, Some(id)) => vault.unlike_track(&id, cx),
             (false, None) => {}
         }

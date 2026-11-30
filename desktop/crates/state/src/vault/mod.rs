@@ -19,6 +19,7 @@ use crate::downloads::DownloadEvent;
 use crate::playback::PlaybackEvent;
 use crate::{Downloads, Io, Outcome, Playback, Profiles, Session, SessionEvent, Toasts, join};
 use doc::DocRef;
+use music::youtube::account::AccountMode;
 use store::{DOWNLOADED, IMPORTED, OWN_PLAYLIST, Store, collection_reason, key_of};
 
 pub use store::FileEntry;
@@ -89,6 +90,10 @@ impl Vault {
             if matches!(event, SessionEvent::SignedIn) && session.read(cx).client().is_some() {
                 this.resume(cx);
                 this.sync_playlists(cx);
+                // Full mode keeps the Library merged with the account at every start
+                if account_mode() == Some(AccountMode::Full) {
+                    this.import_account(false, cx);
+                }
             }
         })
         .detach();
@@ -154,13 +159,23 @@ impl Vault {
     // What the Library shows.
 
     /// The current profile's Library, downloaded or virtual, newest table order.
-    pub fn tracks(&self, cx: &gpui::App) -> Vec<Track> {
+    pub fn tracks(&mut self, cx: &gpui::App) -> Vec<Track> {
         let profile = self.profile(cx);
+        let likes = self.store.doc(&profile).likes.songs.clone();
         let mut rows: Vec<Track> = self
             .store
             .library(&profile)
             .into_iter()
-            .map(|entry| entry.track.clone())
+            .map(|entry| {
+                let mut track = entry.track.clone();
+                // "Date added" sorts by the like, the only add time a Library song records
+                if let Some(doc::Entry::Live { at, .. }) =
+                    track.id.as_deref().and_then(|id| likes.get(&store::key_of(id)))
+                {
+                    track.added_at = Some(seconds(*at));
+                }
+                track
+            })
             .collect();
         rows.reverse();
         rows
@@ -181,14 +196,16 @@ impl Vault {
     pub fn liked_tracks(&mut self, cx: &gpui::App) -> Vec<Track> {
         let profile = self.profile(cx);
         let songs = self.store.doc(&profile).likes.songs.clone();
-        songs
-            .values()
-            .filter_map(|entry| entry.live())
-            .map(|item| {
-                self.store
+        newest_first(&songs)
+            .into_iter()
+            .map(|(at, item)| {
+                let mut track = self
+                    .store
                     .entry(&item.id)
                     .map(|entry| entry.track.clone())
-                    .unwrap_or_else(|| store::app_track(item))
+                    .unwrap_or_else(|| store::app_track(item));
+                track.added_at = Some(seconds(at));
+                track
             })
             .collect()
     }
@@ -214,24 +231,25 @@ impl Vault {
     pub fn liked_albums(&mut self, cx: &gpui::App) -> Vec<Album> {
         let profile = self.profile(cx);
         let likes = &self.store.doc(&profile).likes.albums;
-        likes
-            .values()
-            .filter_map(|entry| entry.live())
-            .map(album_of)
+        newest_first(likes)
+            .into_iter()
+            .map(|(at, item)| Album {
+                added_at: Some(seconds(at)),
+                ..album_of(item)
+            })
             .collect()
     }
 
     pub fn liked_artists(&mut self, cx: &gpui::App) -> Vec<SavedArtist> {
         let profile = self.profile(cx);
         let likes = &self.store.doc(&profile).likes.artists;
-        likes
-            .values()
-            .filter_map(|entry| entry.live())
-            .map(|item| SavedArtist {
+        newest_first(likes)
+            .into_iter()
+            .map(|(at, item)| SavedArtist {
                 id: item.id.clone(),
                 name: item.title.clone(),
                 cover: item.cover.clone(),
-                added_at: None,
+                added_at: Some(seconds(at)),
             })
             .collect()
     }
@@ -548,6 +566,17 @@ impl Vault {
     pub fn add_to_playlist(&mut self, id: &str, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         let tracks: Vec<Track> = tracks.into_iter().map(single).collect();
+        if let Some(remote) = self.account_playlist(&profile, id) {
+            let songs: Vec<String> = tracks.iter().filter_map(|track| track.id.clone()).collect();
+            self.push(cx, move |client| {
+                Box::pin(async move {
+                    for song in songs {
+                        client.add_track_to_playlist(&remote, &song).await?;
+                    }
+                    Ok(())
+                })
+            });
+        }
         self.add_for(&profile, id, &tracks, false, cx);
     }
 
@@ -590,6 +619,17 @@ impl Vault {
 
     pub fn remove_from_playlist(&mut self, id: &str, track_ids: &[String], cx: &mut Context<Self>) {
         let profile = self.profile(cx);
+        if let Some(remote) = self.account_playlist(&profile, id) {
+            let songs = track_ids.to_vec();
+            self.push(cx, move |client| {
+                Box::pin(async move {
+                    for song in songs {
+                        client.remove_track_from_playlist(&remote, &song).await?;
+                    }
+                    Ok(())
+                })
+            });
+        }
         self.store.remove_from_playlist(&profile, id, track_ids);
         cx.notify();
     }
@@ -630,6 +670,79 @@ impl Vault {
 
     pub fn importing(&self) -> bool {
         self.importing.is_some()
+    }
+
+    /// Reads the connected YouTube Music account's library and merges it into the current
+    /// profile (see `apply_account`), without downloading. In Import mode the account is
+    /// forgotten afterwards. `announce` toasts the outcome.
+    pub fn import_account(&mut self, announce: bool, cx: &mut Context<Self>) {
+        if self.importing.is_some() {
+            return;
+        }
+        let Some(account) = music::youtube::account::load() else {
+            return;
+        };
+        let profile = self.profile(cx);
+        let io = self.io.clone();
+        self.importing = Some(cx.spawn(async move |this, cx| {
+            let result = join(io.spawn(async move { account.library().await.map(|lib| (account, lib)) })).await;
+            this.update(cx, |this, cx| {
+                this.importing = None;
+                match result {
+                    Ok((account, library)) => {
+                        let added = apply_account(&mut this.store, &profile, &library);
+                        if account.mode == AccountMode::Import {
+                            music::youtube::account::forget();
+                        }
+                        if announce {
+                            Toasts::about(Outcome::Done, "toast-account-imported", added.to_string(), cx);
+                        }
+                    }
+                    Err(error) => {
+                        log::warn!("vault: account import failed: {error:#}");
+                        if announce {
+                            Toasts::about(Outcome::Failed, "toast-import-failed", format!("{error:#}"), cx);
+                        }
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
+    /// The YouTube playlist an own playlist was imported from, while the account is in Full
+    /// mode: edits to it go to the account too.
+    fn account_playlist(&mut self, profile: &str, id: &str) -> Option<String> {
+        if account_mode() != Some(AccountMode::Full) {
+            return None;
+        }
+        let source = self.store.playlist(profile, id)?.source_id?;
+        source.strip_prefix("yt:").map(str::to_owned)
+    }
+
+    /// Sends a change made here to the account, in Full mode only. The only path, with
+    /// `Library`'s likes, by which this app writes to Google.
+    fn push(
+        &self,
+        cx: &gpui::App,
+        work: impl FnOnce(
+            Arc<dyn MusicApi>,
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<()>> + Send>>,
+    ) {
+        if account_mode() != Some(AccountMode::Full) {
+            return;
+        }
+        let Some(client) = self.client(cx) else {
+            return;
+        };
+        let work = work(client);
+        self.io.spawn(async move {
+            if let Err(error) = work.await {
+                log::warn!("vault: cannot update the YouTube account: {error:#}");
+            }
+        });
     }
 
     /// Imports a YouTube Music Takeout folder into the current profile (see `apply_takeout`).
@@ -1059,6 +1172,83 @@ pub fn apply_takeout(
     store.flush();
 }
 
+/// The connected account's mode, if one is connected.
+pub fn account_mode() -> Option<AccountMode> {
+    music::youtube::account::load().map(|account| account.mode)
+}
+
+/// Merges an account's library into `profile` without downloading, and returns how many
+/// entries it added. Anything the profile already has, or had and removed, is left as it is,
+/// so an import never duplicates a like or brings back one taken away here. A playlist merges
+/// into the own playlist imported from it before, else into one with the same name, else
+/// becomes a new own playlist, and only songs it lacks are added.
+pub fn apply_account(
+    store: &mut Store,
+    profile: &str,
+    library: &music::youtube::account::AccountLibrary,
+) -> usize {
+    store.defer();
+    let mut added = 0;
+    let doc = store.doc(profile).clone();
+    // oldest first, so the account's newest like is the newest here too
+    for track in library.likes.iter().rev() {
+        if track.id.as_deref().is_some_and(|id| !doc.likes.songs.contains_key(&key_of(id))) {
+            store.like_track(profile, track);
+            added += 1;
+        }
+    }
+    for album in &library.albums {
+        let item = ref_of(&album.id, &album.name, &album.artists, album.cover.clone());
+        if !doc.likes.albums.contains_key(&item.key()) {
+            store.like_collection(profile, "album", item);
+            added += 1;
+        }
+    }
+    for artist in &library.artists {
+        let item = ref_of(&artist.id, &artist.name, "", artist.cover.clone());
+        if !doc.likes.artists.contains_key(&item.key()) {
+            store.like_collection(profile, "artist", item);
+            added += 1;
+        }
+    }
+    for (playlist, tracks) in &library.playlists {
+        let source = key_of(&playlist.id);
+        let own = store.playlists(profile);
+        let found = own
+            .iter()
+            .find(|(_, list)| list.source_id.as_deref() == Some(source.as_str()))
+            .or_else(|| {
+                own.iter()
+                    .find(|(_, list)| list.name.trim().eq_ignore_ascii_case(playlist.name.trim()))
+            });
+        let (id, have) = match found {
+            Some((id, list)) => (
+                id.clone(),
+                list.items.iter().map(doc::DocTrack::key).collect::<std::collections::HashSet<_>>(),
+            ),
+            None => (
+                store.create_playlist(profile, &playlist.name, Some(source)),
+                Default::default(),
+            ),
+        };
+        let mut seen = have;
+        let missing: Vec<Track> = tracks
+            .iter()
+            .filter(|track| {
+                track
+                    .id
+                    .as_deref()
+                    .is_some_and(|song| seen.insert(key_of(song)))
+            })
+            .cloned()
+            .collect();
+        added += missing.len();
+        store.add_to_playlist(profile, &id, &missing);
+    }
+    store.flush();
+    added
+}
+
 /// `hikari-music --import-takeout <folder>`: the Settings import without the window, into the
 /// current profile. Run it while the window is closed; the Library is virtual, so nothing downloads.
 pub async fn import_takeout_headless(
@@ -1121,4 +1311,91 @@ pub async fn like_playlist_headless(
     }
     store.flush();
     Ok(tracks.len())
+}
+
+/// Live likes, the newest like first, as YouTube Music and the phone list them. The map is keyed
+/// by id, so without this the PC listed them in id order.
+fn newest_first<T>(entries: &std::collections::BTreeMap<String, doc::Entry<T>>) -> Vec<(u64, &T)> {
+    let mut live: Vec<(u64, &T)> = entries
+        .values()
+        .filter_map(|entry| match entry {
+            doc::Entry::Live { at, item } => Some((*at, item)),
+            doc::Entry::Gone(_) => None,
+        })
+        .collect();
+    live.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    live
+}
+
+/// Document stamps are milliseconds, the app's `added_at` seconds.
+fn seconds(at: u64) -> i64 {
+    (at / 1000) as i64
+}
+
+#[cfg(test)]
+mod newest_first_tests {
+    use super::doc::{Entry, Tombstone};
+
+    #[test]
+    fn likes_list_newest_first_without_tombstones() {
+        let entries = [("a", 5), ("b", 9), ("c", 1)]
+            .into_iter()
+            .map(|(id, at)| (id.to_owned(), Entry::Live { at, item: id }))
+            .chain([("d".to_owned(), Entry::Gone(Tombstone { at: 20, deleted: true }))])
+            .collect();
+        let order: Vec<_> = super::newest_first(&entries).into_iter().map(|(_, id)| *id).collect();
+        assert_eq!(order, ["b", "a", "c"]);
+    }
+}
+
+#[cfg(test)]
+mod account_import_tests {
+    use super::store::{Store, tests::track};
+    use music::youtube::account::AccountLibrary;
+
+    fn playlist(id: &str, name: &str) -> music::Playlist {
+        music::Playlist {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            owner: String::new(),
+            owner_id: String::new(),
+            owned: true,
+            collaborative: false,
+            blend: false,
+            public: false,
+            cover: None,
+            track_count: 0,
+            modified_at: None,
+        }
+    }
+
+    #[test]
+    fn merges_without_duplicates_or_resurrecting_removed_likes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = Store::load(dir.path().join("state"), dir.path().join("music"));
+        let (a, b, c) = (track("aaaaaaaaaaa", "A"), track("bbbbbbbbbbb", "B"), track("ccccccccccc", "C"));
+        store.like_track("p", &a);
+        store.like_track("p", &c);
+        store.unlike_track("p", "ccccccccccc");
+        let mine = store.create_playlist("p", "Road", None);
+        store.add_to_playlist("p", &mine, &[a.clone()]);
+        let library = AccountLibrary {
+            likes: vec![b.clone(), a.clone(), c.clone()],
+            playlists: vec![
+                (playlist("PLroad", "road"), vec![a.clone(), b.clone(), b.clone()]),
+                (playlist("PLnew", "New"), vec![c.clone()]),
+            ],
+            ..AccountLibrary::default()
+        };
+        // b liked, b into Road, a new playlist with c
+        assert_eq!(super::apply_account(&mut store, "p", &library), 3);
+        let doc = store.doc("p").clone();
+        assert!(doc.likes.songs["yt:bbbbbbbbbbb"].live().is_some());
+        assert!(doc.likes.songs["yt:ccccccccccc"].live().is_none());
+        let road = store.playlist("p", &mine).unwrap();
+        assert_eq!(road.items.len(), 2);
+        assert_eq!(store.playlists("p").len(), 2);
+        // a second run adds nothing
+        assert_eq!(super::apply_account(&mut store, "p", &library), 0);
+    }
 }

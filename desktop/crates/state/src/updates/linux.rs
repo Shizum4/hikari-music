@@ -14,7 +14,7 @@ use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use tokio::io::{AsyncWrite, AsyncWriteExt as _};
 
-use super::{Release, VERSION};
+use super::{Highlight, Release, VERSION};
 
 const FEED: &str =
     "https://gist.githubusercontent.com/Shizum4/4b2644feace011a640e749450235ad33/raw/latest.json";
@@ -32,6 +32,8 @@ struct Feed {
     version: String,
     version_code: Option<u64>,
     linux: Option<LinuxAsset>,
+    #[serde(default)]
+    highlights: Vec<Highlight>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
@@ -54,6 +56,16 @@ impl Installation {
         let exe = std::env::current_exe().ok()?;
         let running = fs::metadata("/proc/self/exe").ok()?;
         Self::identify(&bin, &exe, &running).ok()
+    }
+
+    /// The installation when a newer build was installed under this process while it ran
+    /// (`install-linux.sh` replaces the file), so the window can offer a restart into it.
+    pub(super) fn replaced() -> Option<Self> {
+        let bin = dirs::home_dir()?.join(".local/bin");
+        let exe = std::env::current_exe().ok()?;
+        let exe = PathBuf::from(exe.to_str()?.strip_suffix(" (deleted)")?);
+        let installed = fs::metadata(&exe).ok()?;
+        Self::identify(&bin, &exe, &installed).ok()
     }
 
     fn identify(bin: &Path, exe: &Path, running: &fs::Metadata) -> Result<Self> {
@@ -156,7 +168,9 @@ impl Installation {
     }
 }
 
-pub(super) async fn latest() -> Result<Option<Release>> {
+/// The newer release, if any, and the highlights of the release running now (empty unless the
+/// feed still describes it), which Home shows once as What's new.
+pub(super) async fn latest() -> Result<(Option<Release>, Vec<Highlight>)> {
     let response = client(Duration::from_secs(15), redirect::Policy::none())?
         .get(FEED)
         .send()
@@ -166,12 +180,12 @@ pub(super) async fn latest() -> Result<Option<Release>> {
     parse_feed(&body, VERSION)
 }
 
-fn parse_feed(body: &[u8], running: &str) -> Result<Option<Release>> {
+fn parse_feed(body: &[u8], running: &str) -> Result<(Option<Release>, Vec<Highlight>)> {
     let feed: Feed = serde_json::from_slice(body).context("invalid update feed")?;
     let offered = version_code(&feed.version)?;
     if offered == 0 && feed.version_code.is_none() && feed.linux.is_none() {
         // The publisher seeds the gist with {"version":"0.0.0"}.
-        return Ok(None);
+        return Ok((None, Vec::new()));
     }
     ensure!(
         feed.version_code == Some(offered),
@@ -187,15 +201,24 @@ fn parse_feed(body: &[u8], running: &str) -> Result<Option<Release>> {
         "invalid Linux release checksum"
     );
 
-    if offered <= version_code(running.trim())? {
-        return Ok(None);
+    let current = version_code(running.trim())?;
+    if offered <= current {
+        let highlights = match offered == current {
+            true => feed.highlights,
+            false => Vec::new(),
+        };
+        return Ok((None, highlights));
     }
     let page = format!("{RELEASES}/tag/v{version}");
-    Ok(Some(Release {
-        version,
-        page,
-        linux,
-    }))
+    Ok((
+        Some(Release {
+            version,
+            page,
+            linux,
+            highlights: feed.highlights,
+        }),
+        Vec::new(),
+    ))
 }
 
 /// Match the publisher's canonical x.y.z and Android versionCode without accepting overflow.
@@ -411,6 +434,7 @@ mod tests {
         assert_eq!(
             parse_feed(&encode(body.clone()), "0.1.99\n")
                 .unwrap()
+                .0
                 .unwrap()
                 .version,
             "0.2.0"
@@ -419,14 +443,24 @@ mod tests {
             assert!(
                 parse_feed(&encode(body.clone()), current)
                     .unwrap()
+                    .0
                     .is_none()
             );
         }
         assert!(
             parse_feed(br#"{"version":"0.0.0"}"#, "0.1.0")
                 .unwrap()
+                .0
                 .is_none()
         );
+        let mut noted = body.clone();
+        noted["highlights"] = json!([{"icon": "sync", "title": "T", "text": "X"}]);
+        let (offered, running) = parse_feed(&encode(noted.clone()), "0.2.0").unwrap();
+        assert!(offered.is_none());
+        assert_eq!(running[0].title, "T");
+        let (offered, running) = parse_feed(&encode(noted), "0.1.0").unwrap();
+        assert_eq!(offered.unwrap().highlights.len(), 1);
+        assert!(running.is_empty());
 
         for (key, bad) in [
             ("version", json!("0.2.0.1")),

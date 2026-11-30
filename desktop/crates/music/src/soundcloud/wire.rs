@@ -28,6 +28,9 @@ pub(super) struct PublicTrack {
     duration: Option<u64>,
     full_duration: Option<u64>,
     user: Option<User>,
+    /// What the label or artist filled in: the real artist and album, where the uploader is
+    /// often a channel name.
+    publisher_metadata: Option<Publisher>,
     artwork_url: Option<String>,
     pub permalink_url: Option<String>,
     pub track_authorization: Option<String>,
@@ -38,6 +41,13 @@ pub(super) struct PublicTrack {
 struct User {
     username: Option<String>,
     avatar_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Publisher {
+    artist: Option<String>,
+    album_title: Option<String>,
+    release_title: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -143,10 +153,13 @@ impl PublicTrack {
             return None;
         }
         let name = self.title.as_ref()?.clone();
-        let artists = self
-            .user
-            .as_ref()
-            .and_then(|user| user.username.clone())
+        let publisher = self.publisher_metadata.as_ref();
+        let filled = |value: Option<&String>| value.map(|text| text.trim()).filter(|text| !text.is_empty()).map(str::to_owned);
+        let artists = filled(publisher.and_then(|meta| meta.artist.as_ref()))
+            .or_else(|| self.user.as_ref().and_then(|user| user.username.clone()))
+            .unwrap_or_default();
+        let album = filled(publisher.and_then(|meta| meta.album_title.as_ref()))
+            .or_else(|| filled(publisher.and_then(|meta| meta.release_title.as_ref())))
             .unwrap_or_default();
         let cover = self
             .artwork_url
@@ -162,7 +175,7 @@ impl PublicTrack {
                 id: None,
             }],
             artists,
-            album: String::new(),
+            album,
             album_id: None,
             cover,
             duration,
@@ -221,6 +234,20 @@ mod tests {
                 "duration": 120_000, "snipped": false
             }] }
         })
+    }
+
+    #[test]
+    fn publisher_artist_and_album_beat_the_uploader() {
+        let mut value = fixture();
+        value["user"] = json!({"username": "LabelChannel"});
+        value["publisher_metadata"] = json!({"artist": "Real Artist", "album_title": "The Album"});
+        let track = serde_json::from_value::<PublicTrack>(value).unwrap().track().unwrap();
+        assert_eq!(track.artists, "Real Artist");
+        assert_eq!(track.album, "The Album");
+        let mut bare = fixture();
+        bare["user"] = json!({"username": "Uploader"});
+        let track = serde_json::from_value::<PublicTrack>(bare).unwrap().track().unwrap();
+        assert_eq!((track.artists.as_str(), track.album.as_str()), ("Uploader", ""));
     }
 
     #[test]

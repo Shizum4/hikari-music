@@ -304,6 +304,15 @@ struct Values {
     romanization_scripts: RomanizationScripts,
     adaptive_menu: bool,
     check_updates: bool,
+    /// The release whose update prompt was answered, so it pops up once per version.
+    update_prompted: String,
+    /// Download a song the moment it is liked here (not likes from sync or imports).
+    download_likes: bool,
+    /// What a YouTube Music account connected from now on is used for: import, downloads or
+    /// full (see `music::youtube::account`). The connected account keeps its own copy.
+    ytm_account_mode: String,
+    /// The release whose What's new card was closed.
+    whats_new_closed: String,
     close_to_tray: bool,
     tray_icon: bool,
     stay_awake: bool,
@@ -461,6 +470,10 @@ impl Default for Values {
             romanization_scripts: RomanizationScripts::default(),
             adaptive_menu: false,
             check_updates: cfg!(target_os = "linux"),
+            update_prompted: String::new(),
+            download_likes: true,
+            ytm_account_mode: "import".to_owned(),
+            whats_new_closed: String::new(),
             close_to_tray: true,
             tray_icon: true,
             stay_awake: true,
@@ -847,6 +860,42 @@ impl AppSettings {
 
     pub fn check_updates(&self) -> bool {
         self.values.check_updates
+    }
+
+    pub fn ytm_account_mode(&self) -> &str {
+        &self.values.ytm_account_mode
+    }
+
+    pub fn set_ytm_account_mode(&mut self, mode: &str, cx: &mut Context<Self>) {
+        self.values.ytm_account_mode = mode.to_owned();
+        self.schedule_save(cx);
+    }
+
+    pub fn download_likes(&self) -> bool {
+        self.values.download_likes
+    }
+
+    pub fn set_download_likes(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.values.download_likes = on;
+        self.schedule_save(cx);
+    }
+
+    pub fn update_prompted(&self) -> &str {
+        &self.values.update_prompted
+    }
+
+    pub fn whats_new_closed(&self) -> &str {
+        &self.values.whats_new_closed
+    }
+
+    pub fn set_update_prompted(&mut self, version: String, cx: &mut Context<Self>) {
+        self.values.update_prompted = version;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_whats_new_closed(&mut self, version: String, cx: &mut Context<Self>) {
+        self.values.whats_new_closed = version;
+        self.schedule_save(cx);
     }
 
     pub fn close_to_tray(&self) -> bool {

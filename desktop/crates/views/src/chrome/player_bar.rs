@@ -91,7 +91,9 @@ impl PlayerBar {
             .small()
             .icon("icons/link.svg")
             .tooltip_above("connect-title")
-            .selected(self.devices_at.is_some() || self.remote(cx).is_some())
+            .selected(self.devices_at.is_some())
+            // orange while another device plays and this bar mirrors it, white otherwise
+            .when(self.remote(cx).is_some(), |button| button.tint(CONNECT_ORANGE))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.context_menu = None;
                 this.devices_at = match this.devices_at {
@@ -623,17 +625,33 @@ impl Render for PlayerBar {
                 .min_w_0()
                 .flex_1()
                 .flex()
-                .flex_col()
-                .child(div().truncate().child(remote.track.title.clone()))
-                .child(div().truncate().text_color(muted).child(t!(
-                        "connect-playing-on",
-                        device = self
-                            .connect
-                            .read(cx)
-                            .active()
-                            .map(|d| d.name.as_str())
-                            .unwrap_or_default()
-                    )))
+                .items_center()
+                .gap_3()
+                .child(
+                    Artwork::new(remote.track.cover.clone())
+                        .size(ui::snapped(theme.zoomed(40.), window)),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .child(div().truncate().child(remote.track.title.clone()))
+                        .child(div().truncate().text_color(muted).child(format!(
+                            "{} · {}",
+                            remote.track.artist,
+                            t!(
+                                "connect-playing-on",
+                                device = self
+                                    .connect
+                                    .read(cx)
+                                    .active()
+                                    .map(|d| d.name.as_str())
+                                    .unwrap_or_default()
+                            )
+                        ))),
+                )
                 .into_any_element(),
             None => self.now_playing(show_track, window, cx).into_any_element(),
         };
@@ -838,6 +856,9 @@ impl Render for PlayerBar {
 }
 
 /// One of the bar's right-hand toggles at YouTube Music's 40 px with a 24 px glyph.
+/// The Connect button's colour while another device is the one playing.
+const CONNECT_ORANGE: gpui::Hsla = gpui::Hsla { h: 30. / 360., s: 0.95, l: 0.55, a: 1. };
+
 fn bar_button(button: Button, cx: &gpui::App) -> Button {
     let theme = cx.theme();
     button
