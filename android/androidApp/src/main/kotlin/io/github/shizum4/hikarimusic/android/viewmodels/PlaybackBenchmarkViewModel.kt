@@ -25,7 +25,7 @@ class PlaybackBenchmarkViewModel(
     private var runJob: Job? = null
     private val wakeLock =
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Metrolist:PlaybackBenchmark")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Hikari:PlaybackBenchmark")
             .apply { setReferenceCounted(false) }
 
     fun run(

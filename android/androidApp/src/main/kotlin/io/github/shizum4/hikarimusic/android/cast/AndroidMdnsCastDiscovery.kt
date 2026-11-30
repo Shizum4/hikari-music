@@ -28,7 +28,7 @@ class AndroidMdnsCastDiscovery(
         ) {
             context
                 .getSystemService(WifiManager::class.java)
-                .createMulticastLock("metrolist-cast-discovery")
+                .createMulticastLock("hikari-cast-discovery")
                 .apply { setReferenceCounted(false) }
         } else {
             null

@@ -84,7 +84,7 @@ class AndroidPlayerPlatformServices(
 
     override fun copyText(text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("Metrolist", text))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Hikari Music", text))
     }
 
     override suspend fun spotifyCanvas(
@@ -149,7 +149,7 @@ class AndroidPlayerPlatformServices(
             return canvas.copy(cacheKey = streamingKey)
         }
         val resource = canvas.resource
-        val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else checkNotNull(resource.videoUrl)
+        val videoUri = if (resource.hasSabrVideo) "hikarimusic://sabr-video/${resource.videoId}" else checkNotNull(resource.videoUrl)
         return coroutineScope {
             val sources = mutableListOf<SeekableMediaSource>()
             val factory =

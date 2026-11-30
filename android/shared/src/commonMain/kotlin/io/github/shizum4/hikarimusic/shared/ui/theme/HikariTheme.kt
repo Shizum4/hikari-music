@@ -48,7 +48,7 @@ private val hikariDark =
 
 /**
  * Hikari's "black" scheme with the ember accent. Roles Hikari never sets (primaryContainer, tertiary,
- * surfaceDim/Bright, inverse) would fall back to Material's baseline purple, which Metrolist's
+ * surfaceDim/Bright, inverse) would fall back to Material's baseline purple, which the inherited
  * expressive widgets use, so they are filled from Hikari's own tokens: containers from its greys,
  * tertiary from the accent.
  */

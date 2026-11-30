@@ -28,6 +28,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import io.github.shizum4.hikarimusic.android.backup.AutomaticBackupWorker
 import io.github.shizum4.hikarimusic.android.backup.BackupRestoreManager
 import io.github.shizum4.hikarimusic.android.carlights.CarLights
 import io.github.shizum4.hikarimusic.android.deviceconnect.AndroidDeviceConnect
@@ -73,6 +74,7 @@ import io.github.shizum4.hikarimusic.shared.equalizer.EqualizerProfiles
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.profile_default_name
 import io.github.shizum4.hikarimusic.shared.profiles.Profiles
+import io.github.shizum4.hikarimusic.shared.backup.AutoBackupFrequency
 import io.github.shizum4.hikarimusic.shared.listentogether.network.isAllowedListenTogetherServerUrl
 import io.github.shizum4.hikarimusic.shared.settings.BlockedContent
 import io.github.shizum4.hikarimusic.shared.settings.Settings
@@ -132,6 +134,8 @@ class App :
 
     companion object {
         private const val TAG = "App"
+        private const val MIGRATIONS_PREFERENCES = "hikari_migrations"
+        private const val WORKERS_RENAMED_KEY = "workers_renamed_v1"
         lateinit var instance: App
             private set
 
@@ -373,7 +377,9 @@ class App :
     }
 
     private fun migrateCleartextIntegrations() {
-        if (!isAllowedListenTogetherServerUrl(Settings.shared.listenTogetherServerUrl)) {
+        val serverUrl = Settings.shared.listenTogetherServerUrl
+        // 0.1.4 and older stored the upstream public server as the default; rooms now use the hub only.
+        if (serverUrl.isNotEmpty() && (!isAllowedListenTogetherServerUrl(serverUrl) || serverUrl.contains("meowery.eu"))) {
             Settings.shared.listenTogetherServerUrl = Settings.DEFAULT_LISTEN_TOGETHER_SERVER_URL
         }
         Settings.shared.listenTogetherCustomServers =
@@ -457,7 +463,19 @@ class App :
         observeWidgetThemeChanges()
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<HikariLibrary>().start(get<CoroutineScope>())
-        KeepInSyncWorker.schedule(this)
+        val workersRenamed = getSharedPreferences(MIGRATIONS_PREFERENCES, MODE_PRIVATE)
+        // 0.1.4 stored its jobs under the old package names; replace them once so they run again.
+        if (!workersRenamed.getBoolean(WORKERS_RENAMED_KEY, false)) {
+            AutomaticBackupWorker.reschedule(
+                this,
+                Settings.shared.autoBackupEnabled,
+                AutoBackupFrequency.fromSetting(Settings.shared.autoBackupFrequency),
+            )
+            KeepInSyncWorker.schedule(this, replace = true)
+            workersRenamed.edit { putBoolean(WORKERS_RENAMED_KEY, true) }
+        } else {
+            KeepInSyncWorker.schedule(this)
+        }
         // Sync with the PC hub while the app is in front (docs/SYNC.md).
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             ProcessLifecycleOwner.get().repeatOnLifecycle(Lifecycle.State.STARTED) { get<HubSync>().run() }

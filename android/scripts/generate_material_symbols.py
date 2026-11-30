@@ -87,12 +87,12 @@ def svg_path(svg: bytes) -> str:
 def fetch_path(revision: str, glyph: str, family: str, fill: int) -> str:
     filename = f"{glyph}{'_fill1' if fill else ''}_24px.svg"
     relative = f"symbols/web/{glyph}/materialsymbols{family}/{filename}"
-    cache = Path(tempfile.gettempdir()) / "metrolist-material-symbols" / revision / relative
+    cache = Path(tempfile.gettempdir()) / "hikari-material-symbols" / revision / relative
     if cache.exists():
         return svg_path(cache.read_bytes())
     request = urllib.request.Request(
         f"https://raw.githubusercontent.com/google/material-design-icons/{revision}/{relative}",
-        headers={"User-Agent": "metrolist-icon-generator"},
+        headers={"User-Agent": "hikari-icon-generator"},
     )
     with urllib.request.urlopen(request, timeout=60) as response:
         svg = response.read()
@@ -160,7 +160,7 @@ def add_icons(revision: str, style: str, names: list[str], fill: int | None = No
 def refresh_taskbar(revision: str) -> None:
     from PIL import Image
 
-    with tempfile.TemporaryDirectory(prefix="metrolist-taskbar-") as directory:
+    with tempfile.TemporaryDirectory(prefix="hikari-taskbar-") as directory:
         for filename, glyph in TASKBAR_ICONS.items():
             solid = fetch_path(revision, glyph, "outlined", 1)
             outline = fetch_path(revision, glyph, "outlined", 0)

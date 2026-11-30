@@ -3877,7 +3877,7 @@ private fun buildAudioMediaSource(
         }
     return buildStreamingMediaSource(
         factory,
-        if (resource.isSabr) "metrolist://sabr/${resource.videoId}" else resource.url,
+        if (resource.isSabr) "hikarimusic://sabr/${resource.videoId}" else resource.url,
         resource.mimeType,
         keepBufferDuringNetworkRecovery = true,
         tag = resource,
@@ -3904,7 +3904,7 @@ internal fun buildVideoMediaSource(
             sabrSeekPrerollMs,
             deferStart = cacheDataSource != null,
         ) ?: return null
-    val videoUri = if (resource.hasSabrVideo) "metrolist://sabr-video/${resource.videoId}" else resource.videoUrl ?: return null
+    val videoUri = if (resource.hasSabrVideo) "hikarimusic://sabr-video/${resource.videoId}" else resource.videoUrl ?: return null
     val mimeType = resource.videoMimeType ?: resource.mimeType.takeIf { resource.videoUrl == resource.url }
     return buildStreamingMediaSource(cacheDataSource?.invoke(factory) ?: factory, videoUri, mimeType)
 }

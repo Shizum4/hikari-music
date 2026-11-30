@@ -47,7 +47,7 @@ internal class ListenTogetherNotifications(
                 .setName(application.getString(R.string.listen_together))
                 .build(),
         )
-        notifications.activeNotifications.filter { it.tag?.startsWith("metrolist-approval://") == true }.forEach {
+        notifications.activeNotifications.filter { it.tag?.startsWith("hikarimusic-approval://") == true }.forEach {
             notifications.cancel(it.tag, it.id)
         }
         scope.launch {
@@ -220,7 +220,7 @@ internal class ListenTogetherNotifications(
     private fun ListenTogetherApprovalNotification.notificationUri(): Uri =
         Uri
             .Builder()
-            .scheme("metrolist-approval")
+            .scheme("hikarimusic-approval")
             .authority(roomCode)
             .appendPath(if (isSuggestion) "suggestion" else "join")
             .appendPath(requestId)
@@ -229,7 +229,7 @@ internal class ListenTogetherNotifications(
     companion object {
         private const val AUTO_APPROVED_TAG = "listen_together_auto_approved"
         private const val GROUP_KEY = "listen_together_approvals"
-        private const val SUMMARY_TAG = "metrolist-approval://summary"
+        private const val SUMMARY_TAG = "hikarimusic-approval://summary"
         private const val CHANNEL_ID = "listen_together_approvals"
         private const val ACTION_APPROVE = "io.github.shizum4.hikarimusic.android.action.APPROVE_LISTEN_TOGETHER"
         private const val ACTION_REJECT = "io.github.shizum4.hikarimusic.android.action.REJECT_LISTEN_TOGETHER"

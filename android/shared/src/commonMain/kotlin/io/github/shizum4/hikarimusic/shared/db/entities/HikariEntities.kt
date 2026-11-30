@@ -24,7 +24,7 @@ data class HikariDownload(
     val deleted: Boolean = false,
 )
 
-/** The library of a profile that is not the active one (JSON of `ProfileStash`). The active profile lives in Metrolist's tables. */
+/** The library of a profile that is not the active one (JSON of `ProfileStash`). The active profile lives in the app's tables. */
 @Entity(tableName = "hikari_profile_stash")
 data class HikariProfileStash(
     @PrimaryKey val profileId: String,

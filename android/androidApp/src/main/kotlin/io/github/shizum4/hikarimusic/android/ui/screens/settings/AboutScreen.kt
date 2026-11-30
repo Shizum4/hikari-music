@@ -2,24 +2,14 @@ package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.android.BuildConfig
 import io.github.shizum4.hikarimusic.android.LocalMiniPlayerBottomInset
-import io.github.shizum4.hikarimusic.android.playback.LocalPlayerConnection
-import io.github.shizum4.hikarimusic.android.playback.resolveIncomingPlaybackSong
-import io.github.shizum4.hikarimusic.shared.discord.openDiscordUrl
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.app_name
 import io.github.shizum4.hikarimusic.shared.generated.resources.logo
-import io.github.shizum4.hikarimusic.shared.generated.resources.youtube_music
-import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
-import io.github.shizum4.hikarimusic.shared.ui.screens.AboutCommunityLinkKind
 import io.github.shizum4.hikarimusic.shared.ui.screens.AboutScreen
 import io.github.shizum4.hikarimusic.shared.ui.settings.LocalSettingsPageHasTopBar
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -28,43 +18,14 @@ fun AndroidAboutScreen(
     onNavigateBack: () -> Unit,
     onDevtoolsUnlocked: () -> Unit = {},
 ) {
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
-    val miniPlayerInset = LocalMiniPlayerBottomInset.current
-    val playerConnection = LocalPlayerConnection.current
-    val coroutineScope = rememberCoroutineScope()
-    val youtubeMusicLabel = stringResource(Res.string.youtube_music)
-
     AboutScreen(
         logo = painterResource(Res.drawable.logo),
         appName = stringResource(Res.string.app_name),
         version = BuildConfig.VERSION_NAME,
         isDebug = BuildConfig.DEBUG,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
-        bottomInset = miniPlayerInset,
+        bottomInset = LocalMiniPlayerBottomInset.current,
         onNavigateBack = onNavigateBack.takeUnless { LocalSettingsPageHasTopBar.current },
-        onOpenCommunityLink = { link ->
-            if (link.kind == AboutCommunityLinkKind.DISCORD) {
-                runCatching { context.openDiscordUrl(link.url) }
-            } else {
-                runCatching { uriHandler.openUri(link.url) }
-            }
-        },
         onDevtoolsUnlocked = onDevtoolsUnlocked,
-        onPlayFavoriteSong =
-            playerConnection?.let { connection ->
-                { videoId ->
-                    coroutineScope.launch {
-                        val song =
-                            resolveIncomingPlaybackSong(
-                                videoId = videoId,
-                                fallbackArtist = youtubeMusicLabel,
-                                loadMetadata = GlobalYouTubeRepository.instance::getSongMetadata,
-                                loadPlayerInformation = GlobalYouTubeRepository.instance::getSongPlayerInformation,
-                            )
-                        connection.playSong(song, "")
-                    }
-                }
-            },
     )
 }

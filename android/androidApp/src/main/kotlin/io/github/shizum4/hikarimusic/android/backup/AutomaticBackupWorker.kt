@@ -76,11 +76,24 @@ class AutomaticBackupWorker(
     companion object {
         private val backupMutex = Mutex()
         private const val BACKUP_DIRECTORY = "automatic-backups"
-        private const val BACKUP_FILENAME_PREFIX = "metrolist-backup"
+        private const val BACKUP_FILENAME_PREFIX = "hikari-music-backup"
         private const val MAX_RETAINED_BACKUPS = 10
         private const val WORK_NAME = "automatic-backup"
         private const val PRUNE_WORK_NAME = "automatic-backup-prune"
         private const val PRUNE_ONLY_KEY = "pruneOnly"
+
+        /** Drops jobs stored under an older worker class name, then schedules again with the current settings. */
+        fun reschedule(
+            context: Context,
+            enabled: Boolean,
+            frequency: AutoBackupFrequency,
+        ) {
+            WorkManager.getInstance(context).run {
+                cancelUniqueWork(WORK_NAME)
+                cancelUniqueWork(PRUNE_WORK_NAME)
+            }
+            schedule(context, enabled, frequency)
+        }
 
         fun schedule(
             context: Context,

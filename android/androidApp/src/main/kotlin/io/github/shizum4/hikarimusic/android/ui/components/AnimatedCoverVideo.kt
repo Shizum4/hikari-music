@@ -201,7 +201,7 @@ fun AnimatedCoverVideo(
                                     factory = factory,
                                     uri =
                                         if (playbackResource.hasSabrVideo) {
-                                            "metrolist://sabr-video/${playbackResource.videoId}"
+                                            "hikarimusic://sabr-video/${playbackResource.videoId}"
                                         } else {
                                             checkNotNull(
                                                 playbackResource.videoUrl,

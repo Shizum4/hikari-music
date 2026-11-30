@@ -62,7 +62,7 @@ actual class DeviceDiscoveryController actual constructor(
         localDeviceId = deviceId
         val info =
             NsdServiceInfo().apply {
-                serviceName = "metrolist-$deviceId-$serviceInstanceId"
+                serviceName = "hikari-$deviceId-$serviceInstanceId"
                 serviceType = DeviceConnectManager.SERVICE_TYPE
                 setPort(port)
                 deviceConnectDiscoveryTxtRecords(deviceId, deviceName, deviceType).forEach(::setAttribute)

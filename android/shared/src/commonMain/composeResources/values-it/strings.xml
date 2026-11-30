@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home">Home</string>
     <string name="offline_mode">Modalità offline</string>
     <string name="songs">Brani</string>
@@ -245,35 +245,21 @@
     <string name="dismiss">Ignora</string>
     <string name="preview">Anteprima</string>
     <string name="about">Informazioni</string>
-    <string name="credits_android_lead">Sviluppatore Android principale</string>
-    <string name="credits_desktop_lead">Sviluppatore desktop principale</string>
-    <string name="credits_creator">Creatore di Metrolist</string>
-    <string name="credits_android_developer">Sviluppatore Android</string>
-    <string name="credits_desktop_developer">Sviluppatore desktop</string>
-    <string name="credits_multiplatform_developer">Sviluppatore multipiattaforma</string>
-    <string name="credits_macos_developer">Sviluppatore macOS</string>
-    <string name="credits_windows_developer">Sviluppatore Windows</string>
-    <string name="credits_lyrics_ui_services">UI e servizi per i testi</string>
-    <string name="credits_android_designer">UI designer</string>
-    <string name="credits_wearos_designer">Designer Wear OS</string>
     <string name="open_website">Apri sito web</string>
-    <string name="open_github_profile">Apri profilo GitHub</string>
-    <string name="sponsor_developer">Sostieni lo sviluppatore</string>
     <string name="credits_license_name">Licenza</string>
-    <string name="credits_license_desc">Metrolist è concesso in licenza sotto GPL-3.0</string>
     <string name="devmode_already_active" translatable="true">La modalità sviluppatore è già attiva</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
-    <string name="discord_listen_to_metrolist">Ascolta su Metrolist</string>
+    <string name="discord_listen_to_hikari">Ascolta su Hikari Music</string>
     <string name="discord_login_description">Connetti il tuo account Discord</string>
     <string name="discord_rich_presence">Rich Presence</string>
     <string name="discord_state">Stato</string>
     <string name="discord_button1_text_default">Ascolta su YouTube Music</string>
-    <string name="discord_button2_text_default">Scopri Metrolist</string>
+    <string name="discord_button2_text_default">Scopri Hikari Music</string>
     <string name="discord_status_authorizing">Autorizzazione in corso…</string>
     <string name="discord_status_not_initialized">Non configurato</string>
     <string name="discord_status_authorized">Autorizzato</string>
     <string name="discord_error_denied">Autorizzazione negata da Discord.</string>
-    <string name="discord_error_connection_failed">Impossibile connettersi a Discord. Metrolist riproverà automaticamente.</string>
+    <string name="discord_error_connection_failed">Impossibile connettersi a Discord. Hikari Music riproverà automaticamente.</string>
     <string name="discord_error_no_browser">Nessuna app disponibile per aprire l'autorizzazione di Discord.</string>
     <string name="discord_error_token_exchange_failed">Scambio del token non riuscito. Riprova.</string>
     <string name="discord_error_token_refresh_failed">Aggiornamento del token non riuscito. Accedi di nuovo.</string>
@@ -303,8 +289,8 @@
     <string name="settings_application_about">App e informazioni</string>
     <string name="settings_open_supported_links_title">Apri link supportati</string>
     <string name="settings_updates_title">Aggiornamenti</string>
-    <string name="settings_updates_available_description">È disponibile un nuovo aggiornamento di Metrolist</string>
-    <string name="settings_about_title">Info su Metrolist</string>
+    <string name="settings_updates_available_description">È disponibile un nuovo aggiornamento di Hikari Music</string>
+    <string name="settings_about_title">Info su Hikari Music</string>
     <string name="settings_search_placeholder">Cerca nelle impostazioni</string>
     <string name="settings_search_no_results">Nessuna impostazione trovata</string>
     <string name="settings_search_no_results_desc">Nessun risultato per %1$s</string>
@@ -328,13 +314,12 @@
     <string name="app_icon_original">Originale</string>
     <string name="app_icon_arctic_haze">Arctic Haze</string>
     <string name="app_icon_lavender_leap">Lavander Leap</string>
-    <string name="app_icon_metromallow">Metromallow</string>
     <string name="app_icon_pride_special">Speciale Pride</string>
     <string name="app_icon_static">Static</string>
     <string name="app_icon_zenith_black">Zenith Black</string>
     <string name="app_icon_zenith_white">Zenith White</string>
     <string name="app_font_choose">Scegli file font</string>
-    <string name="app_font_picker_desc">Seleziona un file TTF o OTF. Metrolist lo copierà nella memoria privata dell'app.</string>
+    <string name="app_font_picker_desc">Seleziona un file TTF o OTF. Hikari Music lo copierà nella memoria privata dell'app.</string>
     <string name="app_font_system">Predefinito di sistema</string>
     <string name="app_font_applied">Font in uso: %1$s</string>
     <string name="app_font_invalid">Impossibile utilizzare questo font. Seleziona un file TTF o OTF valido di dimensioni inferiori a 20MB.</string>
@@ -451,7 +436,7 @@
     <string name="backup_restore_title">Backup e importazione</string>
     <string name="spotify_sign_in">Accedi a Spotify</string>
     <string name="spotify_sign_in_again">Accedi di nuovo</string>
-    <string name="spotify_choose_playlists_supporting">Scegli le playlist che vuoi importare in Metrolist.</string>
+    <string name="spotify_choose_playlists_supporting">Scegli le playlist che vuoi importare in Hikari Music.</string>
     <plurals name="spotify_selected_playlist_count">
         <item quantity="one">%1$d playlist selezionata</item>
         <item quantity="many">%1$d playlist selezionate</item>
@@ -481,7 +466,7 @@
         <item quantity="other">Importati %1$d brani</item>
     </plurals>
     <string name="backup_restore_export_desc">Esporta impostazioni, database della libreria, playlist, brani che ti piacciono e cronologia in un file ZIP</string>
-    <string name="backup_restore_import_desc">Ripristina un backup di Metrolist. L'app verrà riavviata al termine del ripristino.</string>
+    <string name="backup_restore_import_desc">Ripristina un backup di Hikari Music. L'app verrà riavviata al termine del ripristino.</string>
     <string name="backup_restore_busy">Operazione in corso…</string>
     <string name="backup_sensitive_title">Backup con dati sensibili</string>
     <string name="backup_sensitive_message">I backup contengono le tue chiavi API, le credenziali dell'account, i cookie di autenticazione, i token di sessione e altre informazioni sensibili. Chiunque entri in possesso di questo file può accedere ai tuoi account. Conservalo al sicuro e non condividerlo mai.</string>
@@ -506,7 +491,7 @@
     <string name="listenbrainz_now_playing_description">Mostra il brano in riproduzione su ListenBrainz</string>
     <string name="listenbrainz_connect_title">Connetti ListenBrainz</string>
     <string name="listenbrainz_user_token">Token utente</string>
-    <string name="restore_database_incompatible">Questo backup utilizza la versione %1$d del database, ma l'app supporta fino alla versione %2$d. Aggiorna Metrolist e riprova.</string>
+    <string name="restore_database_incompatible">Questo backup utilizza la versione %1$d del database, ma l'app supporta fino alla versione %2$d. Aggiorna Hikari Music e riprova.</string>
     <string name="restore_failed_detail">Impossibile ripristinare il backup durante %1$s.\n\nMotivo: %2$s</string>
     <string name="restore_error_unknown">Nessun dettaglio aggiuntivo disponibile.</string>
     <string name="restore_stage_reading_backup">Lettura del file di backup</string>
@@ -574,35 +559,35 @@
     <string name="updates_title">Aggiornamento app</string>
     <string name="updates_check">Cerca aggiornamenti</string>
     <string name="updates_checking">Verifica degli aggiornamenti…</string>
-    <string name="updates_no_updates">Metrolist è aggiornato</string>
+    <string name="updates_no_updates">Hikari Music è aggiornato</string>
     <string name="updates_error">Impossibile controllare gli aggiornamenti</string>
-    <string name="updates_status_current">Aggiornato a Metrolist %1$s</string>
+    <string name="updates_status_current">Aggiornato a Hikari Music %1$s</string>
     <string name="updates_auto_check">Controlla automaticamente gli aggiornamenti</string>
     <string name="updates_notifications">Notifiche d'aggiornamento</string>
     <string name="updates_changelogs">Registri delle modifiche</string>
     <string name="updates_last_check">Ultimo controllo</string>
     <string name="updates_pending_title">Aggiornamento in attesa</string>
-    <string name="updates_version">Versione Metrolist</string>
+    <string name="updates_version">Versione Hikari Music</string>
     <string name="updates_size">Dimensione aggiornamento</string>
     <string name="updates_date">Data</string>
     <string name="updates_changelog">Registro delle modifiche</string>
     <string name="updates_install">Installa</string>
     <string name="updates_retry">Riprova</string>
-    <string name="updates_available_title">Metrolist %1$s è disponibile</string>
+    <string name="updates_available_title">Hikari Music %1$s è disponibile</string>
     <string name="updates_available_message">Tocca Aggiorna per scaricare l'aggiornamento e proseguire con l'installazione.</string>
     <string name="updates_changelog_preview">Novità</string>
     <string name="updates_pending_parenthetical">(aggiornamento in attesa)</string>
     <string name="update_pending">Aggiornamento in attesa</string>
     <string name="updates_action">Aggiorna</string>
-    <string name="updates_notification_title">Metrolist %1$s è pronto</string>
+    <string name="updates_notification_title">Hikari Music %1$s è pronto</string>
     <string name="updates_notification_text">Tocca per scaricare e installare l'aggiornamento</string>
     <string name="updates_channel_name">Aggiornamenti app</string>
-    <string name="updates_channel_description">Notifiche sulle nuove versioni di Metrolist</string>
+    <string name="updates_channel_description">Notifiche sulle nuove versioni di Hikari Music</string>
     <string name="updates_download_failed">Impossibile scaricare l'aggiornamento.</string>
     <string name="updates_digest_failed">L'aggiornamento scaricato non corrisponde al checksum di GitHub.</string>
     <string name="updates_installer_failed">Il programma di installazione pacchetti di Android non è disponibile oppure l'installazione delle app è limitata su questo dispositivo.</string>
     <string name="updates_release_unavailable">Questa versione non include un APK compatibile.</string>
-    <string name="updates_release_notes_title">Novità di Metrolist %1$s</string>
+    <string name="updates_release_notes_title">Novità di Hikari Music %1$s</string>
     <string name="device_connect_title">Device Connect</string>
     <string name="device_connect_beta">Beta</string>
     <string name="device_connect_enable">Attiva</string>
@@ -613,7 +598,7 @@
     <string name="device_connect_rescan">Ripeti scansione</string>
     <string name="device_connect_account_mismatch">Account diverso</string>
     <string name="device_connect_grant_permission">Concedi autorizzazione</string>
-    <string name="side_menu_welcome">Benvenuto in Metrolist</string>
+    <string name="side_menu_welcome">Benvenuto in Hikari Music</string>
     <string name="action_cannot_be_undone">Questa azione non può essere annullata.</string>
     <string name="add">Aggiungi</string>
     <string name="add_a_song">Aggiungi un brano</string>
@@ -932,7 +917,7 @@
         <item quantity="many">Aggiunti %1$d brani a %2$s</item>
         <item quantity="other">Aggiunti %1$d brani a %2$s</item>
     </plurals>
-    <string name="onboarding_migration_complete_description">Il tuo account, le playlist, la cronologia, i brani che ti piacciono e i dati della libreria sono pronti in questa versione di Metrolist.</string>
+    <string name="onboarding_migration_complete_description">Il tuo account, le playlist, la cronologia, i brani che ti piacciono e i dati della libreria sono pronti in questa versione di Hikari Music.</string>
     <string name="statistics_play_count_duration">%1$s · %2$s</string>
     <string name="stored_remove_selected_message">I file audio salvati selezionati verranno rimossi.</string>
     <string name="suggested_to_host">Suggerito all'host</string>
@@ -1017,7 +1002,7 @@
     <string name="suggest">Suggerisci</string>
     <string name="new_playlist">Nuova playlist</string>
     <string name="move_up">Sposta in alto</string>
-    <string name="restore_replaces_data">Questa operazione sostituirà le impostazioni, le credenziali, gli account e i dati della libreria attuali. Metrolist si riavvierà automaticamente.</string>
+    <string name="restore_replaces_data">Questa operazione sostituirà le impostazioni, le credenziali, gli account e i dati della libreria attuali. Hikari Music si riavvierà automaticamente.</string>
     <string name="recognition_service_temporarily_unavailable">Servizio di riconoscimento temporaneamente non disponibile</string>
     <string name="small_album_art">Copertina album piccola</string>
     <string name="language_arabic">Arabo</string>
@@ -1041,7 +1026,7 @@
     <string name="account_webview_remove_failed">Impossibile rimuovere il profilo d'accesso WebView.</string>
     <string name="account_login_with_token">Accedi con il token</string>
     <string name="playlist_reorder">Riordina</string>
-    <string name="startup_error_title">Errore di avvio di Metrolist</string>
+    <string name="startup_error_title">Errore di avvio di Hikari Music</string>
     <string name="lyrics_show_translations">Traduzioni</string>
     <string name="top_tracks">Brani principali</string>
     <plurals name="history_days_ago">
@@ -1061,7 +1046,6 @@
     </plurals>
     <string name="history_duration">Durata cronologia</string>
     <string name="recognition_history">Cronologia dei riconoscimenti</string>
-    <string name="onboarding_migration_description">Abbiamo trovato un database autonomo di Metrolist. Migra sul posto playlist, cronologia, brani che ti piacciono e dati della libreria. Se la migrazione non riesce, puoi ripristinare il database originale.</string>
     <string name="menu_history">Cronologia</string>
     <string name="remove_from_search_history">Rimuovi %1$s dalla cronologia ricerche</string>
     <string name="top_playlist_subtitle">In base alla tua cronologia di ascolto</string>
@@ -1211,7 +1195,7 @@
     <string name="play_pause">Riproduci/pausa</string>
     <string name="next">Avanti</string>
     <string name="not_playing">Nessun brano in riproduzione</string>
-    <string name="tap_to_play">Tocca per aprire Metrolist</string>
+    <string name="tap_to_play">Tocca per aprire Hikari Music</string>
     <string name="widget_description">Lettore con controlli di riproduzione</string>
     <string name="turntable_widget_description">Cover album circolare con controlli di riproduzione</string>
     <string name="widget_turntable">Giradischi</string>
@@ -1271,7 +1255,7 @@
     <string name="discord_activity_competing">In gara in</string>
     <string name="onboarding_welcome_description">Configura le autorizzazioni di sistema e della privacy prima del primo ascolto.</string>
     <string name="onboarding_migration_title">La tua libreria v13 è qui</string>
-    <string name="onboarding_crash_reports_title">Aiutaci a migliorare Metrolist</string>
+    <string name="onboarding_crash_reports_title">Aiutaci a migliorare Hikari Music</string>
     <string name="onboarding_crash_reports_description">Condividi dati di diagnostica facoltativi tramite Sentry per aiutarci a trovare e risolvere i problemi. Puoi cambiare questa opzione quando vuoi nelle Impostazioni.</string>
     <string name="onboarding_notifications_title">Consenti notifiche</string>
     <string name="onboarding_notifications_description">Attiva le notifiche per la riproduzione e i download.</string>
@@ -1287,7 +1271,7 @@
     <string name="onboarding_finish_title">È tutto pronto</string>
     <string name="finish">Fine</string>
     <string name="onboarding_restore_backup">Ripristina da backup</string>
-    <string name="onboarding_settings_hint">Apri le Impostazioni dal menu in alto a destra per personalizzare Metrolist.</string>
+    <string name="onboarding_settings_hint">Apri le Impostazioni dal menu in alto a destra per personalizzare Hikari Music.</string>
     <string name="migrated">Importato</string>
     <string name="ready_to_migrate">Pronto a importare</string>
     <string name="discord_logout">Disconnetti</string>
@@ -1428,7 +1412,6 @@
     <string name="menu_keyboard_shortcuts">Scorciatoie da tastiera</string>
     <string name="menu_application_logs">Log dell'applicazione</string>
     <string name="menu_report_issue">Segnala un problema…</string>
-    <string name="menu_about_metrolist">Info su Metrolist</string>
     <string name="menu_song">Brano</string>
     <string name="menu_stop">Ferma</string>
     <string name="menu_go_to_current_song">Vai al brano in riproduzione</string>
@@ -1486,7 +1469,7 @@
     <string name="export_logs">Esporta log</string>
     <string name="create_backup">Crea backup</string>
     <string name="restore_backup">Ripristina backup</string>
-    <string name="restore_backup_desc">Importa un backup di Metrolist da Android o desktop e riavvia</string>
+    <string name="restore_backup_desc">Importa un backup di Hikari Music da Android o desktop e riavvia</string>
     <string name="sensitive_backup">Backup con dati sensibili</string>
     <string name="restore_backup_confirm">Ripristinare il backup?</string>
     <string name="restore">Ripristina</string>
@@ -1497,7 +1480,7 @@
     <string name="privacy_policy">Leggi l'informativa sulla privacy</string>
     <string name="log_in">Accedi</string>
     <string name="restore_from_backup">Ripristina da backup</string>
-    <string name="onboarding_backup_picker_title">Ripristina backup Metrolist</string>
+    <string name="onboarding_backup_picker_title">Ripristina backup Hikari Music</string>
     <string name="onboarding_backup_picker_error">Impossibile aprire la selezione dei backup: %1$s</string>
     <string name="onboarding_backup_restore_failed">Ripristino non riuscito: %1$s</string>
     <string name="edit_sidebar">Modifica barra laterale</string>
@@ -1589,8 +1572,8 @@
         <item quantity="other">%1$d brani</item>
     </plurals>
     <string name="app_data">Dati app</string>
-    <string name="backup_picker_title">Ripristina backup Metrolist</string>
-    <string name="create_backup_dialog_title">Crea backup Metrolist</string>
+    <string name="backup_picker_title">Ripristina backup Hikari Music</string>
+    <string name="create_backup_dialog_title">Crea backup Hikari Music</string>
     <string name="backup_created">Backup creato</string>
     <string name="backup_failed">Backup non riuscito: %1$s</string>
     <string name="could_not_open_file_picker">Impossibile aprire il selettore di file: %1$s</string>
@@ -1666,7 +1649,6 @@
     <string name="tray_show_window">Mostra finestra</string>
     <string name="tray_show_miniplayer">Mostra mini lettore</string>
     <string name="tray_settings">Impostazioni</string>
-    <string name="tray_quit_metrolist">Esci da Metrolist</string>
     <string name="sign_in_discord">Accedi a Discord</string>
     <string name="discord_sign_in_unavailable">Accesso a Discord non disponibile</string>
     <string name="sign_in_youtube_music">Accedi a YouTube Music</string>
@@ -1846,7 +1828,7 @@
     <string name="available_devices">Dispositivi disponibili</string>
     <string name="no_device_connected">Nessun dispositivo connesso</string>
     <string name="no_device_found">Nessun dispositivo trovato</string>
-    <string name="no_compatible_devices">Nessun dispositivo compatibile con Google Cast, FCast, DLNA o Metrolist trovato.</string>
+    <string name="no_compatible_devices">Nessun dispositivo compatibile con Google Cast, FCast, DLNA o Hikari Music trovato.</string>
     <string name="show_player_cast_button">Pulsante di trasmissione</string>
     <string name="show_player_video_button">Selettore audio/video</string>
     <string name="onboarding_language_lyrics_description">Scegli la lingua dell’app e come mostrare i testi.</string>
@@ -1964,9 +1946,8 @@
     <string name="no_match_found">Nessuna corrispondenza trovata</string>
     <string name="recognition_error">Errore di riconoscimento</string>
     <string name="try_again">Riprova</string>
-    <string name="play_on_app">Riproduci su Metrolist</string>
+    <string name="play_on_app">Riproduci su Hikari Music</string>
     <string name="re_listen">Riascolta</string>
-    <string name="stands_with_palestine">Questo progetto supporta la Palestina</string>
     <string name="mini_player_subscribe_artist">Iscriviti all'artista</string>
     <string name="mini_player_unsubscribe_artist">Disiscriviti dall'artista</string>
     <string name="subscribed_to_artist">Ti sei iscritto a %1$s</string>
@@ -2000,9 +1981,6 @@
     <string name="delete_upload_question">Eliminare questo caricamento da YouTube Music?</string>
     <string name="like_all">Mi piace tutto</string>
     <string name="dislike_all">Metti “Non mi piace” a tutto</string>
-    <string name="credits_collaborators_section">Collaboratori</string>
-    <string name="credits_leads_section">Responsabili</string>
-    <string name="credits_creator_section">Creatore</string>
     <string name="downloads_empty">Nessun download in corso</string>
     <string name="downloads_empty_hint">I brani salvati per l'ascolto offline saranno mostrati qui durante il download.</string>
     <string name="edit_playlist_cover">Modifica copertina playlist</string>
@@ -2108,7 +2086,6 @@
     <string name="canvas">Canvas</string>
     <string name="library_grid_columns">Colonne griglia libreria</string>
     <string name="canvas_cache">Cache canvas</string>
-    <string name="equalizer_usage_warning">Il team di Metrolist non si assume alcuna responsabilità per l’uso di MetroEQ.</string>
     <string name="metroeq_profiles">Profili salvati</string>
     <string name="metroeq_preset_treble">Alti potenziati</string>
     <string name="metroeq_save_as">Salva con nome</string>
@@ -2121,7 +2098,6 @@
     <string name="metroeq_custom_profile">Profilo personalizzato</string>
     <string name="metroeq_peak_reduction">Protezione picchi: %1$s dB</string>
     <string name="metroeq_preset_vocal">Voce</string>
-    <string name="metroeq">MetroEQ</string>
     <string name="metroeq_preset_rock">Rock</string>
     <string name="equalizer_create_custom">Crea equalizzatore personalizzato</string>
     <string name="metroeq_preset_bass">Bassi potenziati</string>
@@ -2135,7 +2111,7 @@
     <string name="onboarding_continue_without_migration">Continua con una libreria vuota</string>
     <string name="onboarding_migration_recovery_description">Puoi riprovare o continuare con una libreria vuota. Una copia di recupero del database originale rimarrà su questo dispositivo. Potrai ripristinare un backup dopo la configurazione.</string>
     <string name="onboarding_migration_failed">Impossibile preparare la libreria. I tuoi dati originali sono stati conservati.</string>
-    <string name="onboarding_library_migrated_description">Le tue playlist, la cronologia, i brani che ti piacciono e i dati della libreria sono pronti in questa versione di Metrolist.</string>
+    <string name="onboarding_library_migrated_description">Le tue playlist, la cronologia, i brani che ti piacciono e i dati della libreria sono pronti in questa versione di Hikari Music.</string>
     <string name="onboarding_notifications_denied">Le notifiche sono disattivate. Puoi attivarle in seguito nelle impostazioni dell'app di Android oppure scegliere No per continuare.</string>
     <string name="mini_player_video_prerequisite">Attiva prima Riproduci video musicali nelle impostazioni di riproduzione</string>
     <string name="download_folder_access_failed">Impossibile salvare l'accesso a questa cartella. Scegli una cartella con accesso in lettura e scrittura.</string>
@@ -2160,9 +2136,9 @@
     <string name="updates_notification_settings">Impostazioni notifiche di Android</string>
     <string name="widget_recognizer_open_result">Apri il brano riconosciuto</string>
     <string name="statistics_load_failed">Impossibile aggiornare le statistiche. Riprova.</string>
-    <string name="desktop_platform_unsupported">Questo sistema operativo non è supportato da Metrolist. Usa Windows 10 o successivo, macOS o una distribuzione Linux diversa da Omarchy.</string>
+    <string name="desktop_platform_unsupported">Questo sistema operativo non è supportato da Hikari Music. Usa Windows 10 o successivo, macOS o una distribuzione Linux diversa da Omarchy.</string>
     <string name="shortcut_toggle_expanded">Espandi o riduci il lettore</string>
-    <string name="desktop_display_unavailable">Metrolist non è riuscito a connettersi al display X di questa sessione. Avvialo dalla sessione desktop con DISPLAY impostato.</string>
+    <string name="desktop_display_unavailable">Hikari Music non è riuscito a connettersi al display X di questa sessione. Avvialo dalla sessione desktop con DISPLAY impostato.</string>
     <string name="webkit_install_hint">L'accesso integrato richiede WebKitGTK 4.1 (%1$s). Installalo tramite il gestore di pacchetti del sistema.</string>
     <string name="webkit_install_command">Installalo con:\n%1$s</string>
     <string name="webkit_appimage_hint">Anche le versioni AppImage usano le librerie WebKitGTK di sistema per l'accesso.</string>
@@ -2175,7 +2151,7 @@
     <string name="video_stats_latency_value">%1$s ms</string>
     <string name="video_stats_media_stream_value">%1$s / %2$s MB (%3$s%)</string>
     <string name="video_stats_position_volume_value">%1$s | Vol.: %2$s</string>
-    <string name="download_folder_unavailable">Impossibile usare questa cartella. Scegli una cartella scrivibile a cui il sistema o la sandbox consentano l'accesso a Metrolist.</string>
+    <string name="download_folder_unavailable">Impossibile usare questa cartella. Scegli una cartella scrivibile a cui il sistema o la sandbox consentano l'accesso a Hikari Music.</string>
     <string name="window_maximize">Massimizza</string>
     <string name="window_restore">Ripristina finestra</string>
     <string name="equalizer_stream_unavailable">Equalizzatore e preamplificatore non disponibili per questo flusso. Le modifiche verranno applicate alla riproduzione di un brano supportato.</string>
@@ -2190,7 +2166,7 @@
     <string name="queue_youtube_history_paused_desc">Riprendi la cronologia di ascolto per mettere in coda le riproduzioni quando sei offline</string>
     <string name="search_online_failed">Impossibile cercare online. Controlla la connessione e riprova.</string>
     <string name="search_load_more_failed">Impossibile caricare altri risultati.</string>
-    <string name="discord_error_gateway_configuration">Discord ha rifiutato la configurazione della connessione. Aggiorna Metrolist prima di riprovare.</string>
+    <string name="discord_error_gateway_configuration">Discord ha rifiutato la configurazione della connessione. Aggiorna Hikari Music prima di riprovare.</string>
     <string name="discord_preview_buttons_adjusted">Discord abbrevia le etichette lunghe dei pulsanti e omette i pulsanti con link troppo lunghi. Questa anteprima mostra i pulsanti che verranno inviati.</string>
     <string name="discord_presence_status_warning">Rich Presence invia lo stato Online a Discord. Può sostituire Invisibile o Non disturbare, anche quando la riproduzione si interrompe.</string>
     <string name="discord_refresh_queued">Aggiornamento presenza in coda.</string>
@@ -2225,8 +2201,8 @@
     <string name="theme_color_rose">Rosa</string>
     <string name="theme_color_red">Rosso</string>
     <string name="theme_color_gold">Oro</string>
-    <string name="backup_unsupported_format">Questo formato di backup non è supportato da questa versione di Metrolist.</string>
-    <string name="backup_unsupported_database">La versione del database in questo backup non è supportata da questa versione di Metrolist.</string>
+    <string name="backup_unsupported_format">Questo formato di backup non è supportato da questa versione di Hikari Music.</string>
+    <string name="backup_unsupported_database">La versione del database in questo backup non è supportata da questa versione di Hikari Music.</string>
     <string name="backup_too_large">Il backup supera un limite consentito di dimensione o numero di voci.</string>
     <string name="backup_invalid_data">Impossibile leggere o convalidare il backup. Potrebbe essere danneggiato o contenere dati non supportati.</string>
     <string name="search_history_removal_failed">Impossibile cancellare la cronologia ricerche dell'account. Riprova quando sei connesso.</string>
@@ -2286,7 +2262,6 @@
         <item quantity="other">%1$d nascosti</item>
     </plurals>
     <string name="settings_cast_title">Trasmetti</string>
-    <string name="about_play_favorite_song">Vuoi riprodurre il suo brano preferito?</string>
     <string name="lyrics_offset_earlier">%1$d ms in anticipo</string>
     <string name="lyrics_offset_later">%1$d ms in ritardo</string>
     <string name="lyrics_offset_in_sync">In sincrono</string>
@@ -2386,7 +2361,6 @@
     <string name="sleep_timer_advanced_options">Opzioni avanzate</string>
     <string name="sleep_timer_finish_current_song">Ferma il timer alla fine del brano attuale</string>
     <string name="sleep_timer_set_default">Imposta come predefinito</string>
-    <string name="edit_in_metroeq">Modifica in MetroEQ</string>
     <string name="album_order_original">Ordine album</string>
     <string name="android_auto_quick_add_playlist">Aggiunta rapida playlist</string>
     <string name="android_auto_quick_add_playlist_not_set">Scegli una playlist con aggiunta rapida dalle impostazioni di Android Auto.</string>
@@ -2435,8 +2409,7 @@
     <string name="updates_share_apk_error">Impossibile preparare l'APK per la condivisione.</string>
     <string name="settings_appearance_overview">Tema, font e aspetto del lettore</string>
     <string name="settings_android_auto_overview">Playlist in auto e destinazione per le aggiunte rapide</string>
-    <string name="settings_about_overview">Collaboratori, collegamenti della comunità e licenze</string>
-    <string name="settings_supported_links_overview">Scegli quali link di YouTube aprire in Metrolist</string>
+    <string name="settings_supported_links_overview">Scegli quali link di YouTube aprire in Hikari Music</string>
     <string name="settings_equalizer_overview">Preimpostazioni audio, bande di frequenza e profili</string>
     <string name="settings_fonts_overview">Scelta e importazione dei font</string>
     <string name="settings_artwork_overview">Copertine animate, fonti delle immagini e qualità video</string>
@@ -2452,7 +2425,7 @@
     <string name="settings_listen_together_overview">Server, richieste di partecipazione e suggerimenti di brani</string>
     <string name="settings_device_connect_overview">Dispositivi vicini, associazione e riproduzione remota</string>
     <string name="settings_release_overview">Note di versione e opzioni di installazione</string>
-    <string name="settings_notification_access_summary">Scegli quali notifiche Android consente per Metrolist</string>
+    <string name="settings_notification_access_summary">Scegli quali notifiche Android consente per Hikari Music</string>
     <string name="settings_crash_reports_summary">Leggi e condividi i rapporti di arresto anomalo salvati</string>
     <string name="settings_content_language_summary">Lingua utilizzata per la ricerca e i consigli di YouTube Music</string>
     <string name="settings_content_country_summary">Area geografica utilizzata per le classifiche e i consigli di YouTube Music</string>
@@ -2472,7 +2445,7 @@
     <string name="settings_canvas_playback_summary">Riproduci brevi clip o il video musicale completo dietro il lettore</string>
     <string name="settings_normalization_summary">Bilancia il volume tra i brani per evitare grandi differenze</string>
     <string name="settings_loudness_target_summary">Imposta l'intensità sonora di riferimento quando la normalizzazione audio è attiva</string>
-    <string name="settings_stop_on_close_summary">Interrompe la riproduzione quando Metrolist viene chiusa dalle app recenti. Su Android TV, la riproduzione viene messa in pausa anche quando esci dall'app.</string>
+    <string name="settings_stop_on_close_summary">Interrompe la riproduzione quando Hikari Music viene chiusa dalle app recenti. Su Android TV, la riproduzione viene messa in pausa anche quando esci dall'app.</string>
     <string name="settings_screen_awake_summary">Scegli se il lettore o i testi mantengono lo schermo attivo</string>
     <string name="settings_translation_mode_summary">Traduci le parole o trascrivi la pronuncia nell'alfabeto di destinazione</string>
     <string name="settings_translation_provider_summary">Scegli il servizio che traduce i testi</string>
@@ -2491,7 +2464,7 @@
     <string name="settings_reset_download_folder_summary">Usa la cartella predefinita per i brani scaricati</string>
     <string name="settings_diagnostic_logs_summary">Leggi e copia il log diagnostico dell'app</string>
     <string name="settings_log_directory_summary">Sfoglia i file di log salvati nel gestore file</string>
-    <string name="settings_check_releases_summary">Cerca su GitHub una versione più recente di Metrolist</string>
+    <string name="settings_check_releases_summary">Cerca su GitHub una versione più recente di Hikari Music</string>
     <string name="settings_share_apk_summary">Condividi il pacchetto dell'app installata come file</string>
     <string name="settings_system_font_summary">Utilizza il carattere predefinito del tuo sistema operativo</string>
     <string name="settings_thumbnail_shape_summary">Scegli la forma delle copertine nel lettore espanso</string>
@@ -2528,7 +2501,7 @@
     <string name="switch_to_audio">Passa ad audio</string>
     <string name="prefer_word_synced_lyrics">Preferisci i testi sincronizzati parola per parola</string>
     <string name="prefer_word_synced_lyrics_description">Cerca i tempi per parola nelle fonti abilitate prima di usare testi sincronizzati per riga o non sincronizzati</string>
-    <string name="discord_continue_in_browser">Continua ad accedere su Discord dal tuo browser. Torna su Metrolist quando hai finito.</string>
+    <string name="discord_continue_in_browser">Continua ad accedere su Discord dal tuo browser. Torna su Hikari Music quando hai finito.</string>
     <string name="discord_open_browser_again">Apri di nuovo</string>
     <string name="discord_browser_open_failed">Impossibile aprire il browser. Prova ad aprirlo di nuovo.</string>
     <string name="channel_switch_recovery_hint">Impossibile caricare i tuoi canali YouTube. Accedi di nuovo per aggiornare la tua sessione, quindi scegli un canale.</string>
@@ -2542,7 +2515,7 @@
     <string name="ai_setup_description">Crea un account OpenRouter, accedi e scegli un modello gratuito.</string>
     <string name="ai_setup_step">Passaggio %1$d di %2$d</string>
     <string name="ai_setup_account">Crea un account OpenRouter</string>
-    <string name="ai_setup_account_description">OpenRouter collega Metrolist a modelli di IA che traducono i testi dei brani.</string>
+    <string name="ai_setup_account_description">OpenRouter collega Hikari Music a modelli di IA che traducono i testi dei brani.</string>
     <string name="ai_setup_limits">I modelli gratuiti consentono fino a %1$d richieste al minuto e %2$d al giorno, oppure %4$d al giorno dopo aver acquistato almeno %3$d crediti.</string>
     <string name="ai_setup_create_account">Crea un account</string>
     <string name="ai_setup_view_limits">Controlla limiti attuali</string>
@@ -2570,8 +2543,8 @@
     <string name="ai_translation_failed_invalid">Traduzione con IA non riuscita: risposta non valida</string>
     <string name="ai_translation_failed_incomplete">Traduzione con IA non riuscita: risposta incompleta</string>
     <string name="desktop_minimize_to_tray">Riduci a icona nella barra delle applicazioni</string>
-    <string name="desktop_minimize_to_tray_desc">Chiudendo la finestra Metrolist verrà ridotta a icona nella barra delle applicazioni</string>
-    <string name="desktop_tray_toggle_on_click_desc">Facendo clic con il pulsante sinistro del mouse sull'icona nella barra delle applicazioni si aprirà o si chiuderà la finestra di Metrolist</string>
+    <string name="desktop_minimize_to_tray_desc">Chiudendo la finestra Hikari Music verrà ridotta a icona nella barra delle applicazioni</string>
+    <string name="desktop_tray_toggle_on_click_desc">Facendo clic con il pulsante sinistro del mouse sull'icona nella barra delle applicazioni si aprirà o si chiuderà la finestra di Hikari Music</string>
     <string name="ai_setup_verifying">Prova di traduzione…</string>
     <string name="desktop_tray_toggle_on_click">Nascondi o mostra al click sulla barra di sistema</string>
     <string name="ai_setup_verify_description">Fatto invia un breve campione al modello gratuito che hai scelto. La traduzione si attiva solo dopo che il test ha esito positivo.</string>
@@ -2593,8 +2566,8 @@
     <string name="blocked_songs_empty">Nessun brano bloccato</string>
     <string name="content_undo_hint">Puoi annullare questa azione in %1$s.</string>
     <string name="content_undo_path">%1$s &gt; %2$s &gt; %3$s</string>
-    <string name="account_keyring_required">Metrolist necessita dell'accesso al portachiavi di sistema per ripristinare l'account. Sblocca il portachiavi. Metrolist tenterà automaticamente di ripristinare l'account.</string>
-    <string name="account_linux_keyring_required">Metrolist necessita di un portachiavi di sistema per ripristinare il tuo account. Installa libsecret-tools o il pacchetto della tua distribuzione che fornisce secret-tool e assicurati che il tuo portachiavi sia attivo e sbloccato. Metrolist tenterà di nuovo automaticamente.</string>
+    <string name="account_keyring_required">Hikari Music necessita dell'accesso al portachiavi di sistema per ripristinare l'account. Sblocca il portachiavi. Hikari Music tenterà automaticamente di ripristinare l'account.</string>
+    <string name="account_linux_keyring_required">Hikari Music necessita di un portachiavi di sistema per ripristinare il tuo account. Installa libsecret-tools o il pacchetto della tua distribuzione che fornisce secret-tool e assicurati che il tuo portachiavi sia attivo e sbloccato. Hikari Music tenterà di nuovo automaticamente.</string>
     <string name="density_massive">Gigante (200%)</string>
     <string name="density_huge">Enorme (175%)</string>
     <string name="density_extra_large">Molto grande (150%)</string>
@@ -2602,20 +2575,19 @@
     <string name="cast_stream_unreachable">Lo speaker non ha richiesto il flusso audio. Controlla che il tuo firewall abbia abilitato TCP alla porta 57643 dallo speaker e che entrambi i dispositivi siano sulla stessa rete.</string>
     <string name="listen_together_location_custom">Personalizzata</string>
     <string name="auto_download_saved_collections">Scarica automaticamente album e playlist salvate</string>
-    <string name="desktop_tray_toggle_on_click_desc_mac">Un clic con il tasto destro sull'icona della barra di sistema aprirà o chiuderà la finestra di Metrolist</string>
+    <string name="desktop_tray_toggle_on_click_desc_mac">Un clic con il tasto destro sull'icona della barra di sistema aprirà o chiuderà la finestra di Hikari Music</string>
     <string name="listen_together_custom_server_name">Server personalizzato</string>
     <string name="add_to_library">Aggiungi alla libreria</string>
     <string name="spotify_import_create_new_local_playlist">Crea una nuova playlist locale</string>
     <string name="updates_nightly_builds_desc">Ricevi una nuova versione a ogni cambiamento. Le versioni nightly potrebbero essere instabili.</string>
     <string name="window_title_now_playing">%1$s • %2$s</string>
-    <string name="desktop_omarchy_unsupported">Metrolist non supporta Omarchy. Usa un'altra distribuzione Linux, Windows 10 o versioni successive, oppure macOS.</string>
+    <string name="desktop_omarchy_unsupported">Hikari Music non supporta Omarchy. Usa un'altra distribuzione Linux, Windows 10 o versioni successive, oppure macOS.</string>
     <string name="listen_together_custom_server_maintainer">Utente</string>
     <string name="listen_together_location_poland">Polonia</string>
     <string name="updates_nightly_builds">Versioni nightly</string>
     <string name="search_episodes">Cerca episodi</string>
     <string name="duration_three_units">%1$s, %2$s, %3$s</string>
     <string name="switch_to_video">Passa al video</string>
-    <string name="matugen_colors_description">Usa la palette dello sfondo che Matugen salva in ~/.config/metrolist/matugen.properties</string>
     <string name="duration_two_units">%1$s, %2$s</string>
     <string name="matugen_colors">Colori Matugen</string>
     <string name="lyrics_romanization_show_romanization">Mostra romanizzazione</string>
@@ -2632,9 +2604,6 @@
         <item quantity="many">%1$d giorni</item>
         <item quantity="other">%1$d giorni</item>
     </plurals>
-    <string name="support_prompt_title">Ti piace l'app?</string>
-    <string name="support_prompt_message">Sostieni lo sviluppo di Metrolist supportando gli sviluppatori dietro il progetto. Tocca uno di loro per aprire la loro pagina di supporto.</string>
-    <string name="support_prompt_never_show">Non mostrarmelo più</string>
     <string name="account_downloading_nightly_update">Scarica aggiornamento nightly</string>
     <string name="account_nightly_update_available">Nuova nightly disponibile</string>
     <string name="lastfm_session_expired_title">Sessione Last.fm scaduta</string>
@@ -2643,8 +2612,6 @@
     <string name="tray_hide_miniplayer">Nascondi miniplayer</string>
     <string name="updates_force_install">Installa comunque</string>
     <string name="classic_recommendations">Consigli classici</string>
-    <string name="classic_recommendations_desc">Crea Scelte rapide dalla tua cronologia di ascolto e riproduci in ordine la coda personalizzata di YouTube, come in Metrolist 13</string>
-    <string name="classic_recommendations_desc_desktop">Riproduci in ordine la coda personalizzata di YouTube, come in Metrolist 13</string>
     <string name="devtools_playback_log_title">Log degli eventi dell'app</string>
     <string name="devtools_playback_log_count">%1$d eventi acquisiti</string>
     <string name="devtools_playback_log_cleared">Log dell'app eliminato</string>
@@ -2656,7 +2623,7 @@
     <string name="automatic_backup_daily">Giornaliero</string>
     <string name="automatic_backup_weekly">Settimanale</string>
     <string name="automatic_backup_monthly">Mensile</string>
-    <string name="automatic_backup_location">I backup restano su questo dispositivo. I sistemi operativi mobili potrebbero posticiparli. I backup su Desktop vengono eseguiti mentre Metrolist è aperto.</string>
+    <string name="automatic_backup_location">I backup restano su questo dispositivo. I sistemi operativi mobili potrebbero posticiparli. I backup su Desktop vengono eseguiti mentre Hikari Music è aperto.</string>
     <string name="automatic_backup_restore">Ripristina un backup automatico</string>
     <string name="automatic_backup_restore_empty">Nessun backup automatico disponibile.</string>
     <string name="automatic_backup_restore_desc">Scegli un backup automatico salvato da ripristinare.</string>
@@ -2682,17 +2649,17 @@
     <string name="discord_time_left">%1$s rimasti</string>
     <string name="discord_position_duration">%1$s / %2$s</string>
     <string name="upload_date">Carica data</string>
-    <string name="wrapped">Metrolist Wrapped</string>
+    <string name="wrapped">Hikari Music Wrapped</string>
     <string name="wrapped_cover_heading">Hai premuto play.</string>
     <string name="wrapped_time_heading">Tempo ben speso</string>
-    <string name="wrapped_history_scope">Cronologia salvata di Metrolist e YouTube, oltre a Last.fm quando collegato e caricato. Il feed recente di YouTube potrebbe omettere le riproduzioni più vecchie.</string>
+    <string name="wrapped_history_scope">Cronologia salvata di Hikari Music e YouTube, oltre a Last.fm quando collegato e caricato. Il feed recente di YouTube potrebbe omettere le riproduzioni più vecchie.</string>
     <string name="wrapped_year">Il tuo Wrapped %1$s</string>
     <string name="wrapped_chapter">%1$s di %2$s</string>
     <string name="wrapped_summary">Il tuo anno in musica</string>
     <string name="wrapped_empty">Non ci sono ancora riproduzioni salvate per quest'anno. Ascolta della musica o sincronizza la cronologia di YouTube per creare il tuo Wrapped.</string>
     <string name="wrapped_measured_time">Tempo di ascolto registrato</string>
     <string name="wrapped_time_coverage">In base a %1$s riproduzioni con durata registrata, su %2$s complessive. Le durate importate potrebbero essere incomplete.</string>
-    <string name="wrapped_merge_note">Include la cronologia salvata di Metrolist e YouTube, oltre a Last.fm quando collegato e caricato. Le coppie artista e titolo con corrispondenza univoca usano il conteggio giornaliero più alto. I brani di Last.fm senza corrispondenza aggiungono riproduzioni; le corrispondenze ambigue vengono escluse. Ciò può sottostimare le singole riproduzioni. Il tempo di ascolto include solo le durate registrate.</string>
+    <string name="wrapped_merge_note">Include la cronologia salvata di Hikari Music e YouTube, oltre a Last.fm quando collegato e caricato. Le coppie artista e titolo con corrispondenza univoca usano il conteggio giornaliero più alto. I brani di Last.fm senza corrispondenza aggiungono riproduzioni; le corrispondenze ambigue vengono escluse. Ciò può sottostimare le singole riproduzioni. Il tempo di ascolto include solo le durate registrate.</string>
     <string name="wrapped_share_summary">Condividi il tuo riepilogo</string>
     <string name="wrapped_soundtrack">Colonna sonora</string>
     <string name="wrapped_lastfm_loading">Caricamento della cronologia Last.fm di quest'anno…</string>
@@ -2754,7 +2721,7 @@
     <string name="metroeq_preset_pop">Pop</string>
     <string name="metroeq_preset_electronic">Elettronica</string>
     <string name="metroeq_preset_acoustic">Acustica</string>
-    <string name="webview_runtime_unavailable">Impossibile avviare il browser integrato. Installa o ripara Microsoft Edge WebView2 Runtime, poi riavvia Metrolist.</string>
+    <string name="webview_runtime_unavailable">Impossibile avviare il browser integrato. Installa o ripara Microsoft Edge WebView2 Runtime, poi riavvia Hikari Music.</string>
     <string name="cache_whole_song_while_playing">Salva in cache l'intero brano durante la riproduzione</string>
     <string name="cache_whole_song_while_playing_desc">Scarica subito il resto di un brano in streaming invece di limitarsi a eseguire il buffering in anticipo. Consuma più dati.</string>
     <string name="slider_standard_buffered">Standard con buffer</string>
@@ -2764,7 +2731,7 @@
     <string name="car_lights_enable_description">Invia i colori del tema dell'app alle luci dell'auto tramite Bluetooth</string>
     <string name="car_lights_auto_connect">Connessione automatica</string>
     <string name="car_lights_auto_connect_description">Connetti automaticamente alle luci salvate ogni volta che sono nel raggio d'azione</string>
-    <string name="car_lights_auto_connect_description_legacy">Connettiti alle luci salvate mentre Metrolist è in riproduzione o aperto. Android 10 e 11 bloccano la scansione in background senza l'accesso aggiuntivo alla posizione</string>
+    <string name="car_lights_auto_connect_description_legacy">Connettiti alle luci salvate mentre Hikari Music è in riproduzione o aperto. Android 10 e 11 bloccano la scansione in background senza l'accesso aggiuntivo alla posizione</string>
     <string name="car_lights_zone_all">Colore luce</string>
     <string name="car_lights_status">Stato</string>
     <string name="car_lights_status_off">Non connesso</string>

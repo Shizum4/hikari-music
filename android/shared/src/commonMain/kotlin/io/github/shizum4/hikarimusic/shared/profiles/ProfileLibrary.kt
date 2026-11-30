@@ -76,7 +76,7 @@ data class ProfileStash(
 )
 
 /**
- * Per-profile library by swapping: Metrolist's tables always hold only the active profile's likes, playlists and
+ * Per-profile library by swapping: the app's tables always hold only the active profile's likes, playlists and
  * history (so none of its queries need a profile filter); every other profile waits in `hikari_profile_stash`.
  * Shared rows (songs, albums, artists, lyrics, files) are never deleted, only their per-profile flags move.
  */

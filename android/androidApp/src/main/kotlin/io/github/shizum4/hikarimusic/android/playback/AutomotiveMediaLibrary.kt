@@ -1438,7 +1438,7 @@ internal class AutomotiveMediaLibrary(
         return MediaItem
             .Builder()
             .setMediaId(mediaId)
-            .setUri("metrolist://${song.id}")
+            .setUri("hikarimusic://${song.id}")
             .setTag(song)
             .setCustomCacheKey(song.id)
             .setMediaMetadata(

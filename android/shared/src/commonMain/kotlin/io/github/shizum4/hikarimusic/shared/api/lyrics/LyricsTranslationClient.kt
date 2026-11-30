@@ -556,8 +556,7 @@ class LyricsTranslationClient(
             parse = ::extractOpenAiContent,
             applyHeaders = {
                 if (apiKey.isNotBlank()) header("Authorization", "Bearer ${apiKey.trim()}")
-                header("HTTP-Referer", "https://github.com/MetrolistGroup/Metrolist")
-                header("X-Title", "Metrolist")
+                header("X-Title", "Hikari Music")
             },
         )
     }
@@ -873,7 +872,7 @@ class LyricsTranslationClient(
             var allTranslated = mutableListOf<String>()
             var allRomanized = mutableListOf<String>()
             translateInBatches(lines, maxBatchCharacters = 1_200) { batch ->
-                val markers = List((batch.size - 1).coerceAtLeast(0)) { "__METROLIST_LINE_${it + 1}__" }
+                val markers = List((batch.size - 1).coerceAtLeast(0)) { "__HIKARI_LINE_${it + 1}__" }
                 val input =
                     batch
                         .mapIndexed { index, line ->

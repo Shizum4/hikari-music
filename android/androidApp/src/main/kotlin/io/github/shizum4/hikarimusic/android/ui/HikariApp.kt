@@ -374,7 +374,6 @@ import io.github.shizum4.hikarimusic.shared.ui.playback.LocalPlaybackController
 import io.github.shizum4.hikarimusic.shared.ui.player.LocalPlayerPlatform
 import io.github.shizum4.hikarimusic.shared.ui.player.PlayerScreen
 import io.github.shizum4.hikarimusic.shared.ui.player.shouldShowMusicVideoSurface
-import io.github.shizum4.hikarimusic.shared.ui.screens.SupportPrompt
 import io.github.shizum4.hikarimusic.shared.ui.screens.pageKey
 import io.github.shizum4.hikarimusic.shared.ui.screens.toHomeSection
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsPageId
@@ -409,7 +408,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import coil3.compose.AsyncImage as CoilAsyncImage
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.IntegrationsScreen as SettingsIntegrationsScreen
 
-private const val NAVIGATION_ROUTE_METADATA_KEY = "metrolist:route"
+private const val NAVIGATION_ROUTE_METADATA_KEY = "hikari:route"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -571,8 +570,6 @@ fun HikariApp(
                 if (Settings.shared.checkForUpdates) AppUpdateManager.checkAtStartup(context, networkEnabled = true)
             }
         }
-
-        SupportPrompt()
 
         val playerConnection = playbackViewModel.playerConnection
         val playbackController = remember(playerConnection) { AndroidPlaybackController(playerConnection, coroutineScope) }

@@ -356,7 +356,7 @@ class Settings(
 
     // Hikari Music is AMOLED pure black only. The theme settings read as constants so every
     // caller (theme, widgets, car lights, migration, backup restore) follows without its own branch.
-    // The stored preferences stay registered so Metrolist backups still validate and restore.
+    // The stored preferences stay registered so older backups still validate and restore.
     // shortcut: setters are no-ops and the old preferences are left in storage, drop them with Phase 1 skin tokens.
     private var storedMaterialYouEnabled by preference("materialYouEnabled", true)
     private var storedDynamicTheme by preference("dynamicTheme", true)
@@ -719,8 +719,8 @@ class Settings(
     var discordButton1Text by preference("Listen on YouTube Music")
     var discordButton1Url by preference("{song.url}")
     var discordButton2Enabled by preference(true)
-    var discordButton2Text by preference("Visit Metrolist")
-    var discordButton2Url by preference("https://github.com/MetrolistGroup/Metrolist")
+    var discordButton2Text by preference("Open YouTube Music")
+    var discordButton2Url by preference("https://music.youtube.com")
     var discordUsername by preference("")
     var discordName by preference("")
     var discordAvatar by preference("")
@@ -789,7 +789,7 @@ class Settings(
     var preventDuplicateTracksInQueue by preference(false)
 
     // Hikari Music is signed-out only: a stored YouTube cookie (for example from a restored
-    // Metrolist backup) is never read, so InnerTube requests stay anonymous.
+    // older backup) is never read, so InnerTube requests stay anonymous.
     // shortcut: the auth layer is still in place behind this getter, remove it with the auth code.
     private var storedInnerTubeCookie by preference("innerTubeCookie", "")
     var innerTubeCookie: String
@@ -1512,7 +1512,7 @@ class Settings(
                 )
         private val backupExcludedKeys = nonPortableKeys - backupCredentialKeys
         private const val PORTABLE_SETTINGS_VERSION = 1
-        const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
+        const val DEFAULT_LISTEN_TOGETHER_SERVER_URL = ""
         const val DEFAULT_FARADAY_PLAYER_CONFIG_URL =
             "https://raw.githubusercontent.com/MetrolistGroup/faraday/master/registry/player_configs.json"
 

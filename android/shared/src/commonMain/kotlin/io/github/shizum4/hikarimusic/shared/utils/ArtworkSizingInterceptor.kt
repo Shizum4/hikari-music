@@ -28,7 +28,7 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.IOException
 import kotlin.uuid.Uuid
 
-private const val VERIFIED_ARTWORK_SOURCE = "x-metrolist-artwork-source"
+private const val VERIFIED_ARTWORK_SOURCE = "x-hikari-artwork-source"
 
 class ArtworkSizingInterceptor(
     private val isNetworkConnected: () -> Boolean = { PlaybackNetworkStateStore.current.connected },

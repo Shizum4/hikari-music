@@ -28,7 +28,7 @@ import io.github.shizum4.hikarimusic.shared.listentogether.network.UserLeftPaylo
 
 /**
  * Lets [ListenTogetherManager] run a room on the Hikari Music hub (`ws://<hub>/api/together`)
- * instead of Metrolist's server: it turns the manager's outgoing messages into hub JSON frames and
+ * instead of a public server: it turns the manager's outgoing messages into hub JSON frames and
  * hub frames into the messages the manager already handles, so the UI and playback code stay as they are.
  *
  * shortcut: the hub has no host. The member who opened the room acts as host (only it publishes

@@ -49,8 +49,8 @@ class BackupFormatTest {
     @Test
     fun backupPathNormalizationRemovesDotSegmentsAndRejectsRelativePaths() {
         assertEquals(
-            "/Application Support/metrolist/metrolist.db",
-            normalizeAbsoluteBackupPath("/Application Support/metrolist/../metrolist/metrolist.db"),
+            "/Application Support/hikari-music/hikari-music.db",
+            normalizeAbsoluteBackupPath("/Application Support/hikari-music/../hikari-music/hikari-music.db"),
         )
         assertEquals("/foo", normalizeAbsoluteBackupPath("/../../foo"))
         assertFailsWith<IllegalArgumentException> { normalizeAbsoluteBackupPath("relative/path") }

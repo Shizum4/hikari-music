@@ -4,12 +4,10 @@ package io.github.shizum4.hikarimusic.shared.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,12 +26,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -53,7 +49,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -61,8 +56,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,19 +63,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.BuildConfig
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
-import io.github.shizum4.hikarimusic.shared.generated.resources.about_play_favorite_song
+import io.github.shizum4.hikarimusic.shared.generated.resources.about
+import io.github.shizum4.hikarimusic.shared.generated.resources.credits_license_desc
 import io.github.shizum4.hikarimusic.shared.generated.resources.app_name
 import io.github.shizum4.hikarimusic.shared.generated.resources.back
 import io.github.shizum4.hikarimusic.shared.generated.resources.build_type_debug
 import io.github.shizum4.hikarimusic.shared.generated.resources.build_type_release
 import io.github.shizum4.hikarimusic.shared.generated.resources.devmode_already_active
 import io.github.shizum4.hikarimusic.shared.generated.resources.devtools_enabled
-import io.github.shizum4.hikarimusic.shared.generated.resources.play
-import io.github.shizum4.hikarimusic.shared.generated.resources.stands_with_palestine
 import io.github.shizum4.hikarimusic.shared.settings.Settings
-import io.github.shizum4.hikarimusic.shared.ui.components.images.AsyncImage
 import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
-import io.github.shizum4.hikarimusic.shared.ui.utils.toPolygonShape
 import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import io.github.shizum4.hikarimusic.shared.utils.getAppArchitecture
 import kotlinx.coroutines.launch
@@ -101,39 +91,18 @@ fun AboutScreen(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     bottomInset: Dp = 0.dp,
     onNavigateBack: (() -> Unit)? = null,
-    onOpenCommunityLink: ((AboutCommunityLink) -> Unit)? = null,
     onDevtoolsUnlocked: () -> Unit = {},
-    onPlayFavoriteSong: ((videoId: String) -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val text = rememberAboutScreenText()
+    val title = stringResource(Res.string.about)
+    val licenseLabel = stringResource(Res.string.credits_license_desc)
     val devtoolsEnabledMessage = stringResource(Res.string.devtools_enabled)
     val devmodeAlreadyActiveMessage = stringResource(Res.string.devmode_already_active)
-    val playFavoriteMessage = stringResource(Res.string.about_play_favorite_song)
-    val playLabel = stringResource(Res.string.play)
     val uriHandler = LocalUriHandler.current
-    var selectedContributor by remember { mutableStateOf<AboutContributor?>(null) }
-    val openCommunityLink =
-        onOpenCommunityLink ?: { link: AboutCommunityLink ->
-            runCatching { uriHandler.openUri(link.url) }
-            Unit
-        }
-
-    val onContributorLongClick: ((AboutContributor) -> Unit)? =
-        onPlayFavoriteSong?.let { play ->
-            { contributor ->
-                contributor.favoriteSongVideoId?.let { videoId ->
-                    coroutineScope.launch {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        if (snackbarHostState.showSnackbar(playFavoriteMessage, playLabel) == SnackbarResult.ActionPerformed) play(videoId)
-                    }
-                }
-            }
-        }
 
     fun handleLogoClick() {
         if (devtoolsUnlocked) {
@@ -159,7 +128,7 @@ fun AboutScreen(
         topBar = {
             if (onNavigateBack != null) {
                 LargeFlexibleTopAppBar(
-                    title = { Text(text.title) },
+                    title = { Text(title) },
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
                             Icon(
@@ -205,41 +174,9 @@ fun AboutScreen(
                 onLogoClick = ::handleLogoClick,
             )
 
-            CommunitySection(
-                text = text,
-                onOpenLink = openCommunityLink,
-            )
-
-            CollaboratorsList(
-                contributors = listOf(AboutContributors.lead),
-                text = text,
-                title = text.creatorSection,
-                avatarSize = 64.dp,
-                colorScheme = colorScheme,
-                onContributorClick = { selectedContributor = it },
-                onContributorLongClick = onContributorLongClick,
-            )
-
-            CollaboratorsList(
-                contributors = AboutContributors.leads,
-                text = text,
-                title = text.leadsSection,
-                avatarSize = 64.dp,
-                colorScheme = colorScheme,
-                onContributorClick = { selectedContributor = it },
-                onContributorLongClick = onContributorLongClick,
-            )
-
-            CollaboratorsList(
-                contributors = AboutContributors.collaborators,
-                text = text,
-                colorScheme = colorScheme,
-                onContributorClick = { selectedContributor = it },
-                onContributorLongClick = onContributorLongClick,
-            )
-
+            // GPL-3.0 section 0: an interactive UI shows an appropriate legal notice.
             Text(
-                text = text.licenseDescription,
+                text = licenseLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = colorScheme.onSurfaceVariant,
@@ -247,42 +184,14 @@ fun AboutScreen(
                     Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.medium)
-                        .clickable(role = Role.Button, onClickLabel = text.license) { openCommunityLink(aboutLicenseLink) }
+                        .clickable(role = Role.Button) { runCatching { uriHandler.openUri(GPL_3_URL) } }
                         .padding(16.dp),
-            )
-
-            Text(
-                text = stringResource(Res.string.stands_with_palestine),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = colorScheme.onSurfaceVariant,
             )
         }
     }
-
-    selectedContributor?.let { contributor ->
-        AuthorInfoSheet(
-            contributor = contributor,
-            colorScheme = colorScheme,
-            onDismiss = { selectedContributor = null },
-            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
-        )
-    }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun contributorShape(contributor: AboutContributor): Shape =
-    when (contributor.avatarShape) {
-        AboutAvatarShape.COOKIE_4_SIDED -> MaterialShapes.Cookie4Sided.toPolygonShape()
-        AboutAvatarShape.COOKIE_6_SIDED -> MaterialShapes.Cookie6Sided.toPolygonShape()
-        AboutAvatarShape.COOKIE_9_SIDED -> MaterialShapes.Cookie9Sided.toPolygonShape()
-        AboutAvatarShape.BURST -> MaterialShapes.Cookie12Sided.toPolygonShape()
-        AboutAvatarShape.PUFFY_DIAMOND -> MaterialShapes.Cookie4Sided.toPolygonShape()
-        AboutAvatarShape.SUNNY -> MaterialShapes.Cookie9Sided.toPolygonShape()
-        AboutAvatarShape.GEM -> MaterialShapes.Cookie12Sided.toPolygonShape()
-    }
+private const val GPL_3_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
 
 @Composable
 private fun AppHeaderCard(
@@ -398,105 +307,5 @@ private fun InfoBadge(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
-    }
-}
-
-@Composable
-private fun ContributorAvatar(
-    contributor: AboutContributor,
-    size: Dp,
-    colorScheme: ColorScheme,
-) {
-    val shape = contributorShape(contributor)
-    Surface(
-        modifier = Modifier.size(size),
-        shape = shape,
-        color = colorScheme.surfaceContainerHighest,
-        tonalElevation = 4.dp,
-    ) {
-        AsyncImage(
-            url = contributor.avatarUrl,
-            contentDescription = null,
-            shape = shape,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-@Composable
-private fun CollaboratorsList(
-    contributors: List<AboutContributor>,
-    text: AboutScreenText,
-    colorScheme: ColorScheme,
-    onContributorClick: (AboutContributor) -> Unit,
-    onContributorLongClick: ((AboutContributor) -> Unit)?,
-    title: String? = text.collaborators,
-    avatarSize: Dp = 48.dp,
-) {
-    Column(Modifier.fillMaxWidth()) {
-        title?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                color = colorScheme.primary,
-                modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            contributors.forEachIndexed { index, contributor ->
-                val shape =
-                    RoundedCornerShape(
-                        topStart = if (index == 0) 20.dp else 5.dp,
-                        topEnd = if (index == 0) 20.dp else 5.dp,
-                        bottomStart = if (index == contributors.lastIndex) 20.dp else 5.dp,
-                        bottomEnd = if (index == contributors.lastIndex) 20.dp else 5.dp,
-                    )
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = shape,
-                    color = colorScheme.surfaceContainer,
-                ) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(
-                                    onLongClick =
-                                        onContributorLongClick
-                                            ?.takeIf { contributor.favoriteSongVideoId != null }
-                                            ?.let { { it(contributor) } },
-                                    onClick = { onContributorClick(contributor) },
-                                ).padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        ContributorAvatar(
-                            contributor = contributor,
-                            size = avatarSize,
-                            colorScheme = colorScheme,
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = contributor.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colorScheme.onSurface,
-                            )
-                            Text(
-                                text = text.roleLabel(contributor.role),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            imageVector = HikariIcons.Outlined.ChevronRight,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }

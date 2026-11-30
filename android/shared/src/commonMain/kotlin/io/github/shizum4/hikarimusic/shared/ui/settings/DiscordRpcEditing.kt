@@ -72,7 +72,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.discord_button2_
 import io.github.shizum4.hikarimusic.shared.generated.resources.discord_example_album_name
 import io.github.shizum4.hikarimusic.shared.generated.resources.discord_example_artist_name
 import io.github.shizum4.hikarimusic.shared.generated.resources.discord_example_song_title
-import io.github.shizum4.hikarimusic.shared.generated.resources.discord_listen_to_metrolist
+import io.github.shizum4.hikarimusic.shared.generated.resources.discord_listen_to_hikari
 import io.github.shizum4.hikarimusic.shared.generated.resources.discord_logout
 import io.github.shizum4.hikarimusic.shared.generated.resources.discord_position_duration
 import io.github.shizum4.hikarimusic.shared.generated.resources.discord_presence_competing_in
@@ -758,7 +758,7 @@ internal fun DiscordTemplateEditorDialog(
             } else {
                 val placeholder =
                     when (target) {
-                        DiscordEditTarget.ACTIVITY_NAME -> stringResource(Res.string.discord_listen_to_metrolist)
+                        DiscordEditTarget.ACTIVITY_NAME -> stringResource(Res.string.discord_listen_to_hikari)
                         DiscordEditTarget.STATE -> DiscordDefaults.STATE_TEMPLATE
                         DiscordEditTarget.ALBUM -> stringResource(Res.string.discord_token_album_name)
                         else -> DiscordDefaults.DETAILS_TEMPLATE

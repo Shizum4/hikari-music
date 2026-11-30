@@ -38,7 +38,7 @@ import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
 /**
- * The download-first core: keeps Metrolist's live tables owned by the current profile (swapping on a switch),
+ * The download-first core: keeps the app's live tables owned by the current profile (swapping on a switch),
  * downloads what the profile wants and deletes a file only after an explicit unlike/removal left no profile holding it.
  */
 class HikariLibrary(
@@ -158,10 +158,14 @@ class KeepInSyncWorker(
         if (GlobalContext.get().get<HikariLibrary>().syncTrackedPlaylists()) Result.success() else Result.retry()
 
     companion object {
-        fun schedule(context: Context) {
+        /** [replace] swaps out a job stored under an older worker class name, which WorkManager can no longer create. */
+        fun schedule(
+            context: Context,
+            replace: Boolean = false,
+        ) {
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "hikari-keep-in-sync",
-                ExistingPeriodicWorkPolicy.KEEP,
+                if (replace) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<KeepInSyncWorker>(6, TimeUnit.HOURS)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .build(),

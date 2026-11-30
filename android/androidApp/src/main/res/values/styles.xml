@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Widget.Metrolist" parent="@android:style/Theme.DeviceDefault">
+    <style name="Theme.Widget.Hikari" parent="@android:style/Theme.DeviceDefault">
         <item name="android:colorBackground">#E6E1E5</item>
     </style>
 

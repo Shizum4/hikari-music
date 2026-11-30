@@ -5,16 +5,18 @@ import io.ktor.http.Url
 
 private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
 private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
+// Stand-in host so hikarimusic:// links parse like https URLs.
+private const val SCHEME_HOST = "hikarimusic.internal"
 private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 
 fun normalizeHikariShareUrl(text: String): String {
     val trimmed = text.trim()
-    if (trimmed.startsWith("metrolist://", ignoreCase = true)) {
-        val afterScheme = trimmed.substring("metrolist://".length).trimStart('/')
+    if (trimmed.startsWith("hikarimusic://", ignoreCase = true)) {
+        val afterScheme = trimmed.substring("hikarimusic://".length).trimStart('/')
         if (afterScheme.startsWith("open?", ignoreCase = true)) {
             val decoded =
                 runCatching {
-                    Url("https://metrolist.internal/?${afterScheme.substringAfter('?')}").parameters["url"]
+                    Url("https://internal/?${afterScheme.substringAfter('?')}").parameters["url"]
                 }.getOrNull() ?: afterScheme.substringAfter("url=")
             return normalizeHikariShareUrl(decoded)
         }
@@ -28,50 +30,6 @@ fun normalizeHikariShareUrl(text: String): String {
             return "https://music.youtube.com/browse/${afterScheme.substring("album/".length)}"
         }
         return "https://music.youtube.com/$afterScheme"
-    }
-
-    val url =
-        runCatching {
-            Url(if (trimmed.contains("://")) trimmed else "https://$trimmed")
-        }.getOrNull() ?: return trimmed
-
-    val host = url.host.lowercase().removeSuffix(".")
-    val isHikariHost =
-        host == "metrolist.cc" || host.endsWith(".metrolist.cc")
-
-    if (isHikariHost) {
-        val path = url.encodedPath
-        when {
-            path == "/open" -> {
-                val target = url.parameters["url"]
-                if (target != null) return normalizeHikariShareUrl(target)
-            }
-
-            path == "/watch" -> {
-                val query = if (url.encodedQuery.isNotEmpty()) "?${url.encodedQuery}" else ""
-                val fragment = if (url.encodedFragment.isNotEmpty()) "#${url.encodedFragment}" else ""
-                return "https://music.youtube.com/watch$query$fragment"
-            }
-
-            path == "/playlist" -> {
-                val query = if (url.encodedQuery.isNotEmpty()) "?${url.encodedQuery}" else ""
-                return "https://music.youtube.com/playlist$query"
-            }
-
-            path.startsWith("/channel/") || path.startsWith("/browse/") -> {
-                return "https://music.youtube.com$path"
-            }
-
-            path.startsWith("/artist/") -> {
-                val artistId = path.removePrefix("/artist/").substringBefore('/')
-                return "https://music.youtube.com/channel/$artistId"
-            }
-
-            path.startsWith("/album/") -> {
-                val albumId = path.removePrefix("/album/").substringBefore('/')
-                return "https://music.youtube.com/browse/$albumId"
-            }
-        }
     }
 
     return trimmed
@@ -88,7 +46,7 @@ fun extractListenTogetherRoomCode(value: String?): String? {
     if (trimmed.isEmpty()) return null
 
     val target =
-        if (trimmed.startsWith("metrolist://open?", ignoreCase = true)) {
+        if (trimmed.startsWith("hikarimusic://open?", ignoreCase = true)) {
             val query = trimmed.substringAfter('?')
             val encoded = query.substringAfter("url=", "")
             runCatching { Url("https://internal/?$query").parameters["url"] }.getOrNull()
@@ -100,8 +58,8 @@ fun extractListenTogetherRoomCode(value: String?): String? {
     val url =
         runCatching {
             Url(
-                if (target.startsWith("metrolist://", ignoreCase = true)) {
-                    target.replaceFirst(Regex("^metrolist://", RegexOption.IGNORE_CASE), "https://metrolist.cc/")
+                if (target.startsWith("hikarimusic://", ignoreCase = true)) {
+                    target.replaceFirst(Regex("^hikarimusic://", RegexOption.IGNORE_CASE), "https://$SCHEME_HOST/")
                 } else if (!target.contains("://")) {
                     "https://$target"
                 } else {
@@ -112,8 +70,7 @@ fun extractListenTogetherRoomCode(value: String?): String? {
 
     if (url != null) {
         val host = url.host.lowercase().removeSuffix(".")
-        val isHikariHost =
-            host == "metrolist.cc" || host.endsWith(".metrolist.cc")
+        val isHikariHost = host == SCHEME_HOST
 
         if (isHikariHost) {
             val path = url.encodedPath.trim('/')
@@ -129,8 +86,8 @@ fun extractListenTogetherRoomCode(value: String?): String? {
         }
     }
 
-    if (target.startsWith("metrolist://", ignoreCase = true)) {
-        val afterScheme = target.substring("metrolist://".length).trimStart('/')
+    if (target.startsWith("hikarimusic://", ignoreCase = true)) {
+        val afterScheme = target.substring("hikarimusic://".length).trimStart('/')
         val path = afterScheme.substringBefore('?')
         val query = afterScheme.substringAfter('?', "")
         val rParam =

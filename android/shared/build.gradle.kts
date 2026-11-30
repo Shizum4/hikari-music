@@ -362,7 +362,7 @@ val generateBuildConfig =
             }
         val hikariDebugProp =
             providers
-                .gradleProperty("metrolist.debug")
+                .gradleProperty("hikari.debug")
                 .orNull
                 ?.toBooleanStrictOrNull()
         val xcodeDebug =
@@ -415,7 +415,7 @@ val generateBuildConfig =
         inputs.property("lyprioHmacKey", if (isIzzyTask) "" else lyprioHmacKey)
         val sourceRevision =
             providers
-                .gradleProperty("metrolist.sourceRevision")
+                .gradleProperty("hikari.sourceRevision")
                 .orElse(providers.environmentVariable("GITHUB_SHA"))
                 .map(String::trim)
                 .filter { it.matches(Regex("[0-9a-fA-F]{40}")) }

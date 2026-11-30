@@ -15,7 +15,7 @@
  */
 
 /**
- * Adapted from Metrolist's SquigglySlider, ported from mpvEx:
+ * Squiggly slider ported from mpvEx:
  * https://github.com/marlboro-advance/mpvEx
  */
 

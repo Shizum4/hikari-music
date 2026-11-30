@@ -719,7 +719,7 @@ class PlaylistWidgetManager(
     private fun QuickPick.pendingIntentData(): Uri =
         Uri
             .Builder()
-            .scheme("metrolist-widget")
+            .scheme("hikarimusic-widget")
             .authority("playlist-target")
             .appendPath(targetType)
             .appendPath(targetId)

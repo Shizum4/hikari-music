@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_pill_background"
     android:clipToOutline="true"
-    android:theme="@style/Theme.Widget.Metrolist"
+    android:theme="@style/Theme.Widget.Hikari"
     tools:ignore="UseAppTint"
     tools:targetApi="s">
 

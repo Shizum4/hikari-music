@@ -4,7 +4,6 @@ import androidx.compose.runtime.snapshotFlow
 import io.github.shizum4.hikarimusic.shared.BuildConfig
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.listen_together_location_custom
-import io.github.shizum4.hikarimusic.shared.generated.resources.listen_together_location_poland
 import io.github.shizum4.hikarimusic.shared.listentogether.network.ApproveJoinPayload
 import io.github.shizum4.hikarimusic.shared.listentogether.network.ApproveSuggestionPayload
 import io.github.shizum4.hikarimusic.shared.listentogether.network.BufferCompletePayload
@@ -128,7 +127,8 @@ class ListenTogetherManager(
     private val hubTogetherUrl: suspend () -> String? = { null },
 ) {
     private companion object {
-        const val DEFAULT_SERVER_URL = "wss://metroserverx.meowery.eu/ws"
+        // Rooms run on the Hikari Music hub; there is no public default server.
+        const val DEFAULT_SERVER_URL = ""
         const val MAX_RECONNECT_ATTEMPTS = 15
         const val MAX_LOG_ENTRIES = 500
         const val OUTGOING_CAPACITY = 64
@@ -437,7 +437,14 @@ class ListenTogetherManager(
                 try {
                     if (!Settings.shared.listenTogetherEnabled) return@launch
                     val hubUrl = hubTogetherUrl()
-                    val session = httpClient.webSocketSession { url(hubUrl ?: _serverUrl.value) }
+                    val target = hubUrl ?: _serverUrl.value.takeIf(String::isNotBlank)
+                    if (target == null) {
+                        log(ListenTogetherLogLevel.WARNING, "No Hikari Music hub or custom server configured")
+                        _connectionState.value = ListenTogetherConnectionState.DISCONNECTED
+                        protocolRejected = true // no reconnect loop without a server
+                        return@launch
+                    }
+                    val session = httpClient.webSocketSession { url(target) }
                     transport = session
                     if (!Settings.shared.listenTogetherEnabled || closed || generation != connectionGeneration) {
                         session.close()
@@ -767,7 +774,7 @@ class ListenTogetherManager(
 
     fun setServerUrl(value: String) {
         val normalized = value.trim().ifBlank { DEFAULT_SERVER_URL }
-        if (!isAllowedListenTogetherServerUrl(normalized)) return
+        if (normalized.isNotEmpty() && !isAllowedListenTogetherServerUrl(normalized)) return
         synchronized(participationLock) {
             if (closed || normalized == _serverUrl.value) return
             val reconnect = socket != null || connectJob?.isActive == true || hasActiveOrPendingRoom
@@ -2738,8 +2745,7 @@ class ListenTogetherManager(
 
     private fun buildServers(): List<ListenTogetherServer> {
         val metadata = customServerMetadata()
-        return listOf(ListenTogetherServer("The Meowery", DEFAULT_SERVER_URL, Res.string.listen_together_location_poland, "Nyx")) +
-            parseSet(Settings.shared.listenTogetherCustomServers)
+        return parseSet(Settings.shared.listenTogetherCustomServers)
                 .filter(::isAllowedListenTogetherServerUrl)
                 .filterNot { it == DEFAULT_SERVER_URL }
                 .map { url ->

@@ -56,7 +56,7 @@ internal fun wrappedHomeCardDue(today: LocalDate): Boolean =
     today.month == Month.DECEMBER && Settings.shared.wrappedCardDismissedYear != today.year
 
 /**
- * A December Home card announcing this year's Metrolist Wrapped. Tapping opens the recap; swiping it away
+ * A December Home card announcing this year's Wrapped. Tapping opens the recap; swiping it away
  * retires it for the year and reports where Wrapped stays available through [onDismissed].
  */
 @Composable

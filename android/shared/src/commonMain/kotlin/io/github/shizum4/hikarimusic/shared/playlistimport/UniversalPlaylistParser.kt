@@ -8,8 +8,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-internal const val M3U_LITERAL_TITLE_COMMENT = "#METROLIST:TITLE-ONLY"
-internal const val M3U_ARTIST_LENGTH_COMMENT_PREFIX = "#METROLIST:ARTIST-LENGTH:"
+internal const val M3U_LITERAL_TITLE_COMMENT = "#HIKARI:TITLE-ONLY"
+internal const val M3U_ARTIST_LENGTH_COMMENT_PREFIX = "#HIKARI:ARTIST-LENGTH:"
 internal const val M3U_ARTIST_TITLE_SEPARATOR = " - "
 
 object UniversalPlaylistParser {
