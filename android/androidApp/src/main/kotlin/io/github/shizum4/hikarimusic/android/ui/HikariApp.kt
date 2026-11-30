@@ -2,8 +2,6 @@
 
 package io.github.shizum4.hikarimusic.android.ui
 
-import io.github.shizum4.hikarimusic.android.sync.HubConnect
-import io.github.shizum4.hikarimusic.android.sync.HubConnectDialog
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
@@ -547,9 +545,6 @@ fun HikariApp(
         var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
         var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
-        val hubConnect: HubConnect = koinInject()
-        var showHubConnect by rememberSaveable { mutableStateOf(false) }
-        if (showHubConnect) HubConnectDialog(hubConnect) { showHubConnect = false }
 
         var installedReleaseNotes by remember { mutableStateOf<GitHubRelease?>(null) }
         val appUpdateState by AppUpdateManager.state.collectAsState()
@@ -1451,12 +1446,6 @@ fun HikariApp(
                                                     }
                                                 }
                                                 val topBarActions: @Composable RowScope.() -> Unit = {
-                                                    TopBarIconButton(
-                                                        floating = useFloatingTopBar,
-                                                        onClick = { showHubConnect = true },
-                                                    ) {
-                                                        Icon(HikariIcons.Outlined.Devices, contentDescription = "Hikari Connect")
-                                                    }
                                                     // YT Music: search in the top bar, the profile picture at the end
                                                     TopBarIconButton(
                                                         floating = useFloatingTopBar,

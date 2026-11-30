@@ -602,17 +602,13 @@ internal fun TabletPlayerContent(
                         onToggleShuffle = viewModel::toggleShuffle.takeUnless { playerType == PlayerType.CLASSIC },
                         repeatMode = repeatMode,
                         onToggleRepeat = viewModel::toggleRepeat,
-                        showQueueHandle = false,
                         navigationBarBottomPadding = 0.dp,
                         onOpenQueue = onOpenQueue,
                         onShowPlayerMenu = onShowPlayerMenu,
                         isLyricsVisible = uiState.isLyricsVisible,
                         onIsLyricsVisibleChange = onIsLyricsVisibleChange,
-                        isVideoAvailable = uiState.isVideoAvailable,
                         modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                         isListenTogetherGuest = isListenTogetherGuest,
-                        controlHeight = if (compactHeight) 48.dp else 56.dp,
-                        touchTarget = if (compactWidth) 40.dp else 48.dp,
                     )
                 }
             }
@@ -1676,7 +1672,21 @@ internal fun PlayerActionRow(
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
     onAltShareClick: (() -> Unit)? = null,
+    onMoreClick: (() -> Unit)? = null,
 ) {
+    if (!isLyricsVisible && onMoreClick != null) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PlayerRoundButton(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options), onMoreClick, size = 52.dp)
+            PlayerRoundButton(
+                if (isLiked) HikariIcons.Filled.Favorite else HikariIcons.Default.FavoriteBorder,
+                stringResource(if (isLiked) Res.string.unlike else Res.string.action_like),
+                onLikeClick,
+                size = 52.dp,
+                checked = isLiked,
+            )
+        }
+        return
+    }
     if (isLyricsVisible) {
         val colors =
             if (LocalIsTv.current) {
