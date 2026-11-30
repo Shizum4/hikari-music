@@ -93,7 +93,7 @@ impl Metrics {
             control_small: scaled(26.),
             field: scaled(40.),
             title_bar: scaled(36.),
-            player_bar: scaled(76.),
+            player_bar: scaled(72.),
             list_row: scaled(52.),
             thumb: scaled(34.),
             thumb_large: px(((row / px(1.)) * 1.75 - 4.).round()),

@@ -1,6 +1,6 @@
 use gpui::prelude::*;
 use gpui::{
-    App, ClickEvent, Div, ElementId, Hsla, Interactivity, MouseButton, SharedString, Stateful,
+    App, ClickEvent, Div, ElementId, Hsla, Interactivity, MouseButton, Pixels, SharedString, Stateful,
     StyleRefinement, Window, div, px, svg,
 };
 
@@ -38,6 +38,7 @@ pub struct Button {
     variant: Variant,
     small: bool,
     large_icon: bool,
+    icon_size: Option<Pixels>,
     disabled: bool,
     selected: bool,
     backgroundless: bool,
@@ -62,6 +63,7 @@ impl Button {
             variant: Variant::Ghost,
             small: false,
             large_icon: false,
+            icon_size: None,
             disabled: false,
             selected: false,
             backgroundless: false,
@@ -89,6 +91,12 @@ impl Button {
     /// A 20px icon for a taller row, where the standard 16px reads small.
     pub fn icon_large(mut self) -> Self {
         self.large_icon = true;
+        self
+    }
+
+    /// An icon of any size, for YouTube Music's player controls.
+    pub fn icon_size(mut self, size: Pixels) -> Self {
+        self.icon_size = Some(size);
         self
     }
 
@@ -234,6 +242,7 @@ impl RenderOnce for Button {
             variant,
             small,
             large_icon,
+            icon_size,
             disabled,
             selected,
             backgroundless,
@@ -363,10 +372,10 @@ impl RenderOnce for Button {
                 this.child(
                     svg()
                         .path(icons::path(path))
-                        .size(px(match large_icon {
+                        .size(icon_size.unwrap_or(px(match large_icon {
                             true => LARGE_ICON,
                             false => ICON,
-                        }))
+                        })))
                         .flex_none()
                         .text_color(foreground),
                 )
