@@ -2838,4 +2838,15 @@
     <string name="ytm_account_full_confirm_text">Полный режим объединяет обе медиатеки: ваши %1$d лайков здесь, включая синхронизированные с других устройств, будут поставлены и в YouTube Music. Дальше лайки и изменения плейлистов уходят в Google.</string>
     <string name="ytm_account_full_confirm">Использовать полный аккаунт</string>
     <string name="ytm_account_full_cancel">Отмена</string>
+    <string name="download_location_music">Папка «Музыка» (Music/Hikari)</string>
+    <string name="download_location_app">Память приложения (личная)</string>
+    <string name="download_location_custom">Выбрать папку…</string>
+    <string name="download_location_root">Память телефона</string>
+    <string name="download_move_title">Переместить загрузки?</string>
+    <string name="download_move_text">Переместить %1$d скачанных песен в новое место? Если оставить их на месте, новые загрузки пойдут в новое место, а старые продолжат играть.</string>
+    <string name="download_move_action">Переместить</string>
+    <string name="download_move_keep">Оставить на месте</string>
+    <string name="download_move_progress">Перемещение %1$d из %2$d…</string>
+    <string name="download_move_done">Загрузки перемещены</string>
+    <string name="download_move_failed">Некоторые загрузки не удалось переместить, они остались на месте</string>
 </resources>

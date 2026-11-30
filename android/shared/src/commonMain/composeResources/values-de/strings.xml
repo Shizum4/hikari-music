@@ -2454,4 +2454,15 @@
     <string name="ytm_account_full_confirm_text">Der volle Modus führt beide Mediatheken zusammen: deine %1$d Likes hier, auch die von deinen anderen Geräten synchronisierten, werden auch auf YouTube Music geliked. Danach gehen Likes und Playlist-Änderungen an Google.</string>
     <string name="ytm_account_full_confirm">Volles Konto verwenden</string>
     <string name="ytm_account_full_cancel">Abbrechen</string>
+    <string name="download_location_music">Musikordner (Music/Hikari)</string>
+    <string name="download_location_app">App-Speicher (privat)</string>
+    <string name="download_location_custom">Ordner auswählen…</string>
+    <string name="download_location_root">Telefonspeicher</string>
+    <string name="download_move_title">Downloads verschieben?</string>
+    <string name="download_move_text">Deine %1$d heruntergeladenen Songs an den neuen Ort verschieben? Wenn du sie lässt, wo sie sind, landen neue Downloads am neuen Ort und die alten spielen weiter.</string>
+    <string name="download_move_action">Verschieben</string>
+    <string name="download_move_keep">Dort lassen</string>
+    <string name="download_move_progress">Verschiebe %1$d von %2$d…</string>
+    <string name="download_move_done">Downloads verschoben</string>
+    <string name="download_move_failed">Einige Downloads konnten nicht verschoben werden und bleiben, wo sie waren</string>
 </resources>

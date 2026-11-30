@@ -5791,4 +5791,15 @@
     <string name="ytm_account_full_confirm_text">Full mode merges both libraries: your %1$d likes here, including likes synced from your other devices, are also liked on YouTube Music. From then on, likes and playlist edits go to Google.</string>
     <string name="ytm_account_full_confirm">Use full account</string>
     <string name="ytm_account_full_cancel">Cancel</string>
+    <string name="download_location_music">Music folder (Music/Hikari)</string>
+    <string name="download_location_app">App storage (private)</string>
+    <string name="download_location_custom">Choose a folder…</string>
+    <string name="download_location_root">Phone storage</string>
+    <string name="download_move_title">Move your downloads?</string>
+    <string name="download_move_text">Move your %1$d downloaded songs to the new place? If you keep them where they are, new downloads go to the new place and the old ones still play.</string>
+    <string name="download_move_action">Move</string>
+    <string name="download_move_keep">Keep where they are</string>
+    <string name="download_move_progress">Moving %1$d of %2$d…</string>
+    <string name="download_move_done">Downloads moved</string>
+    <string name="download_move_failed">Some downloads could not be moved and stay where they were</string>
 </resources>

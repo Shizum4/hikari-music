@@ -926,4 +926,15 @@
     <string name="ytm_account_full_confirm_text">完整模式会合并两个资料库：这里的 %1$d 个点赞（包括从其他设备同步的）也会在 YouTube Music 上点赞。此后点赞和播放列表修改都会同步到 Google。</string>
     <string name="ytm_account_full_confirm">使用完整账号</string>
     <string name="ytm_account_full_cancel">取消</string>
+    <string name="download_location_music">音乐文件夹（Music/Hikari）</string>
+    <string name="download_location_app">应用存储（私有）</string>
+    <string name="download_location_custom">选择文件夹…</string>
+    <string name="download_location_root">手机存储</string>
+    <string name="download_move_title">移动你的下载？</string>
+    <string name="download_move_text">要把已下载的 %1$d 首歌曲移到新位置吗？如果保留在原处，新下载会保存到新位置，旧的歌曲也照常播放。</string>
+    <string name="download_move_action">移动</string>
+    <string name="download_move_keep">保留在原处</string>
+    <string name="download_move_progress">正在移动第 %1$d 首，共 %2$d 首…</string>
+    <string name="download_move_done">下载已移动</string>
+    <string name="download_move_failed">部分下载无法移动，仍留在原处</string>
 </resources>

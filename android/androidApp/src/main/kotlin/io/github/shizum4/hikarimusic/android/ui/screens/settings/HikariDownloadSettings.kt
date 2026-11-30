@@ -4,11 +4,16 @@
 
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +28,17 @@ import io.github.shizum4.hikarimusic.android.profiles.HikariLibrary
 import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_location
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_app
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_custom
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_music
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_root
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_action
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_done
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_failed
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_keep
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_progress
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_text
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_move_title
 import io.github.shizum4.hikarimusic.shared.generated.resources.hikari_import_music_action
 import io.github.shizum4.hikarimusic.shared.generated.resources.hikari_import_music_complete
 import io.github.shizum4.hikarimusic.shared.generated.resources.hikari_import_music_confirm
@@ -40,7 +56,9 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.hikari_unlike_ke
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.ui.settings.StorageConfirmationDialog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -68,6 +86,55 @@ internal fun HikariDownloadSettings(
     val complete = stringResource(Res.string.hikari_import_music_complete)
     val deleteFailed = stringResource(Res.string.hikari_import_music_delete_failed)
     var pending by remember { mutableStateOf<LocalFolderImport.Plan?>(null) }
+    // Moves run in the app scope: leaving Settings must not stop one halfway (each song is moved atomically anyway).
+    val appScope: CoroutineScope = koinInject()
+    val rootLabel = stringResource(Res.string.download_location_root)
+    var location by remember { mutableStateOf(Settings.shared.downloadLocation) }
+    var folderLabel by remember { mutableStateOf(audioCacheManager.downloadDirectoryLabel(rootLabel)) }
+    var moveCount by remember { mutableStateOf(0) }
+    var moveProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+    fun applyLocation(
+        next: String,
+        tree: Uri? = null,
+    ) {
+        if (tree != null) {
+            // Never released: songs kept in an earlier custom folder still play from it.
+            context.contentResolver.takePersistableUriPermission(
+                tree,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+            Settings.shared.customDownloadPath = tree.toString()
+        }
+        Settings.shared.downloadLocation = next
+        location = next
+        folderLabel = audioCacheManager.downloadDirectoryLabel(rootLabel)
+        scope.launch { moveCount = audioCacheManager.downloadsOutsideConfiguredLocation() }
+    }
+
+    fun moveDownloads() {
+        moveCount = 0
+        appScope.launch {
+            val message =
+                try {
+                    audioCacheManager.migrateDownloadsToConfiguredLocation { moved, total ->
+                        moveProgress = moved to total
+                    }
+                    getString(Res.string.download_move_done)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Timber.w(e, "Moving downloads failed")
+                    getString(Res.string.download_move_failed)
+                } finally {
+                    moveProgress = null
+                }
+            Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
+        }
+    }
+    val chooseDownloadFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) applyLocation(AudioCacheManager.LOCATION_CUSTOM, uri)
+    }
     var busy by remember { mutableStateOf(false) }
     val chooseFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -87,14 +154,46 @@ internal fun HikariDownloadSettings(
         }
     }
 
+    val progressText =
+        moveProgress?.let { (moved, total) -> stringResource(Res.string.download_move_progress, moved, total) }
     SettingsSubScreenItemRow(
-        item = SettingsSubScreenItem(
-            title = stringResource(Res.string.download_location),
-            description = audioCacheManager.downloadDirectoryLabel("Music/Hikari"),
-        ),
+        item =
+            listChooserSettingsItem(
+                title = stringResource(Res.string.download_location),
+                description = progressText ?: folderLabel,
+                options = listOf(AudioCacheManager.LOCATION_SHARED_MEDIA, AudioCacheManager.LOCATION_INTERNAL, AudioCacheManager.LOCATION_CUSTOM),
+                selectedOption = location,
+                optionToString = {
+                    stringResource(
+                        when (it) {
+                            AudioCacheManager.LOCATION_SHARED_MEDIA -> Res.string.download_location_music
+                            AudioCacheManager.LOCATION_INTERNAL -> Res.string.download_location_app
+                            else -> Res.string.download_location_custom
+                        },
+                    )
+                },
+                enabled = moveProgress == null,
+                onOptionSelected = {
+                    // Picking "Choose a folder…" again picks a different folder.
+                    if (it == AudioCacheManager.LOCATION_CUSTOM) {
+                        chooseDownloadFolder.launch(null)
+                    } else if (it != location) {
+                        applyLocation(it)
+                    }
+                },
+            ),
         isFirst = false,
         isLast = false,
     )
+    if (moveCount > 0) {
+        AlertDialog(
+            onDismissRequest = { moveCount = 0 },
+            title = { Text(stringResource(Res.string.download_move_title)) },
+            text = { Text(stringResource(Res.string.download_move_text, moveCount)) },
+            confirmButton = { TextButton(onClick = ::moveDownloads) { Text(stringResource(Res.string.download_move_action)) } },
+            dismissButton = { TextButton(onClick = { moveCount = 0 }) { Text(stringResource(Res.string.download_move_keep)) } },
+        )
+    }
     SettingsSubScreenItemRow(
         item = listChooserSettingsItem(
             title = stringResource(Res.string.hikari_unlike_action),

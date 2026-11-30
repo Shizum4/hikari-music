@@ -783,4 +783,15 @@
     <string name="ytm_account_full_confirm_text">完整模式會合併兩個音樂庫：這裡的 %1$d 個喜歡（包括從其他裝置同步的）也會在 YouTube Music 上按喜歡。此後喜歡和播放清單變更都會同步到 Google。</string>
     <string name="ytm_account_full_confirm">使用完整帳戶</string>
     <string name="ytm_account_full_cancel">取消</string>
+    <string name="download_location_music">音樂資料夾（Music/Hikari）</string>
+    <string name="download_location_app">應用程式儲存空間（私人）</string>
+    <string name="download_location_custom">選擇資料夾…</string>
+    <string name="download_location_root">手機儲存空間</string>
+    <string name="download_move_title">移動你的下載？</string>
+    <string name="download_move_text">要把已下載的 %1$d 首歌曲移到新位置嗎？如果保留在原處，新下載會存到新位置，舊的歌曲也照常播放。</string>
+    <string name="download_move_action">移動</string>
+    <string name="download_move_keep">保留在原處</string>
+    <string name="download_move_progress">正在移動第 %1$d 首，共 %2$d 首…</string>
+    <string name="download_move_done">下載已移動</string>
+    <string name="download_move_failed">部分下載無法移動，仍留在原處</string>
 </resources>
