@@ -1,0 +1,12 @@
+{
+  "type": "command",
+  "to": "ph0123456789abcd",
+  "action": "track",
+  "track": {
+    "source": "yt",
+    "id": "kJQP7kiw5Fk",
+    "title": "Zankyosanka",
+    "artist": "Aimer",
+    "duration": 240
+  }
+}

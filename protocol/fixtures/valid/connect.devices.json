@@ -1,0 +1,22 @@
+{
+  "type": "devices",
+  "devices": [
+    {
+      "id": "ph0123456789abcd",
+      "name": "POCO",
+      "kind": "phone",
+      "version": "0.1.4",
+      "canPlay": true,
+      "seen": 1764370000000
+    },
+    {
+      "id": "pc0123456789abcd",
+      "name": "Shizu's PC",
+      "kind": "pc",
+      "version": "0.1.4",
+      "canPlay": true,
+      "seen": 1764370000500
+    }
+  ],
+  "active": "pc0123456789abcd"
+}

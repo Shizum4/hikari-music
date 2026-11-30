@@ -1,0 +1,18 @@
+{
+  "type": "welcome",
+  "device": "pc0123456789abcd",
+  "now": 1764370000500,
+  "devices": [
+    {
+      "id": "pc0123456789abcd",
+      "name": "Shizu's PC",
+      "kind": "pc",
+      "version": "0.1.4",
+      "canPlay": true,
+      "seen": 1764370000500
+    }
+  ],
+  "active": null,
+  "state": null,
+  "queue": null
+}
