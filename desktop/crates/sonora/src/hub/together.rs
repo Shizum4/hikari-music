@@ -19,14 +19,14 @@ const MAX_ROOMS: usize = 200;
 const MAX_MEMBERS: usize = 20;
 const MAX_RESUME_IDS: usize = MAX_MEMBERS;
 const MAX_CHAT: usize = 50;
-const MAX_TRACKS: usize = 500;
+pub(super) const MAX_TRACKS: usize = 500;
 // Allow even schema-sized queues encoded with JSON surrogate pairs.
-const MAX_MESSAGE_BYTES: usize = 24 * 1024 * 1024;
+pub(super) const MAX_MESSAGE_BYTES: usize = 24 * 1024 * 1024;
 const ROOM_TTL: Duration = Duration::from_secs(30 * 60);
-const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
-const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
-const PING_INTERVAL: Duration = Duration::from_secs(30);
-const IDLE_TIMEOUT: Duration = Duration::from_secs(90);
+pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
+pub(super) const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+pub(super) const PING_INTERVAL: Duration = Duration::from_secs(30);
+pub(super) const IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 const EVENT_BUFFER: usize = 8;
 
 type RoomError = &'static str;
@@ -119,9 +119,9 @@ struct ChatLine {
     at: u64,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-struct Track {
+pub(super) struct Track {
     source: Source,
     id: String,
     title: String,
@@ -141,15 +141,15 @@ struct Track {
     cover: Option<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Source {
+pub(super) enum Source {
     Yt,
     Sc,
 }
 
 impl Track {
-    fn valid(&self) -> bool {
+    pub(super) fn valid(&self) -> bool {
         let valid_id = match self.source {
             Source::Yt => {
                 self.id.len() == 11
@@ -454,7 +454,7 @@ async fn send_frame(outgoing: &mut (impl Sink<Message> + Unpin), frame: &ServerF
     }
 }
 
-async fn send(outgoing: &mut (impl Sink<Message> + Unpin), message: Message) -> bool {
+pub(super) async fn send(outgoing: &mut (impl Sink<Message> + Unpin), message: Message) -> bool {
     matches!(
         time::timeout(WRITE_TIMEOUT, outgoing.send(message)).await,
         Ok(Ok(()))
@@ -491,15 +491,17 @@ fn decode(text: &str) -> Result<ClientFrame, RoomError> {
 }
 
 /// The schema allows these fields to be omitted, but rejects an explicit null.
-fn present_string<'de, D: Deserializer<'de>>(value: D) -> Result<Option<String>, D::Error> {
+pub(super) fn present_string<'de, D: Deserializer<'de>>(
+    value: D,
+) -> Result<Option<String>, D::Error> {
     String::deserialize(value).map(Some)
 }
 
-fn within(text: &str, limit: usize) -> bool {
+pub(super) fn within(text: &str, limit: usize) -> bool {
     text.chars().nth(limit).is_none()
 }
 
-fn display_name(name: &str) -> String {
+pub(super) fn display_name(name: &str) -> String {
     let cleaned: String = name
         .chars()
         .filter(|c| !c.is_control() && !matches!(c, '<' | '>'))
@@ -540,7 +542,7 @@ fn random_member_id() -> Result<String, RoomError> {
     Ok(format!("{:016x}", u64::from_be_bytes(bytes)))
 }
 
-fn unix_ms() -> u64 {
+pub(super) fn unix_ms() -> u64 {
     let elapsed = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();

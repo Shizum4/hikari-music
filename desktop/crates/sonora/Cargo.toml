@@ -68,7 +68,7 @@ windows-sys.workspace = true
 [dev-dependencies]
 tempfile = { workspace = true }
 tower = { version = "0.5", features = ["util"] }
-tokio = { workspace = true, features = ["rt", "signal", "macros"] }
+tokio = { workspace = true, features = ["rt", "signal", "macros", "test-util"] }
 tokio-tungstenite.workspace = true
 
 [build-dependencies]
