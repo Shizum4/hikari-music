@@ -219,7 +219,8 @@ fun LibraryScreen(
     }
     val savedAlbums by remember(database, profileId) { database.dao().hikariSavedAlbums() }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    val diskItems = remember(diskSongs, diskPlaylists, savedAlbums) {
+    val likedSongs by SongLikeState.likedSongsFlow.collectAsStateWithLifecycle()
+    val diskItems = remember(diskSongs, diskPlaylists, savedAlbums, likedSongs) {
         val saved = savedAlbums.map { row ->
             AlbumItem(
                 row.album.id,
@@ -229,25 +230,33 @@ fun LibraryScreen(
                 libraryAddedAt = row.album.bookmarkedAt?.toInstant(TimeZone.UTC)?.toEpochMilliseconds(),
             )
         }
-        val songs = diskSongs.map { row ->
+        val stored = diskSongs.map { row ->
             val added = row.song.likedDate ?: row.song.inLibrary
             row.toSongItem().let { song ->
                 song.copy(libraryAddedAt = song.downloadedAt ?: added?.toInstant(TimeZone.UTC)?.toEpochMilliseconds())
             }
         }
+        // likes live in SongLikeState, not in the song table: list them too, the stored row (with
+        // its file) wins, and the likes list is newest first, which gives undated likes their order
+        val byId = stored.associateBy { it.id }
+        val newest = System.currentTimeMillis()
+        val liked = likedSongs.mapIndexed { at, song ->
+            byId[song.id] ?: song.copy(libraryAddedAt = song.libraryAddedAt ?: (newest - at))
+        }
+        val songs = (liked + stored).distinctBy { it.id }
         val albums = songs.mapNotNull { song ->
             val album = song.album ?: return@mapNotNull null
             val id = album.id ?: return@mapNotNull null
             AlbumItem(id, album.name, song.thumbnail, song.artists, isDownloaded = song.downloadedAt != null, libraryAddedAt = song.libraryAddedAt)
         }
         val allAlbums = (saved + albums).distinctBy { it.id }
-        val artists = diskSongs.flatMap { row ->
-            row.orderedArtists.map { ArtistItem(it.id, it.name, it.thumbnailUrl ?: row.thumbnailUrl) }
+        val artists = songs.flatMap { song ->
+            song.artists.mapNotNull { artist -> artist.id?.let { ArtistItem(it, artist.name, artist.thumbnail ?: song.thumbnail) } }
         }.distinctBy { it.id }
         val playlists = diskPlaylists.map { it.toPlaylistItem(it.remoteSongCount ?: 0) }
         songs + allAlbums + artists + playlists
     }
-    val diskIds = remember(diskSongs) { diskSongs.mapTo(hashSetOf()) { it.id } }
+    val diskIds = remember(diskItems) { diskItems.filterIsInstance<SongItem>().mapTo(hashSetOf()) { it.id } }
     val contentMatchedSongs by viewModel.contentMatchedSongs.collectAsStateWithLifecycle()
     val contentSearchHasMore by viewModel.contentSearchHasMore.collectAsStateWithLifecycle()
     val contentFilterVersion by BlockedContent.version.collectAsStateWithLifecycle()
