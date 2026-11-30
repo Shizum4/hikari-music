@@ -675,7 +675,8 @@ impl SearchView {
     fn browse(&self, gutter: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let found = self.genres.read(cx).genres();
         let theme = *cx.theme();
-        let pad = theme.metrics.inset;
+        // YouTube Music's page gutter
+        let pad = Chrome::gutter(window, cx);
         let width = cells::content_width(window, pad * 2., cx);
         let plates = shelves::grid("genre", found, width, window, cx);
 
@@ -1047,7 +1048,8 @@ impl Focusable for SearchView {
 impl Render for SearchView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let pad = theme.metrics.inset;
+        // YouTube Music's page gutter
+        let pad = Chrome::gutter(window, cx);
         let width = cells::content_width(window, pad * 2., cx);
         let stacked = !Chrome::room(window, cx).fits(Room::Wide);
         let inset = match width > VAST {

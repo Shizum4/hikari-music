@@ -333,6 +333,7 @@ pub(crate) struct PageHero {
     drag_start: Option<DragStart>,
     pin: Option<Pin>,
     stacked: bool,
+    immersive: Option<gpui::Pixels>,
 }
 
 impl PageHero {
@@ -351,7 +352,15 @@ impl PageHero {
             drag_start: None,
             pin: None,
             stacked: false,
+            immersive: None,
         }
+    }
+
+    /// YouTube Music's artist header: the picture across the page fading into the background,
+    /// with the name, facts and actions over its foot at the page's gutter.
+    pub(crate) fn immersive(mut self, gutter: gpui::Pixels) -> Self {
+        self.immersive = Some(gutter);
+        self
     }
 
     /// YouTube Music's album and playlist column: the 264 px cover over a centred 28 px title,
@@ -420,6 +429,9 @@ impl RenderOnce for PageHero {
         let theme = *cx.theme();
         if self.stacked {
             return self.render_stacked(cx).into_any_element();
+        }
+        if let Some(gutter) = self.immersive.filter(|_| self.cover.is_some()) {
+            return self.render_immersive(gutter, cx).into_any_element();
         }
 
         let art = theme.metrics.cover;
@@ -494,6 +506,54 @@ impl RenderOnce for PageHero {
 }
 
 impl PageHero {
+    fn render_immersive(self, gutter: gpui::Pixels, cx: &App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let fade = gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(theme.background.opacity(0.), 0.35),
+            gpui::linear_color_stop(theme.background, 1.),
+        );
+
+        div()
+            .id(self.id)
+            .when_some(self.pin, |hero, pin| hero.pin(pin))
+            .relative()
+            .w_full()
+            .h(theme.zoomed(520.))
+            .overflow_hidden()
+            .child(
+                Artwork::new(self.cover)
+                    .size(theme.zoomed(1600.))
+                    .corner_radius(gpui::Pixels::ZERO)
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .w_full()
+                    .h_full(),
+            )
+            .child(div().absolute().inset_0().bg(fade))
+            .child(
+                div()
+                    .absolute()
+                    .left(gutter)
+                    .right(gutter)
+                    .bottom(theme.zoomed(24.))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(theme.zoomed(36.))
+                            .line_height(relative(1.2))
+                            .font_weight(FontWeight::BOLD)
+                            .truncate()
+                            .child(self.title),
+                    )
+                    .children(self.meta)
+                    .children(self.actions.map(|actions| div().pt_2().child(actions))),
+            )
+    }
+
     fn render_stacked(self, cx: &App) -> impl IntoElement {
         let theme = *cx.theme();
         let drag_start = self.drag_start.map(Rc::from);
