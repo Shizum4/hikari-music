@@ -337,6 +337,7 @@ fun AlbumScreen(
                             album = info,
                             songs = songs,
                             text = albumContentText(),
+                            onDownloadAll = { withAllSongs(::downloadSongs) },
                             paginationContent = {
                                 if (albumInfo == null) {
                                     CollectionSongsLoadingPlaceholder()

@@ -178,6 +178,7 @@ fun PlaylistContent(
     searchOpen: Boolean? = null,
     onSearchOpenChange: (Boolean) -> Unit = {},
     onMoreOptions: (() -> Unit)? = null,
+    onDownloadAll: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
     onAddSong: (() -> Unit)? = null,
 ) {
@@ -429,7 +430,7 @@ fun PlaylistContent(
                                         onAuthorClick = onArtistClick,
                                         fallbackIcon = fallbackIcon,
                                         actions =
-                                            if (showPlayback || onAddToLibrary != null) {
+                                            if (showPlayback || onAddToLibrary != null || onDownloadAll != null) {
                                                 {
                                                     PlaylistHeaderActions(
                                                         onPlayAll = onPlayAll,
@@ -439,6 +440,7 @@ fun PlaylistContent(
                                                         showPlayback = showPlayback,
                                                         isFavorite = isFavorite,
                                                         onFavorite = onAddToLibrary,
+                                                        onDownload = onDownloadAll,
                                                         buttonHeight = 48.dp,
                                                     )
                                                 }
@@ -634,7 +636,7 @@ fun PlaylistContent(
                                             isMedium = isMedium,
                                             mediumArtworkSize = mediumArtworkSize,
                                             actions =
-                                                if (showPlayback || onAddToLibrary != null) {
+                                                if (showPlayback || onAddToLibrary != null || onDownloadAll != null) {
                                                     {
                                                         PlaylistHeaderActions(
                                                             onPlayAll = onPlayAll,
@@ -644,6 +646,7 @@ fun PlaylistContent(
                                                             showPlayback = showPlayback,
                                                             isFavorite = isFavorite,
                                                             onFavorite = onAddToLibrary,
+                                                            onDownload = onDownloadAll,
                                                             buttonHeight = 40.dp,
                                                         )
                                                     }

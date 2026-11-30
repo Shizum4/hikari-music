@@ -689,6 +689,11 @@ fun PlaylistScreen(
             } else {
                 PlaylistContent(
                     selectionActive = selection.active,
+                    onDownloadAll = {
+                        viewModel.withAllSongs {
+                            downloadSongs(it.sortedForPlaylist(sortType, sortDirection, listeningTimes = listeningTimes))
+                        }
+                    },
                     playlist = playlistInfo ?: preview,
                     loadingHeader =
                         if (playlistInfo == null && preview == null) {

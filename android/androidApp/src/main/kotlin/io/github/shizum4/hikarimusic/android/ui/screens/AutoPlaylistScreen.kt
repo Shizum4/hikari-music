@@ -834,6 +834,12 @@ fun AutoPlaylistScreen(
                 PlaylistContent(
                     selectionActive = selection.active,
                     onMoreOptions = { showCollectionMenu = true },
+                    onDownloadAll =
+                        if (!isStoredCollection) {
+                            { requireDownloadNotifications { scope.launch { songDownloadManager.downloadAll(songs) } } }
+                        } else {
+                            null
+                        },
                     playlist =
                         PlaylistItem(
                             id = currentType,
