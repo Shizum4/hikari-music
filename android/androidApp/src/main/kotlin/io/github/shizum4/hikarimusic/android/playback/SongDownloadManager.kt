@@ -249,7 +249,7 @@ class SongDownloadManager(
 
     internal fun queuedRequests(): List<DownloadRequest> = synchronized(queueLock) { readQueue() }
 
-    internal suspend fun processNext(resolve: suspend (SongItem, Boolean) -> PlaybackResource? = ::resolvePlaybackResource): Boolean =
+    internal suspend fun processNext(resolve: suspend (SongItem, Boolean, Boolean) -> PlaybackResource? = ::resolvePlaybackResource): Boolean =
         withContext(Dispatchers.IO) {
             queueRestored.await()
             val (request, task, previousTask) =
@@ -295,10 +295,14 @@ class SongDownloadManager(
                     showAggregateNotification()
                 }
                 if (!downloadFromCache(song, task.control, onProgress)) {
+                    // A failed SABR transfer retries over plain ranges, never SABR again (POCO 2026-11-30:
+                    // SABR failed every time there, and the old retry preferred SABR, so downloads always failed).
+                    var lastWasSabr = false
                     downloadWithResourceRefresh(
-                        resolve = { refresh -> resolve(song, refresh) },
+                        resolve = { refresh -> resolve(song, refresh, refresh && lastWasSabr) },
                         isCancelled = { task.control.isCancelled },
                     ) { resource ->
+                        lastWasSabr = resource.isSabr
                         audioCacheManager.downloadSong(song = song, resource = resource, control = task.control, onProgress = onProgress)
                     }
                 }
@@ -513,9 +517,10 @@ class SongDownloadManager(
     private suspend fun resolvePlaybackResource(
         song: SongItem,
         refresh: Boolean,
+        avoidSabr: Boolean = false,
     ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
-        val hints = song.toContentHints().forAudioDownload(preferSabr = refresh)
+        val hints = song.toContentHints().forAudioDownload(preferSabr = refresh && !avoidSabr, allowSabr = !avoidSabr)
         val quality = playbackAudioQuality()
         return resolver.resolveRemote(song.id, hints, quality, sourceSong = song, refresh = refresh)
     }
@@ -666,9 +671,12 @@ class SongDownloadManager(
     }
 }
 
-internal fun ContentHints.forAudioDownload(preferSabr: Boolean = false): ContentHints =
+internal fun ContentHints.forAudioDownload(
+    preferSabr: Boolean = false,
+    allowSabr: Boolean = true,
+): ContentHints =
     copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = preferSabr)
-        .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true)
+        .withStreamCapabilities(allowHls = false, allowSabr = allowSabr, allowBoundedRange = true)
 
 internal suspend fun <T : Any> downloadWithResourceRefresh(
     resolve: suspend (refresh: Boolean) -> T?,
@@ -702,7 +710,7 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 
 internal fun trackablePlaylistId(playlistId: String): String? = trackedDownloadPlaylistId(playlistId)
 
-private const val DOWNLOAD_RESOURCE_ATTEMPTS = 2
+private const val DOWNLOAD_RESOURCE_ATTEMPTS = 3
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,
