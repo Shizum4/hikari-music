@@ -313,7 +313,11 @@ impl Home {
         let mut recent = feed.listen_again;
         recent.truncate(RECENT_LIMIT);
         self.recent = Rc::new(recent);
-        if let Some(quick_picks) = feed.quick_picks {
+        // A guest feed's picks are YouTube's popular songs: the profile's own mix leads instead,
+        // and the provider's shelves follow the personal ones on the page.
+        if let Some(quick_picks) = feed.quick_picks
+            && !self.session.read(cx).guest()
+        {
             self.picks = Rc::new(quick_picks);
         }
         self.merge();
