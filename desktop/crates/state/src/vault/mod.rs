@@ -154,13 +154,23 @@ impl Vault {
     // What the Library shows.
 
     /// The current profile's Library, downloaded or virtual, newest table order.
-    pub fn tracks(&self, cx: &gpui::App) -> Vec<Track> {
+    pub fn tracks(&mut self, cx: &gpui::App) -> Vec<Track> {
         let profile = self.profile(cx);
+        let likes = self.store.doc(&profile).likes.songs.clone();
         let mut rows: Vec<Track> = self
             .store
             .library(&profile)
             .into_iter()
-            .map(|entry| entry.track.clone())
+            .map(|entry| {
+                let mut track = entry.track.clone();
+                // "Date added" sorts by the like, the only add time a Library song records
+                if let Some(doc::Entry::Live { at, .. }) =
+                    track.id.as_deref().and_then(|id| likes.get(&store::key_of(id)))
+                {
+                    track.added_at = Some(seconds(*at));
+                }
+                track
+            })
             .collect();
         rows.reverse();
         rows
@@ -181,14 +191,16 @@ impl Vault {
     pub fn liked_tracks(&mut self, cx: &gpui::App) -> Vec<Track> {
         let profile = self.profile(cx);
         let songs = self.store.doc(&profile).likes.songs.clone();
-        songs
-            .values()
-            .filter_map(|entry| entry.live())
-            .map(|item| {
-                self.store
+        newest_first(&songs)
+            .into_iter()
+            .map(|(at, item)| {
+                let mut track = self
+                    .store
                     .entry(&item.id)
                     .map(|entry| entry.track.clone())
-                    .unwrap_or_else(|| store::app_track(item))
+                    .unwrap_or_else(|| store::app_track(item));
+                track.added_at = Some(seconds(at));
+                track
             })
             .collect()
     }
@@ -214,24 +226,25 @@ impl Vault {
     pub fn liked_albums(&mut self, cx: &gpui::App) -> Vec<Album> {
         let profile = self.profile(cx);
         let likes = &self.store.doc(&profile).likes.albums;
-        likes
-            .values()
-            .filter_map(|entry| entry.live())
-            .map(album_of)
+        newest_first(likes)
+            .into_iter()
+            .map(|(at, item)| Album {
+                added_at: Some(seconds(at)),
+                ..album_of(item)
+            })
             .collect()
     }
 
     pub fn liked_artists(&mut self, cx: &gpui::App) -> Vec<SavedArtist> {
         let profile = self.profile(cx);
         let likes = &self.store.doc(&profile).likes.artists;
-        likes
-            .values()
-            .filter_map(|entry| entry.live())
-            .map(|item| SavedArtist {
+        newest_first(likes)
+            .into_iter()
+            .map(|(at, item)| SavedArtist {
                 id: item.id.clone(),
                 name: item.title.clone(),
                 cover: item.cover.clone(),
-                added_at: None,
+                added_at: Some(seconds(at)),
             })
             .collect()
     }
@@ -1121,4 +1134,39 @@ pub async fn like_playlist_headless(
     }
     store.flush();
     Ok(tracks.len())
+}
+
+/// Live likes, the newest like first, as YouTube Music and the phone list them. The map is keyed
+/// by id, so without this the PC listed them in id order.
+fn newest_first<T>(entries: &std::collections::BTreeMap<String, doc::Entry<T>>) -> Vec<(u64, &T)> {
+    let mut live: Vec<(u64, &T)> = entries
+        .values()
+        .filter_map(|entry| match entry {
+            doc::Entry::Live { at, item } => Some((*at, item)),
+            doc::Entry::Gone(_) => None,
+        })
+        .collect();
+    live.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    live
+}
+
+/// Document stamps are milliseconds, the app's `added_at` seconds.
+fn seconds(at: u64) -> i64 {
+    (at / 1000) as i64
+}
+
+#[cfg(test)]
+mod newest_first_tests {
+    use super::doc::{Entry, Tombstone};
+
+    #[test]
+    fn likes_list_newest_first_without_tombstones() {
+        let entries = [("a", 5), ("b", 9), ("c", 1)]
+            .into_iter()
+            .map(|(id, at)| (id.to_owned(), Entry::Live { at, item: id }))
+            .chain([("d".to_owned(), Entry::Gone(Tombstone { at: 20, deleted: true }))])
+            .collect();
+        let order: Vec<_> = super::newest_first(&entries).into_iter().map(|(_, id)| *id).collect();
+        assert_eq!(order, ["b", "a", "c"]);
+    }
 }
