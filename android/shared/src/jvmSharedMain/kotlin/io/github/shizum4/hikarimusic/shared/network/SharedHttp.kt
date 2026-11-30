@@ -29,6 +29,7 @@ val sharedOkHttpClient: OkHttpClient by lazy {
     OkHttpClient
         .Builder()
         .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+        .addInterceptor(YouTubeWriteGuard)
         .eventListenerFactory {
             object : EventListener() {
                 override fun callFailed(

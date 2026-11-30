@@ -90,6 +90,16 @@ fun rememberHikariSettingsRegistry(
                         )
                     }
 
+                    SettingsPageId.YOUTUBE_ACCOUNT -> {
+                        listOf(
+                            Res.string.ytm_account_import,
+                            Res.string.ytm_account_downloads,
+                            Res.string.ytm_account_full,
+                            Res.string.ytm_account_sign_in,
+                            Res.string.ytm_account_import_now,
+                        )
+                    }
+
                     SettingsPageId.BACKUP_RESTORE -> {
                         listOf(
                             Res.string.action_backup,
@@ -202,6 +212,13 @@ fun rememberHikariSettingsRegistry(
         SettingsTone.BLUE,
     )
     customPage(
+        SettingsPageId.YOUTUBE_ACCOUNT,
+        stringResource(Res.string.ytm_account_title),
+        stringResource(Res.string.ytm_account_overview),
+        HikariIcons.Outlined.AccountCircle,
+        SettingsTone.ROSE,
+    )
+    customPage(
         SettingsPageId.BACKUP_RESTORE,
         stringResource(Res.string.backup_restore_title),
         stringResource(Res.string.settings_backup_restore_description),
@@ -264,7 +281,7 @@ fun rememberHikariSettingsRegistry(
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(
         stringResource(Res.string.settings_storage_data),
-        *listOf(SettingsPageId.SYNC, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE)
+        *listOf(SettingsPageId.SYNC, SettingsPageId.YOUTUBE_ACCOUNT, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE)
             .filter {
                 it in host.availablePages
             }.toTypedArray(),

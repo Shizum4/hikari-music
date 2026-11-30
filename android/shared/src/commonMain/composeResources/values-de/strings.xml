@@ -2435,4 +2435,19 @@
     <string name="lyrics_editor_invalid_timestamp">Ungültiger Zeitstempel bei Zeile %1$d. Verwende [mm:ss.cc]. Dein Entwurf wird gespeichert, bis du es korrigierst.</string>
     <string name="lyrics_editor_save_error">Konnte deine Lyrics nicht speichern. Versuche es erneut, bevor du den Editor verlässt.</string>
     <string name="lyrics_editor_limit_error">Diese Lyrics überschreiten die unterstützte Länge. Dein Entwurf wird gespeichert. Kürze ihn, bevor du ihn exportiertst oder synchronisierst.</string>
+    <string name="ytm_account_title">YouTube-Music-Konto</string>
+    <string name="ytm_account_overview">Import, Downloads oder dein volles Konto</string>
+    <string name="ytm_account_off">Aus</string>
+    <string name="ytm_account_off_desc">Kein Konto. Alles bleibt auf diesem Gerät.</string>
+    <string name="ytm_account_import">Einmal importieren</string>
+    <string name="ytm_account_import_desc">Meldet sich einmal an, kopiert deine Likes, Playlists, Alben und Künstler hierher und vergisst das Konto danach. Nichts geht an Google.</string>
+    <string name="ytm_account_downloads">Nur Downloads</string>
+    <string name="ytm_account_downloads_desc">Nutzt das Konto nur zum Abspielen und Herunterladen von Titeln, die YouTube sonst sperren würde. Likes und Playlists bleiben hier und gehen nie an Google.</string>
+    <string name="ytm_account_full">Volles Konto</string>
+    <string name="ytm_account_full_desc">Alles angemeldet: deine Startseite und Mediathek, und Likes und Playlist-Änderungen auf diesem Handy gehen an YouTube Music.</string>
+    <string name="ytm_account_sign_in">Bei YouTube Music anmelden</string>
+    <string name="ytm_account_sign_out">Abmelden</string>
+    <string name="ytm_account_import_now">Jetzt importieren</string>
+    <string name="ytm_account_importing">Wird importiert…</string>
+    <string name="ytm_account_import_done">%1$d Likes, %2$d Playlists, %3$d Alben und %4$d Künstler importiert</string>
 </resources>

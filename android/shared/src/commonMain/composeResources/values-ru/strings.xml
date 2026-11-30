@@ -2819,4 +2819,19 @@
     <string name="car_lights_vivid_description">Повышать насыщенность, чтобы приглушённые цвета темы оставались яркими на светодиодах</string>
     <string name="car_lights_send_now">Отправить цвета сейчас</string>
     <string name="car_lights_send_now_description">Передать текущие цвета темы на подсветку</string>
+    <string name="ytm_account_title">Аккаунт YouTube Music</string>
+    <string name="ytm_account_overview">Импорт, загрузки или полный аккаунт</string>
+    <string name="ytm_account_off">Выключено</string>
+    <string name="ytm_account_off_desc">Без аккаунта. Всё остаётся на этом устройстве.</string>
+    <string name="ytm_account_import">Импортировать один раз</string>
+    <string name="ytm_account_import_desc">Входит один раз, копирует сюда лайки, плейлисты, альбомы и исполнителей, затем забывает аккаунт. В Google ничего не отправляется.</string>
+    <string name="ytm_account_downloads">Только загрузки</string>
+    <string name="ytm_account_downloads_desc">Использует аккаунт только для воспроизведения и загрузки треков, которые YouTube иначе заблокирует. Лайки и плейлисты остаются здесь и не уходят в Google.</string>
+    <string name="ytm_account_full">Полный аккаунт</string>
+    <string name="ytm_account_full_desc">Всё с входом в аккаунт: главная и медиатека, а лайки и изменения плейлистов на этом телефоне уходят в YouTube Music.</string>
+    <string name="ytm_account_sign_in">Войти в YouTube Music</string>
+    <string name="ytm_account_sign_out">Выйти</string>
+    <string name="ytm_account_import_now">Импортировать сейчас</string>
+    <string name="ytm_account_importing">Импорт…</string>
+    <string name="ytm_account_import_done">Импортировано лайков: %1$d, плейлистов: %2$d, альбомов: %3$d, исполнителей: %4$d</string>
 </resources>

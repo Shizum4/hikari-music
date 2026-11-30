@@ -76,7 +76,13 @@ class AuthManager {
                 "accountThumbnail" to accountInfo.thumbnailUrl.orEmpty(),
             ),
         )
-        syncToInnerTube(sanitizedCookie, visitorData, dataSyncId, sanitizedAuthUser, useLoginForBrowse = true)
+        syncToInnerTube(
+            Settings.shared.innerTubeSessionCookie,
+            visitorData,
+            dataSyncId,
+            sanitizedAuthUser,
+            useLoginForBrowse = Settings.shared.innerTubeCookie.isNotBlank(),
+        )
         SongLikeState.activateCurrentAccount()
     }
 
@@ -183,7 +189,7 @@ class AuthManager {
 
     fun restorePersistedSession() {
         syncToInnerTube(
-            cookie = Settings.shared.innerTubeCookie,
+            cookie = Settings.shared.innerTubeSessionCookie,
             visitorData = Settings.shared.visitorData,
             dataSyncId = Settings.shared.dataSyncId,
             authUser = Settings.shared.innerTubeAuthUser,
@@ -227,7 +233,7 @@ class AuthManager {
             }
             Settings.shared.visitorData = vData
             syncToInnerTube(
-                cookie = cookie,
+                cookie = Settings.shared.innerTubeSessionCookie,
                 visitorData = vData,
                 dataSyncId = dSyncId,
                 authUser = authUser,

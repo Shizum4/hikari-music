@@ -20,6 +20,8 @@ import io.github.shizum4.hikarimusic.shared.settings.BlockedContent
 import io.github.shizum4.hikarimusic.shared.settings.ContentUndoHints
 import io.github.shizum4.hikarimusic.shared.settings.ContentUndoPage
 import io.github.shizum4.hikarimusic.shared.settings.Settings
+import io.github.shizum4.hikarimusic.shared.settings.YouTubeAccountMode
+import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudId
 import io.github.shizum4.hikarimusic.shared.storage.LibraryHolds
 import io.github.shizum4.hikarimusic.shared.viewmodels.LIBRARY_REFRESH_TTL_MILLIS
 import io.github.shizum4.hikarimusic.shared.youtube.logging.YtLogger
@@ -203,6 +205,8 @@ object SongLikeState {
 
     private fun currentOrderAccount(settings: Settings = Settings.shared): String {
         val authUser = settings.innerTubeAuthUser
+        // Import and downloads accounts never own the likes list: it stays this device's signed-out one.
+        if (settings.youTubeAccountMode != YouTubeAccountMode.FULL) return "signed-out|$authUser"
         val dataSyncId = settings.dataSyncId
         if (dataSyncId.isNotBlank()) return "$dataSyncId|$authUser"
         val credential = supportedYouTubeAuthCredential(settings.innerTubeCookie)
@@ -238,7 +242,7 @@ object SongLikeState {
         remoteSyncGeneration.begin()
         successfulRefresh = null
         remotePreview = null
-        savePendingVotes(localLikes.orEmpty().filterNot(SongItem::isLocal).associate { it.id to SongVote.LIKE })
+        savePendingVotes(localLikes.orEmpty().filterNot { it.isLocal || isSoundCloudId(it.id) }.associate { it.id to SongVote.LIKE })
         voteRevision.incrementAndGet()
         customOrdersCache = null
         val savedOrder = savedCustomOrder(current)
@@ -354,7 +358,8 @@ object SongLikeState {
         }
         savePendingVotes(pending)
         songs.filter { pending[it.id] == null }.forEach { removeDislike(it.id, sync = false) }
-        val pendingLikes = _likedSongsFlow.value.filter { it.isLocal || pending[it.id] == SongVote.LIKE }
+        // SoundCloud likes have no YouTube twin: like local files they stay through an account refresh.
+        val pendingLikes = _likedSongsFlow.value.filter { it.isLocal || isSoundCloudId(it.id) || pending[it.id] == SongVote.LIKE }
         val reconciledRemote = (pendingLikes + songs.filter { pending[it.id] == null }).distinctBy(SongItem::id)
         val snapshotIds = localSnapshot.mapTo(hashSetOf(), SongItem::id)
         val concurrentLikes =
@@ -784,9 +789,11 @@ object SongLikeState {
     ) = queueVotes(mapOf(songId to vote))
 
     private fun queueVotes(
-        votes: Map<String, SongVote>,
+        allVotes: Map<String, SongVote>,
         sync: Boolean = true,
     ) {
+        val votes = allVotes.filterKeys { !isSoundCloudId(it) }
+        if (votes.isEmpty()) return
         remoteSyncGate.withLock {
             importVoteChanges?.addAll(votes.keys)
             successfulRefresh = null

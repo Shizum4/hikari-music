@@ -1,5 +1,7 @@
 package io.github.shizum4.hikarimusic.shared.api
 
+import io.github.shizum4.hikarimusic.shared.model.YTItem
+
 import com.metrolist.innertubex.models.response.BrowseResponse
 import io.github.shizum4.hikarimusic.shared.api.YouTubeResponseParser.bestChannelThumbnailUrl
 import io.github.shizum4.hikarimusic.shared.api.YouTubeResponseParser.cleanSubscriberCount

@@ -787,15 +787,33 @@ class Settings(
     var disableLoadMoreWhenRepeatAll by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
 
-    // Hikari Music is signed-out only: a stored YouTube cookie (for example from a restored
-    // older backup) is never read, so InnerTube requests stay anonymous.
-    // shortcut: the auth layer is still in place behind this getter, remove it with the auth code.
+    /**
+     * YouTube Music account level (Shizu 2026-11-30): [YouTubeAccountMode]. Only FULL lets the app act
+     * signed in (personal Home, account library, likes and playlist edits sent to Google). IMPORT reads
+     * the account once and forgets it, DOWNLOADS sends the cookie on player requests only.
+     */
+    var youTubeAccountMode by preference("hikariYouTubeAccountMode", YouTubeAccountMode.OFF)
+
+    /** True while an account import reads the library: the import is the only signed-in reader then. */
+    var youTubeImportRunning = false
+
     private var storedInnerTubeCookie by preference("innerTubeCookie", "")
+
+    /** The cookie app features see: signed in only in FULL mode or while an import runs. */
     var innerTubeCookie: String
-        get() = ""
-        set(_) {
-            storedInnerTubeCookie = ""
+        get() = if (youTubeAccountMode == YouTubeAccountMode.FULL || youTubeImportRunning) storedInnerTubeCookie else ""
+        set(value) {
+            storedInnerTubeCookie = value
         }
+
+    /** The cookie InnerTube holds: DOWNLOADS keeps it there for player requests, browse stays signed out. */
+    val innerTubeSessionCookie: String
+        get() = if (youTubeAccountMode == YouTubeAccountMode.DOWNLOADS) storedInnerTubeCookie else innerTubeCookie
+
+    val hasYouTubeAccount: Boolean get() = storedInnerTubeCookie.isNotBlank()
+
+    /** Anything that changes the Google account (likes, playlists, subscriptions, watch history). */
+    val youTubeWritesAllowed: Boolean get() = youTubeAccountMode == YouTubeAccountMode.FULL
     var isQueueLocked by preference(true)
     var playerConfigRemoteJson by preference("")
     var playerConfigRemoteFetchedAt by preference(0L)
@@ -1613,3 +1631,10 @@ private fun legacyValue(
     }
 
 private fun legacyBoolean(value: Any): Boolean? = value as? Boolean ?: (value as? String)?.toBooleanStrictOrNull()
+
+object YouTubeAccountMode {
+    const val OFF = "off"
+    const val IMPORT = "import"
+    const val DOWNLOADS = "downloads"
+    const val FULL = "full"
+}

@@ -48,6 +48,7 @@ enum class SettingsPageId {
     BLOCKED_SONGS,
     STORAGE,
     SYNC,
+    YOUTUBE_ACCOUNT,
     BACKUP_RESTORE,
     UPDATES,
     UPDATE_DETAILS,
