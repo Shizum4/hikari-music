@@ -1,7 +1,29 @@
 # Hikari Music: Handoff
 
-Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives in
+Updated 2026-12-01. PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
+
+## 0.1.10 (2026-12-01, Shizu's fix list)
+
+Published (release commit `6d3be4a6`, versionCode 1010) and installed on the PC (binary, hub and app
+answer 0.1.10, app runs in `novpn.slice`) and the POCO (adb, signed release APK). The code is
+`2762526c`, tests 64 Android + 136 Rust + 67 protocol fixtures green.
+
+- Android no longer shows "Could not sync with YouTube Music" for passive refreshes (`account`,
+  `library`, `history`, `playlist-membership` are filtered out of the global snackbar).
+- SoundCloud: the client ID is scraped from the current public scripts and seeded into NewPipe, and
+  an auth failure retries with a fresh one, so SoundCloud artists and albums are in search again.
+- Download All follows the presentation sort (date added, A-Z, whatever the screen shows), skips
+  files already saved, and shows progress in the collection header and on every song row (circle,
+  then checkmark). Song menus no longer toast "queued". A second Explore tap opens Search focused.
+- Crash: `HikariDownloadSettings.moveDownloads` toasted from a worker thread; UI and toast now run
+  on the main dispatcher.
+- Hikari Connect: song picks and Play next go to the active device, the picker is only
+  "Move playback to" plus "Listen separately"/"Reconnect", reconnect drops the separate device's
+  local queue, and moving playback to a device replaces that device's queue with the source's.
+  Works both ways and with every connected device.
+- Not re-verified on the POCO after the release build: full playlist progress and cross-device
+  playback (the 0.1.10 commit was verified on an Android 15 emulator before publishing).
 
 ## 0.1.7 (2026-11-30 evening, bead HikariMusic-745)
 

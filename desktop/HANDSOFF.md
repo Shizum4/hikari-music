@@ -2,15 +2,18 @@
 
 ## Hikari Music 0.1.10 checkpoint (2026-12-01 JST)
 
+**Published.** `scripts/publish.sh` ran to completion: 0.1.10 (versionCode 1010) is on
+`Shizum4/hikari-music-updates` as `v0.1.10`, `latest.json` points at it, the release commit
+`6d3be4a6` is pushed to `origin/main`, the PC binary + hub are installed and answer 0.1.10, and the
+signed APK is installed on the POCO. Everything below is in `2762526c` and shipped.
+
 The user asked to pause and save the work here. Prioritize Android fixes and
 verification when resuming. The PC and hub changes support Connect in both
 directions and the requested Linux installation.
 
-- Implementation is committed locally on `main` as `2762526c`
-  (Fix Android search, ordered downloads, and shared playback). The remote
-  is still at `190cccc2` (Release 0.1.9). The publish command was stopped while
-  compiling Linux, before the signed Android build or asset upload. The version
-  bump rolled back to `0.1.9`. The PC and POCO still have 0.1.9.
+- Implementation is committed as `2762526c` (Fix Android search, ordered downloads, and shared
+  playback), followed by the handoff commit and `6d3be4a6` (Release 0.1.10) on `origin/main`.
+  Publish, upload, install and push all completed.
 - Android filters passive YouTube refresh failures out of the global snackbar.
   SoundCloud now looks up the public client ID in the current scripts and feeds
   it to the search and playback extractor. A second Explore tap opens Search
