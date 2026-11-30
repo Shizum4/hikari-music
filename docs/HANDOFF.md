@@ -5,7 +5,7 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 
 ## Where things are right now
 
-- **2026-11-30: debrand (branch `debrand`, not merged).** Kotlin packages are
+- **2026-11-30: debrand (merged into main, not published).** Kotlin packages are
   `io.github.shizum4.hikarimusic.{android,shared,listentogether,opus}`, the custom link scheme is
   `hikarimusic://`, About shows only name, version and "Licensed under GPL-3.0". Listen Together has no
   public default server (hub or a custom server only). Kept on purpose: the `com.metrolist.innertubex`
@@ -43,7 +43,45 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 - The first packaging attempt hit system memory pressure. The successful retry ran with the emulator
   closed, one Cargo job and a 7 GiB memory cap, then verified all three published archive hashes.
 
-## Next steps (in order)
+## 0.1.5 batch (in progress, Shizu's asks 2026-11-30)
+
+Epic bead `HikariMusic-kpk`. Merged into main, not published: debrand (kpk.1) and the Connect
+protocol, hub and PC state layer (kpk.3). Builds and emulator sessions share
+`flock /tmp/hm-build.lock` with `systemd-run --user --scope -p MemoryMax=7G` (swap is full on this
+PC, earlier parallel agents died). Agent worktrees live in `.worktrees/`.
+
+To do, in order:
+
+1. **PC UI like YouTube Music** (kpk.2, branch `ytm-ui`, in progress). Screen-by-screen match against
+   the YouTube Music PWA on workspace 9 (REA plus screenshots). Done so far: top bar, sidebar, Home
+   shelves, player bar. Left: album/playlist/artist pages, Library, search, expanded player, menus.
+   Leave room next to the volume for the Connect device button. Merge main into it before merging.
+2. **Sync clear and searchable** (kpk.4, branch `android-sync`, in progress).
+   - Android: a top-level Sync entry found by settings search, clear state, and "Sync now".
+   - Fix the Library tab showing "empty" with likes present (already broken in 0.1.4).
+   - Prove against an isolated hub that a sync merges both libraries and starts no download.
+   - PC: the same for its settings (after kpk.2 lands, the views belong to that branch until then).
+3. **Updates** (kpk.5). Android half in `android-sync`: check on start, on resume and every 15 min
+   (the gist CDN caches about 5 min), a splash when an update drops, and a one-time "What's new" card
+   on Home copied from regular Hikari's old 1.5 card (`git show 948d44f^:web/y/pages.js`, `hello10`).
+   latest.json gets an optional `highlights: [{icon, title, text}]` filled by publish.sh.
+   PC half after kpk.2: the same checks, splash and card in the GPUI app.
+4. **Connect clients** (kpk.6).
+   - Android/Quest in branch `android-connect` (in progress): socket held by the media service, a
+     device sheet in the mini and full player, transfer, and remote controls.
+   - PC after kpk.2: a device button next to the volume, using `Sonora::global(cx).connect`.
+   - Fixes from the hub slice: a transfer to the device that is already active does nothing, an
+     editable device name (the PC uses /etc/hostname now), and no stale queue from a new active device.
+   - End-to-end test on the POCO, Quest and PC.
+5. **Publish 0.1.5** (kpk.7). One `scripts/publish.sh` with highlights, then install on the PC (window
+   plus hub restart). The POCO is still on 0.1.2, so update it before using sync from the phone. After
+   the update, re-pin the home-screen icon and widgets on the POCO and Quest (the debrand changed the
+   component names).
+
+Open choices for Shizu: own Discord app id (Discord presence still uses Metrolist's), and whether the
+removed upstream copyright headers stay removed (GPL gray area, the APK and source ship publicly).
+
+## Later (after 0.1.5)
 
 1. **PC song recognition** (bead oyc). Port Android's recognition flow to Rust with one-tap likes and downloads.
 2. **PC in-app video and canvas** (bead 3p0). Render libmpv into GPUI and add the song/video switch.
@@ -52,7 +90,7 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 
 ## Hikari Connect (in progress)
 
-Branch `connect` (bead HikariMusic-kpk.3): Spotify-style device presence, remote control and
+Merged from branch `connect` (bead HikariMusic-kpk.3): Spotify-style device presence, remote control and
 transfer per hub profile. Spec: SYNC.md "Hikari Connect", frames `protocol/schema/connect.json`.
 
 What exists:
