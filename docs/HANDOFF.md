@@ -9,7 +9,7 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
   or liking an album lists it without downloading. Sync only moves metadata and never starts or
   deletes a download. Files arrive only from an explicit Download action or an import. See
   "Virtual library change" below for the exact diff and the one-time cleanup.
-- 0.1.3 (virtual Library) is published: release `ae2d6116` on `origin/main`, assets checked by
+- 0.1.4 (virtual Library + PC Favorites tile) is published: release `d6556bda` on `origin/main`, assets checked by
   sha256, update feed points at it. Installed on the PC (window + hub), not on the POCO yet.
 - PC Library > Playlists starts with a "Favorites" tile (`hm-liked`, `store::LIKED_PLAYLIST`)
   listing the likes, like YouTube Music's Liked Music. It exists only in the window's Library
