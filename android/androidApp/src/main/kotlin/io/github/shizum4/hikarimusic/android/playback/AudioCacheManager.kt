@@ -104,6 +104,28 @@ internal fun audioBelongsToTree(
             DocumentsContract.getTreeDocumentId(source) == DocumentsContract.getTreeDocumentId(target)
     }.getOrDefault(false)
 
+/**
+ * Writes the new copy, commits it, and only then deletes [previousPath]. A failed commit (a short copy, a database error)
+ * deletes the new copy and keeps the original, so a move never loses the file.
+ */
+internal suspend fun replaceStoredAudio(
+    previousPath: String?,
+    publish: () -> String,
+    commit: suspend (String) -> Unit,
+    delete: (String) -> Boolean,
+    onPreviousKept: () -> Unit = {},
+): String {
+    val path = publish()
+    try {
+        commit(path)
+    } catch (e: Exception) {
+        if (path != previousPath) delete(path)
+        throw e
+    }
+    if (previousPath != null && previousPath != path && !delete(previousPath)) onPreviousKept()
+    return path
+}
+
 internal fun moveAudioToDirectory(
     source: File,
     directory: File,
@@ -605,7 +627,7 @@ class AudioCacheManager(
                 }
             }
             migrateSharedCacheWebm()
-            migrateDownloadsToConfiguredLocation()
+            // Downloads move only when the user picks "Move" after changing the folder: "Keep" leaves them where they are.
             storageLock.all {
                 listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { sweepInternalAudio(it) }
                 pruneDownloadedArtwork()
@@ -818,34 +840,44 @@ class AudioCacheManager(
         }
     }
 
-    suspend fun migrateDownloadsToConfiguredLocation() =
+    private fun needsMove(entry: CachedAudioEntity): Boolean {
+        val targetShared = isShared(KIND_DOWNLOAD)
+        val alreadyThere =
+            when {
+                isCustom(KIND_DOWNLOAD) -> {
+                    audioBelongsToTree(entry.filePath, Settings.shared.customDownloadPath)
+                }
+
+                targetShared -> {
+                    (isContentUri(entry.filePath) && entry.cacheLocation == audioLocation(KIND_DOWNLOAD)) ||
+                        (
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                                File(entry.filePath).parentFile == sharedMediaDirectory(KIND_DOWNLOAD)
+                        )
+                }
+
+                else -> {
+                    LegacyAudioFile.fromPath(context, entry.filePath) != null ||
+                        (!isContentUri(entry.filePath) && File(entry.filePath).parentFile == internalDirectory(KIND_DOWNLOAD))
+                }
+            }
+        // MediaStore refuses non-audio types under Music/, so such entries stay where they are.
+        return !alreadyThere && !(targetShared && entry.mimeType?.startsWith("audio/") != true)
+    }
+
+    /** Downloads that live somewhere other than the chosen download folder. */
+    suspend fun downloadsOutsideConfiguredLocation(): Int =
+        withContext(Dispatchers.IO) { database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).count(::needsMove) }
+
+    suspend fun migrateDownloadsToConfiguredLocation(onProgress: (moved: Int, total: Int) -> Unit = { _, _ -> }) =
         withContext(Dispatchers.IO) {
             storageLock.all {
                 var failure: Exception? = null
-                database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).forEach { entry ->
+                val pending = database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).filter(::needsMove)
+                onProgress(0, pending.size)
+                pending.forEachIndexed { index, entry ->
                     val targetCustom = isCustom(KIND_DOWNLOAD)
                     val targetShared = isShared(KIND_DOWNLOAD)
-                    val alreadyMigrated =
-                        when {
-                            targetCustom -> {
-                                audioBelongsToTree(entry.filePath, Settings.shared.customDownloadPath)
-                            }
-
-                            targetShared -> {
-                                (isContentUri(entry.filePath) && entry.cacheLocation == audioLocation(KIND_DOWNLOAD)) ||
-                                    (
-                                        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                                            File(entry.filePath).parentFile == sharedMediaDirectory(KIND_DOWNLOAD)
-                                    )
-                            }
-
-                            else -> {
-                                LegacyAudioFile.fromPath(context, entry.filePath) != null ||
-                                    (!isContentUri(entry.filePath) && File(entry.filePath).parentFile == internalDirectory(KIND_DOWNLOAD))
-                            }
-                        }
-                    // MediaStore refuses non-audio types under Music/, so such entries stay where they are.
-                    if (alreadyMigrated || (targetShared && entry.mimeType?.startsWith("audio/") != true)) return@forEach
 
                     val safeId = entry.songId.replace(Regex("[^A-Za-z0-9._-]"), "_")
                     val tempDir = File(context.cacheDir, "download-export").also(File::mkdirs)
@@ -870,6 +902,7 @@ class AudioCacheManager(
 
                         val extension = extensionForMimeType(mimeType)
                         val baseName = downloadFileBaseName(entry.artist, entry.title, safeId)
+                        val expectedSize = sourceFile.length()
                         publishStoredAudio(entry, {
                             when {
                                 targetCustom -> {
@@ -894,15 +927,19 @@ class AudioCacheManager(
                                 }
                             }
                         }) { storedPath ->
+                            // The old file is deleted only after this commit, so a short copy keeps the original.
+                            val storedSize = audioSize(storedPath)
+                            check(storedSize == expectedSize) { "Moved audio is $storedSize bytes, expected $expectedSize" }
                             database.dao().upsert(
                                 entry.copy(
                                     filePath = storedPath,
                                     mimeType = mimeType,
-                                    fileSize = audioSize(storedPath).takeIf { it >= 0 } ?: entry.fileSize,
+                                    fileSize = storedSize,
                                     cacheLocation = audioLocation(KIND_DOWNLOAD),
                                 ),
                             )
                         }
+                        onProgress(index + 1, pending.size)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -1218,17 +1255,9 @@ class AudioCacheManager(
         commit: suspend (String) -> Unit,
     ): String =
         withContext(NonCancellable) {
-            val path = publish()
-            try {
-                commit(path)
-            } catch (e: Exception) {
-                if (path != previous?.filePath) deleteAudio(path)
-                throw e
+            replaceStoredAudio(previous?.filePath, publish, commit, ::deleteAudio) {
+                Timber.tag(TAG).w("Could not remove previous audio songId=%s", previous?.songId)
             }
-            if (previous != null && previous.filePath != path && !deleteAudio(previous.filePath)) {
-                Timber.tag(TAG).w("Could not remove previous audio songId=%s", previous.songId)
-            }
-            path
         }
 
     private fun buildRequest(

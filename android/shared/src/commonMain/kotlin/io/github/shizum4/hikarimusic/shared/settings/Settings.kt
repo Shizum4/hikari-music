@@ -658,17 +658,12 @@ class Settings(
     var cacheWholeSongWhilePlaying by preference(CacheWholeSongWhilePlayingKey, false)
     var maxImageCacheSize by preference(512)
     var audioCacheLocation by preference("INTERNAL")
-    private var storedDownloadLocation by preference("downloadLocation", "INTERNAL")
-    private var storedCustomDownloadPath by preference("customDownloadPath", "")
     private var storedAutoDownloadSavedCollections by preference("autoDownloadSavedCollections", false)
 
-    // Hikari Music: downloads are the library, always in /sdcard/Music/Hikari, and likes always download.
-    var downloadLocation: String
-        get() = "SHARED_MEDIA"
-        set(_) {}
-    var customDownloadPath: String
-        get() = ""
-        set(_) {}
+    // Shizu 2026-11-30: the download folder is choosable (SHARED_MEDIA = Music/Hikari, INTERNAL, CUSTOM tree uri).
+    // Fresh keys: Metrolist-era installs may hold INTERNAL under "downloadLocation", and every Hikari build used Music/Hikari.
+    var downloadLocation by preference("hikariDownloadLocation", "SHARED_MEDIA")
+    var customDownloadPath by preference("hikariCustomDownloadPath", "")
     // Shizu 2026-11-30: a like made on this device downloads it, on by default, can be turned off.
     // A fresh key: Metrolist-era installs may hold an old false under "autoDownloadOnLike".
     var autoDownloadOnLike by preference("hikariAutoDownloadOnLike", true)
@@ -1489,6 +1484,9 @@ class Settings(
                     "aiSlopBlocklistUpdatedAt",
                     SpeedDialArtworkRefreshTimesKey,
                     "customDownloadPath",
+                    // a folder grant and a place on this device only
+                    "hikariDownloadLocation",
+                    "hikariCustomDownloadPath",
                     CarLightsDeviceAddressKey,
                     CarLightsDeviceNameKey,
                     "knownUploadIdsJson",

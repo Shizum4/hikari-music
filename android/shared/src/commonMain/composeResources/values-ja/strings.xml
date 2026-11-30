@@ -616,4 +616,15 @@
     <string name="ytm_account_full_confirm_text">フルモードは両方のライブラリを統合します：この端末の %1$d 件の高評価（他の端末から同期されたものを含む）が YouTube Music にも高評価されます。以降、高評価とプレイリストの編集は Google に反映されます。</string>
     <string name="ytm_account_full_confirm">フルアカウントを使う</string>
     <string name="ytm_account_full_cancel">キャンセル</string>
+    <string name="download_location_music">ミュージックフォルダ（Music/Hikari）</string>
+    <string name="download_location_app">アプリのストレージ（非公開）</string>
+    <string name="download_location_custom">フォルダを選ぶ…</string>
+    <string name="download_location_root">本体ストレージ</string>
+    <string name="download_move_title">ダウンロードを移動しますか？</string>
+    <string name="download_move_text">ダウンロード済みの %1$d 曲を新しい場所に移動しますか？そのままにすると、新しいダウンロードは新しい場所に保存され、今までの曲もそのまま再生できます。</string>
+    <string name="download_move_action">移動</string>
+    <string name="download_move_keep">そのままにする</string>
+    <string name="download_move_progress">%2$d 曲中 %1$d 曲を移動中…</string>
+    <string name="download_move_done">ダウンロードを移動しました</string>
+    <string name="download_move_failed">一部のダウンロードは移動できず、元の場所に残っています</string>
 </resources>

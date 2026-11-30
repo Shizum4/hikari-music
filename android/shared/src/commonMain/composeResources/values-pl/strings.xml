@@ -2551,4 +2551,15 @@
     <string name="ytm_account_full_confirm_text">Tryb pełny łączy obie biblioteki: twoje %1$d polubień tutaj, także zsynchronizowanych z innych urządzeń, zostanie polubionych w YouTube Music. Od tej pory polubienia i zmiany playlist trafiają do Google.</string>
     <string name="ytm_account_full_confirm">Użyj pełnego konta</string>
     <string name="ytm_account_full_cancel">Anuluj</string>
+    <string name="download_location_music">Folder muzyki (Music/Hikari)</string>
+    <string name="download_location_app">Pamięć aplikacji (prywatna)</string>
+    <string name="download_location_custom">Wybierz folder…</string>
+    <string name="download_location_root">Pamięć telefonu</string>
+    <string name="download_move_title">Przenieść pobrane utwory?</string>
+    <string name="download_move_text">Przenieść %1$d pobranych utworów w nowe miejsce? Jeśli zostawisz je, gdzie są, nowe pobrania trafią w nowe miejsce, a stare nadal będą grać.</string>
+    <string name="download_move_action">Przenieś</string>
+    <string name="download_move_keep">Zostaw, gdzie są</string>
+    <string name="download_move_progress">Przenoszenie %1$d z %2$d…</string>
+    <string name="download_move_done">Pobrane utwory przeniesione</string>
+    <string name="download_move_failed">Niektórych pobranych utworów nie udało się przenieść i zostały na miejscu</string>
 </resources>

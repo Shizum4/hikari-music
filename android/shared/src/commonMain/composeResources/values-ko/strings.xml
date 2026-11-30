@@ -513,4 +513,15 @@
     <string name="ytm_account_full_confirm_text">전체 모드는 두 보관함을 합칩니다: 다른 기기에서 동기화된 것을 포함해 여기 있는 좋아요 %1$d개가 YouTube Music에도 좋아요로 표시됩니다. 이후 좋아요와 재생목록 변경은 Google에 반영됩니다.</string>
     <string name="ytm_account_full_confirm">전체 계정 사용</string>
     <string name="ytm_account_full_cancel">취소</string>
+    <string name="download_location_music">음악 폴더 (Music/Hikari)</string>
+    <string name="download_location_app">앱 저장공간 (비공개)</string>
+    <string name="download_location_custom">폴더 선택…</string>
+    <string name="download_location_root">휴대폰 저장공간</string>
+    <string name="download_move_title">다운로드를 옮길까요?</string>
+    <string name="download_move_text">다운로드한 노래 %1$d곡을 새 위치로 옮길까요? 그대로 두면 새 다운로드는 새 위치에 저장되고 기존 곡도 계속 재생됩니다.</string>
+    <string name="download_move_action">옮기기</string>
+    <string name="download_move_keep">그대로 두기</string>
+    <string name="download_move_progress">%2$d곡 중 %1$d곡 옮기는 중…</string>
+    <string name="download_move_done">다운로드를 옮겼습니다</string>
+    <string name="download_move_failed">일부 다운로드는 옮기지 못해 원래 위치에 남아 있습니다</string>
 </resources>

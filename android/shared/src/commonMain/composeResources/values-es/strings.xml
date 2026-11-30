@@ -2614,4 +2614,15 @@
     <string name="ytm_account_full_confirm_text">El modo completo une ambas bibliotecas: tus %1$d me gusta de aquí, incluidos los sincronizados desde tus otros dispositivos, también se marcan en YouTube Music. Desde entonces, los me gusta y cambios en listas van a Google.</string>
     <string name="ytm_account_full_confirm">Usar cuenta completa</string>
     <string name="ytm_account_full_cancel">Cancelar</string>
+    <string name="download_location_music">Carpeta de música (Music/Hikari)</string>
+    <string name="download_location_app">Almacenamiento de la app (privado)</string>
+    <string name="download_location_custom">Elegir una carpeta…</string>
+    <string name="download_location_root">Almacenamiento del teléfono</string>
+    <string name="download_move_title">¿Mover tus descargas?</string>
+    <string name="download_move_text">¿Mover tus %1$d canciones descargadas al nuevo lugar? Si las dejas donde están, las nuevas descargas van al nuevo lugar y las anteriores siguen sonando.</string>
+    <string name="download_move_action">Mover</string>
+    <string name="download_move_keep">Dejarlas donde están</string>
+    <string name="download_move_progress">Moviendo %1$d de %2$d…</string>
+    <string name="download_move_done">Descargas movidas</string>
+    <string name="download_move_failed">Algunas descargas no se pudieron mover y siguen donde estaban</string>
 </resources>
