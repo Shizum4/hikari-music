@@ -131,3 +131,129 @@ impl Default for SoundCloudClient {
         Self::new()
     }
 }
+
+/// One result list from both catalogs: a SoundCloud upload of a song YouTube also has is
+/// dropped (YouTube streams it at its own quality and has its album and artist pages), unless
+/// YouTube marks its copy unplayable, then the SoundCloud one takes its place. The rest of
+/// SoundCloud is woven in after every second YouTube result, so it is not all at the bottom.
+/// Previews (30 s snippets) never get here: `wire` refuses tracks without a full stream.
+pub fn blend(youtube: Vec<Track>, soundcloud: Vec<Track>) -> Vec<Track> {
+    let mut youtube = youtube;
+    let mut extra = Vec::new();
+    for cloud in soundcloud {
+        match youtube.iter_mut().find(|tube| same_song(tube, &cloud)) {
+            Some(tube) if !tube.playable => *tube = cloud,
+            Some(_) => {}
+            None => extra.push(cloud),
+        }
+    }
+    let mut extra = extra.into_iter();
+    let mut out = Vec::new();
+    for (at, tube) in youtube.into_iter().enumerate() {
+        out.push(tube);
+        if at % 2 == 1 {
+            out.extend(extra.next());
+        }
+    }
+    out.extend(extra);
+    out
+}
+
+/// The same recording: titles equal once case, punctuation and bracketed extras like
+/// "(Official Video)" are gone, and a SoundCloud title may lead with "Artist - ". Artists
+/// overlap one way or the other, and lengths are within 3 s.
+fn same_song(tube: &Track, cloud: &Track) -> bool {
+    if tube.duration.abs_diff(cloud.duration) > Duration::from_secs(3) {
+        return false;
+    }
+    let artist = |track: &Track| {
+        plain(
+            track
+                .artist_refs
+                .first()
+                .map_or(track.artists.as_str(), |artist| artist.name.as_str()),
+        )
+    };
+    let (tube_artist, cloud_artist) = (artist(tube), artist(cloud));
+    let tube_title = plain(&tube.name);
+    let cloud_title = plain(&cloud.name);
+    let cloud_title = cloud_title
+        .strip_prefix(&tube_artist)
+        .map(str::trim_start)
+        .unwrap_or(&cloud_title);
+    let artists_meet = !tube_artist.is_empty()
+        && (cloud_artist.contains(&tube_artist)
+            || (!cloud_artist.is_empty() && tube_artist.contains(&cloud_artist))
+            || plain(&cloud.name).contains(&tube_artist));
+    !tube_title.is_empty() && tube_title == cloud_title && artists_meet
+}
+
+/// Lowercase words without brackets and their contents, or punctuation.
+fn plain(text: &str) -> String {
+    let mut depth = 0u32;
+    let mut out = String::new();
+    for ch in text.chars().flat_map(char::to_lowercase) {
+        match ch {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth = depth.saturating_sub(1),
+            _ if depth > 0 => {}
+            ch if ch.is_alphanumeric() => out.push(ch),
+            _ if !out.ends_with(' ') && !out.is_empty() => out.push(' '),
+            _ => {}
+        }
+    }
+    out.trim_end().to_owned()
+}
+
+#[cfg(test)]
+mod blend_tests {
+    use super::*;
+    use crate::ArtistRef;
+
+    fn song(id: &str, name: &str, artist: &str, secs: u64, playable: bool) -> Track {
+        Track {
+            id: Some(id.to_owned()),
+            name: name.to_owned(),
+            playable,
+            artists: artist.to_owned(),
+            artist_refs: vec![ArtistRef {
+                name: artist.to_owned(),
+                id: None,
+            }],
+            album: String::new(),
+            album_id: None,
+            cover: None,
+            duration: Duration::from_secs(secs),
+            added_at: None,
+            added_by: None,
+            playcount: None,
+            popularity: 0,
+            explicit: false,
+            track_number: 0,
+            disc_number: 0,
+            tags: Vec::new(),
+            languages: Vec::new(),
+            credits: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn duplicates_keep_youtube_unless_it_cannot_play() {
+        let tube = vec![
+            song("a", "Blue Sky", "Aoi", 200, true),
+            song("b", "Night", "Kuro", 180, false),
+            song("c", "Other", "X", 100, true),
+        ];
+        let cloud = vec![
+            song("soundcloud:1", "Aoi - Blue Sky (Official Audio)", "aoi_music", 201, true),
+            song("soundcloud:2", "Night", "Kuro Official", 182, true),
+            song("soundcloud:3", "Something Else", "Y", 150, true),
+            song("soundcloud:4", "Blue Sky", "Aoi", 260, true),
+        ];
+        let ids: Vec<_> = blend(tube, cloud)
+            .into_iter()
+            .map(|track| track.id.unwrap())
+            .collect();
+        assert_eq!(ids, ["a", "soundcloud:2", "soundcloud:3", "c", "soundcloud:4"]);
+    }
+}

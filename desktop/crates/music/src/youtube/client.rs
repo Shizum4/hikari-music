@@ -477,10 +477,7 @@ impl MusicApi for YouTubeClient {
         let (youtube, soundcloud) =
             tokio::join!(self.search_youtube(query), soundcloud.search(query));
         match (youtube, soundcloud) {
-            (Ok(mut tracks), Ok(public)) => {
-                tracks.extend(public);
-                Ok(tracks)
-            }
+            (Ok(tracks), Ok(public)) => Ok(crate::soundcloud::blend(tracks, public)),
             (Ok(tracks), Err(error)) => {
                 log::debug!("SoundCloud search unavailable: {error:#}");
                 Ok(tracks)
