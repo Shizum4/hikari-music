@@ -345,13 +345,11 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 description = stringResource(Res.string.remember_shuffle_and_repeat_desc),
                 checked = settings.rememberShuffleAndRepeat,
             ) { settings.rememberShuffleAndRepeat = it }
-            if (host.platform != SettingsPlatform.ANDROID) {
-                switch(
-                    id = "autoDownloadOnLike",
-                    title = stringResource(Res.string.auto_download_on_like),
-                    checked = settings.autoDownloadOnLike,
-                ) { settings.autoDownloadOnLike = it }
-            }
+            switch(
+                id = "autoDownloadOnLike",
+                title = stringResource(Res.string.auto_download_on_like),
+                checked = settings.autoDownloadOnLike,
+            ) { settings.autoDownloadOnLike = it }
             if (host.platform == SettingsPlatform.DESKTOP) {
                 switch(
                     id = "autoDownloadSavedCollections",

@@ -660,7 +660,6 @@ class Settings(
     var audioCacheLocation by preference("INTERNAL")
     private var storedDownloadLocation by preference("downloadLocation", "INTERNAL")
     private var storedCustomDownloadPath by preference("customDownloadPath", "")
-    private var storedAutoDownloadOnLike by preference("autoDownloadOnLike", false)
     private var storedAutoDownloadSavedCollections by preference("autoDownloadSavedCollections", false)
 
     // Hikari Music: downloads are the library, always in /sdcard/Music/Hikari, and likes always download.
@@ -670,9 +669,9 @@ class Settings(
     var customDownloadPath: String
         get() = ""
         set(_) {}
-    var autoDownloadOnLike: Boolean
-        get() = true
-        set(_) {}
+    // Shizu 2026-11-30: a like made on this device downloads it, on by default, can be turned off.
+    // A fresh key: Metrolist-era installs may hold an old false under "autoDownloadOnLike".
+    var autoDownloadOnLike by preference("hikariAutoDownloadOnLike", true)
     var autoDownloadSavedCollections: Boolean
         get() = true
         set(_) {}
