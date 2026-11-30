@@ -5,6 +5,16 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 
 ## Where things are right now
 
+- **2026-11-30: debrand (branch `debrand`, not merged).** Kotlin packages are
+  `io.github.shizum4.hikarimusic.{android,shared,listentogether,opus}`, the custom link scheme is
+  `hikarimusic://`, About shows only name, version and "Licensed under GPL-3.0". Listen Together has no
+  public default server (hub or a custom server only). Kept on purpose: the `com.metrolist.innertubex`
+  dependency (YouTube extraction), the faraday player-config registry, the Discord app id and its
+  `metrolist-auth://` redirect, and on-disk names (prefs files, Keystore aliases, `Metrolist/Cache`,
+  `METROLIST_LOCAL` lyrics rows, queue-source tags, `#metrolist-refresh` artwork fragment, Device Connect
+  crypto labels, which feed pairing fingerprints). App start
+  re-enqueues WorkManager jobs once (`hikari_migrations` prefs) because 0.1.4 stored the old class
+  names. Upgrading from 0.1.4 drops placed widgets and the home-screen icon (new component names).
 - **2026-11-30: the Library is virtual on both platforms.** Liking a song, following a playlist
   or liking an album lists it without downloading. Sync only moves metadata and never starts or
   deletes a download. Files arrive only from an explicit Download action or an import. See
@@ -39,6 +49,40 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 2. **PC in-app video and canvas** (bead 3p0). Render libmpv into GPUI and add the song/video switch.
 3. Optional. Add a SoundCloud fallback for tracks YouTube refuses, install WARP, and show hub-only
    profiles in the PC profile picker.
+
+## Hikari Connect (in progress)
+
+Branch `connect` (bead HikariMusic-kpk.3): Spotify-style device presence, remote control and
+transfer per hub profile. Spec: SYNC.md "Hikari Connect", frames `protocol/schema/connect.json`.
+
+What exists:
+
+- Hub: `desktop/crates/sonora/src/hub/connect.rs`, route `GET /api/connect`. Presence, active
+  device, fan-out of the active device's state and queue, commands to one target, transfer,
+  reconnect-replaces, 90 s expiry, profile isolation. Tests in that file and
+  `hub/mod.rs::connect_transfers_playback_over_the_router`.
+- PC client: `desktop/crates/state/src/connect.rs`, entity `Sonora::global(cx).connect`. It
+  connects to `HIKARI_MUSIC_HUB` (default `http://127.0.0.1:8797`, as Listen Together), says hello
+  with the vault's sync id, re-says it on a profile switch, retries forever (2/5/10/30 s), publishes
+  while it plays or is active, applies commands to `Playback`, and plays a transfer.
+  View API: `devices()`, `this_device()`, `active()`, `active_here()`, `state()`, `position()`,
+  `remote_queue()`, `link()`, `error()`, `command(to, ConnectCommand::..., cx)`,
+  `transfer(to, cx)`. It calls `cx.notify()` on every change, so a view `cx.observe`s it.
+- Not tried live: the hub port is fixed at 8797, which is Shizu's running hub, so only the
+  in-process and port-0 router tests ran.
+
+What the client slice must do:
+
+1. PC view (views/ is being redesigned, so none was added): a device picker in the player bar
+   (devices with kind icons, the active one marked), remote controls that send `command` to
+   `active()` when `!active_here()`, and "Play here" / "Play on X" calling `transfer`.
+2. Android: mirror `state/src/connect.rs` with the same frames. Stable device id in prefs, kind
+   `phone` or `quest` (Quest: check `Build.MANUFACTURER == "Oculus"`), hello with the linked
+   profile's sync id to the hub address HubSync uses. Hold the socket in the media service while it
+   plays, so the phone stays listed and controllable. Apply `command` and `play` to the player,
+   publish `state` and `queue` by the "Active device" rules, and add the picker UI.
+3. Then retest on the POCO + PC: phone plays, PC sees it, PC pauses it, PC pulls the song, phone
+   becomes the controller.
 
 ## Where each phase stands
 
@@ -130,7 +174,7 @@ All eight agent branches (p2-*, p3-hub-room, p4-*-updater, p5-*) died mid-sessio
 uncommitted work. Each was salvaged as a `wip(...)` commit, finished, and merged into main.
 Fixes made while merging: the in-flight download test, the SoundCloud audio error type and
 client_id test data, the Android updater screen (missing brace and import), the v69 Room identity
-hash (without it upgrades were offered the legacy Metrolist migration), the Spotify desktop
+hash (without it upgrades were offered the legacy-install migration), the Spotify desktop
 resolver no longer pulls in an HTML parser, SoundCloud likes sync as `sc:<id>`.
 
 Verified: desktop `cargo test -p music -p state -p sonora -p profile-vault` green, release build,
@@ -149,7 +193,7 @@ Known gaps worth a look:
 ## Build and run: Android
 
 Needs `android/local.properties` with `sdk.dir=/home/takefumi/Android/Sdk` (gitignored), and JDK 25 (root build.gradle.kts requires >= 25.0.5.1, so the plan's Java 21 line
-is wrong for Metrolist). Temurin 25.0.5.1 is in `~/.gradle/jdks`. `~/.jdks/loom-ea-25` gets
+is wrong for the Android app). Temurin 25.0.5.1 is in `~/.gradle/jdks`. `~/.jdks/loom-ea-25` gets
 auto-detected and fails, so turn auto-detect off:
 
 ```
@@ -195,9 +239,8 @@ target/release/hikari-music
 
 ## Known leftovers
 
-- Android: Metrolist strings ("Welcome to Metrolist", About, onboarding "bring your account"),
-  tv_banner, `metrolist://` filters, Sentry in release builds reports to Metrolist's org (give release
-  the no-op reporter), widgets follow system colours, import flows (Spotify etc.) are WebView screens.
+- Android: onboarding "bring your account", tv_banner, widgets follow system colours, import flows
+  (Spotify etc.) are WebView screens.
 - PC: packaging/CI (flatpak, nix, .github, Windows/macOS) still Sonora and broken by the bin rename,
   Discord app id is Sonora's (off by default), pl/cs translations, no .desktop/icon installed yet,
   no playback test done, `login-*` strings unused.

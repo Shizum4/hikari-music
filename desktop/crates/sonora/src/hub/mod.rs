@@ -2,6 +2,7 @@
 //! documents to phones over plain HTTP on port 8797 and hosts Listen Together rooms. The GUI
 //! reads and writes the same files under the same lock, so both can run at once.
 
+mod connect;
 mod net;
 mod protocol;
 mod store;
@@ -28,6 +29,7 @@ struct Hub {
     store: Arc<dyn ProfileStore>,
     schema: Arc<jsonschema::Validator>,
     rooms: together::Rooms,
+    connect: connect::Profiles,
 }
 
 pub fn run() -> Result<()> {
@@ -41,6 +43,7 @@ pub fn run() -> Result<()> {
         }),
         schema,
         rooms: together::Rooms::default(),
+        connect: connect::Profiles::default(),
     };
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -84,6 +87,12 @@ fn router(hub: Hub) -> Router {
             "/api/together",
             get(|State(hub): State<Hub>, ws: WebSocketUpgrade| async move {
                 together::upgrade(ws, hub.rooms)
+            }),
+        )
+        .route(
+            "/api/connect",
+            get(|State(hub): State<Hub>, ws: WebSocketUpgrade| async move {
+                connect::upgrade(ws, hub.connect)
             }),
         )
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
@@ -212,6 +221,7 @@ mod tests {
             }),
             schema,
             rooms: together::Rooms::default(),
+            connect: connect::Profiles::default(),
         });
         let doc = fixture("profile-doc.full");
         let id = doc["profile"]["id"].as_str().unwrap().to_owned();
@@ -331,6 +341,7 @@ mod tests {
             }),
             schema,
             rooms: together::Rooms::default(),
+            connect: connect::Profiles::default(),
         });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("ws://{}/api/together", listener.local_addr().unwrap());
@@ -394,5 +405,80 @@ mod tests {
             )
         );
         assert!(heard["at"].as_u64().unwrap() > 0);
+    }
+    /// Hikari Connect over real sockets: the phone plays, the PC asks for a transfer and gets
+    /// the phone's song in a `play` frame.
+    #[tokio::test]
+    async fn connect_transfers_playback_over_the_router() {
+        use futures::{SinkExt as _, StreamExt as _};
+        use tokio_tungstenite::tungstenite::Message;
+
+        let dir = tempfile::tempdir().unwrap();
+        let schema = Arc::new(protocol::validator().unwrap());
+        let app = router(Hub {
+            store: Arc::new(VaultStore {
+                dir: dir.path().to_owned(),
+                schema: schema.clone(),
+            }),
+            schema,
+            rooms: together::Rooms::default(),
+            connect: connect::Profiles::default(),
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}/api/connect", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await });
+        let fixture = |name: &str| fixture(name).to_string();
+
+        async fn next(
+            socket: &mut (
+                     impl futures::Stream<Item = tokio_tungstenite::tungstenite::Result<Message>> + Unpin
+                 ),
+            kind: &str,
+        ) -> Value {
+            loop {
+                if let Message::Text(text) = socket.next().await.unwrap().unwrap() {
+                    let frame: Value = serde_json::from_str(&text).unwrap();
+                    if frame["type"] == kind {
+                        return frame;
+                    }
+                }
+            }
+        }
+
+        let (mut phone, _) = tokio_tungstenite::connect_async(url.as_str())
+            .await
+            .unwrap();
+        phone
+            .send(Message::text(fixture("connect.hello")))
+            .await
+            .unwrap();
+        next(&mut phone, "welcome").await;
+        phone
+            .send(Message::text(fixture("connect.queue-client")))
+            .await
+            .unwrap();
+        phone
+            .send(Message::text(fixture("connect.state-client")))
+            .await
+            .unwrap();
+        next(&mut phone, "devices").await;
+
+        let (mut pc, _) = tokio_tungstenite::connect_async(url.as_str())
+            .await
+            .unwrap();
+        let mut hello = fixture("connect.hello").parse::<Value>().unwrap();
+        hello["device"]["id"] = json!("pc0123456789abcd");
+        hello["device"]["kind"] = json!("pc");
+        pc.send(Message::text(hello.to_string())).await.unwrap();
+        let welcome = next(&mut pc, "welcome").await;
+        assert_eq!(welcome["active"], "ph0123456789abcd");
+        assert_eq!(welcome["queue"]["tracks"].as_array().unwrap().len(), 3);
+
+        pc.send(Message::text(fixture("connect.transfer")))
+            .await
+            .unwrap();
+        let play = next(&mut pc, "play").await;
+        assert_eq!(play["state"]["track"]["id"], "dQw4w9WgXcQ");
+        assert_eq!(play["from"], "pc0123456789abcd");
     }
 }

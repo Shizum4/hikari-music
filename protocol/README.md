@@ -12,6 +12,7 @@ schema/      JSON Schema draft 2020-12, one file per document or message
   doc-response.json  GET /api/profiles/{id}, POST /api/profiles/{id}/merge
   health.json, error.json
   together.json      Listen Together WebSocket frames, both directions
+  connect.json       Hikari Connect WebSocket frames, both directions
   merge-case.json    the shape of a merge fixture
 fixtures/
   valid/<schema>.<name>.json     must validate against schema/<schema>.json

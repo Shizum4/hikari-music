@@ -129,6 +129,7 @@ All JSON, `Content-Type: application/json`, UTF-8. Errors are `{"error": "short 
 | `GET /api/profiles/{id}` | | `{rev, doc}` (`doc-response.json`), 404 if the hub has no such profile |
 | `POST /api/profiles/{id}/merge` | a profile document | the hub merges it into its copy (creating the profile if new), saves, answers `{rev, doc}` with the merged document. 400 if the body is invalid or `doc.profile.id` is not `{id}` |
 | `GET /api/together` | | WebSocket upgrade, see Listen Together |
+| `GET /api/connect` | | WebSocket upgrade, see Hikari Connect |
 
 `rev` is opaque (for example a hash of the stored document): it changes whenever the hub's copy
 of that profile changes, and only the hub makes it. The hub validates every body against the
@@ -178,6 +179,81 @@ names at most 30 chars ("Guest" when empty, control chars and `<>` stripped), th
 lines kept. Rooms live in memory only and close 30 minutes after the last member left. Nothing
 about them is written to disk or synced.
 
+## Hikari Connect
+
+Spotify Connect for one profile: every device signed in to the same hub profile sees the others,
+one of them plays, and any of them can steer it or move playback to another one (phone to PC, PC
+to Quest, and back). There is no room code. The profile's sync id is the key. WebSocket at
+`ws://<hub>:8797/api/connect`, every frame one JSON object with a `type`
+(`protocol/schema/connect.json`, fixtures `protocol/fixtures/*/connect.*.json`). The hub keeps it
+all in memory, like Listen Together rooms.
+
+Device to hub:
+
+- `hello {profile, device: {id, name, kind, version, canPlay}}`: the first frame. `profile` is the
+  sync UUID (`doc.profile.id`), `id` is stable per install (`[A-Za-z0-9_-]{8,64}`, made once and
+  kept, the PC stores it in `~/.local/state/hikari-music/connect-device`), `kind` is `pc`,
+  `phone`, `quest` or `tv`, `name` at most 30 chars.
+- `state {track, position, playing, volume, shuffle, repeat}`: this device's playback, sent on
+  play, pause, seek, a new track, a volume, shuffle or repeat change, never on position ticks.
+  `position` in ms, `volume` 0 to 100, `repeat` `off`, `all` or `one`.
+- `queue {tracks, index}`: this device's queue (at most 500 tracks), `index` = the current track.
+- `command {to, action, ...}`: ask device `to` to act. `action` is `play`, `pause`, `next`,
+  `previous`, `seek {position}`, `volume {volume}`, `index {index}` (an entry of that device's
+  last `queue`) or `track {track}` (play this song now).
+- `transfer {to}`: move playback to device `to`, which may be the sender ("play it here").
+- `leave {}`
+
+Hub to device:
+
+- `welcome {device, now, devices, active, state, queue}`: answer to `hello`. `now` is the hub
+  clock for skew, `devices` lists the profile's devices `{id, name, kind, version, canPlay, seen}`
+  (`seen` = hub ms of its last frame), `active` is the playing device's id or null, `state` and
+  `queue` are the last ones the active device sent, or null.
+- `devices {devices, active}`: a device joined, left or expired, or the active device changed.
+- `state {..., at, from}`, `queue {..., from}`: the active device's frames, to everyone else. As in
+  Listen Together, a device shows `position + (hubNow - at)` while `playing`.
+- `command {from, action, ...}`: only to its target.
+- `play {from, state, queue}`: only to a transfer's target. `state` is already moved on to the hub
+  clock and has `playing: true`.
+- `error {error}`: for example "That device is not connected", "Nothing is playing", "That
+  device cannot play", "Too many devices on this profile". After an error that answers `hello` the
+  socket closes.
+
+Active device:
+
+1. At most one per profile. A device becomes active by sending `state` with `playing: true`
+   (the user pressed play there, a `command` made it play, or it took a transfer).
+2. When the active device changes from A to B, the hub sends A `command {from: B, action:
+   "pause"}`. Clients never decide this themselves.
+3. Only the active device's `state` and `queue` are fanned out. A `state` with `playing: false`
+   from a device that is not active is ignored (it is the old device's own pause after it lost
+   playback). A `queue` from a device that is not active is kept for that device and goes out
+   when it becomes active.
+4. A device publishes while it is active or while it plays, nothing else.
+
+Transfer: the controller sends `transfer {to}`. The hub sends the target `play` built from the
+profile's last state and queue. The target starts that queue at that track, seeks to the position
+once the track has loaded, keeps its own volume, and reports `state playing: true`. That makes it
+active, so rule 2 pauses the source. Between the two the source keeps playing for a moment, as
+Spotify does. Shuffle is not reapplied (the queue already comes in play order), repeat is.
+
+Lifecycle and limits:
+
+- A device is listed exactly while its socket is open. The hub pings every 30 s and drops a
+  socket that has sent nothing (not even a pong) for 90 s, so a device that died without closing
+  disappears within 90 s. A closed socket is removed at once.
+- A `hello` with an id that is already connected replaces the old socket at once (a phone that
+  changed networks must not wait 90 s for its half-open socket).
+- When the active device goes, `active` becomes null and its last state is kept, paused where it
+  was, with its queue. Any device can then `transfer` it to itself: "my phone died, continue on
+  the PC". The profile's entry is forgotten when its last device leaves.
+- The real limit: a phone or Quest is reachable only while the app or its media service keeps the
+  socket open. A phone the system has frozen or killed is not listed and cannot be woken by the
+  hub. Android must hold the socket in the playback service while it plays, and may close it
+  when the app is in the background and paused.
+- 20 devices per profile, 200 profiles. Nothing is written to disk or synced.
+
 ## Who may connect
 
 Config `~/.config/hikari-music/hub.env`:
@@ -195,6 +271,8 @@ Config `~/.config/hikari-music/hub.env`:
 ## Security
 
 There are no accounts. Anyone who can reach port 8797 from home Wi-Fi or the tailnet can read and
-change every profile's library, and join any Listen Together room whose code they know. The peer
+change every profile's library, join any Listen Together room whose code they know, and see
+and control every Hikari Connect device of any profile whose sync id they know (Connect adds no
+new way in: same listener, same peer filter). The peer
 filter keeps it off public addresses, nothing more. This is the same as Hikari today. Tell Shizu
 again when setting the hub up.

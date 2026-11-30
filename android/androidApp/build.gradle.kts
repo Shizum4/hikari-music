@@ -246,7 +246,7 @@ sentry {
 }
 
 android {
-    namespace = "com.metrolist.android"
+    namespace = "io.github.shizum4.hikarimusic.android"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
@@ -354,7 +354,7 @@ android {
             manifest.srcFile("src/benchmark/AndroidManifest.xml")
         }
         // The debug source set holds the no-op crash reporters. Hikari Music never sends reports
-        // (Metrolist's Sentry project is not ours), so every shipped build uses them.
+        // (the inherited Sentry project is not ours), so every shipped build uses them.
         getByName("release").kotlin.directories += "src/debug/kotlin"
         getByName("izzy").kotlin.directories += "src/debug/kotlin"
     }
@@ -421,7 +421,7 @@ androidComponents {
 }
 
 val composeStringsResource =
-    "assets/composeResources/com.metrolist.shared.generated.resources/values/strings.commonMain.cvr"
+    "assets/composeResources/io.github.shizum4.hikarimusic.shared.generated.resources/values/strings.commonMain.cvr"
 
 listOf("debug", "release", "benchmark", "izzy").forEach { variant ->
     val verification =

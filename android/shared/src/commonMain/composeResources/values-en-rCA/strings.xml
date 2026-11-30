@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imported from the official Metrolist Android translations. -->
 <!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 -->
 <!-- See docs/translation-attribution.md for credits and licensing. -->
 <resources>
     <string name="forgotten_favorites">Forgotten favourites</string>
     <string name="audio_boost">Preamp</string>
-    <string name="equalizer_usage_warning">The Metrolist team assumes no responsibility for your use of MetroEQ.</string>
     <string name="song_cache_location_custom">Custom folder</string>
     <string name="song_cache_location_custom_desc">Folder selected with the Storage Access Framework</string>
     <string name="lyrics_text_position_center">Centre</string>
@@ -103,10 +101,6 @@
     <string name="upload_already_exists">This song is already in your YouTube Music uploads.</string>
     <string name="delete_upload">Delete upload</string>
     <string name="delete_upload_question">Delete this upload from YouTube Music?</string>
-    <string name="credits_collaborators_section">Collaborators</string>
-    <string name="credits_leads_section">Leads</string>
-    <string name="credits_creator_section">Creator</string>
-    <string name="metroeq">MetroEQ</string>
     <string name="metroeq_peak_reduction">Peak protection: %1$s dB</string>
     <string name="metroeq_preset_flat">Flat</string>
     <string name="metroeq_preset_bass">Bass boost</string>
@@ -230,7 +224,6 @@
     <string name="top_period_past_year">Past year</string>
     <string name="onboarding_welcome_description">Set up privacy and system permissions before your first listen.</string>
     <string name="onboarding_migration_title">Your v13 library is here</string>
-    <string name="onboarding_migration_description">We found a standalone Metrolist database. Migrate playlists, history, likes, and library data in place. You can recover the original database if migration fails.</string>
     <string name="onboarding_migration_complete_title">Your account was migrated</string>
     <string name="onboarding_migration_complete_description">Your account, playlists, history, likes, and library data are ready in this version of Hikari Music.</string>
     <string name="onboarding_crash_reports_title">Help improve Hikari Music</string>
@@ -268,7 +261,6 @@
 
     <string name="settings_appearance_overview">Theme, fonts and player appearance</string>
     <string name="settings_android_auto_overview">Driving playlists and quick-add destination</string>
-    <string name="settings_about_overview">Contributors, community links and licenses</string>
     <string name="settings_supported_links_overview">Choose which YouTube links open in Hikari Music</string>
     <string name="settings_equalizer_overview">Sound presets, frequency bands and profiles</string>
     <string name="settings_fonts_overview">Font selection and font imports</string>

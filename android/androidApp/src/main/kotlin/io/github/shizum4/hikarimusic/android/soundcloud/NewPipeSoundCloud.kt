@@ -1,0 +1,254 @@
+/**
+ * Hikari Music, GPL-3.0
+ */
+
+package io.github.shizum4.hikarimusic.android.soundcloud
+
+import com.metrolist.innertubex.extraction.StreamResolveException
+import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
+import io.github.shizum4.hikarimusic.shared.model.SongItem
+import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
+import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudId
+import io.github.shizum4.hikarimusic.shared.soundcloud.soundCloudSongId
+import io.github.shizum4.hikarimusic.shared.soundcloud.soundCloudTrackId
+import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.SoundCloudGoPlusContentException
+import org.schabi.newpipe.extractor.linkhandler.LinkHandler
+import org.schabi.newpipe.extractor.services.soundcloud.SoundcloudParsingHelper
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import timber.log.Timber
+import java.util.concurrent.TimeUnit
+import okhttp3.Request as HttpRequest
+
+/**
+ * SoundCloud through NewPipeExtractor, no account. NewPipe scrapes the public client_id from
+ * SoundCloud's web JS and extracts streams and links; search reads api-v2 with that client_id so
+ * Go+ previews (policy SNIP) can be dropped before they reach a list, as the PC provider does.
+ */
+class NewPipeSoundCloud(
+    private val http: OkHttpClient =
+        OkHttpClient
+            .Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build(),
+) : SoundCloudSource {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val initLock = Mutex()
+    private var initialized = false
+
+    override suspend fun search(query: String): List<SongItem> =
+        io {
+            val body =
+                withClientIdRetry { clientId ->
+                    val url =
+                        "${SoundcloudParsingHelper.SOUNDCLOUD_API_V2_URL}search/tracks"
+                            .toHttpUrl()
+                            .newBuilder()
+                            .addQueryParameter("q", query)
+                            .addQueryParameter("limit", SEARCH_LIMIT.toString())
+                            .addQueryParameter("client_id", clientId)
+                            .build()
+                    NewPipe.getDownloader().get(url.toString()).ensureSuccessResponseCode().responseBody()
+                }
+            parseSearch(json.parseToJsonElement(body).jsonObject)
+        }
+
+    override suspend fun stream(songId: String): PlaybackResource =
+        io {
+            require(isSoundCloudId(songId))
+            val extractor =
+                try {
+                    withClientIdRetry { clientId ->
+                        val id = soundCloudTrackId(songId)
+                        val lookup = (API_TRACK_URL + id).toHttpUrl().newBuilder().addQueryParameter("client_id", clientId).build()
+                        val body = NewPipe.getDownloader().get(lookup.toString()).ensureSuccessResponseCode().responseBody()
+                        val permalink = json.parseToJsonElement(body).jsonObject.str("permalink_url")
+                        if (permalink == null || !isSoundCloudLink(permalink)) {
+                            throw StreamResolveException(
+                                reason = StreamResolveException.Reason.UNAVAILABLE,
+                                message = "SoundCloud track has no permalink",
+                            )
+                        }
+                        ServiceList.SoundCloud.getStreamExtractor(LinkHandler(permalink, permalink, id)).also { it.fetchPage() }
+                    }
+                } catch (e: SoundCloudGoPlusContentException) {
+                    throw StreamResolveException(reason = StreamResolveException.Reason.UNAVAILABLE, message = "SoundCloud Go+ only", cause = e)
+                }
+            val audio =
+                pickStream(extractor.audioStreams)
+                    ?: throw StreamResolveException(
+                        reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                        message = "No SoundCloud stream",
+                    )
+            val hls = audio.deliveryMethod == DeliveryMethod.HLS
+            PlaybackResource(
+                videoId = songId,
+                url = audio.content,
+                headers = emptyMap(),
+                loudnessDb = null,
+                expiresAt = null,
+                mimeType = if (hls) HLS_MIME else audio.format?.mimeType,
+                bitrate = audio.averageBitrate.takeIf { it > 0 }?.times(1000),
+                durationSeconds = extractor.length.takeIf { it > 0 },
+                clientName = CLIENT_NAME,
+                profileId = CLIENT_NAME,
+                requireBoundedRange = false,
+            )
+        }
+
+    override suspend fun track(url: String): SongItem? =
+        io {
+            val service = ServiceList.SoundCloud
+            if (!service.streamLHFactory.acceptUrl(url)) return@io null
+            runCatching {
+                val extractor = withClientIdRetry { service.getStreamExtractor(url).also { it.fetchPage() } }
+                SongItem(
+                    id = soundCloudSongId(extractor.id),
+                    title = extractor.name,
+                    thumbnail = extractor.thumbnails.maxByOrNull { it.height }?.url,
+                    artists = listOf(ArtistTiny(null, extractor.uploaderName)),
+                    album = null,
+                    duration = extractor.length.takeIf { it > 0 },
+                )
+            }.onFailure { Timber.tag(TAG).w(it, "SoundCloud link failed") }.getOrNull()
+        }
+
+    private suspend fun <T> io(block: suspend () -> T): T =
+        withContext(Dispatchers.IO) {
+            initLock.withLock {
+                if (!initialized) {
+                    NewPipe.init(OkHttpDownloader(http))
+                    initialized = true
+                }
+            }
+            block()
+        }
+
+    /** The client_id rotates; a 401/403 means re-scrape it once (PLAN.md). */
+    private inline fun <T> withClientIdRetry(block: (String) -> T): T =
+        try {
+            block(SoundcloudParsingHelper.clientId())
+        } catch (e: Exception) {
+            if (e is SoundCloudGoPlusContentException || !isAuthFailure(e)) throw e
+            forgetClientId()
+            block(SoundcloudParsingHelper.clientId())
+        }
+
+    private fun isAuthFailure(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.any { cause ->
+            val message = cause.message.orEmpty()
+            "401" in message || "403" in message
+        }
+
+    // shortcut: NewPipe keeps the client_id in a private static field, reset it by reflection; upgrade if NewPipe exposes a reset.
+    private fun forgetClientId() {
+        runCatching {
+            SoundcloudParsingHelper::class.java.getDeclaredField("clientId").apply { isAccessible = true }.set(null, null)
+        }.onFailure { Timber.tag(TAG).w(it, "could not reset SoundCloud client_id") }
+    }
+
+    private class OkHttpDownloader(
+        private val http: OkHttpClient,
+    ) : Downloader() {
+        override fun execute(request: Request): Response {
+            val body = request.dataToSend()?.toRequestBody()
+            val builder =
+                HttpRequest
+                    .Builder()
+                    .url(request.url())
+                    .method(request.httpMethod(), body)
+                    .header("User-Agent", USER_AGENT)
+            request.headers().forEach { (name, values) ->
+                builder.removeHeader(name)
+                values.forEach { builder.addHeader(name, it) }
+            }
+            http.newCall(builder.build()).execute().use { response ->
+                return Response(
+                    response.code,
+                    response.message,
+                    response.headers.toMultimap(),
+                    response.body.string(),
+                    response.request.url.toString(),
+                )
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "SoundCloud"
+        private const val CLIENT_NAME = "soundcloud"
+        private const val SEARCH_LIMIT = 30
+        private const val HLS_MIME = "application/x-mpegURL"
+        private const val API_TRACK_URL = "https://api-v2.soundcloud.com/tracks/"
+        private const val USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+        /** Progressive first (downloadable as a file), then HLS (playable only); highest bitrate within each. */
+        internal fun pickStream(streams: List<AudioStream>): AudioStream? =
+            streams
+                .filter { it.isUrl }
+                .sortedWith(
+                    compareBy<AudioStream> { it.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP }
+                        .thenByDescending { it.averageBitrate },
+                ).firstOrNull()
+
+        /** Tracks from api-v2 `search/tracks`, without Go+ previews, blocked or unstreamable ones. */
+        internal fun parseSearch(response: JsonObject): List<SongItem> =
+            (response["collection"] as? JsonArray).orEmpty().mapNotNull { element ->
+                val track = element as? JsonObject ?: return@mapNotNull null
+                if (track.str("kind") != "track") return@mapNotNull null
+                if (track.str("policy") !in PLAYABLE_POLICIES) return@mapNotNull null
+                if ((track["streamable"] as? JsonPrimitive)?.booleanOrNull == false) return@mapNotNull null
+                val transcodings = ((track["media"] as? JsonObject)?.get("transcodings") as? JsonArray).orEmpty()
+                val full =
+                    transcodings.any {
+                        (it as? JsonObject)?.get("snipped")?.let { snipped -> (snipped as? JsonPrimitive)?.booleanOrNull } != true
+                    }
+                if (!full) return@mapNotNull null
+                val id = (track["id"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
+                val user = track["user"] as? JsonObject
+                SongItem(
+                    id = soundCloudSongId(id.toString()),
+                    title = track.str("title") ?: return@mapNotNull null,
+                    thumbnail = (track.str("artwork_url") ?: user?.str("avatar_url"))?.replace("-large.", "-t500x500."),
+                    artists = listOfNotNull(user?.str("username")?.let { ArtistTiny(null, it) }),
+                    album = null,
+                    duration = (track["full_duration"] as? JsonPrimitive ?: track["duration"] as? JsonPrimitive)?.longOrNull?.div(1000)?.takeIf { it > 0 },
+                )
+            }
+
+        private val PLAYABLE_POLICIES = setOf("ALLOW", "MONETIZE")
+
+        private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+    }
+}
+
+private val SOUNDCLOUD_HOSTS = setOf("soundcloud.com", "www.soundcloud.com", "m.soundcloud.com", "on.soundcloud.com")
+
+/** soundcloud.com and on.soundcloud.com links the app opens (the manifest routes them here). */
+fun isSoundCloudLink(raw: String): Boolean {
+    val url = raw.toHttpUrlOrNull() ?: return false
+    return url.isHttps && url.host in SOUNDCLOUD_HOSTS && url.pathSegments.any { it.isNotEmpty() }
+}

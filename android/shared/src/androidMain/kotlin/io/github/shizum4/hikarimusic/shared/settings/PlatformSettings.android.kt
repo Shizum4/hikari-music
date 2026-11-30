@@ -1,0 +1,31 @@
+@file:OptIn(
+    com.russhwolf.settings.ExperimentalSettingsApi::class,
+    com.russhwolf.settings.ExperimentalSettingsImplementation::class,
+)
+
+package io.github.shizum4.hikarimusic.shared.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStore
+import io.github.shizum4.hikarimusic.shared.youtube.playback.AndroidContextProvider
+import com.russhwolf.settings.Settings as KmpSettings
+
+private val Context.hikariPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+internal actual fun defaultKmpSettings(): KmpSettings {
+    val appContext =
+        try {
+            AndroidContextProvider.applicationContext
+        } catch (_: UninitializedPropertyAccessException) {
+            null
+        } ?: error("AndroidContextProvider.applicationContext must be assigned in Application.onCreate before Settings.shared is used")
+    val store = appContext.hikariPreferencesDataStore
+    val plaintextSettings = AndroidBatchSettings(store)
+    return AndroidFileSettings(appContext, AndroidSecureSettings(appContext, plaintextSettings))
+}
+
+internal actual fun defaultMinimizeToTrayOnClose(): Boolean = false
+
+internal actual fun isDesktopMac(): Boolean = false

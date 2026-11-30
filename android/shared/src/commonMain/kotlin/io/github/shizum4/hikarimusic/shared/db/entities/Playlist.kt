@@ -1,0 +1,16 @@
+package io.github.shizum4.hikarimusic.shared.db.entities
+
+import androidx.room3.Embedded
+
+data class Playlist(
+    @Embedded
+    val playlist: PlaylistEntity,
+    val songCount: Int,
+) : LocalItem() {
+    override val id: String
+        get() = playlist.id
+    override val title: String
+        get() = playlist.name
+    override val thumbnailUrl: String?
+        get() = playlist.customThumbnailUrl ?: playlist.thumbnailUrl
+}

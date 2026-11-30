@@ -771,15 +771,6 @@ settings-version-detail = Sestavení aplikace Hikari Music, které používáš
 settings-license = Licence
 settings-license-detail = GNU General Public License verze 3 nebo novější
 settings-license-view = Přečíst licenci
-settings-source = Zdrojový kód
-settings-source-detail = Zdrojový kód pro toto sestavení
-settings-source-view = Otevřít repozitář
-settings-team = Tým
-settings-team-github = GitHub
-settings-role-lead-maintainer = Hlavní správce
-settings-role-maintainer = Správce
-settings-role-contributor = Přispěvatel
-settings-notice = Copyright © 2026 Přispěvatelé projektu Sonora. Sonora je poskytována bez jakýchkoli záruk. Jde o svobodný software a můžeš ji šířit za podmínek GNU General Public License verze 3 nebo novější. Sonora není oficiální a není spojena se Spotify AB.
 
 # themes
 theme-system = Podle systému

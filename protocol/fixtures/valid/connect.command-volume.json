@@ -1,0 +1,6 @@
+{
+  "type": "command",
+  "to": "ph0123456789abcd",
+  "action": "volume",
+  "volume": 35
+}

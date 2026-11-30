@@ -1,0 +1,5 @@
+{
+  "type": "command",
+  "to": "ph0123456789abcd",
+  "action": "pause"
+}

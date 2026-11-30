@@ -25,7 +25,7 @@ use state::{
 };
 use ui::{ActiveTheme as _, Deck, LEADING, Scrollbar, Scroller, eyebrow, snapped};
 use ui::{
-    Avatar, Button, Dismiss, InfoCard, Initials, Input, Look, MAX_FONT, MAX_LYRICS_SCALE, MIN_FONT,
+    Avatar, Button, Dismiss, Initials, Input, Look, MAX_FONT, MAX_LYRICS_SCALE, MIN_FONT,
     MIN_LYRICS_SCALE, MenuItem, Modal, Pace, Picker, Popovers, Rounding, Saver, Scrubber,
     ScrubberState, Separator, Skeleton, Stillness, Switch, TabBar, Text, Theme, Vacancy,
     VisualizerStyle,
@@ -43,7 +43,6 @@ const HEADER_BLUR: Pixels = px(1.);
 /// no hard edge where sharp content emerges from the haze.
 const HEADER_FADE_TAIL: Pixels = px(48.);
 const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
-const SOURCE_URL: &str = "https://github.com/sonorahq/sonora";
 
 const PACKS: &str = "packs";
 #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
@@ -168,7 +167,6 @@ enum Slot {
     RollbackUpdate,
     Log,
     License,
-    Source,
 }
 
 /// One setting on the page: the row that draws it, and the title and detail a search is
@@ -186,50 +184,6 @@ struct Field {
     value: String,
     masked: bool,
 }
-
-#[derive(Clone, Copy)]
-struct Member {
-    login: &'static str,
-    avatar: &'static str,
-    profile: &'static str,
-    role: Role,
-}
-
-#[derive(Clone, Copy)]
-enum Role {
-    LeadMaintainer,
-    Maintainer,
-    Contributor,
-}
-
-impl Role {
-    fn label(self) -> SharedString {
-        match self {
-            Self::LeadMaintainer => t!("settings-role-lead-maintainer"),
-            Self::Maintainer => t!("settings-role-maintainer"),
-            Self::Contributor => t!("settings-role-contributor"),
-        }
-    }
-}
-
-macro_rules! member {
-    ($login:literal, $role:expr) => {
-        Member {
-            login: $login,
-            avatar: concat!("https://github.com/", $login, ".png"),
-            profile: concat!("https://github.com/", $login),
-            role: $role,
-        }
-    };
-}
-
-const MEMBERS: [Member; 5] = [
-    member!("nolight132", Role::LeadMaintainer),
-    member!("zxsleebu", Role::Maintainer),
-    member!("fx-got", Role::Maintainer),
-    member!("Makakashan", Role::Contributor),
-    member!("imizgun", Role::Contributor),
-];
 
 pub struct SettingsView {
     session: Entity<Session>,
@@ -570,7 +524,6 @@ impl SettingsView {
                 Slot::Log,
                 Slot::Title("settings-group-project"),
                 Slot::License,
-                Slot::Source,
             ],
         }
     }
@@ -746,7 +699,6 @@ impl SettingsView {
             Slot::RollbackUpdate => (t!("update-rollback"), t!("update-rollback-detail")),
             Slot::Log => (t!("settings-log"), t!("settings-log-detail")),
             Slot::License => (t!("settings-license"), t!("settings-license-detail")),
-            Slot::Source => (t!("settings-source"), t!("settings-source-detail")),
         };
         Some(meta)
     }
@@ -868,7 +820,6 @@ impl SettingsView {
             Slot::RollbackUpdate => self.rollback_update_row(cx).element,
             Slot::Log => self.log_row(cx).element,
             Slot::License => self.license_row(cx).element,
-            Slot::Source => self.source_row(cx).element,
         }
     }
 
@@ -3112,24 +3063,6 @@ impl SettingsView {
         )
     }
 
-    fn source_row(&self, cx: &mut Context<Self>) -> Setting {
-        let theme = *cx.theme();
-
-        self.row(
-            t!("settings-source"),
-            t!("settings-source-detail"),
-            theme.muted_foreground,
-            theme.text(Text::Small),
-            Button::new("source")
-                .label(t!("settings-source-view"))
-                .small()
-                .outline()
-                .icon("icons/link.svg")
-                .on_click(|_, _, cx| cx.open_url(SOURCE_URL))
-                .into_any_element(),
-        )
-    }
-
     fn notice(&self, cx: &Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
 
@@ -3137,54 +3070,6 @@ impl SettingsView {
             .text_color(theme.muted_foreground)
             .text_size(theme.text(Text::Small))
             .child(t!("settings-notice"))
-    }
-
-    fn team(&self, cx: &Context<Self>) -> impl IntoElement {
-        let theme = *cx.theme();
-
-        InfoCard::new(t!("settings-team")).flex_none().child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_3()
-                .children(MEMBERS.into_iter().enumerate().map(|(index, member)| {
-                    div()
-                        .id(("team-member", index))
-                        .flex()
-                        .items_center()
-                        .gap_3()
-                        .px(theme.metrics.pad)
-                        .py(theme.metrics.pad / 2.)
-                        .rounded(theme.radius)
-                        .cursor_pointer()
-                        .hover(|style| style.bg(theme.secondary_hover))
-                        .on_click(move |_, _, cx| cx.open_url(member.profile))
-                        .child(Avatar::new(Some(member.avatar)).size(theme.metrics.thumb))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .min_w_0()
-                                .gap_0p5()
-                                .child(div().font_weight(FontWeight::MEDIUM).child(member.login))
-                                .child(
-                                    div()
-                                        .text_size(theme.text(Text::Small))
-                                        .text_color(theme.muted_foreground)
-                                        .child(t!("settings-team-github")),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .flex_none()
-                                .text_size(theme.text(Text::Small))
-                                .font_weight(FontWeight::MEDIUM)
-                                .text_color(theme.muted_foreground)
-                                .child(member.role.label()),
-                        )
-                })),
-        )
     }
 
     fn row(
@@ -3411,7 +3296,7 @@ impl Render for SettingsView {
                             })
                             .child(self.panel(window, cx))
                             .when(about, |this| {
-                                this.child(self.team(cx)).child(self.notice(cx))
+                                this.child(self.notice(cx))
                             }),
                     ),
             )
