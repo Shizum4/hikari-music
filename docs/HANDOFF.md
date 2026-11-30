@@ -75,6 +75,12 @@ Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives
   `scripts/publish.sh -H "icon|title|text"` (repeatable). Icon names: sync devices download
   library search design update music together. Splash and card are untested on a device (no feed
   to point at): check them on the POCO when 0.1.5 goes out.
+- `highlights` is safe for installed clients: 0.1.2 Android decodes with `ignoreUnknownKeys` and
+  the 0.1.4 PC `Feed` struct has no `deny_unknown_fields`. Give the PC struct `#[serde(default)]`
+  for `highlights` when the PC half lands. Before publishing, render the What's new card once on
+  the emulator (seed `pendingUpdateReleaseJson` with the debug build's versionCode) and scroll
+  Home: it sits in the top-bar column that collapses on scroll.
+- Shizu's real hub only has the Shizunagi profile: the old emulator link left no test profile.
 - Choice for Shizu: Library > Albums on the phone now derives albums from every like (2358 likes
   means hundreds of albums nobody saved), plus saved albums. Keep, or show saved albums only like
   YouTube Music?
