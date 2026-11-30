@@ -242,14 +242,17 @@ impl Element for Text {
 impl Render for Input {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let height = match self.compact {
-            true => theme.metrics.control_small,
-            false => theme.metrics.field,
+        let height = match (self.compact, self.large) {
+            (true, _) => theme.metrics.control_small,
+            (false, true) => theme.zoomed(42.),
+            (false, false) => theme.metrics.field,
         };
-        let radius = match self.tucked {
-            true => crate::tucked(theme.radius, window),
-            false => theme.radius,
+        let radius = match (self.tucked, self.large) {
+            (true, _) => crate::tucked(theme.radius, window),
+            (false, true) => theme.zoomed(8.),
+            (false, false) => theme.radius,
         };
+        let large = self.large;
 
         let empty = self.selected_range.is_empty();
         let paste = cx
@@ -313,7 +316,7 @@ impl Render for Input {
             .gap_2()
             .min_w_0()
             .h(height)
-            .px_3()
+            .when_else(large, |this| this.pl(theme.zoomed(16.)).pr_2().gap_3().text_size(theme.zoomed(16.)), |this| this.px_3())
             .rounded(radius)
             .when_else(
                 self.blurred && blurring(cx),
@@ -363,7 +366,7 @@ impl Render for Input {
                 this.child(
                     svg()
                         .path(icons::path(path))
-                        .size_4()
+                        .when_else(large, |this| this.size(theme.zoomed(24.)), |this| this.size_4())
                         .flex_none()
                         .text_color(theme.muted_foreground),
                 )

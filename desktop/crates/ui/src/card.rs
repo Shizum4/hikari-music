@@ -23,12 +23,14 @@ const BAR_META: (Pixels, Pixels) = (px(90.), px(9.));
 const PLAY_RATIO: f32 = 0.24;
 const PLAY_MIN: Pixels = px(20.);
 const PLAY_MAX: Pixels = px(40.);
-const PLAY_INSET: Pixels = px(8.);
+const PLAY_INSET: Pixels = px(12.);
 /// How much of the accent colour the play button keeps over the artwork it blurs.
 const PLAY_FILL: f32 = 0.55;
 const SCRIM_RATIO: f32 = 0.45;
 const SCRIM_MIN: Pixels = px(14.);
 const TIGHT: Pixels = px(2.);
+/// The title and byline size under a tile, at the default 14 px body.
+const TILE_TEXT: f32 = 16.;
 
 pub const CARD_GROUP: &str = "card";
 
@@ -125,12 +127,10 @@ impl Card {
     pub fn tile_height(art: Pixels, window: &Window, cx: &App) -> Pixels {
         let theme = *cx.theme();
         let rem = window.rem_size();
-        let line = |step: Text| px((theme.text(step) / px(1.) * LEADING).round());
 
-        snapped(
-            art + rem * 0.5 + line(Text::Body) + TIGHT + line(Text::Small),
-            window,
-        )
+        // YouTube Music's two-row item: both lines 16 px, 8 px under the art
+        let tile_line = px((theme.zoomed(TILE_TEXT) / px(1.) * LEADING).round());
+        snapped(art + rem * 0.5 + tile_line + TIGHT + tile_line, window)
     }
 
     pub fn play(
@@ -460,6 +460,9 @@ impl RenderOnce for Card {
             })
             .text_color(tint.unwrap_or(theme.foreground))
             .when_some(size, |this, size| this.text_size(theme.text(size)))
+            .when(tile.is_some(), |this| {
+                this.text_size(theme.zoomed(TILE_TEXT)).font_weight(FontWeight::MEDIUM)
+            })
             .child(title);
         let heading = match explicit {
             false => title.into_any_element(),
@@ -477,7 +480,10 @@ impl RenderOnce for Card {
             false => div()
                 .min_w_0()
                 .truncate()
-                .text_size(theme.text(Text::Small))
+                .text_size(match tile {
+                    Some(_) => theme.zoomed(TILE_TEXT),
+                    None => theme.text(Text::Small),
+                })
                 .text_color(theme.muted_foreground)
                 .child(meta),
         });

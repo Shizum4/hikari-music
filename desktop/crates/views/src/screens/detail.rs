@@ -27,6 +27,7 @@ use crate::shared::album_grid::CardGrid;
 use crate::shared::cards;
 use crate::shared::confirm::Confirm;
 use crate::shared::hero::{
+    round_button,
     HeroMetaStrip, HeroPlayButton, PageHero, copyright_notices, release_date_label,
 };
 use crate::shared::shelves::{Rail, RailSpec};
@@ -151,7 +152,7 @@ impl DetailView {
                 false => source,
             };
             let source = match section == "album" {
-                true => source.with_album(detail.clone()),
+                true => source.with_album(detail.clone()).roomy(),
                 false => source,
             };
             let source = source.from({
@@ -171,7 +172,8 @@ impl DetailView {
             });
             let source = source.table(cx.weak_entity());
             let mut delegate = TableDelegate::new(source, width, cx);
-            if section == "playlist" {
+            // YouTube Music lists albums and playlists in the same tall two-line rows
+            if section == "playlist" || section == "album" {
                 delegate = delegate.roomy();
             }
             delegate.set_layout(saved, cx);
@@ -351,7 +353,7 @@ impl DetailView {
         page::restore(&self.settings.clone(), &self.table, &key, cx);
     }
 
-    fn header(&self, cx: &Context<Self>) -> AnyElement {
+    fn header(&self, stacked: bool, cx: &Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let header = self.detail.read(cx).header();
@@ -406,7 +408,7 @@ impl DetailView {
         if let Some(release_date) = release_date {
             strip = strip.text(release_date_label(release_date));
         }
-        if let Some(owner_name) = owner_name {
+        if let Some(owner_name) = owner_name.filter(|name| !name.trim().is_empty()) {
             strip = strip.text(owner_name);
         }
         if track_count > 0 {
@@ -423,24 +425,35 @@ impl DetailView {
                 .left()
                 .menu(menu)
         });
-        let actions = div()
-            .flex()
-            .items_center()
-            .gap_2()
-            .child(HeroPlayButton::listed(
-                "play-detail",
-                label,
-                &self.table,
-                self.playback.clone(),
-            ))
-            .child(HeroPlayButton::shuffle_listed(
-                "shuffle-detail",
-                &self.table,
-                self.playback.clone(),
-            ))
-            .children(self.library_button(cx))
-            .children(self.download_button(cx))
-            .children(overflow);
+        let play = HeroPlayButton::listed(
+            "play-detail",
+            label,
+            &self.table,
+            self.playback.clone(),
+        );
+        let shuffle =
+            HeroPlayButton::shuffle_listed("shuffle-detail", &self.table, self.playback.clone());
+        let actions = match stacked {
+            // YouTube Music centres the big play button between the smaller round ones
+            true => div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .children(self.library_button(cx).map(|button| round_button(button, theme)))
+                .child(shuffle.round())
+                .child(play.round())
+                .children(self.download_button(cx))
+                .children(overflow),
+            false => div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(play)
+                .child(shuffle)
+                .children(self.library_button(cx))
+                .children(self.download_button(cx))
+                .children(overflow),
+        };
 
         let cover = header.and_then(|header| header.cover.clone());
         let pin = self.detail.read(cx).id().map(|id| {
@@ -453,10 +466,14 @@ impl DetailView {
 
         let view = self.me.clone();
         PageHero::new("detail-hero", title)
+            .when(stacked, PageHero::stacked)
             .pin(pin)
             .cover(cover)
             .eyebrow(eyebrow)
-            .meta(strip)
+            .meta(match stacked {
+                true => strip.size(theme.zoomed(16.)),
+                false => strip,
+            })
             .actions(actions)
             .drag_start(move |event, window, cx| {
                 window.prevent_default();
@@ -748,15 +765,22 @@ impl Render for DetailView {
         }
 
         self.table.claim(cx);
-        let inset = cx.theme().metrics.inset;
-        let width = cells::content_width(window, Pixels::ZERO, cx);
+        let theme = *cx.theme();
+        let inset = theme.metrics.inset;
+        // YouTube Music at 1600 px: 25 px edges, a 365 px left column, 24 px to the songs
+        let stacked = Chrome::content(window, cx) >= theme.zoomed(980.);
+        let (edge, column, top) = (theme.zoomed(25.), theme.zoomed(365.), theme.zoomed(64.));
+        let width = match stacked {
+            true => cells::content_width(window, column + theme.zoomed(24.) + edge, cx),
+            false => cells::content_width(window, Pixels::ZERO, cx),
+        };
         if (width - self.width).abs() >= px(0.5) {
             self.width = width;
             self.table.set_width(width, cx);
         }
 
         let scroll = self.scrollbar.read(cx).scroll().clone();
-        let viewport = page::viewport(&scroll, inset, window);
+        let viewport = page::viewport(&scroll, if stacked { top } else { inset }, window);
         self.table
             .update(cx, |table, _| table.set_viewport(viewport));
 
@@ -782,17 +806,52 @@ impl Render for DetailView {
         });
         let rails = self.recommended(window, &notify, cx);
 
+        if !stacked {
+            return div()
+                .relative()
+                .size_full()
+                .child(
+                    Scroller::new("detail-page", &self.scrollbar)
+                        .pt(inset)
+                        .pb(inset)
+                        .child(div().px(inset).child(self.header(false, cx)))
+                        .child(table(&self.table))
+                        .children(self.notices(cx))
+                        .child(div().px(inset).pt_10().children(rails)),
+                )
+                .when_some(context_menu, |this, menu| this.child(menu));
+        }
+
+        // YouTube Music's two columns: the cover, title and actions stay put on the left while
+        // the songs scroll on the right.
         div()
             .relative()
             .size_full()
+            .flex()
             .child(
-                Scroller::new("detail-page", &self.scrollbar)
-                    .pt(inset)
-                    .pb(inset)
-                    .child(div().px(inset).child(self.header(cx)))
-                    .child(table(&self.table))
-                    .children(self.notices(cx))
-                    .child(div().px(inset).pt_10().children(rails)),
+                div()
+                    .flex_none()
+                    .w(column)
+                    .h_full()
+                    .overflow_hidden()
+                    .pl(edge + theme.zoomed(16.))
+                    .pr(theme.zoomed(16.))
+                    .pt(top)
+                    .child(self.header(true, cx)),
+            )
+            .child(
+                div().flex_1().min_w_0().h_full().child(
+                    Scroller::new("detail-page", &self.scrollbar)
+                        .pt(top)
+                        .pb(inset)
+                        .pl(theme.zoomed(24.))
+                        .pr(edge)
+                        // the viewport measures the table from below the first child
+                        .child(div())
+                        .child(table(&self.table))
+                        .children(self.notices(cx))
+                        .child(div().pt_10().children(rails)),
+                ),
             )
             .when_some(context_menu, |this, menu| this.child(menu))
     }

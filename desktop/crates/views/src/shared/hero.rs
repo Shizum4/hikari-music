@@ -67,6 +67,7 @@ pub(crate) fn release_date_label(value: &str) -> SharedString {
 #[derive(IntoElement, Default)]
 pub(crate) struct HeroMetaStrip {
     items: Vec<AnyElement>,
+    size: Option<gpui::Pixels>,
 }
 
 impl HeroMetaStrip {
@@ -84,6 +85,11 @@ impl HeroMetaStrip {
         self.items.push(item.into_any_element());
         self
     }
+
+    pub(crate) fn size(mut self, size: gpui::Pixels) -> Self {
+        self.size = Some(size);
+        self
+    }
 }
 
 impl RenderOnce for HeroMetaStrip {
@@ -95,7 +101,8 @@ impl RenderOnce for HeroMetaStrip {
             .items_center()
             .min_w_0()
             .gap_1()
-            .text_size(theme.text(Text::Small))
+            .when(self.size.is_some(), |this| this.justify_center())
+            .text_size(self.size.unwrap_or(theme.text(Text::Small)))
             .text_color(theme.muted_foreground);
 
         for (index, item) in self.items.into_iter().enumerate() {
@@ -156,10 +163,17 @@ pub(crate) struct HeroPlayButton {
     listing: Listing,
     from: Option<Origin>,
     shuffled: bool,
+    round: bool,
     playback: Entity<Playback>,
 }
 
 impl HeroPlayButton {
+    /// YouTube Music's header buttons: play as a 64 px filled circle, shuffle as a 40 px one.
+    pub(crate) fn round(mut self) -> Self {
+        self.round = true;
+        self
+    }
+
     pub(crate) fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,
@@ -172,6 +186,7 @@ impl HeroPlayButton {
             listing: Listing::Owned(tracks),
             from: None,
             shuffled: false,
+            round: false,
             playback,
         }
     }
@@ -218,6 +233,7 @@ impl HeroPlayButton {
             listing: Listing::Listed(table.clone()),
             from: None,
             shuffled: false,
+            round: false,
             playback,
         }
     }
@@ -227,11 +243,13 @@ impl HeroPlayButton {
         let listing = self.listing;
         let from = self.from;
         let playback = self.playback;
+        let theme = *cx.theme();
 
         Button::new(self.id)
             .icon("icons/shuffle.svg")
             .tooltip("play-shuffle")
             .outline()
+            .when(self.round, |this| round_button(this, &theme))
             .disabled(disabled)
             .on_click(move |_, _, cx| {
                 let queued = listing.queue(cx);
@@ -263,10 +281,25 @@ impl RenderOnce for HeroPlayButton {
         let from = self.from;
         let playback = self.playback;
 
+        let theme = *cx.theme();
+        let round = self.round;
         div().flex().child(
             Button::new(self.id)
-                .label(label)
-                .icon(icon)
+                .when_else(
+                    round,
+                    |this| {
+                        this.tooltip("common-play")
+                            .icon(match icon {
+                                "icons/pause.svg" => "icons/pause-filled.svg",
+                                _ => "icons/play-filled.svg",
+                            })
+                            .size(theme.zoomed(64.))
+                            .icon_size(theme.zoomed(32.))
+                            .px_0()
+                            .rounded_full()
+                    },
+                    |this| this.label(label).icon(icon),
+                )
                 .primary()
                 .disabled(disabled)
                 .on_click(move |_, _, cx| {
@@ -299,6 +332,8 @@ pub(crate) struct PageHero {
     explicit: bool,
     drag_start: Option<DragStart>,
     pin: Option<Pin>,
+    stacked: bool,
+    immersive: Option<gpui::Pixels>,
 }
 
 impl PageHero {
@@ -316,7 +351,23 @@ impl PageHero {
             explicit: false,
             drag_start: None,
             pin: None,
+            stacked: false,
+            immersive: None,
         }
+    }
+
+    /// YouTube Music's artist header: the picture across the page fading into the background,
+    /// with the name, facts and actions over its foot at the page's gutter.
+    pub(crate) fn immersive(mut self, gutter: gpui::Pixels) -> Self {
+        self.immersive = Some(gutter);
+        self
+    }
+
+    /// YouTube Music's album and playlist column: the 264 px cover over a centred 28 px title,
+    /// the kind, the facts and the actions.
+    pub(crate) fn stacked(mut self) -> Self {
+        self.stacked = true;
+        self
     }
 
     pub(crate) fn pin(mut self, pin: Option<Pin>) -> Self {
@@ -376,6 +427,12 @@ impl PageHero {
 impl RenderOnce for PageHero {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = *cx.theme();
+        if self.stacked {
+            return self.render_stacked(cx).into_any_element();
+        }
+        if let Some(gutter) = self.immersive.filter(|_| self.cover.is_some()) {
+            return self.render_immersive(gutter, cx).into_any_element();
+        }
 
         let art = theme.metrics.cover;
         let drag_start = self.drag_start.map(Rc::from);
@@ -444,6 +501,127 @@ impl RenderOnce for PageHero {
                     .children(self.meta)
                     .children(self.actions.map(|actions| div().pt_1().child(actions))),
             )
+            .into_any_element()
+    }
+}
+
+impl PageHero {
+    fn render_immersive(self, gutter: gpui::Pixels, cx: &App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let fade = gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(theme.background.opacity(0.), 0.35),
+            gpui::linear_color_stop(theme.background, 1.),
+        );
+
+        div()
+            .id(self.id)
+            .when_some(self.pin, |hero, pin| hero.pin(pin))
+            .relative()
+            .w_full()
+            .h(theme.zoomed(520.))
+            .overflow_hidden()
+            .child(
+                Artwork::new(self.cover)
+                    .size(theme.zoomed(1600.))
+                    .corner_radius(gpui::Pixels::ZERO)
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .w_full()
+                    .h_full(),
+            )
+            .child(div().absolute().inset_0().bg(fade))
+            .child(
+                div()
+                    .absolute()
+                    .left(gutter)
+                    .right(gutter)
+                    .bottom(theme.zoomed(24.))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(theme.zoomed(36.))
+                            .line_height(relative(1.2))
+                            .font_weight(FontWeight::BOLD)
+                            .truncate()
+                            .child(self.title),
+                    )
+                    .children(self.meta)
+                    .children(self.actions.map(|actions| div().pt_2().child(actions))),
+            )
+    }
+
+    fn render_stacked(self, cx: &App) -> impl IntoElement {
+        let theme = *cx.theme();
+        let drag_start = self.drag_start.map(Rc::from);
+        let starter = drag_start.clone();
+
+        div()
+            .id(self.id)
+            .when_some(self.pin, |hero, pin| hero.pin(pin))
+            .flex()
+            .flex_col()
+            .items_center()
+            .w_full()
+            .text_center()
+            .child(
+                div()
+                    .flex_none()
+                    .mb(theme.zoomed(16.))
+                    .when_some(starter, |this, drag_start: Rc<DragStart>| {
+                        this.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                            drag_start(event, window, cx)
+                        })
+                    })
+                    .child(
+                        Artwork::new(self.cover)
+                            .size(theme.zoomed(264.))
+                            .corner_radius(theme.zoomed(8.))
+                            .when(self.circle, Artwork::circle)
+                            .when_some(self.fallback, Artwork::fallback)
+                            .when(self.accent, Artwork::accent),
+                    ),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .text_size(theme.zoomed(28.))
+                    .line_height(relative(1.2))
+                    .font_weight(FontWeight::BOLD)
+                    .when_some(drag_start, |this, drag_start: Rc<DragStart>| {
+                        this.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                            drag_start(event, window, cx)
+                        })
+                    })
+                    .child(self.title),
+            )
+            .children(self.eyebrow.map(|eyebrow| {
+                div()
+                    .mt(theme.zoomed(8.))
+                    .text_size(theme.zoomed(16.))
+                    .text_color(theme.muted_foreground)
+                    .child(eyebrow)
+            }))
+            .children(self.meta.map(|meta| {
+                div()
+                    .flex()
+                    .justify_center()
+                    .w_full()
+                    .text_size(theme.zoomed(16.))
+                    .child(meta)
+            }))
+            .children(self.actions.map(|actions| {
+                div()
+                    .flex()
+                    .justify_center()
+                    .mt(theme.zoomed(16.))
+                    .h(theme.zoomed(64.))
+                    .items_center()
+                    .child(actions)
+            }))
     }
 }
 
@@ -455,4 +633,13 @@ fn eyebrow_label(label: SharedString, cx: &App) -> Div {
         .text_color(theme.muted_foreground)
         .font_weight(FontWeight::SEMIBOLD)
         .child(upper(label))
+}
+
+/// A 40 px round header button, like YouTube Music's save and menu buttons.
+pub(crate) fn round_button(button: Button, theme: &ui::Theme) -> Button {
+    button
+        .size(theme.zoomed(40.))
+        .icon_size(theme.zoomed(20.))
+        .px_0()
+        .rounded_full()
 }

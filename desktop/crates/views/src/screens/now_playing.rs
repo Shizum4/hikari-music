@@ -5,7 +5,7 @@ use gpui::prelude::*;
 use gpui::{Context, Entity, Pixels, Render, SharedString, Window, div, px};
 use i18n::t;
 use state::{Playback, Queue, SideTab};
-use ui::{ActiveTheme as _, Artwork, Button, TabBar, Text};
+use ui::{ActiveTheme as _, Artwork, Text};
 
 use crate::chrome::Aside;
 
@@ -187,23 +187,40 @@ impl Render for NowPlayingView {
                     .flex_none()
                     .w(panel)
                     .min_h_0()
+                    // YouTube Music's tabs: uppercase labels across the panel, the chosen one underlined
                     .child(
                         div()
+                            .flex()
                             .flex_none()
                             .h(TABS)
-                            .child(TabBar::new("now-playing-tabs").items(tabs.into_iter().map(
-                                |(which, key)| {
-                                    Button::new(key)
-                                        .ghost()
-                                        .label(i18n::lookup(key, None))
-                                        .selected(tab == which)
-                                        .on_click(
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.select(which, cx)
-                                            }),
-                                        )
-                                },
-                            ))),
+                            .border_b_1()
+                            .border_color(theme.border)
+                            .children(tabs.into_iter().map(|(which, key)| {
+                                let chosen = tab == which;
+                                div()
+                                    .id(key)
+                                    .flex()
+                                    .flex_1()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .text_size(theme.text(Text::Small))
+                                    .font_weight(gpui::FontWeight::MEDIUM)
+                                    .text_color(match chosen {
+                                        true => theme.foreground,
+                                        false => theme.muted_foreground,
+                                    })
+                                    .hover(|this| this.text_color(theme.foreground))
+                                    .when(chosen, |this| {
+                                        this.border_b_2().border_color(theme.foreground)
+                                    })
+                                    .child(SharedString::from(
+                                        i18n::lookup(key, None).to_uppercase(),
+                                    ))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.select(which, cx)
+                                    }))
+                            })),
                     )
                     .child(match tab {
                         Tab::Related => self.related(cx).into_any_element(),

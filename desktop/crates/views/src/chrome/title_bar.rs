@@ -25,7 +25,7 @@ const SYSTEM_ZOOMS: bool = cfg!(target_os = "windows");
 #[cfg(target_os = "macos")]
 const TITLE_BAR_LEFT_INSET: f32 = 74.;
 #[cfg(not(target_os = "macos"))]
-const TITLE_BAR_LEFT_INSET: f32 = 12.;
+const TITLE_BAR_LEFT_INSET: f32 = 16.;
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct TitleBarOptions {
@@ -250,6 +250,9 @@ impl Render for TitleBar {
             false => Pixels::ZERO,
         };
         let content = self.options.content.clone();
+        // the middle row's gap sits between the history buttons and the search
+        let search_lead = (crate::chrome::Chrome::gutter(window, cx) - theme.zoomed(6.) - theme.zoomed(8.))
+            .max(Pixels::ZERO);
         let window_fullscreen = window.is_fullscreen();
         let settings = self.settings.read(cx);
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -338,7 +341,16 @@ impl Render for TitleBar {
                     .min_w_0()
                     .gap_2()
                     .items_center()
-                    .when(navigation, |this| this.child(self.history(cx)))
+                    // the search starts where the page's content does, as in YouTube Music
+                    .when(navigation, |this| {
+                        this.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .min_w(search_lead)
+                                .child(self.history(cx)),
+                        )
+                    })
                     .when(navigation, |this| this.children(self.search(cx)))
                     .child(div().flex_1())
                     .children(content)

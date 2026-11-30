@@ -177,8 +177,8 @@ pub struct TableDelegate<S: TableSource> {
     roomy: bool,
 }
 
-/// How much taller a roomy row is than a standard one: a title line and a meta line.
-const ROOMY_LINES: f32 = 1.75;
+/// The pitch of a roomy row: YouTube Music's 68 px two-line row and the 8 px under it.
+const ROOMY_ROW: f32 = 76.;
 
 impl<S: TableSource> TableDelegate<S> {
     pub fn new(source: S, width: Pixels, cx: &App) -> Self {
@@ -218,10 +218,9 @@ impl<S: TableSource> TableDelegate<S> {
     }
 
     fn row_height(&self, window: &Window, cx: &App) -> Pixels {
-        let row = snapped(cx.theme().metrics.row, window);
         match self.roomy {
-            true => snapped(row * ROOMY_LINES, window),
-            false => row,
+            true => snapped(cx.theme().zoomed(ROOMY_ROW), window),
+            false => snapped(cx.theme().metrics.row, window),
         }
     }
 

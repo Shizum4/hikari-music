@@ -110,7 +110,8 @@ impl HomeView {
     /// them, a skeleton while they are on their way. Three rows of three, paged with the
     /// arrows in its head, tracks only: playlists and likes have their own places.
     fn quick_picks(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
-        const ROWS: usize = 3;
+        // YouTube Music's Quick picks: four rows to a column
+        const ROWS: usize = 4;
         let items: Rc<Vec<GenreItem>> = Rc::new(
             self.home
                 .read(cx)
@@ -194,7 +195,8 @@ impl Render for HomeView {
         }
 
         let theme = *cx.theme();
-        let available = cells::content_width(window, theme.metrics.inset * 2., cx);
+        let gutter = Chrome::gutter(window, cx);
+        let available = cells::content_width(window, gutter * 2., cx);
         if (available - self.width).abs() >= STEADY {
             self.width = available;
         }
@@ -238,13 +240,16 @@ impl Render for HomeView {
                 false => vec![shelves.render(sections, Mode::Grid, width, window, cx)],
             });
 
+        // YouTube Music: 106 px gutters, 48 px from one shelf's items to the next shelf's title
         Scroller::new("home-page", &self.scrollbar)
-            .p(theme.metrics.inset)
+            .px(gutter)
+            .pt(theme.zoomed(32.))
+            .pb(theme.zoomed(48.))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap_8()
+                    .gap(theme.zoomed(48.))
                     .child(picks)
                     .children(shelves),
             )

@@ -278,7 +278,7 @@ impl ArtistView {
         cx.notify();
     }
 
-    fn header(&self, cx: &Context<Self>) -> AnyElement {
+    fn header(&self, gutter: Pixels, cx: &Context<Self>) -> AnyElement {
         let artist = self.detail.read(cx).artist();
         let title = artist
             .map(|artist| SharedString::from(artist.name.clone()))
@@ -337,6 +337,7 @@ impl ArtistView {
             })
             .actions(actions)
             .circle()
+            .immersive(gutter)
             .into_any_element()
     }
 
@@ -807,7 +808,6 @@ impl ArtistView {
     }
 
     fn listed(&self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = *cx.theme();
         let expanded = self.shown.get() > LISTED;
         let more = (self.popular.len() > LISTED).then(|| {
             Button::new("artist-popular-more")
@@ -834,11 +834,8 @@ impl ArtistView {
             .gap_2()
             .child(match self.detail.read(cx).is_loading() {
                 true => self.tracks_loading(cx),
-                false => table(&self.table)
-                    .rounded(theme.radius)
-                    .border_1()
-                    .border_color(theme.border)
-                    .into_any_element(),
+                // YouTube Music lists the top songs with no box around them
+                false => table(&self.table).into_any_element(),
             })
             .children(more)
             .into_any_element()
@@ -992,8 +989,9 @@ impl Render for ArtistView {
 
         let theme = *cx.theme();
         let inset = theme.metrics.inset;
+        let gutter = Chrome::gutter(window, cx);
         let previous = self.width;
-        page::resize(&self.table, &mut self.width, inset, window, cx);
+        page::resize(&self.table, &mut self.width, gutter, window, cx);
 
         let scroll = self.scrollbar.read(cx).scroll().clone();
         self.settle_release_padding(scrolled(&scroll));
@@ -1009,7 +1007,7 @@ impl Render for ArtistView {
         }
         if self.mode == Mode::List {
             self.table.claim(cx);
-            let viewport = page::viewport(&scroll, inset, window);
+            let viewport = page::viewport(&scroll, Pixels::ZERO, window);
             self.table
                 .update(cx, |table, _| table.set_viewport(viewport));
         }
@@ -1031,7 +1029,7 @@ impl Render for ArtistView {
 
         let listed = self.mode == Mode::List;
         let release_padding = self.release_padding;
-        let head = self.header(cx);
+        let head = self.header(gutter, cx);
         let tracks = match self.mode {
             Mode::Grid => self.popular(cx),
             Mode::List => self.listed(cx),
@@ -1049,24 +1047,25 @@ impl Render for ArtistView {
             weak.update(cx, |_, cx| cx.notify()).ok();
         });
         let rails = self.recommended(window, &notify, cx);
+        // the header runs edge to edge, everything under it keeps the page gutter
         let page = Scroller::new("artist-page", &self.scrollbar)
-            .px(inset)
-            .pt(inset)
             .pb(inset)
             .on_scroll_wheel(cx.listener(Self::release_scroll))
             .child(div().child(head).when(listed, |this| {
                 this.child(
                     div()
+                        .px(gutter)
+                        .pt_4()
                         .pb_3()
                         .text_size(theme.text(Text::Title))
                         .font_weight(FontWeight::BOLD)
                         .child(t!("artist-popular")),
                 )
             }))
-            .child(tracks)
-            .children(grid)
-            .children(rails)
-            .children(about)
+            .child(div().px(gutter).child(tracks))
+            .children(grid.map(|grid| div().px(gutter).child(grid)))
+            .children(rails.into_iter().map(|rail| div().px(gutter).child(rail)))
+            .children(about.map(|about| div().px(gutter).child(about)))
             .when(release_padding > Pixels::ZERO, |this| {
                 this.child(div().h(release_padding).flex_none())
             });

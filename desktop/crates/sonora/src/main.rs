@@ -256,6 +256,9 @@ fn main() {
         memory::watch(cx);
 
         open_window(cx);
+        if let Some(query) = std::env::var("HIKARI_MUSIC_PAGE").ok().and_then(|page| page.strip_prefix("search:").map(str::to_owned)) {
+            views::prefill_search(query, cx);
+        }
         let session = Sonora::global(cx).session.clone();
         session.update(cx, |session, cx| session.restore(cx));
 
@@ -294,14 +297,17 @@ fn main() {
     });
 }
 
-/// `HIKARI_MUSIC_PAGE=home|explore|library|nowplaying` opens that page at startup, so a page
-/// can be screenshotted without clicking.
+/// `HIKARI_MUSIC_PAGE=home|explore|library[-songs|-albums|-artists]|nowplaying|settings|search:<query>`
+/// opens that page at startup, so a page can be screenshotted without clicking.
 fn debug_page() -> Option<router::Destination> {
     use router::{Destination, LibraryTab};
     match std::env::var("HIKARI_MUSIC_PAGE").ok()?.as_str() {
         "home" => Some(Destination::Home),
         "explore" => Some(Destination::Search),
         "library" => Some(Destination::Library(LibraryTab::Playlists)),
+        "library-songs" => Some(Destination::Library(LibraryTab::Songs)),
+        "library-albums" => Some(Destination::Library(LibraryTab::Albums)),
+        "library-artists" => Some(Destination::Library(LibraryTab::Artists)),
         "nowplaying" => Some(Destination::NowPlaying),
         "settings" => Some(Destination::Settings(router::SettingsTab::General)),
         _ => None,
@@ -528,7 +534,8 @@ fn open_window(cx: &mut App) {
             is_movable: true,
             is_resizable: true,
             app_owns_titlebar_drag: true,
-            app_id: Some("hikari-music".into()),
+            // debug builds get their own id, like their own instance socket, so test windows can be ruled apart
+            app_id: Some(if cfg!(debug_assertions) { "hikari-music-dev" } else { "hikari-music" }.into()),
             window_min_size: Some(LEAST_SIZE),
             #[cfg(any(target_os = "linux", target_os = "freebsd"))]
             window_decorations: Some(decorations),

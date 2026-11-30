@@ -74,6 +74,32 @@ pub(crate) fn transport(
         .child(repeat(playback, frosted, cx))
 }
 
+/// YouTube Music's bar controls: previous and next at 40 px around a 52 px play button.
+/// Shuffle and repeat sit on the bar's right side instead.
+pub(crate) fn bar_transport(playback: &Entity<Playback>, queue: &Entity<Queue>, cx: &App) -> impl IntoElement {
+    let theme = cx.theme();
+    let (step, glyph, play, play_glyph) =
+        (theme.zoomed(40.), theme.zoomed(24.), theme.zoomed(52.), theme.zoomed(36.));
+    let playing = playback.read(cx).wants_playing();
+
+    div()
+        .flex()
+        .items_center()
+        .gap_1()
+        .child(previous(playback, false, cx).size(step).icon_size(glyph).rounded_full())
+        .child(
+            toggle(playback, true, false, cx)
+                .icon(match playing {
+                    true => "icons/pause-filled.svg",
+                    false => "icons/play-filled.svg",
+                })
+                .size(play)
+                .icon_size(play_glyph)
+                .rounded_full(),
+        )
+        .child(next(playback, queue, false, cx).size(step).icon_size(glyph).rounded_full())
+}
+
 pub(crate) fn toggle(playback: &Entity<Playback>, big: bool, frosted: bool, cx: &App) -> Button {
     let held = playback.read(cx);
     let playing = held.wants_playing();
@@ -97,7 +123,7 @@ pub(crate) fn toggle(playback: &Entity<Playback>, big: bool, frosted: bool, cx: 
         })
 }
 
-fn shuffle(queue: &Entity<Queue>, frosted: bool, cx: &App) -> Button {
+pub(crate) fn shuffle(queue: &Entity<Queue>, frosted: bool, cx: &App) -> Button {
     let theme = *cx.theme();
     let on = queue.read(cx).shuffle();
     let queue = queue.clone();
@@ -117,7 +143,7 @@ fn shuffle(queue: &Entity<Queue>, frosted: bool, cx: &App) -> Button {
         })
 }
 
-fn repeat(playback: &Entity<Playback>, frosted: bool, cx: &App) -> Button {
+pub(crate) fn repeat(playback: &Entity<Playback>, frosted: bool, cx: &App) -> Button {
     let theme = *cx.theme();
     let repeat = playback.read(cx).repeat();
     let playback = playback.clone();

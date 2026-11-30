@@ -18,9 +18,13 @@ use ui::{
 
 use crate::chrome::SidebarRight;
 use crate::shared::menus::ItemMenu;
-use crate::shared::transport::{NOTCH, like, moved, percent, transport, volume_icon};
+use crate::shared::transport::{
+    NOTCH, bar_transport, like, moved, percent, repeat, shuffle, transport, volume_icon,
+};
 
 const SEEK_MAX: f32 = 560.;
+/// The width of YouTube Music's left and right control blocks.
+const BLOCK: f32 = 328.;
 const VOLUME_WIDTH: f32 = 110.;
 const VOLUME_TIGHT: f32 = 72.;
 const CLOCK_SHORT: f32 = 3.4;
@@ -140,7 +144,10 @@ impl PlayerBar {
         let bubble = showing.then(|| (level, percent(level)));
         let restore = self.muted.unwrap_or(0.7);
 
+        // YouTube Music keeps the slider's room but shows it only while the pointer is over
+        // the volume control
         div()
+            .group("player-sound")
             .flex()
             .flex_none()
             .items_center()
@@ -170,7 +177,14 @@ impl PlayerBar {
                     })),
             )
             .child(
-                div().w(width).flex_none().child(
+                div()
+                    .w(width)
+                    .flex_none()
+                    .when(!showing, |this| {
+                        this.invisible()
+                            .group_hover("player-sound", |style| style.visible())
+                    })
+                    .child(
                     Scrubber::new(&self.volume, level)
                         .colors(theme.progress_bar, empty, theme.foreground)
                         .when_some(bubble, |this, (at, text)| this.bubble(at, text))
@@ -296,8 +310,9 @@ impl PlayerBar {
     fn now_playing(&self, room: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        let artwork = ui::snapped(theme.metrics.row, window);
-        let artists = theme.text(ui::Text::Small);
+        // YouTube Music: a 40 px thumbnail, then a 16 px title over a 16 px byline
+        let artwork = ui::snapped(theme.zoomed(40.), window);
+        let artists = theme.zoomed(16.);
         let track = self.playback.read(cx).track().cloned();
         let cover = track.as_ref().and_then(|track| track.cover.clone());
         let explicit = track.as_ref().is_some_and(|track| track.explicit);
@@ -341,6 +356,8 @@ impl PlayerBar {
                                 .min_w_0()
                                 .items_center()
                                 .gap_1()
+                                .text_size(theme.zoomed(16.))
+                                .font_weight(gpui::FontWeight::MEDIUM)
                                 .child(match &track {
                                     Some(track) => {
                                         let context_track = track.clone();
@@ -457,8 +474,13 @@ impl Render for PlayerBar {
         };
 
         // YouTube Music's thin progress line across the whole top edge of the bar.
+        // the knob shows only while the line is hovered or dragged, as in YouTube Music
+        let knob = match self.over_seek.is_some() || self.pending.is_some() {
+            true => theme.foreground,
+            false => gpui::transparent_black(),
+        };
         let line = Scrubber::new(&self.seek, progress)
-            .colors(theme.progress_bar, empty, theme.foreground)
+            .colors(theme.progress_bar, empty, knob)
             .enabled(seekable)
             .when_some(seek_bubble.clone(), |this, (at, text)| {
                 this.bubble(at, text)
@@ -471,7 +493,7 @@ impl Render for PlayerBar {
         let times = div()
             .flex_none()
             .whitespace_nowrap()
-            .text_size(clock_text)
+            .text_size(theme.zoomed(12.))
             .font_features(tabular())
             .text_color(muted)
             .child(format!("{} / {}", clock(elapsed), clock(total)));
@@ -553,12 +575,15 @@ impl Render for PlayerBar {
                         .child(self.together_button(cx))
                         .child(self.fullscreen_button(cx)),
                 ),
-            // YouTube Music: progress line on top, transport and time left, the track in the
-            // middle, volume, side panels and expand on the right.
+            // YouTube Music: progress line on top, a 328 px left block with the transport and
+            // the time, the track in the middle, then volume, panels, repeat, shuffle and expand.
+            // The room after the volume is kept for the device picker.
             false => base
                 .relative()
                 .items_center()
                 .gap_4()
+                .pl_2()
+                .pr_4()
                 .border_t_0()
                 .child(
                     div()
@@ -572,10 +597,11 @@ impl Render for PlayerBar {
                     div()
                         .flex()
                         .items_center()
-                        .gap_3()
-                        .flex_1()
+                        .gap_2()
+                        .flex_none()
+                        .w(theme.zoomed(BLOCK))
                         .min_w_0()
-                        .child(transport(&self.playback, &self.queue, false, cx))
+                        .child(bar_transport(&self.playback, &self.queue, cx))
                         .child(times),
                 )
                 .child(
@@ -584,25 +610,41 @@ impl Render for PlayerBar {
                         .justify_center()
                         .flex_1()
                         .min_w_0()
-                        .max_w(px(SEEK_MAX))
-                        .child(self.now_playing(show_track, window, cx)),
+                        .child(
+                            div()
+                                .flex()
+                                .min_w_0()
+                                .max_w(px(SEEK_MAX))
+                                .child(self.now_playing(show_track, window, cx)),
+                        ),
                 )
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .justify_end()
-                        .gap_2()
-                        .flex_1()
-                        .min_w_0()
+                        .gap_1()
+                        .flex_none()
+                        .min_w(theme.zoomed(BLOCK))
                         .child(self.sound(px(VOLUME_WIDTH), cx))
                         .children(self.downloads_button(cx))
                         .child(self.together_button(cx))
                         .children(sides)
-                        .child(self.fullscreen_button(cx)),
+                        .child(bar_button(repeat(&self.playback, false, cx), cx))
+                        .child(bar_button(shuffle(&self.queue, false, cx), cx))
+                        .child(bar_button(self.fullscreen_button(cx), cx)),
                 ),
         };
 
         content.when_some(context_menu, |this, menu| this.child(menu))
     }
+}
+
+/// One of the bar's right-hand toggles at YouTube Music's 40 px with a 24 px glyph.
+fn bar_button(button: Button, cx: &gpui::App) -> Button {
+    let theme = cx.theme();
+    button
+        .size(theme.zoomed(40.))
+        .icon_size(theme.zoomed(24.))
+        .rounded_full()
 }

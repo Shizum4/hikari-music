@@ -1,7 +1,7 @@
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Context, Div, ElementId, Entity, EntityId, FontWeight, Hsla, Pixels, Point,
-    ScrollHandle, ScrollWheelEvent, SharedString, WeakEntity, Window, div, point, px,
+    ScrollHandle, ScrollWheelEvent, SharedString, WeakEntity, Window, div, point, px, relative,
 };
 use std::rc::Rc;
 
@@ -11,6 +11,8 @@ use router::{Destination, navigate};
 use state::Playback;
 use ui::{ActiveTheme as _, Button, Card, Deck, Glide, Mode, Skeleton, Text, heading, snapped};
 
+use crate::chrome::Chrome;
+
 use crate::shared::album_grid::{CardGrid, CardLayout};
 use crate::shared::cards;
 
@@ -19,13 +21,16 @@ const LANES: usize = 5;
 const ROWS: usize = 3;
 const STEADY: Pixels = px(0.5);
 const PENDING: usize = 3;
-const RAIL_GAP: Pixels = px(16.);
+const RAIL_GAP: Pixels = px(24.);
+/// YouTube Music's round shelf arrows and its More pill.
+pub(crate) const NAV_BUTTON: Pixels = px(36.);
 const STACK_GAP: Pixels = px(32.);
 const LANE_GAP: Pixels = px(8.);
 /// The tighter pitch of the explore genre rows.
 const GENRE_GAP: Pixels = px(4.);
 const HEADING_GAP: Pixels = px(12.);
-const LEADING: f32 = 1.4;
+
+const TITLE_LEADING: f32 = 1.2;
 const HEADING: Pixels = px(140.);
 
 pub(crate) struct Shelves {
@@ -77,7 +82,7 @@ impl Shelves {
                 div()
                     .flex()
                     .flex_col()
-                    .gap_3()
+                    .gap_4()
                     .child(
                         Skeleton::new()
                             .w(HEADING)
@@ -203,13 +208,13 @@ impl Shelves {
         div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_4()
             .child(
                 div()
                     .flex()
                     .items_end()
                     .h(head(window, cx))
-                    .child(heading(i18n::translate(&section.title), cx)),
+                    .child(shelf_title(i18n::translate(&section.title), window, cx)),
             )
             .child(spread(cards, lanes))
             .into_any_element()
@@ -241,7 +246,7 @@ impl Shelves {
         div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_4()
             .child(
                 div()
                     .flex()
@@ -249,7 +254,7 @@ impl Shelves {
                     .justify_between()
                     .gap_4()
                     .h(head(window, cx))
-                    .child(heading(i18n::translate(&section.title), cx))
+                    .child(shelf_title(i18n::translate(&section.title), window, cx))
                     .when(crowded, |this| {
                         this.child(self.arrows(place, &handle, &glide, me))
                     }),
@@ -324,7 +329,7 @@ impl Shelves {
             .justify_between()
             .gap_4()
             .h(head(window, cx))
-            .child(heading(i18n::translate(&section.title), cx))
+            .child(shelf_title(i18n::translate(&section.title), window, cx))
             .child(
                 div()
                     .flex()
@@ -344,7 +349,7 @@ impl Shelves {
             return div()
                 .flex()
                 .flex_col()
-                .gap_3()
+                .gap_4()
                 .child(head)
                 .child(
                     div().flex().flex_wrap().w_full().gap(layout.gap).children(
@@ -363,7 +368,7 @@ impl Shelves {
         div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_4()
             .child(head)
             .child(
                 div().w_full().h(Card::tile_height(card, window, cx)).child(
@@ -409,6 +414,9 @@ impl Shelves {
         ))
         .small()
         .outline()
+        .rounded_full()
+        .size(NAV_BUTTON)
+        .px_0()
         .icon(match forward {
             true => "icons/chevron-right.svg",
             false => "icons/chevron-left.svg",
@@ -440,6 +448,9 @@ impl Shelves {
         Button::new(self.tag("shelf-more", place))
             .small()
             .outline()
+            .rounded_full()
+            .h(NAV_BUTTON)
+            .px_4()
             .label(match expanded {
                 true => t!("shelf-show-less"),
                 false => t!("shelf-see-all"),
@@ -496,6 +507,9 @@ impl Shelves {
         Button::new(id)
             .small()
             .outline()
+            .rounded_full()
+            .size(NAV_BUTTON)
+            .px_0()
             .icon(match forward {
                 true => "icons/chevron-right.svg",
                 false => "icons/chevron-left.svg",
@@ -617,10 +631,28 @@ fn spread(cards: Vec<AnyElement>, lanes: usize) -> Div {
         }))
 }
 
-fn head(window: &Window, cx: &App) -> Pixels {
+pub(crate) fn head(window: &Window, cx: &App) -> Pixels {
     let theme = *cx.theme();
 
-    snapped(theme.text(Text::Title) * LEADING, window).max(theme.metrics.control_small)
+    snapped(title_size(window, cx) * TITLE_LEADING, window).max(theme.metrics.control_small)
+}
+
+/// YouTube Music's shelf title: bold, 45 px once the content column is wide (1600 px window)
+/// and 28 px under that. Inter runs wider than YouTube Sans, so the wide size is 40 here to
+/// keep about the same line length.
+fn title_size(window: &Window, cx: &App) -> Pixels {
+    let theme = cx.theme();
+    match Chrome::content(window, cx) >= theme.zoomed(1200.) {
+        true => theme.zoomed(40.),
+        false => theme.zoomed(28.),
+    }
+}
+
+pub(crate) fn shelf_title(label: impl Into<SharedString>, window: &Window, cx: &App) -> Div {
+    heading(label, cx)
+        .text_size(title_size(window, cx))
+        .line_height(relative(TITLE_LEADING))
+        .font_weight(gpui::FontWeight::BOLD)
 }
 
 fn dressed(card: Card, tile: Option<Pixels>, cx: &App) -> Card {
@@ -702,7 +734,7 @@ impl Rail {
         div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_4()
             .child(
                 div()
                     .flex()
@@ -710,7 +742,7 @@ impl Rail {
                     .justify_between()
                     .gap_4()
                     .h(head(window, cx))
-                    .child(heading(title, cx))
+                    .child(shelf_title(title, window, cx))
                     .children(arrows),
             )
             .children(tabs)
@@ -752,13 +784,13 @@ impl Rail {
         div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_4()
             .child(
                 div()
                     .flex()
                     .items_end()
                     .h(head(window, cx))
-                    .child(heading(title, cx)),
+                    .child(shelf_title(title, window, cx)),
             )
             .child(
                 div()
@@ -843,6 +875,9 @@ fn arrow(
     Button::new(id)
         .small()
         .outline()
+        .rounded_full()
+        .size(NAV_BUTTON)
+        .px_0()
         .icon(match forward {
             true => "icons/chevron-right.svg",
             false => "icons/chevron-left.svg",

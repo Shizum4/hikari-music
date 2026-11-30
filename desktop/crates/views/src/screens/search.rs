@@ -20,9 +20,8 @@ use state::{
 };
 use ui::ActiveTheme as _;
 use ui::{
-    Activate, Card, Deck, Deselect, Pinnable, Popup, Room, Scrollbar, Scroller, SelectLeft,
-    SelectNext, SelectPrevious, SelectRight, Separator, Text, Theme, VAST, clock, eyebrow, heading,
-    scrolled, snapped, tabular, vacant,
+    Activate, Button, Card, Deck, Deselect, Pinnable, Popup, Room, Scrollbar, Scroller, SelectNext,
+    SelectPrevious, Text, Theme, VAST, clock, eyebrow, heading, scrolled, snapped, tabular, vacant,
 };
 
 use crate::shared::cards;
@@ -31,11 +30,13 @@ use crate::shared::pins::Pinned as _;
 use crate::shared::shelves;
 use crate::shared::trouble;
 
-const RAIL: Pixels = gpui::px(12.);
+/// Places for the songs beside the top result, clear of the list's own, so their ids differ.
+const BESIDE: usize = 10_000;
 const ROW_GAP: f32 = 0.25;
 const SONGS: &[Kind] = &[Kind::Song];
 const ARTISTS: &[Kind] = &[Kind::Artist];
-const RELEASES: &[Kind] = &[Kind::Album, Kind::Playlist];
+const ALBUMS: &[Kind] = &[Kind::Album];
+const PLAYLISTS: &[Kind] = &[Kind::Playlist];
 use crate::shared::tracks::{PlaybackStatus, playback_status};
 
 type Play = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -86,16 +87,13 @@ pub(crate) struct SearchView {
     home: Entity<Home>,
     playback: Entity<Playback>,
     playback_status: PlaybackStatus,
-    songs: Entity<Scrollbar>,
-    artists: Entity<Scrollbar>,
-    albums: Entity<Scrollbar>,
     mixed: Entity<Scrollbar>,
     browsing: Entity<Scrollbar>,
     track_menu: ItemMenu,
     context_menu: Option<(HitMenu, Point<Pixels>)>,
     focus: FocusHandle,
-    cursor: Option<(usize, usize)>,
-    rows: [usize; 3],
+    cursor: Option<usize>,
+    filter: Option<Kind>,
     lead: Rc<Cell<Pixels>>,
 }
 
@@ -113,6 +111,7 @@ impl SearchView {
         let input = cx.new(|cx| {
             Input::new("search-placeholder", cx)
                 .icon("icons/search.svg")
+                .large()
                 .clearable()
         });
 
@@ -132,7 +131,6 @@ impl SearchView {
             this.track_menu.reset(cx);
             this.context_menu = None;
             this.cursor = None;
-            this.rows = [0; 3];
             cx.notify();
         })
         .detach();
@@ -163,16 +161,13 @@ impl SearchView {
             home,
             playback,
             playback_status: current_playback,
-            songs: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
-            artists: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
-            albums: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
             mixed: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
             browsing: cx.new(|_| Scrollbar::new(ScrollHandle::new()).watching(me)),
             track_menu: ItemMenu::new(playlist_scrollbar, cx),
             context_menu: None,
             focus: cx.focus_handle(),
             cursor: None,
-            rows: [0; 3],
+            filter: None,
             lead: Rc::new(Cell::new(Pixels::ZERO)),
         }
     }
@@ -185,31 +180,18 @@ impl SearchView {
         if self.search.read(cx).query().trim().is_empty() {
             return;
         }
-        let stacked = stacked(window, cx);
-        match self.cursor {
-            None => {
-                let Some(column) = self.first_filled(0, stacked, cx) else {
-                    return;
-                };
-                self.place(column, 0);
-            }
-            Some((column, row)) => {
-                let last = self
-                    .seats(kinds(column, stacked), cx)
-                    .len()
-                    .saturating_sub(1);
-                if row < last {
-                    self.place(column, row + 1);
-                }
-            }
+        let next = self.cursor.map_or(0, |row| row + 1);
+        if next >= self.seats(self.only(), cx).len() {
+            return;
         }
+        self.cursor = Some(next);
         window.focus(&self.focus, cx);
         self.reveal(window, cx);
         cx.notify();
     }
 
     fn select_previous(&mut self, _: &SelectPrevious, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((column, row)) = self.cursor else {
+        let Some(row) = self.cursor else {
             return;
         };
         if row == 0 {
@@ -218,46 +200,17 @@ impl SearchView {
             cx.notify();
             return;
         }
-        self.place(column, row - 1);
+        self.cursor = Some(row - 1);
         window.focus(&self.focus, cx);
         self.reveal(window, cx);
         cx.notify();
     }
 
-    fn select_left(&mut self, _: &SelectLeft, window: &mut Window, cx: &mut Context<Self>) {
-        let stacked = stacked(window, cx);
-        let Some((column, _)) = self.cursor else {
+    fn activate_hit(&mut self, _: &Activate, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(row) = self.cursor else {
             return;
         };
-        let Some(next) = self.prev_filled(column, stacked, cx) else {
-            return;
-        };
-        self.hop(next, stacked, cx);
-        window.focus(&self.focus, cx);
-        self.reveal(window, cx);
-        cx.notify();
-    }
-
-    fn select_right(&mut self, _: &SelectRight, window: &mut Window, cx: &mut Context<Self>) {
-        let stacked = stacked(window, cx);
-        let Some((column, _)) = self.cursor else {
-            return;
-        };
-        let Some(next) = self.next_filled(column, stacked, cx) else {
-            return;
-        };
-        self.hop(next, stacked, cx);
-        window.focus(&self.focus, cx);
-        self.reveal(window, cx);
-        cx.notify();
-    }
-
-    fn activate_hit(&mut self, _: &Activate, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((column, row)) = self.cursor else {
-            return;
-        };
-        let stacked = stacked(window, cx);
-        let seats = self.seats(kinds(column, stacked), cx);
+        let seats = self.seats(self.only(), cx);
         let Some(&(at, _)) = seats.get(row) else {
             return;
         };
@@ -290,50 +243,64 @@ impl SearchView {
         cx.notify();
     }
 
-    fn place(&mut self, column: usize, row: usize) {
-        if let Some(slot) = self.rows.get_mut(column) {
-            *slot = row;
+    /// The kinds the results list shows: all of them, or the one its chip narrows it to.
+    fn only(&self) -> &'static [Kind] {
+        match self.filter {
+            None => &Kind::ALL,
+            Some(Kind::Song) => SONGS,
+            Some(Kind::Artist) => ARTISTS,
+            Some(Kind::Album) => ALBUMS,
+            Some(Kind::Playlist) => PLAYLISTS,
         }
-        self.cursor = Some((column, row));
     }
 
-    fn hop(&mut self, column: usize, stacked: bool, cx: &App) {
-        let last = self
-            .seats(kinds(column, stacked), cx)
-            .len()
-            .saturating_sub(1);
-        let row = self.rows.get(column).copied().unwrap_or(0).min(last);
-        self.place(column, row);
-    }
-
-    fn first_filled(&self, start: usize, stacked: bool, cx: &App) -> Option<usize> {
-        (start..columns(stacked)).find(|&column| !self.seats(kinds(column, stacked), cx).is_empty())
-    }
-
-    fn next_filled(&self, column: usize, stacked: bool, cx: &App) -> Option<usize> {
-        self.first_filled(column + 1, stacked, cx)
-    }
-
-    fn prev_filled(&self, column: usize, stacked: bool, cx: &App) -> Option<usize> {
-        (0..column)
-            .rev()
-            .find(|&at| !self.seats(kinds(at, stacked), cx).is_empty())
+    /// YouTube Music's filter chips over the results. A chip narrows the list to its kind, and
+    /// pressing the chosen one again brings every kind back.
+    fn chips(&self, cx: &Context<Self>) -> AnyElement {
+        const CHIPS: [(Kind, &str, &str); 4] = [
+            (Kind::Song, "search-chip-songs", "nav-songs"),
+            (Kind::Artist, "search-chip-artists", "nav-artists"),
+            (Kind::Album, "search-chip-albums", "nav-albums"),
+            (Kind::Playlist, "search-chip-playlists", "nav-playlists"),
+        ];
+        let theme = *cx.theme();
+        div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .children(CHIPS.into_iter().map(|(kind, id, key)| {
+                let chosen = self.filter == Some(kind);
+                let chip = Button::new(id)
+                    .label(i18n::lookup(key, None))
+                    .rounded_full();
+                match chosen {
+                    true => chip
+                        .fill(theme.foreground, theme.foreground)
+                        .tint(theme.background),
+                    false => chip.secondary(),
+                }
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.filter = (!chosen).then_some(kind);
+                    this.cursor = None;
+                    this.mixed
+                        .read(cx)
+                        .scroll()
+                        .set_offset(gpui::point(Pixels::ZERO, Pixels::ZERO));
+                    cx.notify();
+                }))
+            }))
+            .into_any_element()
     }
 
     fn reveal(&self, window: &Window, cx: &App) {
-        let Some((column, row)) = self.cursor else {
+        let Some(row) = self.cursor else {
             return;
         };
-        let stacked = stacked(window, cx);
-        let scroll = self.bar(column, stacked).read(cx).scroll().clone();
+        let scroll = self.mixed.read(cx).scroll().clone();
         let theme = *cx.theme();
         let height = snapped(theme.metrics.list_row, window);
         let gap = theme.font_size * ROW_GAP;
-        let above = match stacked {
-            true => self.lead.get(),
-            false => Pixels::ZERO,
-        };
-        let top = (height + gap) * row as f32 + above;
+        let top = (height + gap) * row as f32 + self.lead.get();
         let visible = scroll.bounds().size.height;
         if visible <= Pixels::ZERO {
             return;
@@ -348,15 +315,6 @@ impl SearchView {
             return;
         };
         scroll.set_offset(gpui::point(offset.x, offset.y - delta));
-    }
-
-    fn bar(&self, column: usize, stacked: bool) -> &Entity<Scrollbar> {
-        match (stacked, column) {
-            (true, _) => &self.mixed,
-            (false, 0) => &self.songs,
-            (false, 1) => &self.artists,
-            _ => &self.albums,
-        }
     }
 
     fn subtitle(&self, hit: &Hit, place: usize, compact: bool, theme: &Theme) -> AnyElement {
@@ -518,7 +476,9 @@ impl SearchView {
         Some((playing, play))
     }
 
-    fn best(&self, cx: &Context<Self>) -> Option<AnyElement> {
+    /// YouTube Music's top result: the best match as a large card, and beside it, when the
+    /// window is wide, the next three songs.
+    fn best(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let theme = *cx.theme();
         let hit = self.search.read(cx).best()?;
         let (kind, title, artists, target) = match hit {
@@ -550,7 +510,7 @@ impl SearchView {
 
         let me = cx.entity().downgrade();
         let card = Card::new("best", title)
-            .art(theme.metrics.cover * 0.45)
+            .art(theme.metrics.cover * 0.6)
             .cover(cover(hit).clone())
             .when(matches!(kind, Kind::Artist), Card::circle)
             .eyebrow(match hit {
@@ -572,7 +532,6 @@ impl SearchView {
             .flat()
             .gap_4()
             .p_3()
-            .bg(theme.secondary)
             .when_some(self.transport(hit, &me, cx), |card, (playing, play)| {
                 card.play(playing, play)
             })
@@ -583,14 +542,43 @@ impl SearchView {
             })
             .into_any_element();
 
+        let wide = Chrome::room(window, cx).fits(Room::Wide);
+        let songs: Vec<AnyElement> = match wide {
+            true => self
+                .search
+                .read(cx)
+                .hits()
+                .iter()
+                .skip(1)
+                .filter(|hit| matches!(hit, Hit::Song(_)))
+                .take(3)
+                .enumerate()
+                .map(|(at, hit)| self.row(hit, BESIDE + at, false, false, &me, cx))
+                .collect(),
+            false => Vec::new(),
+        };
+
         Some(
             div()
                 .flex()
-                .flex_col()
                 .flex_none()
-                .gap_2()
-                .child(eyebrow(t!("search-best-match"), cx).pb_1())
-                .child(card)
+                .items_center()
+                .gap_4()
+                .rounded(theme.radius)
+                .bg(theme.secondary)
+                .child(div().flex_1().min_w_0().child(card))
+                .when(!songs.is_empty(), |this| {
+                    this.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap_1()
+                            .p_3()
+                            .children(songs),
+                    )
+                })
                 .into_any_element(),
         )
     }
@@ -641,40 +629,10 @@ impl SearchView {
         )
     }
 
-    fn shell(
-        &self,
-        title: SharedString,
-        body: AnyElement,
-        gutter: Pixels,
-        cx: &Context<Self>,
-    ) -> AnyElement {
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .gap_1()
-            .child(div().pl(gutter).child(eyebrow(title, cx).pb_1()))
-            .child(body)
-            .into_any_element()
-    }
-
-    fn column(&self, kind: Kind, window: &Window, cx: &Context<Self>) -> AnyElement {
-        let (title, only) = match kind {
-            Kind::Song => (t!("search-songs"), SONGS),
-            Kind::Artist => (t!("search-artists"), ARTISTS),
-            Kind::Album | Kind::Playlist => (t!("search-albums-playlists"), RELEASES),
-        };
-        let body = self.deck(only, RAIL, None, window, cx);
-
-        self.shell(title, body, RAIL, cx)
-    }
-
     fn browse(&self, gutter: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let found = self.genres.read(cx).genres();
-        let theme = *cx.theme();
-        let pad = theme.metrics.inset;
+        // YouTube Music's page gutter
+        let pad = Chrome::gutter(window, cx);
         let width = cells::content_width(window, pad * 2., cx);
         let plates = shelves::grid("genre", found, width, window, cx);
 
@@ -742,15 +700,14 @@ impl SearchView {
     }
 
     fn everything(&self, gutter: Pixels, window: &Window, cx: &Context<Self>) -> AnyElement {
-        let lead = div()
-            .flex()
-            .flex_col()
-            .gap_6()
-            .children(self.best(cx))
-            .child(eyebrow(t!("search-results"), cx).pb_1())
-            .into_any_element();
+        let lead = match self.filter {
+            None => self
+                .best(window, cx)
+                .map(|best| div().pb_6().child(best).into_any_element()),
+            Some(_) => None,
+        };
 
-        self.deck(&Kind::ALL, gutter, Some(lead), window, cx)
+        self.deck(self.only(), gutter, lead, window, cx)
     }
 
     fn seats(&self, only: &[Kind], cx: &App) -> Vec<(usize, usize)> {
@@ -765,7 +722,9 @@ impl SearchView {
                 let kind = hit.kind();
                 let place = taken[seat(kind)];
                 taken[seat(kind)] += 1;
-                only.contains(&kind).then_some((at, place))
+                // the top result card already shows the first hit
+                let lead = at == 0 && self.filter.is_none();
+                (only.contains(&kind) && !lead).then_some((at, place))
             })
             .collect()
     }
@@ -778,12 +737,7 @@ impl SearchView {
         window: &Window,
         cx: &Context<Self>,
     ) -> AnyElement {
-        let (id, bar) = match only {
-            [Kind::Song] => ("search-songs", &self.songs),
-            [Kind::Artist] => ("search-artists", &self.artists),
-            [Kind::Album, Kind::Playlist] => ("search-albums", &self.albums),
-            _ => ("search-all", &self.mixed),
-        };
+        let (id, bar) = ("search-all", &self.mixed);
         let seats = self.seats(only, cx);
         if seats.is_empty() {
             let empty = vacant(t!("search-no-matches"), cx).flex_none();
@@ -801,7 +755,6 @@ impl SearchView {
         }
 
         let compact = only.len() > 1;
-        let column = column_of(only);
         let theme = *cx.theme();
         let row = snapped(theme.metrics.list_row, window);
         let scroll = bar.read(cx).scroll().clone();
@@ -833,7 +786,7 @@ impl SearchView {
                     hit,
                     place,
                     compact,
-                    this.cursor == Some((column, index)),
+                    this.cursor == Some(index),
                     &view.downgrade(),
                     cx,
                 )
@@ -849,35 +802,6 @@ impl SearchView {
                     .child(div().flex().flex_col().gap_1().children(lead).child(deck)),
             )
             .into_any_element()
-    }
-}
-
-fn stacked(window: &Window, cx: &App) -> bool {
-    !Chrome::room(window, cx).fits(Room::Wide)
-}
-
-fn columns(stacked: bool) -> usize {
-    match stacked {
-        true => 1,
-        false => 3,
-    }
-}
-
-fn kinds(column: usize, stacked: bool) -> &'static [Kind] {
-    match (stacked, column) {
-        (true, _) => &Kind::ALL,
-        (false, 0) => SONGS,
-        (false, 1) => ARTISTS,
-        _ => RELEASES,
-    }
-}
-
-fn column_of(only: &[Kind]) -> usize {
-    match only {
-        [Kind::Song] => 0,
-        [Kind::Artist] => 1,
-        [Kind::Album, Kind::Playlist] => 2,
-        _ => 0,
     }
 }
 
@@ -1046,9 +970,9 @@ impl Focusable for SearchView {
 impl Render for SearchView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        let pad = theme.metrics.inset;
+        // YouTube Music's page gutter
+        let pad = Chrome::gutter(window, cx);
         let width = cells::content_width(window, pad * 2., cx);
-        let stacked = !Chrome::room(window, cx).fits(Room::Wide);
         let inset = match width > VAST {
             true => (width - VAST) / 2.,
             false => Pixels::ZERO,
@@ -1084,20 +1008,9 @@ impl Render for SearchView {
         };
         let results = match self.failure(asked, gutter, cx) {
             Some(failure) => failure,
-            None => match (asked, stacked) {
-                (false, _) => self.browse(gutter, window, cx),
-                (true, true) => self.everything(gutter, window, cx),
-                (true, false) => div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .px(gutter)
-                    .child(self.column(Kind::Song, window, cx))
-                    .child(Separator::vertical())
-                    .child(self.column(Kind::Artist, window, cx))
-                    .child(Separator::vertical())
-                    .child(self.column(Kind::Album, window, cx))
-                    .into_any_element(),
+            None => match asked {
+                false => self.browse(gutter, window, cx),
+                true => self.everything(gutter, window, cx),
             },
         };
 
@@ -1105,18 +1018,16 @@ impl Render for SearchView {
             .flex()
             .flex_col()
             .size_full()
-            .gap_6()
-            .pt(pad)
+            .gap_4()
+            .pt(theme.metrics.inset)
             .key_context(SEARCH_CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(Self::select_next))
             .on_action(cx.listener(Self::select_previous))
-            .on_action(cx.listener(Self::select_left))
-            .on_action(cx.listener(Self::select_right))
             .on_action(cx.listener(Self::activate_hit))
             .on_action(cx.listener(Self::deselect_hit))
-            .when(!stacked, |this| {
-                this.children(self.best(cx).map(|best| div().px(gutter).child(best)))
+            .when(asked, |this| {
+                this.child(div().px(gutter).child(self.chips(cx)))
             })
             .child(results)
             .when_some(context_menu, |this, menu| this.child(menu))
