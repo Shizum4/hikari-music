@@ -2532,4 +2532,19 @@
     <string name="lyrics_editor_save_error">Nie udało się zapisać Twojego tekstu. Spróbuj ponownie przed opuszczeniem edytora.</string>
     <string name="lyrics_editor_limit_error">Ten tekst przekracza obsługiwany rozmiar. Twoja wersja robocza została zachowana. Skróć go przed wyeksportowaniem lub synchronizacją.</string>
     <string name="density_extra_large">Bardzo duża (150%)</string>
+    <string name="ytm_account_title">Konto YouTube Music</string>
+    <string name="ytm_account_overview">Import, pobieranie albo pełne konto</string>
+    <string name="ytm_account_off">Wyłączone</string>
+    <string name="ytm_account_off_desc">Bez konta. Wszystko zostaje na tym urządzeniu.</string>
+    <string name="ytm_account_import">Zaimportuj raz</string>
+    <string name="ytm_account_import_desc">Loguje się raz, kopiuje tu polubienia, playlisty, albumy i wykonawców, a potem zapomina konto. Nic nie trafia do Google.</string>
+    <string name="ytm_account_downloads">Tylko pobieranie</string>
+    <string name="ytm_account_downloads_desc">Używa konta tylko do odtwarzania i pobierania utworów, które YouTube by zablokował. Polubienia i playlisty zostają tutaj i nie trafiają do Google.</string>
+    <string name="ytm_account_full">Pełne konto</string>
+    <string name="ytm_account_full_desc">Wszystko zalogowane: strona główna i biblioteka, a polubienia i zmiany playlist z tego telefonu trafiają do YouTube Music.</string>
+    <string name="ytm_account_sign_in">Zaloguj się do YouTube Music</string>
+    <string name="ytm_account_sign_out">Wyloguj się</string>
+    <string name="ytm_account_import_now">Importuj teraz</string>
+    <string name="ytm_account_importing">Importowanie…</string>
+    <string name="ytm_account_import_done">Zaimportowano polubienia: %1$d, playlisty: %2$d, albumy: %3$d, wykonawców: %4$d</string>
 </resources>

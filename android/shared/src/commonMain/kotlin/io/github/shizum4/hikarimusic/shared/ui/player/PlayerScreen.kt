@@ -197,7 +197,6 @@ import io.github.shizum4.hikarimusic.shared.ui.components.LiquidBackground
 import io.github.shizum4.hikarimusic.shared.ui.components.LoadingScreen
 import io.github.shizum4.hikarimusic.shared.ui.components.LocalPlayerArtworkPrefetchUrls
 import io.github.shizum4.hikarimusic.shared.ui.components.PlayerMenuAction
-import io.github.shizum4.hikarimusic.shared.ui.components.PlayerPrimaryControls
 import io.github.shizum4.hikarimusic.shared.ui.components.PopupVisibility
 import io.github.shizum4.hikarimusic.shared.ui.components.SleepTimerDialog
 import io.github.shizum4.hikarimusic.shared.ui.components.TopRoundedSurfaceShape
@@ -899,7 +898,7 @@ fun PlayerScreen(
                     if (displayCutoutTopPadding > 0.dp) displayCutoutTopPadding + 4.dp else 0.dp,
                     if (isImmersive) 16.dp else 0.dp,
                 )
-            val nowPlayingTabsHeight = if (onNavigateToRelated != null) NowPlayingTabsHeight else 0.dp
+            val nowPlayingTabsHeight = NowPlayingTabsHeight
             val queuePeekHeight =
                 if (useLandscapeLayout) 0.dp else QueuePeekHeight + 16.dp + nowPlayingTabsHeight + navigationBarBottomPadding
             val queueSheetState =
@@ -2126,6 +2125,10 @@ fun PlayerScreen(
                                                     hapticManager.perform(HapticEvent.PRESS)
                                                     copyDisplayedSongLink()
                                                 },
+                                                onMoreClick = {
+                                                    hapticManager.perform(HapticEvent.PRESS)
+                                                    showPlayerMenu = true
+                                                },
                                             )
                                         }
                                     }
@@ -2217,7 +2220,7 @@ fun PlayerScreen(
                                                     )
                                                 }
 
-                                                PlayerType.VINTAGE -> {
+                                                PlayerType.VINTAGE, PlayerType.MODERN -> {
                                                     VintagePlayerControls(
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                         text = vintagePlayerControlsText(),
@@ -2248,39 +2251,6 @@ fun PlayerScreen(
                                                     )
                                                 }
 
-                                                PlayerType.MODERN -> {
-                                                    PlayerPrimaryControls(
-                                                        isPlaying = isPlaying,
-                                                        isLoading = isPlaybackLoading && contentActive,
-                                                        showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
-                                                        playText = stringResource(Res.string.play),
-                                                        pauseText = stringResource(Res.string.pause),
-                                                        onSkipPrevious = {
-                                                            Logger.d("Haptics", "Trigger PlayerScreen previous click")
-                                                            hapticManager.perform(HapticEvent.PRESS)
-                                                            viewModel.previous()
-                                                        },
-                                                        onTogglePlay = {
-                                                            Logger.d(
-                                                                "Haptics",
-                                                                "Trigger PlayerScreen play pause click isPlaying=$isPlaying",
-                                                            )
-                                                            viewModel.togglePlayPause()
-                                                        },
-                                                        onSkipNext = {
-                                                            Logger.d("Haptics", "Trigger PlayerScreen next click")
-                                                            hapticManager.perform(HapticEvent.PRESS)
-                                                            viewModel.next()
-                                                        },
-                                                        showLabels = true,
-                                                        sideButtonContainerColor = sideButtonContainerColor,
-                                                        sideButtonContentColor = sideButtonContentColor,
-                                                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        buttonHeight = primaryControlSize,
-                                                        playPauseFocusRequester = playPauseFocusRequester,
-                                                    )
-                                                }
                                             }
                                         }
                                     }
@@ -2387,15 +2357,9 @@ fun PlayerScreen(
                                             onToggleRepeat = viewModel::toggleRepeat,
                                             navigationBarBottomPadding = navigationBarBottomPadding,
                                             onOpenQueue = ::openQueueSheet,
-                                            onShowPlayerMenu = { showPlayerMenu = true },
                                             isLyricsVisible = uiState.isLyricsVisible,
                                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
-                                            isVideoAvailable = uiState.isVideoAvailable,
                                             isListenTogetherGuest = isListenTogetherGuest,
-                                            onOpenRelated =
-                                                onNavigateToRelated?.let { open ->
-                                                    currentSong?.id?.let { id -> { open(id) } }
-                                                },
                                         )
                                     }
                                 },

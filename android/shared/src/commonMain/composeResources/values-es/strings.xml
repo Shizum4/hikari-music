@@ -2595,4 +2595,19 @@
     <string name="desktop_tray_toggle_on_click_desc_mac">Al hacer clic con el botón derecho del ratón en el ícono de la bandeja, se abrirá o se cerrará la ventana de Hikari Music</string>
     <string name="desktop_omarchy_unsupported">Hikari Music no funciona en Omarchy. Usa otra distribución de Linux, Windows 10 o una versión posterior, o macOS.</string>
     <string name="learn_more">Más información</string>
+    <string name="ytm_account_title">Cuenta de YouTube Music</string>
+    <string name="ytm_account_overview">Importar, descargas o tu cuenta completa</string>
+    <string name="ytm_account_off">Desactivada</string>
+    <string name="ytm_account_off_desc">Sin cuenta. Todo se queda en este dispositivo.</string>
+    <string name="ytm_account_import">Importar una vez</string>
+    <string name="ytm_account_import_desc">Inicia sesión una vez para copiar aquí tus me gusta, listas, álbumes y artistas, y luego olvida la cuenta. No se envía nada a Google.</string>
+    <string name="ytm_account_downloads">Solo descargas</string>
+    <string name="ytm_account_downloads_desc">Usa la cuenta solo para reproducir y descargar canciones que YouTube bloquearía. Los me gusta y las listas se quedan aquí y nunca van a Google.</string>
+    <string name="ytm_account_full">Cuenta completa</string>
+    <string name="ytm_account_full_desc">Todo con sesión iniciada: tu inicio y biblioteca, y los me gusta y cambios en listas de este teléfono van a YouTube Music.</string>
+    <string name="ytm_account_sign_in">Iniciar sesión en YouTube Music</string>
+    <string name="ytm_account_sign_out">Cerrar sesión</string>
+    <string name="ytm_account_import_now">Importar ahora</string>
+    <string name="ytm_account_importing">Importando…</string>
+    <string name="ytm_account_import_done">Se importaron %1$d me gusta, %2$d listas, %3$d álbumes y %4$d artistas</string>
 </resources>

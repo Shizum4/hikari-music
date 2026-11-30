@@ -764,4 +764,19 @@
     <string name="appearance_play_videos_in_mini_player" tools:ignore="MissingTranslation">用迷你播放器播放影片</string>
     <string name="appearance_play_videos_in_mini_player_desc" tools:ignore="MissingTranslation">迷你播放器關閉時，仍然顯示音樂影片</string>
     <string name="appearance_mini_player_swipe_sensitivity">滑動敏感度</string>
+    <string name="ytm_account_title">YouTube Music 帳戶</string>
+    <string name="ytm_account_overview">匯入、下載或完整帳戶</string>
+    <string name="ytm_account_off">關閉</string>
+    <string name="ytm_account_off_desc">不使用帳戶，一切都留在本裝置。</string>
+    <string name="ytm_account_import">匯入一次</string>
+    <string name="ytm_account_import_desc">登入一次，把你的喜歡、播放清單、專輯和藝人複製到這裡，然後忘記帳戶。不會傳送任何內容給 Google。</string>
+    <string name="ytm_account_downloads">僅用於下載</string>
+    <string name="ytm_account_downloads_desc">帳戶只用於播放和下載 YouTube 會封鎖的歌曲。喜歡和播放清單留在這裡，絕不會傳給 Google。</string>
+    <string name="ytm_account_full">完整帳戶</string>
+    <string name="ytm_account_full_desc">全部登入：你的首頁和音樂庫，以及在這支手機上的喜歡和播放清單變更都會同步到 YouTube Music。</string>
+    <string name="ytm_account_sign_in">登入 YouTube Music</string>
+    <string name="ytm_account_sign_out">登出</string>
+    <string name="ytm_account_import_now">立即匯入</string>
+    <string name="ytm_account_importing">正在匯入…</string>
+    <string name="ytm_account_import_done">已匯入 %1$d 個喜歡、%2$d 個播放清單、%3$d 張專輯和 %4$d 位藝人</string>
 </resources>

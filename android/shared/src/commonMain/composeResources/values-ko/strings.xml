@@ -494,4 +494,19 @@
     <string name="settings_resume_prompt_summary">앱을 시작할 때 저장된 대기열을 다시 재생하기 전에 확인</string>
     <string name="settings_player_layout_summary">커버와 재생 컨트롤의 배치 변경</string>
     <string name="settings_filter_q_summary">Q는 선택한 필터의 대역폭이나 공명을 조절합니다</string>
+    <string name="ytm_account_title">YouTube Music 계정</string>
+    <string name="ytm_account_overview">가져오기, 다운로드 또는 전체 계정</string>
+    <string name="ytm_account_off">끄기</string>
+    <string name="ytm_account_off_desc">계정 없음. 모든 것이 이 기기에 남습니다.</string>
+    <string name="ytm_account_import">한 번 가져오기</string>
+    <string name="ytm_account_import_desc">한 번 로그인해 좋아요, 재생목록, 앨범, 아티스트를 여기로 복사한 뒤 계정을 잊습니다. Google에는 아무것도 보내지 않습니다.</string>
+    <string name="ytm_account_downloads">다운로드 전용</string>
+    <string name="ytm_account_downloads_desc">YouTube가 막을 곡을 재생하고 다운로드할 때만 계정을 사용합니다. 좋아요와 재생목록은 여기에 남고 Google로 가지 않습니다.</string>
+    <string name="ytm_account_full">전체 계정</string>
+    <string name="ytm_account_full_desc">모두 로그인 상태: 홈과 보관함, 그리고 이 휴대폰에서의 좋아요와 재생목록 변경이 YouTube Music에 반영됩니다.</string>
+    <string name="ytm_account_sign_in">YouTube Music에 로그인</string>
+    <string name="ytm_account_sign_out">로그아웃</string>
+    <string name="ytm_account_import_now">지금 가져오기</string>
+    <string name="ytm_account_importing">가져오는 중…</string>
+    <string name="ytm_account_import_done">좋아요 %1$d개, 재생목록 %2$d개, 앨범 %3$d개, 아티스트 %4$d명을 가져왔습니다</string>
 </resources>

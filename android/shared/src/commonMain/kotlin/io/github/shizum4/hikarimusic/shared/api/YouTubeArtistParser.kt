@@ -1,5 +1,7 @@
 package io.github.shizum4.hikarimusic.shared.api
 
+import io.github.shizum4.hikarimusic.shared.model.YTItem
+
 import com.metrolist.innertubex.models.response.BrowseResponse
 import io.github.shizum4.hikarimusic.shared.api.YouTubeResponseParser.bestChannelThumbnailUrl
 import io.github.shizum4.hikarimusic.shared.api.YouTubeResponseParser.cleanSubscriberCount
@@ -306,7 +308,29 @@ internal object YouTubeArtistParser {
                 }
         }
         return BlockedContent.filterArtistPage(ArtistPageResult(sections, sectionBrowseIds)).let { page ->
-            page.copy(sections = artistSectionsWithLatestRelease(page.sections))
+            page.copy(sections = capArtistSections(artistSectionsWithLatestRelease(page.sections)))
+        }
+    }
+}
+
+/** Shelves an artist or channel page shows at most; YouTube can return dozens on a channel. */
+internal const val ARTIST_SECTION_LIMIT = 8
+
+/** Drops items an earlier shelf already showed, then empty shelves, then everything past [ARTIST_SECTION_LIMIT]. */
+internal fun capArtistSections(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> {
+    val seen = mutableSetOf<String>()
+    var shelves = 0
+    return buildMap {
+        sections.forEach { (title, items) ->
+            if (title == "header") {
+                put(title, items)
+                return@forEach
+            }
+            val fresh = items.filter { seen.add(it.id) }
+            if (fresh.isNotEmpty() && shelves < ARTIST_SECTION_LIMIT) {
+                put(title, fresh)
+                shelves++
+            }
         }
     }
 }

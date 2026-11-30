@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
+import io.github.shizum4.hikarimusic.shared.generated.resources.action_download
 import io.github.shizum4.hikarimusic.shared.generated.resources.add_to_favorites
 import io.github.shizum4.hikarimusic.shared.generated.resources.remove_from_favorites
 import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
@@ -48,6 +49,7 @@ fun PlaylistHeaderActions(
     isFavorite: Boolean,
     onFavorite: (() -> Unit)?,
     buttonHeight: Dp,
+    onDownload: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -58,6 +60,15 @@ fun PlaylistHeaderActions(
             HeaderPlaybackButtons(onPlayAll, onShuffle, playLabel, shuffleLabel, buttonHeight, Modifier.weight(1f))
         } else {
             Spacer(Modifier.weight(1f))
+        }
+        if (onDownload != null) {
+            FilledTonalButton(
+                onClick = onDownload,
+                modifier = Modifier.height(buttonHeight).width(56.dp).tvFocusHighlight(CircleShape),
+                contentPadding = PaddingValues(0.dp),
+            ) {
+                Icon(HikariIcons.Outlined.Download, stringResource(Res.string.action_download), Modifier.size(22.dp))
+            }
         }
         if (onFavorite != null) {
             ToggleButton(

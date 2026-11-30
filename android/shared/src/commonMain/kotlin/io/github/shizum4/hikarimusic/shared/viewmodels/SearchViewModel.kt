@@ -13,6 +13,7 @@ import io.github.shizum4.hikarimusic.shared.model.filterAvailableSearchFilters
 import io.github.shizum4.hikarimusic.shared.settings.BlockedContent
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
+import io.github.shizum4.hikarimusic.shared.soundcloud.mergeSoundCloudResults
 import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -608,7 +609,7 @@ class SearchViewModel(
         }
 
     private fun SearchSummaryPage.withSoundCloud(songs: List<SongItem>): SearchSummaryPage =
-        if (songs.isEmpty()) this else copy(summaries = summaries + SearchSummary(SOUNDCLOUD_SEARCH_SECTION, songs))
+        copy(summaries = mergeSoundCloudResults(summaries, songs, SOUNDCLOUD_SEARCH_SECTION))
 
     private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage =
         copy(

@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +57,9 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.hours
 import io.github.shizum4.hikarimusic.shared.generated.resources.hours_and_minutes
 import io.github.shizum4.hikarimusic.shared.generated.resources.less_than_one_minute
 import io.github.shizum4.hikarimusic.shared.generated.resources.lyrics
+import io.github.shizum4.hikarimusic.shared.generated.resources.queue
+import io.github.shizum4.hikarimusic.shared.generated.resources.repeat
+import io.github.shizum4.hikarimusic.shared.generated.resources.shuffle
 import io.github.shizum4.hikarimusic.shared.generated.resources.minutes
 import io.github.shizum4.hikarimusic.shared.generated.resources.more_options
 import io.github.shizum4.hikarimusic.shared.generated.resources.mute
@@ -94,7 +99,6 @@ internal fun Modifier.focusedPlayerBorder(
 ): Modifier = focusOutline(shape, color, borderWidth)
 
 @Composable
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 internal fun PlayerBottomControls(
     sleepTimerState: SleepTimerState,
     onShowSleepTimer: () -> Unit,
@@ -104,253 +108,96 @@ internal fun PlayerBottomControls(
     onToggleRepeat: () -> Unit,
     navigationBarBottomPadding: Dp,
     onOpenQueue: () -> Unit,
-    onShowPlayerMenu: () -> Unit,
     isLyricsVisible: Boolean,
     onIsLyricsVisibleChange: (Boolean) -> Unit,
-    isVideoAvailable: Boolean = false,
-    onFullscreenClick: (() -> Unit)? = null,
-    isFullscreen: Boolean = false,
-    onDeviceConnectClick: (() -> Unit)? = null,
-    isDeviceConnectActive: Boolean = false,
     modifier: Modifier = Modifier,
     isListenTogetherGuest: Boolean = false,
-    controlHeight: Dp = QueuePeekHeight,
-    touchTarget: Dp = 40.dp,
-    showQueueHandle: Boolean = true,
-    onOpenRelated: (() -> Unit)? = null,
+    onShowPlayerMenu: (() -> Unit)? = null,
 ) {
+    // ArchiveTune layout: a volume slider, then round queue/lyrics/sleep/shuffle/repeat buttons and the Connect pill.
     val hapticManager = rememberHikariHaptics()
-    val playerConnection = LocalPlayerSession.current
-    val volume by playerConnection?.volume?.collectAsState() ?: remember { mutableFloatStateOf(1f) }
-    var lastAudibleVolume by remember { mutableFloatStateOf(1f) }
-
-    LaunchedEffect(volume) {
-        if (volume > 0.01f) lastAudibleVolume = volume
-    }
-
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .focusProperties { canFocus = false }
-                .clickable(
-                    enabled = showQueueHandle,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {
-                        hapticManager.perform(HapticEvent.PRESS)
-                        onOpenQueue()
-                    },
-                ).padding(bottom = navigationBarBottomPadding),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = navigationBarBottomPadding + 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (showQueueHandle) {
-            Spacer(modifier = Modifier.height(8.dp))
-            if (LocalIsTv.current) {
-                Box(
-                    modifier =
-                        Modifier
-                            .width(36.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
-                )
-            } else {
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-        if (onOpenRelated != null) {
-            NowPlayingTabs(
-                lyricsOn = isLyricsVisible,
-                onUpNext = {
-                    hapticManager.perform(HapticEvent.PRESS)
-                    onOpenQueue()
-                },
-                onLyrics = {
-                    hapticManager.toggle(!isLyricsVisible)
-                    onIsLyricsVisibleChange(!isLyricsVisible)
-                },
-                onRelated = {
-                    hapticManager.perform(HapticEvent.PRESS)
-                    onOpenRelated()
-                },
-                modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
-            )
-        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(Modifier.height(NowPlayingTabsHeight - 8.dp), contentAlignment = Alignment.Center) { PlayerVolumeControl() }
+        Spacer(modifier = Modifier.height(8.dp))
         Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            PlayerConnectedButtonGroup(
-                onQueueClick = onOpenQueue,
-                onLyricsClick = {
-                    Logger.d("Haptics", "Trigger PlayerScreen lyrics button click")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PlayerRoundButton(HikariIcons.AutoMirrored.Rounded.QueueMusic, stringResource(Res.string.queue), onClick = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onOpenQueue()
+                })
+                PlayerRoundButton(HikariIcons.Default.Lyrics, stringResource(Res.string.lyrics), checked = isLyricsVisible, onClick = {
                     hapticManager.toggle(!isLyricsVisible)
                     onIsLyricsVisibleChange(!isLyricsVisible)
-                },
-                isLyricsActive = isLyricsVisible,
-                isQueueActive = false,
-                modifier = Modifier.weight(1f, fill = false),
-                compact = false,
-                volume = volume,
-                onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
-                onShuffleClick =
-                    onToggleShuffle?.takeUnless { isListenTogetherGuest }?.let { toggleShuffle ->
-                        {
-                            Logger.d("Haptics", "Trigger PlayerScreen shuffle button click")
-                            hapticManager.toggle(!isShuffleOn)
-                            toggleShuffle()
-                        }
-                    },
-                isShuffled = isShuffleOn,
-                onRepeatClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            Logger.d("Haptics", "Trigger PlayerScreen repeat button click")
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onToggleRepeat()
-                        }
-                    } else {
-                        null
-                    },
-                repeatMode =
-                    when (repeatMode) {
-                        1 -> RepeatMode.ONE
-                        2 -> RepeatMode.ALL
-                        else -> RepeatMode.OFF
-                    },
-                onSleepTimerClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onShowSleepTimer()
-                        }
-                    } else {
-                        null
-                    },
-                isSleepTimerActive = sleepTimerState.isActive,
-                sleepTimerDisplay =
-                    sleepTimerState.remainingMs
-                        ?.takeIf { sleepTimerState.isActive }
-                        ?.let(::formatSleepTimerRemaining),
-                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
-                onDeviceConnectClick = onDeviceConnectClick,
-                isDeviceConnectActive = isDeviceConnectActive,
-                touchTarget = touchTarget,
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (isListenTogetherGuest) {
-                    IconButton(
+                })
+                if (!isListenTogetherGuest) {
+                    PlayerRoundButton(
+                        HikariIcons.Default.Bedtime,
+                        sleepTimerContentDescription(sleepTimerState),
+                        checked = sleepTimerState.isActive,
                         onClick = {
                             hapticManager.perform(HapticEvent.PRESS)
-                            if (volume > 0.01f) {
-                                playerConnection?.setVolume(0f)
-                            } else {
-                                playerConnection?.setVolume(lastAudibleVolume.coerceAtLeast(0.25f))
-                            }
+                            onShowSleepTimer()
                         },
-                        modifier = Modifier.size(touchTarget),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector =
-                                if (volume > 0.01f) {
-                                    HikariIcons.AutoMirrored.Filled.VolumeOff
-                                } else {
-                                    HikariIcons.AutoMirrored.Filled.VolumeUp
-                                },
-                            contentDescription = stringResource(if (volume > 0.01f) Res.string.mute else Res.string.unmute),
-                            modifier = Modifier.size(22.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    )
+                    onToggleShuffle?.let { toggleShuffle ->
+                        PlayerRoundButton(HikariIcons.Rounded.Shuffle, stringResource(Res.string.shuffle), checked = isShuffleOn, onClick = {
+                            hapticManager.toggle(!isShuffleOn)
+                            toggleShuffle()
+                        })
                     }
-                }
-
-                FilledTonalIconButton(
-                    onClick = {
-                        hapticManager.perform(HapticEvent.PRESS)
-                        onShowPlayerMenu()
-                    },
-                    shapes = IconButtonDefaults.shapes(shape = CircleShape),
-                    modifier =
-                        Modifier
-                            .size(touchTarget)
-                            .focusedPlayerBorder(CircleShape)
-                            .navigationPopupSource()
-                            .playerControlBlend(),
-                    colors =
-                        IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = playerInactiveControlContainerColor(),
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        ),
-                ) {
-                    Icon(
-                        HikariIcons.Default.MoreVert,
-                        contentDescription = stringResource(Res.string.more_options),
-                        modifier = Modifier.size(24.dp),
+                    PlayerRoundButton(
+                        if (repeatMode == 1) HikariIcons.Rounded.RepeatOne else HikariIcons.Rounded.Repeat,
+                        stringResource(Res.string.repeat),
+                        checked = repeatMode != 0,
+                        onClick = {
+                            hapticManager.perform(HapticEvent.PRESS)
+                            onToggleRepeat()
+                        },
                     )
                 }
+                // The phone player has the menu beside the title, the tablet layout keeps it here.
+                onShowPlayerMenu?.let { PlayerRoundButton(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options), it) }
             }
+            LocalPlayerPlatform.current.ConnectButton()
         }
     }
 }
 
-/** the room [NowPlayingTabs] takes above the player's buttons */
+/** the room the volume row takes above the player's buttons */
 internal val NowPlayingTabsHeight = 56.dp
 
-/**
- * YT Music's Up next / Lyrics / Related, drawn as Hikari's NowTabs (MusicScreens.kt): one segmented
- * bar, 20 dp corners, the chosen tab on the page colour.
- */
+/** A round translucent player button, as ArchiveTune draws its secondary controls. */
 @Composable
-private fun NowPlayingTabs(
-    lyricsOn: Boolean,
-    onUpNext: () -> Unit,
-    onLyrics: () -> Unit,
-    onRelated: () -> Unit,
+internal fun PlayerRoundButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    checked: Boolean = false,
+    size: Dp = 44.dp,
 ) {
-    val c = MaterialTheme.colorScheme
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.onBackground.copy(alpha = 0.07f))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (checked) colors.primary.copy(alpha = 0.35f) else colors.onSurface.copy(alpha = 0.10f),
+        contentColor = colors.onSurface,
+        modifier = modifier.size(size).focusedPlayerBorder(CircleShape).semantics { contentDescription = description },
     ) {
-        listOf(
-            Triple(Res.string.up_next, false, onUpNext),
-            Triple(Res.string.lyrics, lyricsOn, onLyrics),
-            Triple(Res.string.related, false, onRelated),
-        ).forEach { (label, on, onClick) ->
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (on) c.background else Color.Transparent)
-                    .clickable(onClick = onClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(label),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = if (on) c.onBackground else c.onSurfaceVariant,
-                )
-            }
-        }
+        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, modifier = Modifier.size(size * 0.5f)) }
     }
 }
 
@@ -367,7 +214,7 @@ internal fun PlayerVolumeControl() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(HikariIcons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+        Icon(HikariIcons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface)
         Slider(
             state = sliderState,
             onValueChange = playerConnection::setVolume,

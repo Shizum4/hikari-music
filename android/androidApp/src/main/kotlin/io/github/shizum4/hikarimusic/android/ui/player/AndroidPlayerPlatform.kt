@@ -44,6 +44,7 @@ import io.github.shizum4.hikarimusic.android.deviceconnect.AndroidDeviceConnect
 import io.github.shizum4.hikarimusic.android.listentogether.AndroidListenTogetherManager
 import io.github.shizum4.hikarimusic.android.playback.PlayerConnection
 import io.github.shizum4.hikarimusic.android.playback.SongDownloadManager
+import io.github.shizum4.hikarimusic.android.sync.HubConnectPill
 import io.github.shizum4.hikarimusic.android.ui.component.AdaptiveModalBottomSheet
 import io.github.shizum4.hikarimusic.android.ui.download.rememberDownloadPermissionGate
 import io.github.shizum4.hikarimusic.android.ui.screens.PlayerDeviceConnectSheet
@@ -448,6 +449,9 @@ class AndroidPlayerPlatform(
             },
         )
     }
+
+    @Composable
+    override fun ConnectButton() = HubConnectPill()
 
     @Composable
     override fun DeviceConnectSheet(

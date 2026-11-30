@@ -57,6 +57,7 @@ import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAboutScr
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAutoScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.BackupRestoreScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.SyncSettingsScreen
+import io.github.shizum4.hikarimusic.android.ui.screens.settings.YouTubeAccountSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.DevtoolsSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.StorageSettingsScreen
@@ -330,6 +331,7 @@ fun SettingsScreen(
             add(SettingsPageId.BLOCKED_SONGS)
             add(SettingsPageId.STORAGE)
             add(SettingsPageId.SYNC)
+            add(SettingsPageId.YOUTUBE_ACCOUNT)
             add(SettingsPageId.BACKUP_RESTORE)
             if (BuildConfig.UPDATER_ENABLED) {
                 add(SettingsPageId.UPDATES)
@@ -489,6 +491,10 @@ fun SettingsScreen(
 
                                 SettingsPageId.SYNC -> {
                                     SyncSettingsScreen(onBack)
+                                }
+
+                                SettingsPageId.YOUTUBE_ACCOUNT -> {
+                                    YouTubeAccountSettingsScreen(onBack)
                                 }
 
                                 SettingsPageId.BACKUP_RESTORE -> {

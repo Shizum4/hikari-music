@@ -5772,4 +5772,19 @@
     <string name="takeout_import_started">Importing your Takeout. This can take a few minutes.</string>
     <string name="takeout_import_done">Takeout imported: %1$d likes, %2$d playlists, %3$d plays</string>
     <string name="takeout_import_failed">Could not import the Takeout: %1$s</string>
+    <string name="ytm_account_title">YouTube Music account</string>
+    <string name="ytm_account_overview">Import, downloads or your full account</string>
+    <string name="ytm_account_off">Off</string>
+    <string name="ytm_account_off_desc">No account. Everything stays on this device.</string>
+    <string name="ytm_account_import">Import once</string>
+    <string name="ytm_account_import_desc">Signs in once to copy your likes, playlists, albums and artists here, then forgets the account. Nothing is sent to Google.</string>
+    <string name="ytm_account_downloads">Downloads only</string>
+    <string name="ytm_account_downloads_desc">Uses the account only to play and download songs YouTube would otherwise block. Likes and playlists stay here and never go to Google.</string>
+    <string name="ytm_account_full">Full account</string>
+    <string name="ytm_account_full_desc">Everything signed in: your Home and library, and likes and playlist edits on this phone go to YouTube Music.</string>
+    <string name="ytm_account_sign_in">Sign in to YouTube Music</string>
+    <string name="ytm_account_sign_out">Sign out</string>
+    <string name="ytm_account_import_now">Import now</string>
+    <string name="ytm_account_importing">Importing…</string>
+    <string name="ytm_account_import_done">Imported %1$d likes, %2$d playlists, %3$d albums and %4$d artists</string>
 </resources>
