@@ -3,6 +3,29 @@
 Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
 
+## 0.1.7 (2026-11-30 evening, bead HikariMusic-745)
+
+Published (release `d7d01057`), installed on the PC (binary + hub, hub answers 0.1.7). POCO/Quest
+update from the in-app prompt. Branches `desk-017` and `android-017` merged.
+
+- Both: YouTube Music account in Settings with off / import once / downloads only / full. PC signs in
+  by pasting the Cookie header (no webview, PLAN.md notes it), Android through Google's page. Import
+  and downloads modes refuse every write to Google (likes, playlists, subscriptions, feedback, play
+  stats). Import merges likes, playlists, saved albums, subscriptions without duplicates and without
+  resurrecting tombstoned likes. Full on Android uses Metrolist's merge: every local like (synced ones
+  too) becomes a YouTube like, so a confirm dialog with the count shows first. Full on PC pushes only
+  likes/edits made on the PC. Real Google sign-in is untested on both.
+- Both: unified YouTube + SoundCloud search with dedupe, SoundCloud tracks show real artist/album
+  (separate SoundCloud artist/album pages not built), Home puts own shelves first, auto-download on
+  like (default on, UI likes on that device only, never synced/imported likes, no back-fill),
+  languages trimmed to en es ja pl de ru zh (+ko on Android, PC has no Korean).
+- Android: ArchiveTune-style player (screens `docs/screens/017-*`), Connect button in the player
+  (orange while another device plays, idle phone mirrors the remote song and controls it), top-bar
+  Connect removed, Download all in playlist/album/Liked headers, artist pages capped at 8 shelves.
+  Not done: tapping queue rows while mirroring a remote device.
+- PC: updater checks at start + every 15 min with an Update/Later prompt and a What's new card,
+  likes sorted newest first, sidebar play buttons, Connect button orange + remote song in the bar.
+
 ## Desktop and Android follow-up to 0.1.5
 
 Hikari Music 0.1.6 is published on GitHub for Linux and Android, with the source archive. The
