@@ -791,15 +791,7 @@ settings-version-detail = The build of Hikari Music you are running
 settings-license = License
 settings-license-detail = GNU General Public License version 3 or later
 settings-license-view = Read the license
-settings-source = Source code
-settings-source-detail = The corresponding source for this build
-settings-source-view = Open the repository
-settings-team = Team
-settings-team-github = GitHub
-settings-role-lead-maintainer = Lead Maintainer
-settings-role-maintainer = Maintainer
-settings-role-contributor = Contributor
-settings-notice = Hikari Music is a fork of Sonora. Copyright © 2026 Sonora Contributors. It comes with absolutely no warranty. It is free software, and you are welcome to redistribute it under the terms of the GNU General Public License version 3 or later. Hikari Music is unofficial and is not affiliated with Google or YouTube.
+settings-notice = Licensed under the GNU General Public License version 3 or later. It comes with absolutely no warranty. Hikari Music is unofficial and is not affiliated with Google or YouTube.
 
 # themes
 theme-system = System

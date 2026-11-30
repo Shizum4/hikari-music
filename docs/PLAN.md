@@ -10,7 +10,7 @@ files are an optional per-device download). Two native apps, no web wrappers:
 
 | Platform | Base | Why |
 |---|---|---|
-| Android (POCO F6, Meta Quest 3) | Fork of **Metrolist** (Kotlin, Compose, GPL-3), Android module only | Closest to YT Music, best maintained, most wanted features already there |
+| Android (POCO F6, Meta Quest 3) | Fork of an open-source Kotlin/Compose YouTube Music client (GPL-3), Android module only | Closest to YT Music, best maintained, most wanted features already there |
 | Linux PC + laptop | **Sonora** (Rust + GPUI, GPL-3), hard restyle to YT Music web | Native and very light, already has YouTube, lyrics, EQ, downloads |
 
 Plus selected **ArchiveTune** features ported into the Android app.
@@ -18,14 +18,14 @@ Plus selected **ArchiveTune** features ported into the Android app.
 ## Hard rules
 
 - **No YouTube account.** Signed-out only, like Hikari. Remove/hide every sign-in path
-  from Metrolist and Sonora's YouTube login.
+  from the Android base and Sonora's YouTube login.
 - **Fully separate from Hikari.** Own package id, own data dirs, own hub, own port.
   Hikari Music history never touches Hikari's recommendations and the reverse.
 - **Downloads are the library.** Library tab = what is on disk.
 - **AMOLED pure black only.** No other themes.
 - **Lightweight.** PC targets: idle RAM under ~80 MB, cold start under 1 s, no JVM, no
-  WebView. Android: no WebView screens, strip unused Metrolist modules.
-- **Licenses:** both bases are GPL-3, so Hikari Music is GPL-3. Keep upstream notices.
+  WebView. Android: no WebView screens, strip unused upstream modules.
+- **Licenses:** both bases are GPL-3, so Hikari Music is GPL-3. Shizu (2026-11-30): no upstream branding, credits or contributor lists anywhere; keep the license files and a GPL-3.0 notice in each app's About.
 
 ## Identity
 
@@ -39,7 +39,7 @@ Plus selected **ArchiveTune** features ported into the Android app.
 
 ```
 HikariMusic/
-  android/     Metrolist fork (git subtree, history kept), desktop/ios KMP targets removed
+  android/     Android app (git subtree, history kept), desktop/ios KMP targets removed
   desktop/     Sonora (git subtree from Sonora's local-work branch, history kept)
   protocol/    sync JSON schema + fixtures shared by both apps (tests on both sides read them)
   scripts/     publish.sh, install-linux.sh, android.sh
@@ -89,7 +89,7 @@ HikariMusic/
   embedded, `.lrc` lyrics saved next to each file.
 - Folders: phone `/sdcard/Music/Hikari`, PC `~/Music/Hikari`, layout
   `Artist/Album/NN - Title.ext` (Sonora's `crates/music/src/downloads.rs` already does this).
-  Android needs real shared storage (MediaStore or all-files access), not Metrolist's
+  Android needs real shared storage (MediaStore or all-files access), not the base's
   app-private ExoPlayer cache.
 - Sync moves only library data (likes, playlists, history, the download record). Each device
   downloads its own files.
@@ -103,17 +103,17 @@ HikariMusic/
 
 ## Features
 
-From Metrolist/ArchiveTune, only these (everything else gets removed or hidden):
+From the Android base and ArchiveTune, only these (everything else gets removed or hidden):
 
 - **Audio:** crossfade + gapless, equalizer + tempo/pitch/speed, EBU R128 loudness
   normalization + skip silence.
 - **Lyrics:** synced + word-by-word (Apple Music style view), translation + romanization,
   saved with downloads for offline, Shazam-style recognition (then one tap to download).
-- **Social:** Listen Together (over the Hikari Music hub, not Metrolist's server),
+- **Social:** Listen Together (over the Hikari Music hub, no public server),
   listening stats from local history, Last.fm + ListenBrainz scrobbling, Discord Rich
   Presence (PC native IPC, phone via token).
-- **Phone:** Android Auto, imports (Spotify playlists, YT Music Takeout, Metrolist and
-  ArchiveTune backups), music videos + canvas.
+- **Phone:** Android Auto, imports (Spotify playlists, YT Music Takeout, backups of the
+  Android base and ArchiveTune), music videos + canvas.
 - **PC video:** in-app, song/video switch inside the Hikari Music window via embedded
   libmpv rendered into GPUI. Canvas in-app too.
 - **SoundCloud, no account, both apps:** search, play, download, like, like YouTube results.
@@ -132,7 +132,7 @@ From Metrolist/ArchiveTune, only these (everything else gets removed or hidden):
   Music, which reads the title/artist from Spotify's public page (no account) and
   opens the best YouTube Music match, or SoundCloud when YouTube has none, with
   "no match found" plus a search prefilled when neither exists.
-  Android: intent filters (Metrolist already has the YouTube ones, keep them from
+  Android: intent filters (the Android base already has the YouTube ones, keep them from
   phase 0). PC: `hikari-music <url>` + `.desktop` MimeType/x-scheme-handler, single
   instance hands the URL to the running window.
   Browser clicks (Shizu, 2026-11-29): Hikari Music registers as the default https
@@ -190,7 +190,7 @@ Copy `~/Documents/oCode/Shiori/docs/UPDATES.md` and `scripts/publish.sh`:
 Each phase ends with something Shizu can install and try. Slices inside a phase are
 independent enough for parallel agents (beads + Agent Mail, see global CLAUDE.md).
 
-0. **Bootstrap.** Create the repo, subtree Metrolist into `android/` and Sonora into
+0. **Bootstrap.** Create the repo, subtree the Android base into `android/` and Sonora into
    `desktop/`, rename ids/names/icons, both build. Strip sign-in, KMP desktop/iOS targets,
    unused themes, and the Sonora crates listed under Sonora cleanup. Write `docs/HANDOFF.md`.
 1. **Skin + shell.** Hikari tokens + AMOLED on Android, Home/Explore/Library tabs, profile

@@ -130,7 +130,7 @@ All eight agent branches (p2-*, p3-hub-room, p4-*-updater, p5-*) died mid-sessio
 uncommitted work. Each was salvaged as a `wip(...)` commit, finished, and merged into main.
 Fixes made while merging: the in-flight download test, the SoundCloud audio error type and
 client_id test data, the Android updater screen (missing brace and import), the v69 Room identity
-hash (without it upgrades were offered the legacy Metrolist migration), the Spotify desktop
+hash (without it upgrades were offered the legacy-install migration), the Spotify desktop
 resolver no longer pulls in an HTML parser, SoundCloud likes sync as `sc:<id>`.
 
 Verified: desktop `cargo test -p music -p state -p sonora -p profile-vault` green, release build,
@@ -149,7 +149,7 @@ Known gaps worth a look:
 ## Build and run: Android
 
 Needs `android/local.properties` with `sdk.dir=/home/takefumi/Android/Sdk` (gitignored), and JDK 25 (root build.gradle.kts requires >= 25.0.5.1, so the plan's Java 21 line
-is wrong for Metrolist). Temurin 25.0.5.1 is in `~/.gradle/jdks`. `~/.jdks/loom-ea-25` gets
+is wrong for the Android app). Temurin 25.0.5.1 is in `~/.gradle/jdks`. `~/.jdks/loom-ea-25` gets
 auto-detected and fails, so turn auto-detect off:
 
 ```
@@ -195,9 +195,8 @@ target/release/hikari-music
 
 ## Known leftovers
 
-- Android: Metrolist strings ("Welcome to Metrolist", About, onboarding "bring your account"),
-  tv_banner, `metrolist://` filters, Sentry in release builds reports to Metrolist's org (give release
-  the no-op reporter), widgets follow system colours, import flows (Spotify etc.) are WebView screens.
+- Android: onboarding "bring your account", tv_banner, widgets follow system colours, import flows
+  (Spotify etc.) are WebView screens.
 - PC: packaging/CI (flatpak, nix, .github, Windows/macOS) still Sonora and broken by the bin rename,
   Discord app id is Sonora's (off by default), pl/cs translations, no .desktop/icon installed yet,
   no playback test done, `login-*` strings unused.

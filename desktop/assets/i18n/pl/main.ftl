@@ -746,15 +746,6 @@ settings-version-detail = Wydanie sonory, które jest teraz uruchomione
 settings-license = Licencja
 settings-license-detail = GNU General Public License w wersji 3 lub nowszej
 settings-license-view = Przeczytaj licencję
-settings-source = Kod źródłowy
-settings-source-detail = Kod źródłowy odpowiadający temu wydaniu
-settings-source-view = Otwórz repozytorium
-settings-team = Zespół
-settings-team-github = GitHub
-settings-role-lead-maintainer = Główny developer
-settings-role-maintainer = Developer
-settings-role-contributor = Współtwórca
-settings-notice = Copyright © 2026 Sonora Contributors. Sonora jest dostarczana bez żadnej gwarancji. To wolne oprogramowanie, które możesz rozpowszechniać na warunkach GNU General Public License w wersji 3 lub nowszej. Sonora jest nieoficjalnym klientem i nie jest powiązana ze Spotify AB.
 
 # themes
 theme-system = Systemowy
