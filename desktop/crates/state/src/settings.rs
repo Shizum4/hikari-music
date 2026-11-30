@@ -304,6 +304,10 @@ struct Values {
     romanization_scripts: RomanizationScripts,
     adaptive_menu: bool,
     check_updates: bool,
+    /// The release whose update prompt was answered, so it pops up once per version.
+    update_prompted: String,
+    /// The release whose What's new card was closed.
+    whats_new_closed: String,
     close_to_tray: bool,
     tray_icon: bool,
     stay_awake: bool,
@@ -461,6 +465,8 @@ impl Default for Values {
             romanization_scripts: RomanizationScripts::default(),
             adaptive_menu: false,
             check_updates: cfg!(target_os = "linux"),
+            update_prompted: String::new(),
+            whats_new_closed: String::new(),
             close_to_tray: true,
             tray_icon: true,
             stay_awake: true,
@@ -847,6 +853,24 @@ impl AppSettings {
 
     pub fn check_updates(&self) -> bool {
         self.values.check_updates
+    }
+
+    pub fn update_prompted(&self) -> &str {
+        &self.values.update_prompted
+    }
+
+    pub fn whats_new_closed(&self) -> &str {
+        &self.values.whats_new_closed
+    }
+
+    pub fn set_update_prompted(&mut self, version: String, cx: &mut Context<Self>) {
+        self.values.update_prompted = version;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_whats_new_closed(&mut self, version: String, cx: &mut Context<Self>) {
+        self.values.whats_new_closed = version;
+        self.schedule_save(cx);
     }
 
     pub fn close_to_tray(&self) -> bool {

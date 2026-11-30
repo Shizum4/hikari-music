@@ -71,6 +71,8 @@ impl HomeView {
 
         let library = Sonora::global(cx).library.clone();
         cx.observe(&library, |_, _, cx| cx.notify()).detach();
+        let updates = Sonora::global(cx).updates.clone();
+        cx.observe(&updates, |_, _, cx| cx.notify()).detach();
 
         let shelves = cx.new(|_| Shelves::new("home-shelf", me, playback.clone()).roomy());
         cx.observe(&shelves, |_, _, cx| cx.notify()).detach();
@@ -251,12 +253,85 @@ impl Render for HomeView {
                     .flex()
                     .flex_col()
                     .gap(theme.zoomed(36.))
+                    .children(update_card(cx))
                     .child(picks)
                     .children(shelves),
             )
             .when_some(context_menu, |this, menu| this.child(menu))
             .into_any_element()
     }
+}
+
+/// An update answered with Later on the prompt, or else the running release's What's new
+/// until it is closed, both above Quick picks like on Android.
+fn update_card(cx: &mut Context<HomeView>) -> Option<AnyElement> {
+    use ui::{Button, Text};
+    let updates = Sonora::global(cx).updates.clone();
+    let theme = *cx.theme();
+    let read = updates.read(cx);
+    let (title, lines, action) = match read.state() {
+        state::UpdateState::Offered(release) if read.prompt(cx).is_none() => (
+            t!("update-available", version = release.version.as_str()),
+            release.highlights.clone(),
+            Button::new("home-update-now")
+                .label(t!("update-now"))
+                .primary()
+                .small()
+                .on_click({
+                    let updates = updates.clone();
+                    move |_, _, cx| updates.update(cx, |updates, cx| updates.install(cx))
+                }),
+        ),
+        _ if !read.whats_new(cx).is_empty() => (
+            t!("home-whats-new", version = state::Updates::version()),
+            read.whats_new(cx).to_vec(),
+            Button::new("home-whats-new-close")
+                .ghost()
+                .small()
+                .icon("icons/x.svg")
+                .tooltip("common-dismiss")
+                .on_click({
+                    let updates = updates.clone();
+                    move |_, _, cx| updates.update(cx, |updates, cx| updates.close_whats_new(cx))
+                }),
+        ),
+        _ => return None,
+    };
+    let lines = lines.into_iter().map(|line| {
+        div()
+            .flex()
+            .flex_col()
+            .min_w(px(180.))
+            .flex_1()
+            .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(line.title))
+            .child(
+                div()
+                    .text_size(theme.text(Text::Small))
+                    .text_color(theme.muted_foreground)
+                    .child(line.text),
+            )
+    });
+    Some(
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .p(theme.metrics.pad)
+            .rounded(theme.radius)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popover)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
+                    .child(action),
+            )
+            .child(div().flex().flex_wrap().gap_4().children(lines))
+            .into_any_element(),
+    )
 }
 
 fn open_item_menu(
