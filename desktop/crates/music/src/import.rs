@@ -316,7 +316,7 @@ fn tagged(path: &Path) -> crate::Track {
     }
 }
 
-fn hash(path: &Path) -> Result<Vec<u8>> {
+pub(crate) fn hash(path: &Path) -> Result<Vec<u8>> {
     let mut file =
         std::fs::File::open(path).with_context(|| format!("cannot read {}", path.display()))?;
     let mut hasher = Sha256::new();
