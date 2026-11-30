@@ -189,7 +189,8 @@ mod tests {
 
     #[test]
     fn slack_goes_to_the_gaps_once_the_cards_are_capped() {
-        let layout = CardLayout::new(CARD_MAX * 2. + CARD_GAP * 2.);
+        // two columns that would each be wider than the cap, short of room for a third
+        let layout = CardLayout::new(CARD_MAX * 2. + CARD_GAP + px(16.));
 
         assert_eq!(layout.card, CARD_MAX);
         assert!(layout.gap > CARD_GAP);
