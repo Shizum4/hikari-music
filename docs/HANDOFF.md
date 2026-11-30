@@ -5,6 +5,15 @@ Updated 2026-11-30. PLAN.md is the source of truth. Everything lives in
 
 ## Where things are right now
 
+- **2026-11-30: debrand (branch `debrand`, not merged).** Kotlin packages are
+  `io.github.shizum4.hikarimusic.{android,shared,listentogether,opus}`, the custom link scheme is
+  `hikarimusic://`, About shows only name, version and "Licensed under GPL-3.0". Listen Together has no
+  public default server (hub or a custom server only). Kept on purpose: the `com.metrolist.innertubex`
+  dependency (YouTube extraction), the faraday player-config registry, the Discord app id and its
+  `metrolist-auth://` redirect, and on-disk names (prefs files, Keystore aliases, `Metrolist/Cache`,
+  `METROLIST_LOCAL` lyrics rows, queue-source tags, `#metrolist-refresh` artwork fragment). App start
+  re-enqueues WorkManager jobs once (`hikari_migrations` prefs) because 0.1.4 stored the old class
+  names. Upgrading from 0.1.4 drops placed widgets and the home-screen icon (new component names).
 - **2026-11-30: the Library is virtual on both platforms.** Liking a song, following a playlist
   or liking an album lists it without downloading. Sync only moves metadata and never starts or
   deletes a download. Files arrive only from an explicit Download action or an import. See
