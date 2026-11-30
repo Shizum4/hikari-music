@@ -3,6 +3,35 @@
 Updated 2026-11-30 (afternoon). PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
 
+## Desktop and Android follow-up to 0.1.5
+
+The published feed, running PC window and hub, and connected POCO were on 0.1.5 when this work
+started. These changes are in the local source and debug builds. The published feed and installed
+release builds still point to 0.1.5.
+
+- Hikari Connect now has a picker and remote controls in the PC player bar and the Android
+  Home, Explore, and Library top bars. The Android playback service owns the socket and starts
+  for a linked foreground profile even if the phone is idle. Move playback continues at the
+  current track and position with the shared queue in its existing order. The protocol carries
+  up to 500 shareable tracks around the current song.
+- The PC registers a batch of download requests with one vault flush before the worker begins.
+  Home keeps Quick picks, shows a From your library shelf and smaller artwork and headings, and
+  updates the content layout when the sidebar divider moves.
+- Android shows a modal as soon as it detects an available version. Update and Later acknowledge
+  the prompt, and Home and Settings show the available update. A failed recheck keeps a previously
+  detected update visible.
+- Android Library uses playlist membership for local counts and falls back to member artwork for
+  the cover. The Liked tile is available again. Local edits trigger a debounced sync and the
+  foreground poll picks up remote edits. Synced metadata stays separate from downloads.
+
+The desktop test app and Android emulator transferred real playback in both directions on an
+isolated 0.1.5 hub. The emulator connected while idle, separate remote pause and resume commands
+reached the active device, and the synced playlist appeared with artwork and two songs. A new
+Android playlist reached the hub automatically in about one second. Desktop resizing was checked
+in a test window. The desktop vault persisted and reloaded 2,004 synthetic download requests in
+one batch. A complete download of the user's Favorites and a live update prompt from a future
+release still need device verification.
+
 ## Where things are right now
 
 - **2026-11-30: 0.1.5 is published** (release commit `2b30048f` on `origin/main`, assets
