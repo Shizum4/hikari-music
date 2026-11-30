@@ -98,11 +98,6 @@ const ALBUM_TITLE: ColumnSpec<TrackField> = ColumnSpec {
     ..TITLE
 };
 
-const ALBUM_ARTISTS: ColumnSpec<TrackField> = ColumnSpec {
-    width: Width::Fill(0.335),
-    ..ARTISTS
-};
-
 const ALBUM_PLAYCOUNT: ColumnSpec<TrackField> = ColumnSpec {
     width: Width::Fixed(ALBUM_PLAYS),
     ..PLAYS
@@ -145,16 +140,12 @@ pub(crate) const ARTIST_COLUMNS_LEAN: &[ColumnSpec<TrackField>] = &[
     DURATION,
 ];
 
-pub(crate) const ALBUM_COLUMNS: &[ColumnSpec<TrackField>] = &[
-    INDEX,
-    ALBUM_TITLE,
-    ALBUM_ARTISTS,
-    ALBUM_PLAYCOUNT,
-    ALBUM_DURATION,
-];
+// YouTube Music's album rows: the number, the title over its artists, the length
+pub(crate) const ALBUM_COLUMNS: &[ColumnSpec<TrackField>] =
+    &[INDEX, ALBUM_TITLE, ALBUM_PLAYCOUNT, ALBUM_DURATION];
 
 pub(crate) const ALBUM_COLUMNS_LEAN: &[ColumnSpec<TrackField>] =
-    &[INDEX, ALBUM_TITLE, ALBUM_ARTISTS, ALBUM_DURATION];
+    &[INDEX, ALBUM_TITLE, ALBUM_DURATION];
 
 pub(crate) fn artist_columns(playcounts: bool) -> &'static [ColumnSpec<TrackField>] {
     match playcounts {

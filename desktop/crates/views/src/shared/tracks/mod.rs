@@ -13,7 +13,7 @@ use crate::shared::menus::{ItemMenu, TrackColumns};
 use gpui::prelude::FluentBuilder as _;
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, ClickEvent, Entity, Focusable as _, Hsla,
-    IntoElement as _, ParentElement as _, SharedString, Styled as _, WeakEntity, div, ease_in_out,
+    InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, Styled as _, WeakEntity, div, ease_in_out,
     px, svg,
 };
 use music::{Shape, Track};
@@ -21,7 +21,7 @@ use router::Destination;
 use state::{Detail, Downloads, History, Library, Origin, Playback, Shelf, Sonora};
 use ui::{
     Button, Cell, ColumnSpec, ExplicitBadge, Menu, Pending, Pin, Scrollbar, TableSource,
-    TableState, Text,
+    TableState,
 };
 
 use crate::shared::cells;
@@ -503,7 +503,11 @@ impl TrackSource {
     ) -> AnyElement {
         let theme = *cx.theme();
         let artists = track.artists.trim();
-        let album = track.album.trim();
+        // an album page names its album already
+        let album = match self.album.is_some() {
+            true => "",
+            false => track.album.trim(),
+        };
         let sub = match (artists.is_empty(), album.is_empty()) {
             (true, true) => None,
             (false, true) => Some(artists.to_owned()),
@@ -511,47 +515,52 @@ impl TrackSource {
             (false, false) => Some(format!("{artists} · {album}")),
         };
 
+        // YouTube Music: a 16 px title over a 16 px byline, the like and menu buttons at the
+        // row's end showing on hover
         div()
             .flex()
             .flex_1()
             .h_full()
             .min_w_0()
-            .flex_col()
-            .justify_center()
-            .gap_0p5()
-            .text_color(color.unwrap_or(theme.foreground))
+            .items_center()
+            .gap_2()
             .child(
                 div()
                     .flex()
-                    .items_center()
-                    .gap_1p5()
+                    .flex_1()
+                    .min_w_0()
+                    .flex_col()
+                    .justify_center()
+                    .gap(px(3.))
+                    .text_size(theme.zoomed(16.))
+                    .text_color(color.unwrap_or(theme.foreground))
                     .child(
                         div()
-                            .min_w_0()
-                            .flex_1()
-                            .truncate()
-                            .child(track.name.clone()),
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .child(div().min_w_0().truncate().child(track.name.clone()))
+                            .when(track.explicit, |this| {
+                                this.child(div().flex_none().child(ExplicitBadge::new()))
+                            }),
                     )
-                    .when(track.explicit, |this| {
-                        this.child(div().flex_none().child(ExplicitBadge::new()))
-                    })
-                    .when_some(self.liked_button(cell, track, cx), |this, liked| {
-                        this.child(liked)
-                    })
-                    .when_some(self.download_status(track, cx), |this, status| {
-                        this.child(status)
-                    })
-                    .when_some(self.menu_button(cell, cx), |this, menu| this.child(menu)),
+                    .when_some(sub, |this, sub| {
+                        this.child(div().truncate().text_color(theme.muted_foreground).child(sub))
+                    }),
             )
-            .when_some(sub, |this, sub| {
-                this.child(
-                    div()
-                        .truncate()
-                        .text_size(theme.text(Text::Small))
-                        .text_color(theme.muted_foreground)
-                        .child(sub),
-                )
-            })
+            .children(self.download_status(track, cx))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_1()
+                    .invisible()
+                    .group_hover(ui::ROW_GROUP, |style| style.visible())
+                    .children(self.liked_button(cell, track, cx))
+                    .children(self.menu_button(cell, cx)),
+            )
             .into_any_element()
     }
 

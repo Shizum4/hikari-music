@@ -96,7 +96,8 @@ impl Metrics {
             player_bar: scaled(72.),
             list_row: scaled(52.),
             thumb: scaled(34.),
-            thumb_large: px(((row / px(1.)) * 1.75 - 4.).round()),
+            // YouTube Music's list thumbnail
+            thumb_large: scaled(48.),
             cover: scaled(140.),
         }
     }
