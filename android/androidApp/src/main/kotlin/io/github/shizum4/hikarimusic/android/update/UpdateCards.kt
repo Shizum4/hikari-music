@@ -50,9 +50,9 @@ internal fun UpdateSplash(
         title = { Text(stringResource(Res.string.update_splash_title, release.version)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (release.feed.highlights.isEmpty()) {
+                when (release.feed.highlights.none { it.title.isNotBlank() }) {
                     true -> Text(release.body)
-                    false -> release.feed.highlights.forEach { Highlight(it) }
+                    false -> release.feed.highlights.filter { it.title.isNotBlank() }.forEach { Highlight(it) }
                 }
             }
         },
@@ -96,9 +96,9 @@ internal fun WhatsNewCard(
                         fontWeight = FontWeight.Bold,
                     )
                 }
-                when (release.feed.highlights.isEmpty()) {
+                when (release.feed.highlights.none { it.title.isNotBlank() }) {
                     true -> Text(release.body, maxLines = 6, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    false -> release.feed.highlights.forEach { Highlight(it) }
+                    false -> release.feed.highlights.filter { it.title.isNotBlank() }.forEach { Highlight(it) }
                 }
             }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {

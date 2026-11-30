@@ -25,6 +25,10 @@ while (( $# )); do
   shift
 done
 [[ -n "$notes" ]] || { echo 'usage: scripts/publish.sh [-d] -n "what changed"' >&2; exit 2; }
+for h in "${highlights[@]}"; do # icon|title|text: a highlight without a title would show as a blank line
+  IFS='|' read -r _ title _ <<<"$h"
+  [[ -n "$title" ]] || { echo "highlight has no title: $h (use -H \"icon|title|text\")" >&2; exit 2; }
+done
 
 old="$(<"$root/scripts/VERSION")"
 [[ "$old" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "scripts/VERSION is not x.y.z: $old" >&2; exit 1; }

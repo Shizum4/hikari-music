@@ -26,7 +26,7 @@ internal val updateJson = Json { ignoreUnknownKeys = true }
 @Serializable
 internal data class UpdateHighlight(
     val icon: String = "",
-    val title: String,
+    val title: String = "",
     val text: String = "",
 )
 
