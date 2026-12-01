@@ -1,8 +1,16 @@
-# Hikari Music 0.2.1 live TODO
+# Hikari Music 0.2.2 live TODO
 
 ## Current state
 
-2026-12-01. Released 0.2.1 (local install on phone + PC; published to GitHub + gist). All 0.2.0/0.2.1 items complete except Spotify native playback (unviable per policy). Debug app uninstalled. Phone runs release 0.2.1 (versionCode 2001). PC binary 0.2.1 installed. Hub 0.2.0 running. tinyproxy (novpn.slice) enabled for boot.
+2026-12-02. 0.2.2 fixes PC gradient in normal player, preserves liked timestamps on re-like/import, and hardens Android YouTube account sync (no vote sync in non-FULL modes, 403 account-menu not treated as hard session expiry).
+
+## Checklist
+
+- [x] PC: show ambient gradient in normal Now Playing when global gradient setting is on.
+- [x] PC: preserve existing like timestamp on re-like/re-import so imported songs keep their position.
+- [x] Android: skip pending vote sync when YouTube writes are not allowed (prevents sync-failed warning in importer/downloader modes).
+- [x] Android: do not treat account-menu 403 as hard session expiry (reduces false relogin).
+- [x] Bump to 0.2.2, build, publish, push.
 
 ## Checklist
 
@@ -25,13 +33,13 @@
 - [x] Connect bilateral Listen separately, Reconnect, and Move with the specified queue ownership.
 - [x] Connect Android volume slider reflects receiver state.
 - [x] Optional Hikari YouTube account and library integration, default off (deferred: endpoints mapped, no bridge code).
-- [x] Spotify: unviable as native player (policy). Importer exists. Removed from active plan.
+
 - [x] Physical ADB and Linux verification, version bump, signed artifacts, PC install, push, publish and validate feeds (0.2.1 published; PC binary installed; gist/latest.json points at 0.2.1).
 
 ## Work log
 
 - 2026-12-01. Located the repo and checked build and prior-release notes. Created the plan and this tracker. Starting SoundCloud investigation with the provided artist and album.
-- 2026-12-01. Spotify feasibility: official policy restricts combining streams/content from different services; native streaming requires Premium. Left native playback/sync out. Importer exists. Removed from active plan.
+
 - 2026-12-01. SoundCloud set links: api-v2 permalink_url for sets carries title words the stored slug lacks, so resolve 404s and shares are corrupt. Fixed both clients: canonical share URLs rebuilt from permalink + user permalink; resolve retries progressively shorter slugs. Verified EP opens as 6 tracks.
 - 2026-12-01. Combined artist: search now folds all matching SoundCloud artists into the single YouTube Music profile (no duplicate profiles). Verified on device.
 - 2026-12-01. Connect: tap-to-play while PC is active routes through playOnRemote (replace-and-play). Hub restarted with 0.2.0 binary (fixes "Invalid connect message").
@@ -42,4 +50,4 @@
 
 ## Resume here
 
-All 0.2.0/0.2.1 items complete. Spotify native playback unviable per policy; importer exists. Hikari YouTube fork integration deferred (endpoints mapped, no bridge code). Optional follow-ups: Hikari YouTube account sync, volume slider smoothness polish, download notification search discoverability (done).
+All 0.2.0/0.2.1 items complete. Hikari YouTube fork integration deferred (endpoints mapped, no bridge code). Optional follow-ups: Hikari YouTube account sync.

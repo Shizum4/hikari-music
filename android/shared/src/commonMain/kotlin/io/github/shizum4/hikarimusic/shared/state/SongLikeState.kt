@@ -832,7 +832,10 @@ object SongLikeState {
             val account = Settings.shared.likedSongsOrderAccount
             val requestSession = GlobalInnerTube.instance.sessionSnapshot()
             val pending = remoteSyncGate.withLock { pendingVotes() }
-            if (pending.isEmpty() || !runCatching { repository.isYouTubeHistoryAvailable() }.getOrDefault(false)) {
+            if (pending.isEmpty() ||
+                !Settings.shared.youTubeWritesAllowed ||
+                !runCatching { repository.isYouTubeHistoryAvailable() }.getOrDefault(false)
+            ) {
                 return@withLock
             }
             var allSucceeded = true

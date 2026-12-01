@@ -1,7 +1,14 @@
 # Hikari Music: Handoff
 
-Updated 2026-12-01. PLAN.md is the source of truth. Everything lives in
+Updated 2026-12-02. PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
+
+## 0.2.2 (2026-12-02)
+
+- PC: ambient gradient now shows in normal Now Playing when the global gradient setting is on (not only fullscreen/per-song ambience). Background is not painted solid over the ambient.
+- PC: `like_track`/`like_collection` preserve the existing liked timestamp when an item is already liked, preventing imported/synced songs from jumping to "recently liked".
+- Android: pending vote sync is skipped when YouTube writes are not allowed, avoiding "Could not sync with YouTube Music..." in importer/downloader modes.
+- Android: account-menu 403 is no longer treated as a hard session expiry (401/logged-out JSON still invalidates). This reduces false relogins; device needs real-login verification.
 
 ## 0.2.1 (2026-12-01, published)
 
@@ -247,7 +254,7 @@ removed upstream copyright headers stay removed (GPL gray area, the APK and sour
 
 ## Hikari Connect (in progress)
 
-Merged from branch `connect` (bead HikariMusic-kpk.3): Spotify-style device presence, remote control and
+Merged from branch `connect` (bead HikariMusic-kpk.3): device presence, remote control and
 transfer per hub profile. Spec: SYNC.md "Hikari Connect", frames `protocol/schema/connect.json`.
 
 What exists:
@@ -288,7 +295,7 @@ What the client slice must do:
 | 2 Virtual library + optional downloads | Done on both. Changed 2026-11-30 from download-first: likes/playlists are virtual, sync never downloads, explicit Download actions and imports are the only file sources |
 | 3 Sync + hub | Done on main: PC hub (`hikari-music --hub`, unit enabled, ufw 8797 LAN + tailscale0, `~/.config/hikari-music/hub.env`), phone client `sync/HubSync.kt` (likes, downloads, history, own playlists, unlike setting, profile name). Listen Together UI on both platforms |
 | 4 Updates | 0.1.5 published 2026-11-30, installed on the PC. POCO and Quest on 0.1.2 until updated from the banner |
-| 5 Features | On main: PC SoundCloud + Spotify links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). Desktop crossfade and skip silence, profile-based Home and Listen Together are merged. Pending PC song recognition and in-app video plus canvas. |
+| 5 Features | On main: PC SoundCloud links, Takeout import on both apps (PC Settings > Downloads and `hikari-music --import-takeout <dir>`; Android Settings > Backup & import, zip), `hikari-music --like-playlist <link>`, new icon (Android sparkle + note) on PC, zoom (Ctrl +/-/0, Ctrl scroll, all metrics follow the font size). Desktop crossfade and skip silence, profile-based Home and Listen Together are merged. Pending PC song recognition and in-app video plus canvas. |
 | 6 Replace Sonora | Done 2026-11-29: 6683 files imported, Sonora deleted |
 
 ## Virtual library change (2026-11-30)
@@ -369,8 +376,7 @@ All eight agent branches (p2-*, p3-hub-room, p4-*-updater, p5-*) died mid-sessio
 uncommitted work. Each was salvaged as a `wip(...)` commit, finished, and merged into main.
 Fixes made while merging: the in-flight download test, the SoundCloud audio error type and
 client_id test data, the Android updater screen (missing brace and import), the v69 Room identity
-hash (without it upgrades were offered the legacy-install migration), the Spotify desktop
-resolver no longer pulls in an HTML parser, SoundCloud likes sync as `sc:<id>`.
+hash (without it upgrades were offered the legacy-install migration), SoundCloud likes sync as `sc:<id>`.
 
 Verified: desktop `cargo test -p music -p state -p sonora -p profile-vault` green, release build,
 `--hub` answered health/merge/profiles on 127.0.0.1. Android 365 unit tests green, debug APK

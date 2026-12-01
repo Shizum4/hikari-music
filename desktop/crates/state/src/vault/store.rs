@@ -171,10 +171,15 @@ impl Store {
         let Some(item) = doc_track(track) else {
             return false;
         };
+        let key = item.key();
+        let at = match self.doc(profile).likes.songs.get(&key) {
+            Some(Entry::Live { at, .. }) => *at,
+            _ => now(),
+        };
         self.doc(profile)
             .likes
             .songs
-            .insert(item.key(), Entry::Live { at: now(), item });
+            .insert(key, Entry::Live { at, item });
         self.hold(profile, track, LIKE)
     }
 
@@ -198,7 +203,11 @@ impl Store {
             "artist" => &mut likes.artists,
             _ => &mut likes.playlists,
         };
-        map.insert(key, Entry::Live { at: now(), item });
+        let at = match map.get(&key) {
+            Some(Entry::Live { at, .. }) => *at,
+            _ => now(),
+        };
+        map.insert(key, Entry::Live { at, item });
         self.save(profile);
     }
 

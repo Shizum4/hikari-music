@@ -234,15 +234,7 @@ impl Render for NowPlayingView {
                 )
             }),
         };
-        let ambient = remote.is_none()
-            && local
-                .and_then(|track| track.id.as_deref())
-                .is_some_and(|id| {
-                    state::Sonora::global(cx)
-                        .settings
-                        .read(cx)
-                        .song_ambience(id)
-                });
+        let ambient = remote.is_none() && crate::shared::ambient::shown(cx);
         let tab = self.tab;
         let tabs = [
             (Tab::UpNext, "side-tab-up-next"),
@@ -256,7 +248,7 @@ impl Render for NowPlayingView {
             .size_full()
             .gap(PAGE_PAD)
             .p(PAGE_PAD)
-            .bg(theme.background)
+            .when(!ambient, |this| this.bg(theme.background))
             .when(ambient, |this| this.child(self.ambient.clone()))
             .child(
                 div()

@@ -379,7 +379,6 @@ class YouTubeRepository(
             if (isExpiredYouTubeSessionResponse(
                     httpResponse.status.value,
                     innerTube.hasSapCookieAuth(requestSession),
-                    forbiddenExpiresSession = true,
                 )
             ) {
                 httpResponse.bodyAsChannel().cancel()
@@ -390,7 +389,6 @@ class YouTubeRepository(
                 if (isExpiredYouTubeSessionResponse(
                         httpResponse.status.value,
                         innerTube.hasSapCookieAuth(requestSession),
-                        forbiddenExpiresSession = true,
                     )
                 ) {
                     invalidateExpiredSession(requestSession, publishExpiredSessionNotice)
