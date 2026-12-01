@@ -3,6 +3,11 @@
 Updated 2026-12-02. PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
 
+## 0.2.3 (2026-12-02)
+
+- PC: cover tint is applied when ambient is enabled (not only fullscreen), so the normal Now Playing gradient reacts to cover colors.
+- Android: passive YouTube session checks no longer wipe the stored session on 401/403/logged-out responses; explicit checks still invalidate and prompt re-login. This targets random relogins and account-load instability.
+
 ## 0.2.2 (2026-12-02)
 
 - PC: ambient gradient now shows in normal Now Playing when the global gradient setting is on (not only fullscreen/per-song ambience). Background is not painted solid over the ambient.

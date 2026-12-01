@@ -1036,11 +1036,10 @@ impl AppSettings {
         self.values.appearance.ambient_motion
     }
 
-    /// Whether the playing cover should colour the theme, given whether fullscreen is up. The
-    /// ambient background is painted out of the tint, so fullscreen tints whatever the adaptive
-    /// theme setting says.
-    pub fn cover_tint(&self, fullscreen: bool) -> bool {
-        self.adaptive_theme() || (fullscreen && self.ambient())
+    /// Whether the playing cover should colour the theme. The ambient background is painted out
+    /// of the tint, so the tint follows the ambient setting as well as adaptive theme.
+    pub fn cover_tint(&self, _fullscreen: bool) -> bool {
+        self.adaptive_theme() || self.ambient()
     }
 
     /// The visualizer's style, `None` when it is off. The old `visualizer` switch is still the

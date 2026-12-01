@@ -1,16 +1,14 @@
-# Hikari Music 0.2.2 live TODO
+# Hikari Music 0.2.3 live TODO
 
 ## Current state
 
-2026-12-02. 0.2.2 fixes PC gradient in normal player, preserves liked timestamps on re-like/import, and hardens Android YouTube account sync (no vote sync in non-FULL modes, 403 account-menu not treated as hard session expiry).
+2026-12-02. 0.2.3 makes PC ambient gradient react to cover in normal player and hardens Android YouTube session handling.
 
 ## Checklist
 
-- [x] PC: show ambient gradient in normal Now Playing when global gradient setting is on.
-- [x] PC: preserve existing like timestamp on re-like/re-import so imported songs keep their position.
-- [x] Android: skip pending vote sync when YouTube writes are not allowed (prevents sync-failed warning in importer/downloader modes).
-- [x] Android: do not treat account-menu 403 as hard session expiry (reduces false relogin).
-- [x] Bump to 0.2.2, build, publish, push.
+- [x] PC: apply cover tint when ambient is on (not only fullscreen), so normal player gradient reacts to cover.
+- [x] Android: passive account/session checks no longer wipe stored YouTube session; explicit checks still invalidate on real expiry.
+- [x] Bump to 0.2.3, build, publish, push.
 
 ## Checklist
 

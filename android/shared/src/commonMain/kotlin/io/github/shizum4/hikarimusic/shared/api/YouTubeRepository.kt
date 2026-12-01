@@ -465,7 +465,11 @@ class YouTubeRepository(
         expectedSession: InnerTube.SessionSnapshot? = null,
         publishExpiredSessionNotice: Boolean = true,
     ) {
-        YtLogger.w(TAG, "YouTube session appears expired (401/403 received). Invalidating...")
+        YtLogger.w(TAG, "YouTube session appears expired (401/403 received).")
+        if (!publishExpiredSessionNotice) {
+            YtLogger.w(TAG, "Passive refresh: keeping stored session for a later explicit check")
+            return
+        }
         val invalidated =
             if (expectedSession == null) {
                 invalidateYouTubeSession(innerTube)
@@ -475,10 +479,8 @@ class YouTubeRepository(
             }
         if (!invalidated) return
         lastAccountInfo = null
-        if (publishExpiredSessionNotice) {
-            YtLogger.w(TAG, "YouTube session successfully invalidated; prompting user for re-login")
-            YouTubeSessionState.notifyExpiredSession()
-        }
+        YtLogger.w(TAG, "YouTube session successfully invalidated; prompting user for re-login")
+        YouTubeSessionState.notifyExpiredSession()
     }
 
     private suspend fun readAccountBrowse(
