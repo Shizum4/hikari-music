@@ -891,7 +891,7 @@ const CONNECT_ORANGE: gpui::Hsla = gpui::Hsla {
 fn bar_button(button: Button, cx: &gpui::App) -> Button {
     let theme = cx.theme();
     button
-        .size(theme.zoomed(40.))
-        .icon_size(theme.zoomed(24.))
+        .size(theme.zoomed(48.))
+        .icon_size(theme.zoomed(28.))
         .rounded_full()
 }
