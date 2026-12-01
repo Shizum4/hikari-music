@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, ensure};
+use reqwest::Url;
 use tokio::sync::Semaphore;
 
 use crate::downloads::Download;
@@ -250,8 +251,18 @@ impl SoundCloudClient {
 
     pub async fn resolve(&self, link: &str) -> Result<LinkDestination> {
         tokio::time::timeout(Duration::from_secs(40), async {
-            let url = self.http.canonical_link(link).await?;
-            match self.http.api("resolve", &[("url", url.as_str())]).await? {
+            let mut url = self.http.canonical_link(link).await?;
+            // Set links can carry title words past the stored slug; retry with trailing words dropped.
+            let resolved: Resolved = loop {
+                match self.http.api("resolve", &[("url", url.as_str())]).await {
+                    Ok(resolved) => break resolved,
+                    Err(error) => match shorten_set_slug(&url) {
+                        Some(shorter) => url = shorter,
+                        None => return Err(error),
+                    },
+                }
+            };
+            match resolved {
                 Resolved::Track(raw) => self
                     .map_track(&raw)
                     .map(Box::new)
@@ -318,7 +329,8 @@ impl SoundCloudClient {
 
     fn map_album(&self, raw: &PublicAlbum) -> Option<Album> {
         let album = raw.map()?;
-        self.remember_share(&album.id, raw.permalink_url.as_deref());
+        let share = raw.share_url().or_else(|| raw.permalink_url.clone());
+        self.remember_share(&album.id, share.as_deref());
         Some(album)
     }
 
@@ -334,6 +346,17 @@ impl SoundCloudClient {
             shares.truncate(SHARE_CACHE_LIMIT);
         }
     }
+}
+
+fn shorten_set_slug(url: &Url) -> Option<Url> {
+    let segments: Vec<_> = url.path_segments()?.collect();
+    if segments.len() < 2 || segments[segments.len() - 2] != "sets" {
+        return None;
+    }
+    let shorter = segments.last()?.rsplit_once('-')?.0;
+    let mut next = url.clone();
+    next.path_segments_mut().ok()?.pop().push(shorter);
+    Some(next)
 }
 
 impl Default for SoundCloudClient {
@@ -445,6 +468,21 @@ mod blend_tests {
             languages: Vec::new(),
             credits: Vec::new(),
         }
+    }
+
+    #[test]
+    fn set_links_retry_with_trailing_slug_words_dropped() {
+        let url = Url::parse(
+            "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de-los-ignorantes",
+        )
+        .unwrap();
+        let shorter = shorten_set_slug(&url).unwrap();
+        assert_eq!(
+            shorter.as_str(),
+            "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de-los"
+        );
+        let track = Url::parse("https://soundcloud.com/elantisocial/el-parking-de-ayer").unwrap();
+        assert!(shorten_set_slug(&track).is_none());
     }
 
     #[test]

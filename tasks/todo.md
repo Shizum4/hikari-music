@@ -7,9 +7,9 @@
 ## Checklist
 
 - [x] Create release plan, TODO and handoff rule.
-- [ ] SoundCloud artist sets and individual album tracks for El antisocial.
-- [ ] SoundCloud canonical share URLs for albums and tracks on both clients.
-- [ ] Incoming SoundCloud links on both clients.
+- [x] SoundCloud artist sets and individual album tracks for El antisocial (Android debug: EP opens as 6 tracks; Rust/Android combined artist keeps SoundCloud albums).
+- [x] SoundCloud canonical share URLs for albums and tracks on both clients (rebuilt set URLs from permalink + user permalink; Rust share_url + Android permalink).
+- [x] Incoming SoundCloud links on both clients (Android + Rust retry truncated set slugs).
 - [ ] Independent Android download notification preference.
 - [ ] Visible download queue and progress on both clients.
 - [ ] Direct download priority and feedback on both clients.
@@ -43,6 +43,7 @@
 - 2026-12-01. Located the separate Hikari checkout and its documented library API. Its working tree has edits from another session. Hikari supports video likes and playlist creation, membership, rename and move operations. A two-way bridge still needs ownership, first-sync and deletion rules that preserve existing libraries.
 - 2026-12-01. The user clarified that YouTube Music and SoundCloud must appear as one artist with a combined catalog. Replacing the earlier separate-profile approach. Android now deduplicates an unambiguous artist name in search and tries the counterpart provider from either artist page. It merges shelves and keeps provider-specific album and track IDs. Linux matching is next. Verify the merged profile from YouTube and the shared SoundCloud artist URL separately.
 - 2026-12-01. The Rust suite passed after the download worker, Linux UI and profile-wide Connect changes. Linux now also merges unique exact-name counterparts from either provider, keeps SoundCloud releases when YouTube discography finishes loading, and shows one matching artist in search. Artist identity heuristics still need the live El Antisocial test on both clients.
+- 2026-12-01. SoundCloud set links: discovered api-v2 permalink_url for sets carries title words the stored slug lacks (e.g. "bienvenidos-al-mundo-de-los-ignorantes" vs "bienvenidos-al-mundo-de-los"), so resolve 404s and shares are corrupt. Fixed both clients: canonical share URLs rebuilt from permalink + user permalink; resolve retries progressively shorter slugs. Android debug rebuilt and verified the EP opens as 6 tracks. Rust + Android unit tests green. publish.sh gained -v/--version for explicit 0.2.0.
 
 ## Resume here
 

@@ -35,6 +35,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -103,7 +104,17 @@ class NewPipeSoundCloud(
                 else -> return@io null
             }
             try {
-                apiGet(path).jsonObject.str("permalink_url")?.takeIf(::isSoundCloudLink)
+                val raw = apiGet(path).jsonObject
+                // api-v2 permalink_url for sets can carry words the set does not resolve to; rebuild it from parts.
+                val setUrl =
+                    if (id.startsWith(SOUNDCLOUD_SET_PREFIX)) {
+                        val owner = (raw["user"] as? JsonObject)?.str("permalink")
+                        val slug = raw.str("permalink")
+                        if (owner != null && slug != null) "https://soundcloud.com/$owner/sets/$slug" else null
+                    } else {
+                        null
+                    }
+                setUrl ?: raw.str("permalink_url")?.takeIf(::isSoundCloudLink)
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 null
@@ -210,7 +221,19 @@ class NewPipeSoundCloud(
             if (!isSoundCloudLink(url)) return@io null
             try {
                 val canonical = url.toHttpUrl().newBuilder().query(null).fragment(null).build()
-                val item = apiGet("resolve", "url" to canonical.toString()).jsonObject
+                var resolved: JsonObject? = null
+                for (candidate in setResolveCandidates(canonical)) {
+                    resolved =
+                        try {
+                            apiGet("resolve", "url" to candidate.toString()).jsonObject
+                        } catch (error: Exception) {
+                            if (error is kotlinx.coroutines.CancellationException) throw error
+                            Timber.tag(TAG).w("SoundCloud link candidate failed: %s", error.javaClass.simpleName)
+                            null
+                        }
+                    if (resolved != null) break
+                }
+                val item = resolved ?: return@io null
                 when (item.str("kind")) {
                     "track" -> parseTracks(listOf(item)).firstOrNull()
                     "playlist" -> parseSet(item)
@@ -306,6 +329,21 @@ class NewPipeSoundCloud(
         private val CLIENT_ID = Regex("""\bclient_id["']?\s*:\s*["']([a-zA-Z0-9]{32})["']""")
 
         internal fun parseClientId(script: String): String? = CLIENT_ID.find(script)?.groupValues?.get(1)
+
+        /** Set links can carry title words that the stored slug lacks; retry with trailing words dropped. */
+        internal fun setResolveCandidates(url: HttpUrl): List<HttpUrl> {
+            val segments = url.pathSegments
+            val slug = segments.lastOrNull()?.takeIf(String::isNotEmpty) ?: return listOf(url)
+            if (segments.size < 2 || segments[segments.size - 2] != "sets") return listOf(url)
+            val candidates = mutableListOf(url)
+            var shorter = slug
+            repeat(3) {
+                if ('-' !in shorter) return@repeat
+                shorter = shorter.substringBeforeLast('-')
+                candidates += url.newBuilder().removePathSegment(segments.size - 1).addPathSegment(shorter).build()
+            }
+            return candidates
+        }
 
         private const val TAG = "SoundCloud"
         private const val CLIENT_NAME = "soundcloud"

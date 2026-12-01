@@ -2,6 +2,7 @@ package io.github.shizum4.hikarimusic.android.soundcloud
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -30,6 +31,22 @@ class SoundCloudSearchTest {
         assertEquals(id, NewPipeSoundCloud.parseClientId(script))
         assertEquals(id, NewPipeSoundCloud.parseClientId("""{client_id:"$id"}"""))
         assertEquals(null, NewPipeSoundCloud.parseClientId("""{client_id:"truncated"}"""))
+    }
+
+    @Test
+    fun setLinksRetryWithTrailingSlugWordsDropped() {
+        val url = "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de-los-ignorantes".toHttpUrl()
+        assertEquals(
+            listOf(
+                "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de-los-ignorantes",
+                "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de-los",
+                "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de",
+                "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo",
+            ),
+            NewPipeSoundCloud.setResolveCandidates(url).map { it.toString() },
+        )
+        val track = "https://soundcloud.com/elantisocial/el-parking-de-ayer".toHttpUrl()
+        assertEquals(listOf(track.toString()), NewPipeSoundCloud.setResolveCandidates(track).map { it.toString() })
     }
 
     @Test

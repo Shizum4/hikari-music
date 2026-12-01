@@ -15,16 +15,18 @@ release_repo="${HIKARI_MUSIC_RELEASE_REPO:-Shizum4/hikari-music-updates}"
 dry=0
 notes=""
 highlights=()
+target_version=""
 while (( $# )); do
   case "$1" in
     -d|--dry-run) dry=1 ;;
     -n|--notes) notes="$2"; shift ;;
     -H|--highlight) highlights+=("$2"); shift ;;
+    -v|--version) target_version="$2"; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
 done
-[[ -n "$notes" ]] || { echo 'usage: scripts/publish.sh [-d] -n "what changed"' >&2; exit 2; }
+[[ -n "$notes" ]] || { echo 'usage: scripts/publish.sh [-d] [-v x.y.z] -n "what changed"' >&2; exit 2; }
 for h in "${highlights[@]}"; do # icon|title|text: a highlight without a title would show as a blank line
   IFS='|' read -r _ title _ <<<"$h"
   [[ -n "$title" ]] || { echo "highlight has no title: $h (use -H \"icon|title|text\")" >&2; exit 2; }
@@ -32,9 +34,15 @@ done
 
 old="$(<"$root/scripts/VERSION")"
 [[ "$old" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "scripts/VERSION is not x.y.z: $old" >&2; exit 1; }
-IFS=. read -r major minor patch <<<"$old"
-new="$major.$minor.$((patch + 1))"
-code=$(( major * 1000000 + minor * 1000 + patch + 1 ))
+if [[ -n "$target_version" ]]; then
+  [[ "$target_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad version: $target_version" >&2; exit 1; }
+  new="$target_version"
+else
+  IFS=. read -r major minor patch <<<"$old"
+  new="$major.$minor.$((patch + 1))"
+fi
+IFS=. read -r major minor patch <<<"$new"
+code=$(( major * 1000000 + minor * 1000 + patch ))
 
 # The only lines a release rewrites (scripts/VERSION is the source of truth):
 files=(scripts/VERSION android/gradle.properties android/androidApp/build.gradle.kts desktop/Cargo.toml)

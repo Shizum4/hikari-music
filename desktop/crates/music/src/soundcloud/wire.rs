@@ -39,12 +39,21 @@ pub(super) struct PublicAlbum {
     published_at: Option<String>,
     track_count: Option<u32>,
     pub permalink_url: Option<String>,
+    /// The resolvable slug; `permalink_url` can carry extra title words that the API cannot resolve.
+    permalink: Option<String>,
     user: Option<User>,
     #[serde(default)]
     pub tracks: Vec<PublicTrack>,
 }
 
 impl PublicAlbum {
+    /// The set link the provider's resolve endpoint accepts; `permalink_url` can 404 on it.
+    pub fn share_url(&self) -> Option<String> {
+        let owner = self.user.as_ref()?.permalink_url.as_deref()?;
+        let slug = self.permalink.as_deref()?;
+        Some(format!("{}/sets/{slug}", owner.trim_end_matches('/')))
+    }
+
     pub fn map(&self) -> Option<Album> {
         let cover = self
             .artwork_url
@@ -361,6 +370,22 @@ mod tests {
         assert_eq!(
             (track.artists.as_str(), track.album.as_str()),
             ("Uploader", "")
+        );
+    }
+
+    #[test]
+    fn set_share_url_ignores_the_expanded_permalink() {
+        let album: PublicAlbum = serde_json::from_value(json!({
+            "id": 1,
+            "title": "Set",
+            "permalink": "bienvenidos-al-mundo-de-los",
+            "permalink_url": "https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de-los-ignorantes",
+            "user": {"id": 2, "permalink_url": "https://soundcloud.com/user-262155908"}
+        }))
+        .unwrap();
+        assert_eq!(
+            album.share_url().as_deref(),
+            Some("https://soundcloud.com/user-262155908/sets/bienvenidos-al-mundo-de-los")
         );
     }
 

@@ -14,7 +14,8 @@ Use a physical device for Android checks. For 0.2.0, the final installation is P
 
 The local `release/0.2.0` branch contains the work in progress. El Antisocial must have one
 combined artist catalog across YouTube Music and SoundCloud, as clarified by the user. The first
-POCO debug build opened the SoundCloud EP as six tracks. The combined catalog, later build
+POCO debug build opened the SoundCloud EP as six tracks. SoundCloud set sharing and incoming
+links now resolve (rebuilt canonical set URLs, slug retry). The combined catalog, later build
 results, pending Hikari account link, and release steps are recorded in the live TODO's
 **Resume here** section. Production remains 0.1.10.
 
