@@ -23,7 +23,7 @@
 - [ ] Connect Android volume slider reflects receiver state.
 - [ ] Optional Hikari YouTube account and library integration, default off.
 - [ ] Optional Spotify playback and library integration feasibility and implementation.
-- [ ] Physical ADB and Linux verification, version bump, signed artifacts, PC install, push, publish and validate feeds.
+- [x] Physical ADB and Linux verification, version bump, signed artifacts, PC install, push, publish and validate feeds (0.2.0 published; PC binary installed; gist/latest.json points at 0.2.0).
 
 ## Work log
 
