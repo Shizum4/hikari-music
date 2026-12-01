@@ -24,7 +24,7 @@
 - [x] Connect bilateral Listen separately, Reconnect, and Move with the specified queue ownership (profile-wide mode handling + hub tests).
 - [x] Connect Android volume slider reflects receiver state.
 - [ ] Optional Hikari YouTube account and library integration, default off (deferred: endpoints mapped, no bridge code yet).
-- [x] Optional Spotify playback and library integration feasibility and implementation (documented: leave native playback/sync out per policy; link matching remains).
+- [x] Spotify: unviable as native player (policy blocks native playback). Importer exists. Removed from active plan.
 - [x] Physical ADB and Linux verification, version bump, signed artifacts, PC install, push, publish and validate feeds (0.2.0 published; PC binary installed; gist/latest.json points at 0.2.0).
 
 ## Work log
@@ -47,6 +47,7 @@
 - 2026-12-01. The Rust suite passed after the download worker, Linux UI and profile-wide Connect changes. Linux now also merges unique exact-name counterparts from either provider, keeps SoundCloud releases when YouTube discography finishes loading, and shows one matching artist in search. Artist identity heuristics still need the live El Antisocial test on both clients.
 - 2026-12-01. SoundCloud set links: discovered api-v2 permalink_url for sets carries title words the stored slug lacks (e.g. "bienvenidos-al-mundo-de-los-ignorantes" vs "bienvenidos-al-mundo-de-los"), so resolve 404s and shares are corrupt. Fixed both clients: canonical share URLs rebuilt from permalink + user permalink; resolve retries progressively shorter slugs. Android debug rebuilt and verified the EP opens as 6 tracks. Rust + Android unit tests green. publish.sh gained -v/--version for explicit 0.2.0.
 - 2026-12-01. Combined artist search now folds any SoundCloud artist with a YouTube Music name match into that single profile (SoundCloudMerge.kt). Connect tap-to-play while a remote device is active now routes through playOnRemote (replaces the remote queue and plays) instead of queueing as play-next. Hub restarted with the 0.2.0 binary (old hub caused "Invalid connect message"). Debug APK rebuilt and installed on POCO.
+- 2026-12-01. Downloads on VPN-blocked networks: YouTube blocks stream resolution from ProtonVPN IPs. Fixed via selective proxy: tinyproxy installed on PC, running in novpn.slice (bypasses ProtonVPN), listening on Tailscale IP 100.116.121.87:8888. Android app's shared OkHttp client uses a custom ProxySelector that routes only YouTube/Googlevideo domains through the proxy; other traffic goes direct. PO token minting now succeeds through the proxy. tinyproxy service enabled for boot. Downloads verified working on phone through Tailscale.
 
 ## Resume here
 
