@@ -54,7 +54,11 @@ fun AlbumMenu(
             onFavorite = onFavorite,
             onDismiss = { if (!loadingPlaylistSongs && !download.isConfirming()) onDismiss() },
             isPinned = pin.isPinned,
-            downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
+            downloadState = when {
+                download.isDownloaded -> MediaDownloadState.DOWNLOADED
+                download.isDownloading() -> MediaDownloadState.DOWNLOADING
+                else -> MediaDownloadState.NOT_DOWNLOADED
+            },
             onPlay = onPlay,
             onShuffle = onShuffle,
             onShare = onShare,

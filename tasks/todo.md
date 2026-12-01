@@ -9,6 +9,7 @@
 - [x] Create release plan, TODO and handoff rule.
 - [x] SoundCloud artist sets and individual album tracks for El antisocial (Android debug: EP opens as 6 tracks; Rust/Android combined artist keeps SoundCloud albums).
 - [x] Combined artist search now folds any matching SoundCloud artist into the single YouTube Music profile (no duplicate profiles).
+- [x] Mobile download feedback: playlist/album download button now shows DOWNLOADING state immediately while queued/running.
 - [x] SoundCloud canonical share URLs for albums and tracks on both clients (rebuilt set URLs from permalink + user permalink; Rust share_url + Android permalink).
 - [x] Incoming SoundCloud links on both clients (Android + Rust retry truncated set slugs).
 - [x] Independent Android download notification preference (Android notification channels for download progress/completion).

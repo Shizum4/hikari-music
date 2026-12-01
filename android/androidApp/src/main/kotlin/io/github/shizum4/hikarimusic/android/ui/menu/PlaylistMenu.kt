@@ -43,7 +43,11 @@ fun PlaylistMenu(
             fallbackIcon = fallbackIcon,
             isPinned = pin.isPinned,
             showPinAction = showSpeedDialAction,
-            downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
+            downloadState = when {
+                download.isDownloaded -> MediaDownloadState.DOWNLOADED
+                download.isDownloading() -> MediaDownloadState.DOWNLOADING
+                else -> MediaDownloadState.NOT_DOWNLOADED
+            },
             onPlay = onPlay,
             onShuffle = onShuffle,
             onShare = onShare.takeUnless { playlist.isLocal || playlist.id.startsWith("auto:") },

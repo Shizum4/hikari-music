@@ -56,6 +56,7 @@ internal class MediaDownloadAction(
     val isDownloaded: Boolean,
     val invoke: () -> Unit,
     val isConfirming: () -> Boolean,
+    val isDownloading: () -> Boolean,
     val confirmationDialog: @Composable (onConfirmed: () -> Unit) -> Unit,
 )
 
@@ -105,6 +106,7 @@ internal fun rememberMediaDownloadAction(
     var preparingRemoval by remember(item.id) { mutableStateOf(false) }
     var awaitingPermission by remember(item.id) { mutableStateOf(false) }
     var pendingRemovalIds by remember(item.id) { mutableStateOf<Set<String>?>(null) }
+    var isDownloadingState by remember(item.id) { mutableStateOf(false) }
 
     fun remove(ids: Set<String>) {
         if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
@@ -168,6 +170,7 @@ internal fun rememberMediaDownloadAction(
                     if (onDownload != null) {
                         onDownload()
                     } else {
+                        isDownloadingState = true
                         scope.launch {
                             try {
                                 val songs =
@@ -188,6 +191,8 @@ internal fun rememberMediaDownloadAction(
                                 throw error
                             } catch (_: Exception) {
                                 Toast.makeText(context, getString(Res.string.home_load_item_failed, item.title), Toast.LENGTH_SHORT).show()
+                            } finally {
+                                isDownloadingState = false
                             }
                         }
                     }
@@ -198,6 +203,7 @@ internal fun rememberMediaDownloadAction(
             }
         },
         isConfirming = { preparingRemoval || awaitingPermission || pendingRemovalIds != null },
+        isDownloading = { isDownloadingState },
         confirmationDialog = { onConfirmed ->
             PopupContent(pendingRemovalIds) { ids ->
                 AlertDialog(
