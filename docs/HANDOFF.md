@@ -3,6 +3,15 @@
 Updated 2026-12-01. PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
 
+## 0.2.0 in progress
+
+Read [the release plan](../tasks/plan.md) and [the live TODO](../tasks/todo.md) before resuming.
+Update the TODO after every meaningful change and verification, including open issues and next steps.
+
+Verification rule for future work. Start with Android on the physical phone via ADB. Use the PC
+first when the request explicitly identifies a PC issue, then check the phone where applicable.
+Use a physical device for Android checks. For 0.2.0, the final installation is PC only.
+
 ## 0.1.10 (2026-12-01, Shizu's fix list)
 
 Published (release commit `6d3be4a6`, versionCode 1010) and installed on the PC (binary, hub and app

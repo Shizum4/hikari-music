@@ -1,0 +1,12 @@
+# Hikari Music 0.2.0 implementation plan
+
+The release covers provider identity, playback and library workflows, and Connect state. Use [todo.md](todo.md) as the live checkpoint. Record each change, verification result, unresolved issue, and next step as work progresses.
+
+1. Trace the supplied SoundCloud album from artist and search through provider lookup, song list, share, and incoming links. Preserve provider identity across imports and sync. Check the canonical URL, the supplied tracking URL, track sharing, and the album's individual tracks on Android and Linux.
+2. Improve downloads on both clients. Direct track requests move ahead of queued collection tracks, batch ordering stays stable, and active/queued/failed status is visible. Android download alerts have an independent preference. Test during an existing batch.
+3. Improve the player and library. Search within playlists including likes. Android keeps its player screen awake only while visible when enabled. Linux defaults to Gradient, allows changing it, distinguishes sequential play and shuffle, and uses the requested control order, normal sizes, track menu, and persistent volume slider.
+4. Trace Connect from the shared protocol through both clients. A tap on the controller sends the selected song and its queue to the playing device. Separate and rejoin state must agree across devices. Reconnect keeps the other queue if it has one, while Move keeps the initiating playback and transfers it to the destination. Test both origins and empty queues on a physical phone and PC. Verify mobile volume feedback against the PC.
+5. Inspect the installed Hikari YouTube fork and its source for an opt-in common account and compatible library operations. Exercise playlist and like changes in each direction. Assess official Spotify playback and library APIs for both platforms, optional account modes, and source priority. Document the available integration and any credential or platform dependency.
+6. Run focused regressions and release builds, verify the signed Android artifact and Linux package, install and restart on this PC, and push and publish 0.2.0 using the project's release scripts. Check the release and update feed.
+
+Android comes first on the physical phone via ADB for shared tasks. For explicitly PC issues, check PC first and then Android as applicable. Final install is PC only. Use the installed Android release for baseline checks and a separate development package if a candidate must be exercised on the phone.
