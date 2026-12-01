@@ -5810,4 +5810,7 @@
     <string name="hikari_connect_move_to">Move playback to %1$s</string>
     <string name="hikari_connect_separate">Listen separately</string>
     <string name="hikari_connect_reconnect">Reconnect</string>
+    <string name="download_progress_notifications">Download progress notifications</string>
+    <string name="download_completion_notifications">Download completion notifications</string>
+    <string name="download_priority_feedback">%1$s moved to the front of the download queue</string>
 </resources>

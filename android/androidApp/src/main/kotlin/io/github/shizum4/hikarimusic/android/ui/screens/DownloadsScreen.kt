@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shizum4.hikarimusic.android.playback.DownloadFailureCode
 import io.github.shizum4.hikarimusic.android.playback.DownloadQueueState
+import io.github.shizum4.hikarimusic.android.playback.downloadQueueOrder
 import io.github.shizum4.hikarimusic.android.playback.DownloadRequest
 import io.github.shizum4.hikarimusic.android.playback.SongDownloadManager
 import io.github.shizum4.hikarimusic.android.playback.isRunnable
@@ -326,4 +327,4 @@ private const val PANEL_ROWS = 3
 
 private fun List<DownloadRequest>.pendingDownloads(): List<DownloadRequest> =
     filter { it.state != DownloadQueueState.CANCELLED && it.state != DownloadQueueState.COMPLETED }
-        .sortedWith(compareBy({ it.state != DownloadQueueState.RUNNING }, { it.state.ordinal }, { it.enqueuedAt }))
+        .sortedWith(compareBy<DownloadRequest>({ it.state != DownloadQueueState.RUNNING }, { it.state.ordinal }).then(downloadQueueOrder))

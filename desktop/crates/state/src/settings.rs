@@ -607,7 +607,7 @@ impl Default for Appearance {
             theme: "dark".to_owned(),
             adaptive_theme: true,
             ambient: true,
-            ambient_motion: true,
+            ambient_motion: false,
             play_videos: false,
             song_ambience: Default::default(),
             visualizer: true,
@@ -1027,7 +1027,7 @@ impl AppSettings {
     }
 
     pub fn ambient(&self) -> bool {
-        false
+        self.values.appearance.ambient
     }
 
     /// Whether the ambient background drifts. Off leaves it a still gradient, which is what

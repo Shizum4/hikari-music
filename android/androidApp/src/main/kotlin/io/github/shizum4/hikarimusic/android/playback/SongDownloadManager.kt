@@ -163,19 +163,20 @@ class SongDownloadManager(
         if (ids.isNotEmpty()) database.dao().hold(profile, ids, System.currentTimeMillis())
     }
 
-    suspend fun download(song: SongItem): Boolean = downloadAll(listOf(song)) > 0
+    suspend fun download(song: SongItem): Boolean = downloadAll(listOf(song), prioritize = true) > 0
 
     suspend fun downloadAll(
         songs: List<SongItem>,
         profile: String = Settings.shared.currentProfileId,
         inDisplayOrder: Boolean = false,
+        prioritize: Boolean = false,
     ): Int =
         withContext(Dispatchers.IO) {
             holdsLock.withLock {
                 hold(songs, profile)
                 val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
                 val validSongs = songs.filter { it.id.isNotBlank() && !it.isLocal && it.id !in downloadedIds }.distinctBy { it.id }
-                val added = enqueue(validSongs, inDisplayOrder = inDisplayOrder)
+                val added = enqueue(validSongs, inDisplayOrder = inDisplayOrder, prioritize = prioritize)
                 persistence.flush()
                 if (added > 0 && hasRunnableDownloads() && !DownloadService.start(context)) return@withLock 0
                 added
@@ -259,7 +260,7 @@ class SongDownloadManager(
             val (request, task, previousTask) =
                 synchronized(queueLock) {
                     val next =
-                        readQueue().filter { it.state == DownloadQueueState.QUEUED }.minByOrNull { it.enqueuedAt }
+                        readQueue().filter { it.state == DownloadQueueState.QUEUED }.minWithOrNull(downloadQueueOrder)
                             ?: return@withContext false
                     val task = DownloadTask(next.song.id, AudioDownloadControl())
                     val previousTask = activeDownloads.putIfAbsent(next.song.id, task)
@@ -399,6 +400,7 @@ class SongDownloadManager(
         trackedPlaylistId: String? = null,
         syncRevision: Long? = null,
         inDisplayOrder: Boolean = false,
+        prioritize: Boolean = false,
     ): Int {
         queueRestored.await()
         if (songs.isEmpty()) return 0
@@ -413,7 +415,7 @@ class SongDownloadManager(
                 val merged =
                     if (trackedPlaylistId == null) {
                         val now = maxOf(System.currentTimeMillis(), retained.maxOfOrNull { it.enqueuedAt } ?: 0L)
-                        mergeDownloadQueue(retained, songs, now, inDisplayOrder)
+                        mergeDownloadQueue(retained, songs, now, inDisplayOrder, prioritize)
                     } else {
                         mergeTrackedPlaylistDownloads(retained, songs, System.currentTimeMillis())
                     }
@@ -821,16 +823,21 @@ internal fun mergeTrackedPlaylistDownloads(
     }
 }
 
+internal val downloadQueueOrder =
+    compareByDescending<DownloadRequest> { it.priority }.thenBy { it.enqueuedAt }
+
 internal fun mergeDownloadQueue(
     queue: List<DownloadRequest>,
     songs: List<SongItem>,
     enqueuedAt: Long,
     inDisplayOrder: Boolean = false,
+    prioritize: Boolean = false,
 ): List<DownloadRequest> {
+    val priority = if (prioritize) maxOf(enqueuedAt, (queue.maxOfOrNull { it.priority } ?: 0L) + 1) else 0L
     val requests =
         if (inDisplayOrder) {
             val selected = songs.mapTo(mutableSetOf(), SongItem::id)
-            queue.filterNot { it.song.id in selected && it.state != DownloadQueueState.RUNNING }.toMutableList()
+            queue.filterNot { it.song.id in selected && it.state != DownloadQueueState.RUNNING && it.priority == 0L }.toMutableList()
         } else {
             queue.toMutableList()
         }
@@ -838,12 +845,14 @@ internal fun mergeDownloadQueue(
     requests.forEachIndexed { index, request -> indexes.putIfAbsent(request.song.id, index) }
     songs.filterNot { it.isUnavailable || it.isLocal }.forEach { song ->
         val index = indexes[song.id]
-        val request = DownloadRequest(song = song, enqueuedAt = enqueuedAt)
+        val request = DownloadRequest(song = song, enqueuedAt = enqueuedAt, priority = priority)
         if (index == null) {
             indexes[song.id] = requests.size
             requests += request
         } else if (!requests[index].state.isRunnable) {
             requests[index] = request
+        } else if (prioritize && requests[index].state == DownloadQueueState.QUEUED) {
+            requests[index] = requests[index].copy(priority = priority)
         }
     }
     return requests
@@ -859,6 +868,7 @@ internal data class DownloadRequest(
     val totalBytes: Long? = null,
     val attemptCount: Int = 0,
     val lastError: String? = null,
+    val priority: Long = 0,
 )
 
 @Serializable

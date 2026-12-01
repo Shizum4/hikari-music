@@ -120,6 +120,7 @@ enum Slot {
     MusicFolder,
     ImportFolder,
     ImportTakeout,
+    PlayerGradient,
     Visualizer,
     VisualizerAbsolute,
     Icons,
@@ -458,11 +459,11 @@ impl SettingsView {
                 Slot::Title("settings-group-library"),
                 Slot::LocalFolder,
             ],
-            // Hikari Music is pure black only: no theme, tint, opacity, corner or ambient picks.
             SettingsTab::Appearance => vec![
                 Slot::Title("settings-tab-general"),
                 Slot::Icons,
                 Slot::Title("settings-group-fullscreen"),
+                Slot::PlayerGradient,
             ]
             .into_iter()
             .chain([Slot::Visualizer])
@@ -596,6 +597,7 @@ impl SettingsView {
                     false => SharedString::default(),
                 },
             ),
+            Slot::PlayerGradient => (t!("settings-ambient"), t!("settings-ambient-detail")),
             Slot::Visualizer => (t!("settings-visualizer"), t!("settings-visualizer-detail")),
             Slot::VisualizerAbsolute => (
                 t!("settings-visualizer-absolute"),
@@ -818,6 +820,7 @@ impl SettingsView {
             Slot::MusicFolder => self.music_folder_row(cx).element,
             Slot::ImportFolder => self.import_row(cx).element,
             Slot::ImportTakeout => self.takeout_row(cx).element,
+            Slot::PlayerGradient => self.player_gradient_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
             Slot::VisualizerAbsolute => self.visualizer_absolute_row(cx).element,
             Slot::Icons => self.icons_row(cx).element,
@@ -1603,6 +1606,25 @@ impl SettingsView {
             muted,
             small,
             picker.into_any_element(),
+        )
+    }
+
+    fn player_gradient_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let gradient = self.settings.read(cx).ambient();
+        self.row(
+            t!("settings-ambient"),
+            t!("settings-ambient-detail"),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Switch::new("player-gradient", gradient)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings.update(cx, |settings, cx| {
+                        settings.set_ambient(!gradient, cx);
+                        settings.set_ambient_motion(false, cx);
+                    });
+                }))
+                .into_any_element(),
         )
     }
 

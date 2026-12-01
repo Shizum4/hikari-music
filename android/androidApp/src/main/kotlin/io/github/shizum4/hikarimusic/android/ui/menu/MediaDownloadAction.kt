@@ -23,6 +23,7 @@ import io.github.shizum4.hikarimusic.shared.api.playlistSongs
 import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.db.loadAndCachePlaylist
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_priority_feedback
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.cancel
 import io.github.shizum4.hikarimusic.shared.generated.resources.home_load_item_failed
@@ -175,7 +176,12 @@ internal fun rememberMediaDownloadAction(
                                     } else {
                                         loadSongs()
                                     }
-                                downloadManager.downloadAll(songs, profile, inDisplayOrder = item !is SongItem)
+                                val queued = downloadManager.downloadAll(
+                                    songs, profile, inDisplayOrder = item !is SongItem, prioritize = item is SongItem,
+                                )
+                                if (item is SongItem && queued > 0) {
+                                    Toast.makeText(context, getString(Res.string.download_priority_feedback, item.title), Toast.LENGTH_SHORT).show()
+                                }
                                 if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
                                 refreshKey++
                             } catch (error: CancellationException) {

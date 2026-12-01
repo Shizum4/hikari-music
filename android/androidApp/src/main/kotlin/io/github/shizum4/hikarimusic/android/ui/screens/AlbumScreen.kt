@@ -65,6 +65,7 @@ import io.github.shizum4.hikarimusic.android.ui.download.rememberDownloadPermiss
 import io.github.shizum4.hikarimusic.android.ui.menu.AlbumMenu
 import io.github.shizum4.hikarimusic.android.ui.menu.SongMenu
 import io.github.shizum4.hikarimusic.android.viewmodels.AlbumViewModel
+import io.github.shizum4.hikarimusic.android.ui.utils.resolveMediaLink
 import io.github.shizum4.hikarimusic.shared.api.playlistPageForPlayback
 import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
@@ -468,15 +469,18 @@ fun AlbumScreen(
                 },
                 onAddToQueue = { withAllSongs { all -> playerConnection?.addDownloadedAlbumToQueue(all, downloadedSongIds) } },
                 onShare = {
-                    context.startActivity(
-                        Intent.createChooser(
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, ShareUrls.album(album.id))
-                            },
-                            null,
-                        ),
-                    )
+                    coroutineScope.launch {
+                        val url = context.resolveMediaLink(album.id) { ShareUrls.album(album.id) } ?: return@launch
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, url)
+                                },
+                                null,
+                            ),
+                        )
+                    }
                 },
                 onGoToArtist = onArtistClick,
             )

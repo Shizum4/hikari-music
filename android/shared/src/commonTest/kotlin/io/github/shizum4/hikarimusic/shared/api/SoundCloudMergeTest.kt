@@ -39,7 +39,7 @@ class SoundCloudMergeTest {
     }
 
     @Test
-    fun soundCloudArtistsAndAlbumsJoinTheirShelvesWithoutDuplicateNames() {
+    fun matchingArtistsShareAnEntryAndAlbumsKeepProviderIds() {
         val summaries =
             listOf(
                 SearchSummary("Artists", listOf(ArtistItem("UC1", "Aimer", null))),
@@ -54,6 +54,6 @@ class SoundCloudMergeTest {
             )
         val merged = mergeSoundCloudResults(summaries, emptyList(), "SoundCloud", collections)
         assertEquals(listOf("UC1", "sc:user:2"), merged[0].items.map { it.id })
-        assertEquals(listOf("MPRE1", "sc:set:2"), merged[1].items.map { it.id })
+        assertEquals(listOf("MPRE1", "sc:set:1", "sc:set:2"), merged[1].items.map { it.id })
     }
 }

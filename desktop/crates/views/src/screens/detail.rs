@@ -458,6 +458,16 @@ impl DetailView {
                 .children(overflow),
         };
 
+        let toolbar = self.toolbar.clone();
+        let actions = actions.when(kind == Collection::Playlist, |actions| {
+            actions.child(Button::new("search-playlist-songs")
+                .ghost()
+                .icon("icons/search.svg")
+                .tooltip("filter-playlist-songs")
+                .on_click(move |_, window, cx| {
+                    toolbar.update(cx, |toolbar, cx| toolbar.focus(window, cx));
+                }))
+        });
         let cover = header.and_then(|header| header.cover.clone());
         let pin = self.detail.read(cx).id().map(|id| {
             let kind = match kind {

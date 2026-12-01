@@ -417,16 +417,21 @@ impl Vault {
     /// Downloads `tracks` into the current profile's Library without liking them.
     pub fn download(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
-        self.download_for(&profile, tracks.into_iter().map(single).collect(), cx);
+        self.download_for(&profile, tracks.into_iter().map(single).collect(), false, cx);
+    }
+
+    pub fn download_now(&mut self, track: Track, cx: &mut Context<Self>) {
+        let profile = self.profile(cx);
+        self.download_for(&profile, vec![single(track)], true, cx);
     }
 
     /// Holds an open album's tracks in the displayed order, preserving their album numbers.
     pub fn download_album_tracks(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
-        self.download_for(&profile, tracks, cx);
+        self.download_for(&profile, tracks, false, cx);
     }
 
-    fn download_for(&mut self, profile: &str, tracks: Vec<Track>, cx: &mut Context<Self>) {
+    fn download_for(&mut self, profile: &str, tracks: Vec<Track>, priority: bool, cx: &mut Context<Self>) {
         self.store.defer();
         let wanted: Vec<Track> = tracks
             .into_iter()
@@ -440,7 +445,7 @@ impl Vault {
             .filter(|track| self.store.hold(profile, track, DOWNLOADED))
             .collect();
         self.store.flush();
-        self.fetch(wanted, cx);
+        self.fetch_requested(wanted, priority, cx);
         cx.notify();
     }
 
@@ -480,7 +485,7 @@ impl Vault {
             .await;
             if let Ok((songs, albums)) = result {
                 this.update(cx, |this, cx| {
-                    this.download_for(&profile, songs.into_iter().map(single).collect(), cx);
+                    this.download_for(&profile, songs.into_iter().map(single).collect(), false, cx);
                     for album in albums {
                         this.hold_album(profile.clone(), album.id, DOWNLOADED.to_owned(), None, cx);
                     }
@@ -955,11 +960,15 @@ impl Vault {
     }
 
     fn fetch(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
+        self.fetch_requested(tracks, false, cx);
+    }
+
+    fn fetch_requested(&mut self, tracks: Vec<Track>, priority: bool, cx: &mut Context<Self>) {
         if tracks.is_empty() || self.moving_music {
             return;
         }
         self.downloads
-            .update(cx, |downloads, cx| downloads.download(tracks, cx));
+            .update(cx, |downloads, cx| downloads.download(tracks, priority, cx));
     }
 
     /// Restarts the downloads a previous run left unfinished.

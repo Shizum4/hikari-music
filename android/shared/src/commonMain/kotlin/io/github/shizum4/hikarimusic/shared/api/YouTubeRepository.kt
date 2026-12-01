@@ -57,6 +57,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.albums
 import io.github.shizum4.hikarimusic.shared.generated.resources.artists
 import io.github.shizum4.hikarimusic.shared.generated.resources.playlists
 import io.github.shizum4.hikarimusic.shared.generated.resources.songs
+import io.github.shizum4.hikarimusic.shared.soundcloud.artistNameKey
 import io.github.shizum4.hikarimusic.shared.soundcloud.SoundCloudSource
 import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudSetId
 import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloudUserId
@@ -846,6 +847,17 @@ class YouTubeRepository(
     // SoundCloud is optional (Koin binds it on Android only), so it is looked up per call.
     private val soundCloud: SoundCloudSource? get() = KoinPlatform.getKoinOrNull()?.getOrNull()
 
+    private suspend fun combinedArtist(base: ArtistPageResult, cloud: ArtistPageResult): ArtistPageResult {
+        val sections = base.sections.toMutableMap()
+        val songs = getString(Res.string.songs)
+        for ((title, items) in cloud.sections) {
+            if (title == "header") continue
+            val target = if (title == songs) base.topTracksSection ?: songs else title
+            sections[target] = (sections[target].orEmpty() + items).distinctBy { it.id }
+        }
+        return base.copy(sections = sections)
+    }
+
     private suspend fun soundCloudArtist(id: String): ArtistPageResult {
         val page = soundCloud?.artist(id) ?: return ArtistPageResult(emptyMap())
         return ArtistPageResult(
@@ -859,7 +871,38 @@ class YouTubeRepository(
     }
 
     suspend fun getArtist(channelId: String): ArtistPageResult {
-        if (isSoundCloudUserId(channelId)) return soundCloudArtist(channelId)
+        val source = soundCloud ?: return getYouTubeArtist(channelId)
+        if (!PlaybackNetworkStateStore.current.connected) {
+            return if (isSoundCloudUserId(channelId)) offlineArtist(channelId) else getYouTubeArtist(channelId)
+        }
+        val fromSoundCloud = isSoundCloudUserId(channelId)
+        val primary = if (fromSoundCloud) soundCloudArtist(channelId) else getYouTubeArtist(channelId)
+        val artist = primary.sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull() ?: return primary
+        try {
+            val name = artistNameKey(artist.title)
+            val candidates = if (fromSoundCloud) {
+                searchFiltered(artist.title, SearchFilter.ARTIST).items.filterIsInstance<ArtistItem>()
+            } else {
+                source.searchCollections(artist.title).filterIsInstance<ArtistItem>()
+            }
+            val matching = candidates.filter { artistNameKey(it.title) == name }.distinctBy { it.id }.singleOrNull()
+                ?: return primary
+            return if (fromSoundCloud) {
+                val youtube = getYouTubeArtist(matching.id)
+                combinedArtist(youtube, primary).let { combined ->
+                    combined.copy(sections = combined.sections + ("header" to primary.sections.getValue("header")))
+                }
+            } else {
+                combinedArtist(primary, soundCloudArtist(matching.id))
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            return primary
+        }
+    }
+
+    private suspend fun getYouTubeArtist(channelId: String): ArtistPageResult {
         if (!PlaybackNetworkStateStore.current.connected) return offlineArtist(channelId)
         var failureStage = "artist_browse"
         var httpStatus: Int? = null

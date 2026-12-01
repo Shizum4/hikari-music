@@ -71,6 +71,7 @@ pub use tags::{TagState, Tags};
 pub use toast::{Outcome, Target, Toast, Toasts};
 pub use together::{Room as TogetherRoom, Together};
 pub use updates::{Highlight, Release, UpdateState, Updates};
+pub use vault::store::app_track;
 pub use vault::Vault;
 pub use wake::Wake;
 pub use window_shape::{apply_window_rounding, install_rounded_window_hook};

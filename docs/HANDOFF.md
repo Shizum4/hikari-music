@@ -12,6 +12,12 @@ Verification rule for future work. Start with Android on the physical phone via 
 first when the request explicitly identifies a PC issue, then check the phone where applicable.
 Use a physical device for Android checks. For 0.2.0, the final installation is PC only.
 
+The local `release/0.2.0` branch contains the work in progress. El Antisocial must have one
+combined artist catalog across YouTube Music and SoundCloud, as clarified by the user. The first
+POCO debug build opened the SoundCloud EP as six tracks. The combined catalog, later build
+results, pending Hikari account link, and release steps are recorded in the live TODO's
+**Resume here** section. Production remains 0.1.10.
+
 ## 0.1.10 (2026-12-01, Shizu's fix list)
 
 Published (release commit `6d3be4a6`, versionCode 1010) and installed on the PC (binary, hub and app

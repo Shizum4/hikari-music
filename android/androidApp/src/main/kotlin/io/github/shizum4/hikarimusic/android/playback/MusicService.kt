@@ -671,7 +671,18 @@ class MusicService :
                             addToQueue(tracks.filterIsInstance<JsonObject>().map(HubSync::songItem), frame.string("action") == "playnext")
                         }
                         "track" -> (frame["track"] as? JsonObject)?.let {
-                            queueCoordinator.playQueue(listOf(HubSync.songItem(it)), finite = true, fromRemote = true)
+                            val songs = (frame["tracks"] as? kotlinx.serialization.json.JsonArray)
+                                .orEmpty().filterIsInstance<JsonObject>().map(HubSync::songItem)
+                            val selected = HubSync.songItem(it)
+                            val index = frame.number("index").toInt()
+                            val hasQueue = songs.getOrNull(index)?.id == selected.id
+                            queueCoordinator.playQueue(
+                                if (hasQueue) songs else listOf(selected),
+                                startIndex = if (hasQueue) index else 0,
+                                finite = true,
+                                fromRemote = true,
+                                shuffleModeEnabled = false,
+                            )
                         }
                     }
                 },

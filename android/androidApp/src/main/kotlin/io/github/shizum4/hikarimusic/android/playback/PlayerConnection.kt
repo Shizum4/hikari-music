@@ -504,14 +504,14 @@ class PlayerConnection(
             DcPlaybackAction.NEXT -> hubConnect.command("next")
             DcPlaybackAction.PREVIOUS -> hubConnect.command("previous")
             DcPlaybackAction.SEEK -> hubConnect.command("seek", command.positionMs)
-            DcPlaybackAction.VOLUME -> hubConnect.command("volume", ((command.volume ?: 1f) * 100).toLong())
+            DcPlaybackAction.VOLUME -> {
+                val volume = (command.volume ?: 1f).coerceIn(0f, 1f)
+                hubConnect.command("volume", (volume * 100).toLong())
+            }
             DcPlaybackAction.ADD, DcPlaybackAction.PLAY_NEXT -> {
                 return hubConnect.queueOnRemote(command.songs, command.action == DcPlaybackAction.PLAY_NEXT)
             }
-            DcPlaybackAction.REPLACE_QUEUE -> {
-                val song = command.songs.getOrNull(command.index) ?: return false
-                return hubConnect.queueOnRemote(listOf(song), next = true)
-            }
+            DcPlaybackAction.REPLACE_QUEUE -> return hubConnect.playOnRemote(command.songs, command.index)
             else -> return false
         }
         return true
@@ -530,6 +530,7 @@ class PlayerConnection(
                 val elapsed = if (remote.playing) (SystemClock.elapsedRealtime() - remote.receivedAt).coerceAtLeast(0) else 0L
                 _currentSong.value = track
                 _isPlaying.value = remote.playing
+                _volume.value = remote.volume.coerceIn(0, 100) / 100f
                 _duration.value = length
                 _currentPosition.value = (remote.position + elapsed).let { if (length > 0) it.coerceAtMost(length) else it }
                 if (remote.queue.isNotEmpty()) {
@@ -552,6 +553,7 @@ class PlayerConnection(
                 val player = musicService?.player
                 _currentSong.value = player?.currentSong?.value ?: local.displayedItems.getOrNull(local.currentIndex)
                 _isPlaying.value = player?.isPlaying?.value == true
+                _volume.value = player?.volume?.value ?: Settings.shared.volume
                 _currentPosition.value = player?.currentPosition?.value ?: 0L
                 _duration.value = player?.duration?.value ?: ((_currentSong.value?.duration ?: 0L) * 1000L)
                 updateProgress()
@@ -627,7 +629,7 @@ class PlayerConnection(
         }
         scope.launch {
             player.volume.collect {
-                if (!_castState.value.isConnected) _volume.value = it
+                if (!_castState.value.isConnected && !remoteMirroring) _volume.value = it
             }
         }
         scope.launch {

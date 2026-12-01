@@ -23,6 +23,7 @@ import io.github.shizum4.hikarimusic.android.ui.menu.PlaylistMenu
 import io.github.shizum4.hikarimusic.android.ui.menu.SongMenu
 import io.github.shizum4.hikarimusic.android.utils.startActivitySafely
 import io.github.shizum4.hikarimusic.android.viewmodels.BrowseViewModel
+import io.github.shizum4.hikarimusic.android.ui.utils.resolveMediaLink
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.error
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_album
@@ -184,16 +185,19 @@ fun BrowseScreen(
             onPlay = { playerConnection?.playAlbum(album.id, album.title) },
             onShuffle = { playerConnection?.playAlbum(album.id, album.title, shuffle = true) },
             onShare = {
-                val chooser =
-                    Intent
-                        .createChooser(
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, ShareUrls.album(album.id))
-                            },
-                            shareAlbumText,
-                        ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                context.startActivitySafely(chooser)
+                scope.launch {
+                    val url = context.resolveMediaLink(album.id) { ShareUrls.album(album.id) } ?: return@launch
+                    val chooser =
+                        Intent
+                            .createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, url)
+                                },
+                                shareAlbumText,
+                            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                    context.startActivitySafely(chooser)
+                }
             },
             onPlayNext = {
                 withAlbumSongs(album) { songs -> playerConnection?.addToQueue(songs, playNext = true) }

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use anyhow::Result;
 use gpui::{Context, Entity, Task};
-use music::{Album, ArtistRef, Playlist, Track};
+use music::{Album, ArtistRef, Playlist, SavedArtist, Track};
 
 use crate::{Io, Library, Network, Session, SessionEvent, Shelf, join};
 
@@ -81,6 +81,7 @@ impl Hit {
 
 #[derive(Default)]
 struct Catalog {
+    artists: Vec<SavedArtist>,
     tracks: Vec<Track>,
     albums: Vec<Album>,
     playlists: Vec<Playlist>,
@@ -88,13 +89,17 @@ struct Catalog {
 
 impl Catalog {
     fn clear(&mut self) {
+        self.artists.clear();
         self.tracks.clear();
         self.albums.clear();
         self.playlists.clear();
     }
 
     fn is_empty(&self) -> bool {
-        self.tracks.is_empty() && self.albums.is_empty() && self.playlists.is_empty()
+        self.artists.is_empty()
+            && self.tracks.is_empty()
+            && self.albums.is_empty()
+            && self.playlists.is_empty()
     }
 }
 
@@ -252,10 +257,19 @@ impl Search {
                 let asked = query.clone();
                 io.spawn(async move { client.search_albums(&asked).await })
             };
+            let artists = {
+                let client = client.clone();
+                let asked = query.clone();
+                io.spawn(async move { client.search_artists(&asked).await })
+            };
             let asked = query.clone();
             let playlists = io.spawn(async move { client.search_playlists(&asked).await });
-            let (songs, albums, playlists) =
-                (join(songs).await, join(albums).await, join(playlists).await);
+            let (songs, albums, playlists, artists) = (
+                join(songs).await,
+                join(albums).await,
+                join(playlists).await,
+                join(artists).await,
+            );
 
             this.update(cx, |this, cx| {
                 if this.query != query {
@@ -268,11 +282,13 @@ impl Search {
                 // answered, so asking it again fetches the rest
                 let mut trouble = Vec::new();
                 let Catalog {
+                    artists: kept_artists,
                     tracks,
                     albums: kept_albums,
                     playlists: kept_playlists,
                 } = std::mem::take(&mut this.catalog);
                 this.catalog = Catalog {
+                    artists: salvaged(artists, kept_artists, &mut Vec::new()),
                     tracks: salvaged(songs, tracks, &mut trouble),
                     albums: salvaged(albums, kept_albums, &mut trouble),
                     playlists: salvaged(playlists, kept_playlists, &mut trouble),
@@ -297,8 +313,8 @@ impl Search {
             .hits
             .iter()
             .filter_map(|hit| match hit {
-                Hit::Artist(artist) => artist.id.clone(),
-                Hit::Song(_) | Hit::Album(_) | Hit::Playlist(_) => None,
+                Hit::Artist(artist) if artist.cover.is_none() => artist.id.clone(),
+                _ => None,
             })
             .filter(|id| !self.portraits.contains_key(id))
             .collect();
@@ -369,7 +385,7 @@ fn rank(
     }
 
     let mut all = songs(library, &catalog.tracks, &query);
-    all.extend(artists(library, &catalog.tracks, albums, portraits, &query));
+    all.extend(artists(library, catalog, albums, portraits, &query));
     all.extend(albums_of(albums, library, catalog, &query));
     all.extend(playlists_of(playlists, &catalog.playlists, &query));
     order(&mut all);
@@ -522,21 +538,22 @@ fn playlists_of(playlists: &[Playlist], catalog: &[Playlist], query: &Query) -> 
 
 fn artists(
     library: &[Track],
-    catalog: &[Track],
+    catalog: &Catalog,
     albums: &[Album],
     portraits: &HashMap<String, String>,
     query: &Query,
 ) -> Vec<Scored> {
     let mut tallies: Vec<(u32, u32, ArtistHit)> = Vec::new();
 
-    let mut record = |artist: &ArtistRef, score, popularity, mine| {
+    let mut record = |artist: &ArtistRef, cover: Option<String>, score, popularity, mine| {
         let name = &artist.name;
         let id = artist.id.clone();
-        let cover = id
-            .as_ref()
-            .and_then(|id| portraits.get(id))
-            .filter(|url| !url.is_empty())
-            .cloned();
+        let cover = cover.or_else(|| {
+            id.as_ref()
+                .and_then(|id| portraits.get(id))
+                .filter(|url| !url.is_empty())
+                .cloned()
+        });
         match tallies
             .iter_mut()
             .find(|(_, _, current)| match (&current.id, &id) {
@@ -563,23 +580,53 @@ fn artists(
         }
     };
 
-    for (track, rank) in sources(library, catalog) {
+    for artist in &catalog.artists {
+        if let Some(score) = named(&artist.name, query) {
+            record(
+                &ArtistRef {
+                    name: artist.name.clone(),
+                    id: Some(artist.id.clone()),
+                },
+                artist.cover.clone(),
+                score,
+                0,
+                0,
+            );
+        }
+    }
+    for (track, rank) in sources(library, &catalog.tracks) {
         for artist in &track.artist_refs {
             let Some(score) = favored(named(&artist.name, query), rank).max(inherited(rank)) else {
                 continue;
             };
             let mine = usize::from(rank.is_none());
-            record(artist, score, track.popularity, mine);
+            record(artist, None, score, track.popularity, mine);
         }
     }
-    for album in albums {
+    for album in albums.iter().chain(&catalog.albums) {
         for artist in &album.artist_refs {
             let Some(score) = favored(named(&artist.name, query), None) else {
                 continue;
             };
-            record(artist, score, 0, 0);
+            record(artist, None, score, 0, 0);
         }
     }
+
+    let mut providers = HashMap::<String, (usize, usize)>::new();
+    for (_, _, artist) in &tallies {
+        if let Some(id) = &artist.id {
+            let counts = providers.entry(music::soundcloud::artist_name_key(&artist.name)).or_default();
+            if music::soundcloud::is_artist_id(id) {
+                counts.0 += 1;
+            } else {
+                counts.1 += 1;
+            }
+        }
+    }
+    tallies.retain(|(_, _, artist)| {
+        !artist.id.as_deref().is_some_and(music::soundcloud::is_artist_id)
+            || providers.get(&music::soundcloud::artist_name_key(&artist.name)) != Some(&(1, 1))
+    });
 
     capped(
         tallies

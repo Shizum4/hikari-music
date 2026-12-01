@@ -42,8 +42,8 @@ interface SoundCloudSource {
     /** Canonical public permalink for a track, album or artist. */
     suspend fun permalink(id: String): String?
 
-    /** A track for a soundcloud.com or on.soundcloud.com link, null when the link is not a track. */
-    suspend fun track(url: String): SongItem?
+    /** A public track, set or artist for a SoundCloud link. */
+    suspend fun resolve(url: String): YTItem?
 
     /** Artists ([ArtistItem]) and albums ([AlbumItem]) matching [query], with `sc:user:` / `sc:set:` ids. */
     suspend fun searchCollections(query: String): List<YTItem>

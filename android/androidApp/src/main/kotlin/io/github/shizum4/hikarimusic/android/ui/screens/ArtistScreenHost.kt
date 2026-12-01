@@ -36,6 +36,7 @@ import io.github.shizum4.hikarimusic.android.ui.menu.SongMenu
 import io.github.shizum4.hikarimusic.android.ui.theme.SystemBarAppearance
 import io.github.shizum4.hikarimusic.android.utils.startActivitySafely
 import io.github.shizum4.hikarimusic.android.viewmodels.ArtistViewModel
+import io.github.shizum4.hikarimusic.android.ui.utils.resolveMediaLink
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.error_occurred
 import io.github.shizum4.hikarimusic.shared.generated.resources.retry
@@ -296,15 +297,18 @@ fun ArtistScreenHost(
                         }
                     },
                     onShare = {
-                        context.startActivitySafely(
-                            Intent.createChooser(
-                                Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, ShareUrls.artist(artist.id))
-                                },
-                                shareArtistText,
-                            ),
-                        )
+                        scope.launch {
+                            val url = context.resolveMediaLink(artist.id) { ShareUrls.artist(artist.id) } ?: return@launch
+                            context.startActivitySafely(
+                                Intent.createChooser(
+                                    Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, url)
+                                    },
+                                    shareArtistText,
+                                ),
+                            )
+                        }
                     },
                 )
             }
@@ -333,16 +337,19 @@ fun ArtistScreenHost(
                     onDismiss = { showArtistMenu = false },
                     onShuffle = { playArtistSongs(true) },
                     onShare = {
-                        val chooser =
-                            Intent
-                                .createChooser(
-                                    Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, ShareUrls.artist(artistId))
-                                    },
-                                    shareArtistText,
-                                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                        context.startActivitySafely(chooser)
+                        scope.launch {
+                            val url = context.resolveMediaLink(artistId) { ShareUrls.artist(artistId) } ?: return@launch
+                            val chooser =
+                                Intent
+                                    .createChooser(
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, url)
+                                        },
+                                        shareArtistText,
+                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                            context.startActivitySafely(chooser)
+                        }
                     },
                 )
             }
@@ -353,16 +360,19 @@ fun ArtistScreenHost(
                     onPlay = { playerConnection?.playAlbum(album.id, album.title) },
                     onShuffle = { playerConnection?.playAlbum(album.id, album.title, shuffle = true) },
                     onShare = {
-                        val chooser =
-                            Intent
-                                .createChooser(
-                                    Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, ShareUrls.album(album.id))
-                                    },
-                                    shareAlbumText,
-                                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-                        context.startActivitySafely(chooser)
+                        scope.launch {
+                            val url = context.resolveMediaLink(album.id) { ShareUrls.album(album.id) } ?: return@launch
+                            val chooser =
+                                Intent
+                                    .createChooser(
+                                        Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, url)
+                                        },
+                                        shareAlbumText,
+                                    ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                            context.startActivitySafely(chooser)
+                        }
                     },
                     onPlayNext = {
                         withAlbumSongs(album) { songs ->

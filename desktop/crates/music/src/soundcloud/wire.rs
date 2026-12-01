@@ -10,6 +10,7 @@ use super::http::Host;
 use crate::{Album, ArtistRef, ReleaseType, Track};
 
 pub(super) const ALBUM_PREFIX: &str = "soundcloud:album:";
+pub(super) const USER_PREFIX: &str = "soundcloud:user:";
 pub(super) const PREFIX: &str = "soundcloud:";
 const DURATION_TOLERANCE: u64 = 2_000;
 
@@ -24,11 +25,17 @@ pub(super) struct AlbumSearch {
 }
 
 #[derive(Deserialize)]
+pub(super) struct UserSearch {
+    pub collection: Vec<User>,
+}
+
+#[derive(Deserialize)]
 pub(super) struct PublicAlbum {
     pub id: u64,
     title: Option<String>,
     artwork_url: Option<String>,
     release_date: Option<String>,
+    set_type: Option<String>,
     published_at: Option<String>,
     track_count: Option<u32>,
     pub permalink_url: Option<String>,
@@ -68,12 +75,17 @@ impl PublicAlbum {
             name: self.title.clone()?,
             artist_refs: vec![ArtistRef {
                 name: artists.clone(),
-                id: None,
+                id: self.user.as_ref().and_then(User::local_id),
             }],
             artists,
             cover_large: cover.clone(),
             cover,
-            release_type: ReleaseType::Album,
+            release_type: match self.set_type.as_deref() {
+                Some("ep") => ReleaseType::Ep,
+                Some("single") => ReleaseType::Single,
+                Some("compilation") => ReleaseType::Compilation,
+                _ => ReleaseType::Album,
+            },
             year,
             track_count: self.track_count.unwrap_or_default(),
             release_date,
@@ -105,9 +117,30 @@ pub(super) struct PublicTrack {
 }
 
 #[derive(Deserialize)]
-struct User {
-    username: Option<String>,
+pub(super) struct User {
+    pub id: Option<u64>,
+    pub username: Option<String>,
+    pub description: Option<String>,
+    pub permalink_url: Option<String>,
     avatar_url: Option<String>,
+}
+
+impl User {
+    pub fn local_id(&self) -> Option<String> {
+        Some(format!("{USER_PREFIX}{}", self.id?))
+    }
+
+    pub fn cover(&self) -> Option<String> {
+        self.avatar_url.as_deref().and_then(artwork)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub(super) enum Resolved {
+    Track(PublicTrack),
+    Playlist(PublicAlbum),
+    User(User),
 }
 
 #[derive(Deserialize)]
@@ -244,7 +277,7 @@ impl PublicTrack {
             playable: true,
             artist_refs: vec![ArtistRef {
                 name: artists.clone(),
-                id: None,
+                id: self.user.as_ref().and_then(User::local_id),
             }],
             artists,
             album,
@@ -313,13 +346,22 @@ mod tests {
         let mut value = fixture();
         value["user"] = json!({"username": "LabelChannel"});
         value["publisher_metadata"] = json!({"artist": "Real Artist", "album_title": "The Album"});
-        let track = serde_json::from_value::<PublicTrack>(value).unwrap().track().unwrap();
+        let track = serde_json::from_value::<PublicTrack>(value)
+            .unwrap()
+            .track()
+            .unwrap();
         assert_eq!(track.artists, "Real Artist");
         assert_eq!(track.album, "The Album");
         let mut bare = fixture();
         bare["user"] = json!({"username": "Uploader"});
-        let track = serde_json::from_value::<PublicTrack>(bare).unwrap().track().unwrap();
-        assert_eq!((track.artists.as_str(), track.album.as_str()), ("Uploader", ""));
+        let track = serde_json::from_value::<PublicTrack>(bare)
+            .unwrap()
+            .track()
+            .unwrap();
+        assert_eq!(
+            (track.artists.as_str(), track.album.as_str()),
+            ("Uploader", "")
+        );
     }
 
     #[test]

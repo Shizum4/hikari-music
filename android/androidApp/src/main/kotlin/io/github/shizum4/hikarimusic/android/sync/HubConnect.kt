@@ -43,7 +43,7 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
     private val http = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
     private var socket: WebSocket? = null
     private var moveLocal: ((String) -> Unit)? = null
-    private var discardLocal: (() -> Unit)? = null
+    private var requestReconnect: (() -> Unit)? = null
     private val mutableState = MutableStateFlow(ViewState())
     val state = mutableState.asStateFlow()
 
@@ -81,14 +81,12 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
 
     fun toggleSeparate() {
         if (!state.value.online) return
-        val separate = !state.value.separate
-        if (!separate) discardLocal?.invoke()
-        setMode(separate)
+        if (state.value.separate) requestReconnect?.invoke()
+        else send("mode") { put("separate", true); put("group", true) }
     }
 
-    private fun setMode(separate: Boolean) {
+    private fun updateMode(separate: Boolean) {
         mutableState.value = state.value.copy(separate = separate, error = null)
-        send("mode") { put("separate", separate) }
     }
 
     fun queueOnRemote(songs: List<SongItem>, next: Boolean): Boolean {
@@ -99,6 +97,24 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
             put("to", to)
             put("action", if (next) "playnext" else "add")
             put("tracks", JsonArray(tracks))
+        }
+        return true
+    }
+
+    fun playOnRemote(songs: List<SongItem>, index: Int): Boolean {
+        val to = remoteTarget() ?: return false
+        val selected = songs.getOrNull(index)?.takeUnless(SongItem::isUnavailable)?.let(HubSync::track) ?: return false
+        val shareable = songs.withIndex().mapNotNull { (at, song) ->
+            song.takeUnless(SongItem::isUnavailable)?.let(HubSync::track)?.let { at to it }
+        }
+        val cursor = shareable.indexOfFirst { it.first == index }
+        val start = (cursor - 100).coerceAtLeast(0)
+        send("command") {
+            put("to", to)
+            put("action", "track")
+            put("track", selected)
+            put("tracks", JsonArray(shareable.drop(start).take(500).map { it.second }))
+            put("index", cursor - start)
         }
         return true
     }
@@ -212,7 +228,7 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
             val current = local.queue.currentIndex
             val track = local.queue.displayedItems.getOrNull(current)?.let(HubSync::track)
             val now = SystemClock.elapsedRealtime()
-            if (track == null || !(force || local.ready && (local.playing || state.value.active == id))) {
+            if (track == null || !(force || state.value.separate || local.ready && (local.playing || state.value.active == id))) {
                 if (!state.value.separate && state.value.active == id && !local.playing && lastState?.string("playing") == "true") {
                     val previous = checkNotNull(lastState)
                     val paused = JsonObject(previous + ("playing" to JsonPrimitive(false)))
@@ -258,10 +274,16 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
             return true
         }
 
-        discardLocal = discard
+        requestReconnect = {
+            launch {
+                publishLocal(snapshot(), force = true)
+                send("mode") { put("separate", false); put("group", true) }
+            }
+        }
         moveLocal = { to ->
             launch {
-                if (state.value.separate && publishLocal(snapshot(), force = true)) {
+                if (state.value.separate) {
+                    publishLocal(snapshot(), force = true)
                     send("transfer") {
                         put("to", to)
                         put("local", true)
@@ -285,7 +307,7 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
                     val local = snapshot()
                     val hasLocalTrack = local.queue.displayedItems.getOrNull(local.queue.currentIndex)?.let(HubSync::track) != null
                     mutableState.value = state.value.copy(hasLocalTrack = hasLocalTrack)
-                    if (!state.value.separate) publishLocal(local)
+                    publishLocal(local)
                 }
                 delay(400)
             }
@@ -301,25 +323,27 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
                         val active = frame.string("active")
                         if (active == id && active != state.value.active) lastState = null
                         mutableState.value = state.value.copy(online = true, devices = devices, active = active)
-                        if (frame.string("type") == "welcome" && state.value.separate) {
-                            send("mode") { put("separate", true) }
-                        }
                         frame.objectAt("queue")?.let(::queueFrame)
                         frame.objectAt("state")?.let(::stateFrame)
                     }
                     "state" -> stateFrame(frame)
                     "queue" -> queueFrame(frame)
                     "command" -> if (!state.value.separate) apply(frame, indices)
+                    "mode" -> {
+                        updateMode(frame.string("separate") == "true")
+                        queueVersion = null
+                        lastState = null
+                        if (state.value.separate) publishLocal(snapshot(), force = true)
+                    }
                     "joined" -> {
                         discard()
-                        setMode(false)
+                        updateMode(false)
                         queueVersion = null
                         lastState = null
                     }
                     "play" -> {
                         val incoming = frame.objectAt("state") ?: continue
                         val song = incoming.objectAt("track")?.let(HubSync::songItem) ?: continue
-                        if (state.value.separate) setMode(false)
                         queueVersion = null
                         lastState = null
                         val remoteQueue = frame.objectAt("queue")
@@ -340,8 +364,8 @@ internal class HubConnect(context: Context, private val sync: HubSync) {
             publisher.cancel()
             socket = null
             moveLocal = null
-            discardLocal = null
-            mutableState.value = ViewState(separate = state.value.separate)
+            requestReconnect = null
+            mutableState.value = ViewState()
             linked.cancel()
         }
     }

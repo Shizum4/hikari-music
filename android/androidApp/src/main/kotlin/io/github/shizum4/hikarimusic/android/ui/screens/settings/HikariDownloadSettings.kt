@@ -26,6 +26,9 @@ import io.github.shizum4.hikarimusic.android.playback.LocalFolderImport
 import io.github.shizum4.hikarimusic.android.playback.LyricsSidecar
 import io.github.shizum4.hikarimusic.android.profiles.HikariLibrary
 import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
+import io.github.shizum4.hikarimusic.android.playback.SongDownloadManager
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_progress_notifications
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_completion_notifications
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_location
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_location_app
@@ -164,6 +167,25 @@ internal fun HikariDownloadSettings(
         }
     }
 
+    for ((channel, title) in listOf(
+        SongDownloadManager.CHANNEL_ID to Res.string.download_progress_notifications,
+        SongDownloadManager.COMPLETION_CHANNEL_ID to Res.string.download_completion_notifications,
+    )) {
+        SettingsSubScreenItemRow(
+            item = SettingsSubScreenItem(
+                title = stringResource(title),
+                onClick = {
+                    context.startActivity(
+                        Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, channel),
+                    )
+                },
+            ),
+            isFirst = false,
+            isLast = false,
+        )
+    }
     val progressText =
         moveProgress?.let { (moved, total) -> stringResource(Res.string.download_move_progress, moved, total) }
     SettingsSubScreenItemRow(

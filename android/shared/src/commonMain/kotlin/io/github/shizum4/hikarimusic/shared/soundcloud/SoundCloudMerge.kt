@@ -23,6 +23,9 @@ internal fun searchKey(text: String): String =
         .replace(FEATURING, "")
         .replace(NOT_WORD, "")
 
+internal fun artistNameKey(name: String): String =
+    name.trim().lowercase().removeSuffix(" - topic").split(Regex("\\s+")).joinToString(" ")
+
 /** The same recording: equal title words, one artist name inside the other, lengths within 3 s when both are known. */
 internal fun sameRecording(
     a: SongItem,
@@ -50,18 +53,21 @@ fun mergeSoundCloudResults(
 ): List<SearchSummary> = mergeSongs(mergeCollections(summaries, collections), soundCloud, fallbackTitle)
 
 /**
- * SoundCloud artists and albums join YouTube's Artists and Albums shelves, minus names YouTube
- * already lists (albums also compare the first artist).
+ * A matched artist opens one combined catalog. Album results retain their provider identities.
  */
 internal fun mergeCollections(
     summaries: List<SearchSummary>,
     collections: List<YTItem>,
 ): List<SearchSummary> {
     if (collections.isEmpty()) return summaries
-    fun ArtistItem.key() = searchKey(title)
-
-    fun AlbumItem.key() = searchKey(title) + "|" + searchKey(artists.firstOrNull()?.name.orEmpty())
-    val artists = collections.filterIsInstance<ArtistItem>()
+    val youtubeArtists = summaries.flatMap { it.items }.filterIsInstance<ArtistItem>()
+        .distinctBy { it.id }.groupBy { artistNameKey(it.title) }
+    val cloudArtists = collections.filterIsInstance<ArtistItem>().distinctBy { it.id }
+    val cloudNameCounts = cloudArtists.groupingBy { artistNameKey(it.title) }.eachCount()
+    val artists = cloudArtists.filter { artist ->
+        val name = artistNameKey(artist.title)
+        youtubeArtists[name]?.size != 1 || cloudNameCounts[name] != 1
+    }
     val albums = collections.filterIsInstance<AlbumItem>()
     var artistsPlaced = false
     var albumsPlaced = false
@@ -70,20 +76,18 @@ internal fun mergeCollections(
         when {
             summary.items.all { it is ArtistItem } -> {
                 artistsPlaced = true
-                val known = summary.items.mapTo(hashSetOf()) { (it as ArtistItem).key() }
-                summary.copy(items = summary.items + artists.filter { known.add(it.key()) })
+                summary.copy(items = (summary.items + artists).distinctBy { it.id })
             }
             summary.items.all { it is AlbumItem } -> {
                 albumsPlaced = true
-                val known = summary.items.mapTo(hashSetOf()) { (it as AlbumItem).key() }
-                summary.copy(items = summary.items + albums.filter { known.add(it.key()) })
+                summary.copy(items = (summary.items + albums).distinctBy { it.id })
             }
             else -> summary
         }
     }
     return merged + listOfNotNull(
-        artists.takeIf { !artistsPlaced && it.isNotEmpty() }?.let { SearchSummary("Artists", it.distinctBy { artist -> artist.key() }) },
-        albums.takeIf { !albumsPlaced && it.isNotEmpty() }?.let { SearchSummary("Albums", it.distinctBy { album -> album.key() }) },
+        artists.takeIf { !artistsPlaced && it.isNotEmpty() }?.let { SearchSummary("Artists", it.distinctBy { item -> item.id }) },
+        albums.takeIf { !albumsPlaced && it.isNotEmpty() }?.let { SearchSummary("Albums", it.distinctBy { item -> item.id }) },
     )
 }
 

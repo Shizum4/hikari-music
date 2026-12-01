@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use tokio::task::JoinSet;
 use ytmusic::YtMusic;
 
-use crate::soundcloud::{SoundCloudClient, is_album_id, is_track_id};
+use crate::soundcloud::{SoundCloudClient, artist_name_key, is_album_id, is_artist_id, is_track_id};
 use crate::youtube::{genres, radio, subscriptions, wire};
 use crate::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, Feed, Genre,
@@ -59,6 +59,25 @@ impl YouTubeClient {
     pub fn owned_by(mut self, account: impl Into<String>) -> Self {
         self.account = account.into();
         self
+    }
+
+    async fn youtube_artist(&self, id: &str) -> Result<Artist> {
+        let mut artist = self.api.artist(id).await?;
+        self.hydrate_durations(&mut artist.top_tracks).await;
+        Ok(wire::artist(artist))
+    }
+
+    async fn matching_youtube_artist(&self, name: &str) -> Option<String> {
+        let (songs, albums) = tokio::join!(self.api.search_songs(name), self.api.search_albums(name));
+        let matching = artist_name_key(name);
+        let mut ids: Vec<String> = songs.unwrap_or_default().into_iter().flat_map(|song| song.artists)
+            .chain(albums.unwrap_or_default().into_iter().flat_map(|album| album.artists))
+            .filter(|artist| artist_name_key(&artist.name) == matching)
+            .filter_map(|artist| artist.id)
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        if ids.len() == 1 { ids.pop() } else { None }
     }
 
     async fn hydrate_durations(&self, tracks: &mut [ytmusic::Track]) {
@@ -126,7 +145,7 @@ impl YouTubeClient {
 #[async_trait]
 impl MusicApi for YouTubeClient {
     fn share_url(&self, kind: MediaKind, id: &str) -> Option<String> {
-        if is_track_id(id) || is_album_id(id) {
+        if is_track_id(id) || is_album_id(id) || is_artist_id(id) {
             return self.soundcloud.as_ref()?.share_url(id);
         }
         let id = escape::component(id);
@@ -210,7 +229,7 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn resolve_share_url(&self, kind: MediaKind, id: &str) -> Option<String> {
-        if is_track_id(id) || is_album_id(id) {
+        if is_track_id(id) || is_album_id(id) || is_artist_id(id) {
             return self.soundcloud.as_ref()?.resolve_share_url(id).await;
         }
         self.share_url(kind, id)
@@ -221,12 +240,41 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn artist(&self, artist_id: &str) -> Result<Artist> {
-        let mut artist = self.api.artist(artist_id).await?;
-        self.hydrate_durations(&mut artist.top_tracks).await;
-        Ok(wire::artist(artist))
+        if is_artist_id(artist_id) {
+            let source = self.soundcloud.as_ref().context("SoundCloud is unavailable")?;
+            let mut artist = source.artist(artist_id).await?;
+            if let Some(id) = self.matching_youtube_artist(&artist.name).await {
+                let (youtube, discography) = tokio::join!(self.youtube_artist(&id), self.api.discography(&id));
+                if let Ok(youtube) = youtube {
+                    artist.top_tracks = crate::soundcloud::blend(youtube.top_tracks, artist.top_tracks);
+                    if let Ok(discography) = discography {
+                        artist.albums.extend(discography.into_iter().map(wire::album));
+                    } else {
+                        artist.albums.extend(youtube.albums);
+                    }
+                }
+            }
+            return Ok(artist);
+        }
+        let mut artist = self.youtube_artist(artist_id).await?;
+        if let Some(source) = &self.soundcloud {
+            let key = artist_name_key(&artist.name);
+            let matching = source.search_artists(&artist.name).await.unwrap_or_default().into_iter()
+                .filter(|candidate| artist_name_key(&candidate.name) == key).collect::<Vec<_>>();
+            if let [candidate] = matching.as_slice()
+                && let Ok(soundcloud) = source.artist(&candidate.id).await
+            {
+                artist.top_tracks = crate::soundcloud::blend(artist.top_tracks, soundcloud.top_tracks);
+                artist.albums.extend(soundcloud.albums);
+            }
+        }
+        Ok(artist)
     }
 
     async fn artist_catalogue(&self, artist_id: &str, _known: &[Track]) -> Result<ArtistCatalogue> {
+        if is_artist_id(artist_id) {
+            return Ok(ArtistCatalogue::default());
+        }
         let albums = self
             .api
             .discography(artist_id)
@@ -241,12 +289,23 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn artist_profile(&self, artist_id: &str) -> Result<ArtistProfile> {
+        if is_artist_id(artist_id) {
+            let source = self
+                .soundcloud
+                .as_ref()
+                .context("SoundCloud is unavailable")?;
+            return source.artist_profile(artist_id).await;
+        }
         Ok(wire::artist_profile(&self.api.artist(artist_id).await?))
     }
 
     async fn artist_images(&self, ids: Vec<String>) -> Result<HashMap<String, String>> {
         let mut tasks = JoinSet::new();
-        for id in ids.into_iter().take(PORTRAIT_LIMIT) {
+        for id in ids
+            .into_iter()
+            .filter(|id| !is_artist_id(id))
+            .take(PORTRAIT_LIMIT)
+        {
             let api = self.api.clone();
             tasks.spawn(async move {
                 let artist = api.artist(&id).await.ok()?;
@@ -595,6 +654,13 @@ impl MusicApi for YouTubeClient {
         }
     }
 
+    async fn search_artists(&self, query: &str) -> Result<Vec<SavedArtist>> {
+        match &self.soundcloud {
+            Some(source) => source.search_artists(query).await,
+            None => Ok(Vec::new()),
+        }
+    }
+
     async fn search_albums(&self, query: &str) -> Result<Vec<Album>> {
         let (youtube, cloud) = tokio::join!(self.api.search_albums(query), async {
             match &self.soundcloud {
@@ -607,14 +673,7 @@ impl MusicApi for YouTubeClient {
             Err(error) if cloud.is_empty() => return Err(error),
             Err(_) => Vec::new(),
         };
-        for album in cloud {
-            if !albums.iter().any(|known| {
-                known.name.eq_ignore_ascii_case(&album.name)
-                    && known.artists.eq_ignore_ascii_case(&album.artists)
-            }) {
-                albums.push(album);
-            }
-        }
+        albums.extend(cloud);
         Ok(albums)
     }
 

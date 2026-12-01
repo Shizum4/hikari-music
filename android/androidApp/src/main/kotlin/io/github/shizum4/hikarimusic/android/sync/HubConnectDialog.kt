@@ -34,7 +34,7 @@ internal fun HubConnectDialog(connect: HubConnect, dismiss: () -> Unit) {
                     val name = if (connect.isHere(device.id)) "This device" else device.name
                     TextButton(
                         onClick = { connect.transfer(device.id) },
-                        enabled = if (state.separate) state.hasLocalTrack else state.track != null || state.active != null,
+                        enabled = state.separate || state.track != null || state.active != null,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(Res.string.hikari_connect_move_to, name))

@@ -14,10 +14,13 @@ use anyhow::{Context as _, Result, ensure};
 use tokio::sync::Semaphore;
 
 use crate::downloads::Download;
-use crate::{Album, AlbumDetail, Track};
+use crate::{Album, AlbumDetail, Artist, ArtistProfile, SavedArtist, Track};
 
 use self::http::{Host, Http};
-use self::wire::{ALBUM_PREFIX, AlbumSearch, PublicAlbum, PublicTrack, Search, track_number};
+use self::wire::{
+    ALBUM_PREFIX, AlbumSearch, PublicAlbum, PublicTrack, Resolved, Search, USER_PREFIX, User,
+    UserSearch, track_number,
+};
 
 const SEARCH_LIMIT: usize = 25;
 const SHARE_CACHE_LIMIT: usize = 256;
@@ -30,10 +33,29 @@ pub fn is_track_id(id: &str) -> bool {
     track_number(id).is_ok()
 }
 
-pub(super) fn is_album_id(id: &str) -> bool {
+pub fn is_album_id(id: &str) -> bool {
     id.strip_prefix(ALBUM_PREFIX)
         .and_then(|number| number.parse::<u64>().ok())
         .is_some()
+}
+
+pub fn is_artist_id(id: &str) -> bool {
+    artist_number(id).is_some()
+}
+
+pub fn artist_name_key(name: &str) -> String {
+    let key = name.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    key.strip_suffix(" - topic").unwrap_or(&key).to_owned()
+}
+
+fn artist_number(id: &str) -> Option<u64> {
+    id.strip_prefix(USER_PREFIX)?.parse().ok()
+}
+
+pub enum LinkDestination {
+    Track(Box<Track>),
+    Album(String),
+    Artist(String),
 }
 
 pub struct SoundCloudClient {
@@ -86,6 +108,76 @@ impl SoundCloudClient {
             .iter()
             .filter_map(|raw| self.map_album(raw))
             .collect())
+    }
+
+    pub async fn search_artists(&self, query: &str) -> Result<Vec<SavedArtist>> {
+        let result: UserSearch = self
+            .http
+            .api("search/users", &[("q", query), ("limit", "10")])
+            .await?;
+        Ok(result
+            .collection
+            .into_iter()
+            .filter_map(|user| {
+                let id = user.local_id()?;
+                self.remember_share(&id, user.permalink_url.as_deref());
+                Some(SavedArtist {
+                    id,
+                    cover: user.cover(),
+                    name: user.username?,
+                    added_at: None,
+                })
+            })
+            .collect())
+    }
+
+    async fn user(&self, id: &str) -> Result<User> {
+        let number = artist_number(id).context("invalid SoundCloud user id")?;
+        let user: User = self.http.api(&format!("users/{number}"), &[]).await?;
+        self.remember_share(id, user.permalink_url.as_deref());
+        Ok(user)
+    }
+
+    pub async fn artist_profile(&self, id: &str) -> Result<ArtistProfile> {
+        let user = self.user(id).await?;
+        Ok(ArtistProfile {
+            cover_large: user.cover(),
+            name: user.username.context("SoundCloud user has no name")?,
+            biography: user.description,
+        })
+    }
+
+    pub async fn artist(&self, id: &str) -> Result<Artist> {
+        let number = artist_number(id).context("invalid SoundCloud user id")?;
+        let sets_path = format!("users/{number}/playlists");
+        let tracks_path = format!("users/{number}/tracks");
+        let params = [("limit", "200")];
+        let (profile, sets, tracks): (_, Result<AlbumSearch>, Result<Search>) = tokio::join!(
+            self.artist_profile(id),
+            self.http.api(&sets_path, &params),
+            self.http.api(&tracks_path, &params),
+        );
+        let profile = profile?;
+        Ok(Artist {
+            name: profile.name,
+            cover_large: profile.cover_large,
+            biography: profile.biography,
+            monthly_listeners: None,
+            albums: sets?
+                .collection
+                .iter()
+                .filter_map(|raw| self.map_album(raw))
+                .collect(),
+            top_tracks: tracks
+                .map(|tracks| {
+                    tracks
+                        .collection
+                        .iter()
+                        .filter_map(|raw| self.map_track(raw))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        })
     }
 
     pub async fn album(&self, id: &str) -> Result<AlbumDetail> {
@@ -148,18 +240,32 @@ impl SoundCloudClient {
                 .await
                 .ok()?;
             self.map_album(&raw)?;
+        } else if is_artist_id(id) {
+            self.user(id).await.ok()?;
         } else {
             self.track(id).await.ok()?;
         }
         self.share_url(id)
     }
 
-    pub async fn resolve(&self, link: &str) -> Result<Track> {
+    pub async fn resolve(&self, link: &str) -> Result<LinkDestination> {
         tokio::time::timeout(Duration::from_secs(40), async {
             let url = self.http.canonical_link(link).await?;
-            let raw: PublicTrack = self.http.api("resolve", &[("url", url.as_str())]).await?;
-            self.map_track(&raw)
-                .context("SoundCloud link does not lead to a full public track")
+            match self.http.api("resolve", &[("url", url.as_str())]).await? {
+                Resolved::Track(raw) => self
+                    .map_track(&raw)
+                    .map(Box::new)
+                    .map(LinkDestination::Track)
+                    .context("SoundCloud link does not lead to a full public track"),
+                Resolved::Playlist(raw) => self
+                    .map_album(&raw)
+                    .map(|album| LinkDestination::Album(album.id))
+                    .context("SoundCloud set has no title"),
+                Resolved::User(raw) => raw
+                    .local_id()
+                    .map(LinkDestination::Artist)
+                    .context("SoundCloud user has no id"),
+            }
         })
         .await
         .context("SoundCloud link resolution timed out")?
@@ -364,6 +470,9 @@ mod blend_tests {
             .into_iter()
             .map(|track| track.id.unwrap())
             .collect();
-        assert_eq!(ids, ["a", "soundcloud:2", "soundcloud:3", "c", "soundcloud:4"]);
+        assert_eq!(
+            ids,
+            ["a", "soundcloud:2", "soundcloud:3", "c", "soundcloud:4"]
+        );
     }
 }

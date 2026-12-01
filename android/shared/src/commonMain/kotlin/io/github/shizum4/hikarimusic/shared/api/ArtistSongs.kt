@@ -7,6 +7,8 @@ import io.github.shizum4.hikarimusic.shared.model.isPodcast
 import io.github.shizum4.hikarimusic.shared.model.isVideoSong
 import io.github.shizum4.hikarimusic.shared.settings.BlockedContent
 
+import io.github.shizum4.hikarimusic.shared.soundcloud.isSoundCloud
+
 internal suspend fun loadArtistSongs(
     page: ArtistPageResult,
     loadItems: suspend (String, String?) -> List<YTItem>,
@@ -27,9 +29,9 @@ internal suspend fun loadArtistSongs(
             ?.let { (id, params) ->
                 id?.let { loadItems(it, params) }
             } ?: page.sections[section].orEmpty()
+    val cloud = page.sections[section].orEmpty().filterIsInstance<SongItem>().filter { it.isSoundCloud }
     val songs =
-        loaded
-            .filterIsInstance<SongItem>()
+        (loaded.filterIsInstance<SongItem>() + cloud)
             .filterNot { it.isVideoSong || it.isPodcast }
             .distinctBy { it.id }
     return BlockedContent.filterSongs(songs)

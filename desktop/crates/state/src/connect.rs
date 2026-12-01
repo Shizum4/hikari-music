@@ -81,6 +81,7 @@ pub enum ConnectCommand {
     /// An entry of that device's queue, as `Connect::remote_queue` lists it.
     Index(usize),
     Track(DocTrack),
+    Start { tracks: Vec<DocTrack>, index: usize },
     Queue {
         tracks: Vec<DocTrack>,
         next: bool,
@@ -93,6 +94,18 @@ pub(crate) struct QueueRoute {
 }
 
 impl QueueRoute {
+    pub(crate) fn start(&self, tracks: &[music::Track], index: usize) -> bool {
+        if tracks.get(index).and_then(doc_track).is_none() {
+            return false;
+        }
+        let shareable: Vec<_> = tracks.iter().enumerate()
+            .filter_map(|(at, track)| Some((at, doc_track(track)?))).collect();
+        let cursor = shareable.iter().position(|(at, _)| *at == index).unwrap();
+        let start = cursor.saturating_sub(100);
+        let tracks = shareable.into_iter().skip(start).take(MAX_TRACKS).map(|(_, track)| track).collect();
+        self.send.send(command_frame(&self.to, &ConnectCommand::Start { tracks, index: cursor - start }).to_string()).is_ok()
+    }
+
     pub(crate) fn enqueue(&self, tracks: &[music::Track], next: bool) -> bool {
         let tracks: Vec<_> = tracks
             .iter()
@@ -137,6 +150,7 @@ enum Incoming {
         tracks: Option<Vec<DocTrack>>,
     },
     Joined {},
+    Mode { separate: bool },
     Play {
         state: Box<Incoming>,
         queue: Option<Box<Incoming>>,
@@ -329,9 +343,7 @@ impl Connect {
     pub fn transfer(&mut self, to: &str, cx: &mut Context<Self>) {
         self.error = None;
         if self.separate {
-            if to == self.device || !self.publish_local(true, true, cx) {
-                return;
-            }
+            self.publish_local(true, true, cx);
             self.say(json!({"type": "transfer", "to": to, "local": true}));
         } else {
             self.say(json!({"type": "transfer", "to": to}));
@@ -347,21 +359,21 @@ impl Connect {
         if self.link != ConnectLink::Online {
             return;
         }
-        let separate = !self.separate;
-        if !separate {
-            self.discard_local(cx);
+        if self.separate {
+            self.publish_local(true, true, cx);
         }
-        self.set_mode(separate, cx);
-        cx.notify();
+        self.say(json!({"type": "mode", "separate": !self.separate, "group": true}));
     }
 
-    fn set_mode(&mut self, separate: bool, cx: &mut Context<Self>) {
+    fn update_mode(&mut self, separate: bool, cx: &mut Context<Self>) {
         self.separate = separate;
         self.error = None;
         self.published = None;
         self.published_queue = None;
-        self.say(json!({"type": "mode", "separate": separate}));
         self.route_queue(cx);
+        if separate {
+            self.publish_local(true, true, cx);
+        }
     }
 
     fn discard_local(&mut self, cx: &mut Context<Self>) {
@@ -489,8 +501,9 @@ impl Connect {
                 }
                 self.route_queue(cx);
                 if self.separate {
-                    self.say(json!({"type": "mode", "separate": true}));
-                } else if self.active.is_none() || self.active_here() {
+                    self.update_mode(false, cx);
+                }
+                if self.active.is_none() || self.active_here() {
                     self.publish(true, cx);
                 }
             }
@@ -538,7 +551,15 @@ impl Connect {
                     "seek" => position.map(|ms| ConnectCommand::Seek(Duration::from_millis(ms))),
                     "volume" => volume.map(|v| ConnectCommand::Volume(f32::from(v) / 100.)),
                     "index" => index.map(|i| ConnectCommand::Index(i as usize)),
-                    "track" => track.map(ConnectCommand::Track),
+                    "track" => track.map(|track| {
+                        let index = index.unwrap_or_default() as usize;
+                        match tracks {
+                            Some(tracks) if tracks.get(index).is_some_and(|selected| selected.key() == track.key()) => {
+                                ConnectCommand::Start { tracks, index }
+                            }
+                            _ => ConnectCommand::Track(track),
+                        }
+                    }),
                     "add" | "playnext" => tracks.map(|tracks| ConnectCommand::Queue {
                         tracks,
                         next: action == "playnext",
@@ -552,8 +573,9 @@ impl Connect {
             }
             Incoming::Joined {} => {
                 self.discard_local(cx);
-                self.set_mode(false, cx);
+                self.update_mode(false, cx);
             }
+            Incoming::Mode { separate } => self.update_mode(separate, cx),
             Incoming::Play { state, queue, .. } => {
                 let Incoming::State(state) = *state else {
                     return;
@@ -563,7 +585,7 @@ impl Connect {
                     _ => None,
                 });
                 if self.separate {
-                    self.set_mode(false, cx);
+                    self.update_mode(false, cx);
                 }
                 self.published = None;
                 self.published_queue = None;
@@ -616,6 +638,9 @@ impl Connect {
             ConnectCommand::Previous => playback.previous(cx),
             ConnectCommand::Volume(level) => playback.set_volume(level, cx),
             ConnectCommand::Track(track) => playback.play_remote(&app_track(&track), cx),
+            ConnectCommand::Start { tracks, index } => {
+                playback.start_transferred(tracks.iter().map(app_track).collect(), index, cx);
+            }
             ConnectCommand::Queue { tracks, next } => {
                 playback.receive_shared_tracks(tracks.iter().map(app_track).collect(), next, cx);
             }
@@ -648,9 +673,7 @@ impl Connect {
     /// Sends this PC's queue and state while it plays or is the active device. `force` resends
     /// an unchanged state, after a seek or a reconnect.
     fn publish(&mut self, force: bool, cx: &mut Context<Self>) {
-        if !self.separate {
-            self.publish_local(force, false, cx);
-        }
+        self.publish_local(force, self.separate, cx);
     }
 
     fn publish_local(&mut self, force: bool, for_move: bool, cx: &mut Context<Self>) -> bool {
@@ -678,7 +701,7 @@ impl Connect {
         }
         let position = (playback.live_position().as_millis() as u64).min(86_400_000);
 
-        if for_move || self.published_queue != Some(queue.revision()) {
+        if force || self.published_queue != Some(queue.revision()) {
             self.published_queue = Some(queue.revision());
             let entries = shared_slots(queue);
             let index = entries.iter().position(|slot| *slot == Slot::Current);
@@ -719,6 +742,10 @@ impl Connect {
 
 /// The frame that asks device `to` for `command`.
 fn command_frame(to: &str, command: &ConnectCommand) -> Value {
+    if let ConnectCommand::Start { tracks, index } = command {
+        return json!({"type": "command", "to": to, "action": "track",
+            "track": tracks[*index], "tracks": tracks, "index": index});
+    }
     let (action, field) = match command {
         ConnectCommand::Play => ("play", None),
         ConnectCommand::Pause => ("pause", None),
@@ -737,6 +764,7 @@ fn command_frame(to: &str, command: &ConnectCommand) -> Value {
         ),
         ConnectCommand::Index(index) => ("index", Some(("index", json!(index)))),
         ConnectCommand::Track(track) => ("track", Some(("track", json!(track)))),
+        ConnectCommand::Start { .. } => unreachable!(),
         ConnectCommand::Queue { tracks, next } => (
             if *next { "playnext" } else { "add" },
             Some(("tracks", json!(tracks))),

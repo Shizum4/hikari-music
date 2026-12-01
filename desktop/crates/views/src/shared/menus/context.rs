@@ -535,7 +535,9 @@ fn download_item(tracks: &[Track], cx: &App) -> MenuItem {
         .filter(|track| {
             track.playable
                 && track.id.as_deref().is_some_and(|id| {
-                    vault.read(cx).file(id, cx).is_none() && !vault.read(cx).is_downloading(id, cx)
+                    vault.read(cx).file(id, cx).is_none()
+                        && (!vault.read(cx).is_downloading(id, cx)
+                            || (tracks.len() == 1 && Sonora::global(cx).downloads.read(cx).is_queued(id)))
                 })
         })
         .map(|track| (*track).clone())
@@ -580,7 +582,10 @@ fn download_item(tracks: &[Track], cx: &App) -> MenuItem {
     match actionable.is_empty() {
         true => item.disabled(),
         false => item.on_click(move |_, _, cx| {
-            vault.update(cx, |vault, cx| vault.download(actionable.clone(), cx));
+            vault.update(cx, |vault, cx| match actionable.as_slice() {
+                [track] => vault.download_now(track.clone(), cx),
+                _ => vault.download(actionable.clone(), cx),
+            });
         }),
     }
 }

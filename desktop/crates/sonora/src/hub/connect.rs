@@ -42,6 +42,7 @@ struct Group {
     state: Option<HubState>,
     queue: Option<Arc<ServerFrame>>,
     pending_move: Option<PendingMove>,
+    separate: bool,
 }
 
 struct PendingMove {
@@ -148,6 +149,8 @@ enum ClientFrame {
     },
     Mode {
         separate: bool,
+        #[serde(default)]
+        group: bool,
     },
     Leave {},
 }
@@ -231,12 +234,50 @@ enum ServerFrame {
         queue: Option<Arc<Self>>,
     },
     Joined {},
+    Mode { separate: bool },
     Error {
         error: ConnectError,
     },
 }
 
 impl Group {
+    fn separate_group(&mut self) {
+        if self.separate {
+            return;
+        }
+        self.separate = true;
+        self.pending_move = None;
+        for device in &mut self.devices {
+            device.separate = true;
+            if self.active.as_ref() == Some(&device.info.id) {
+                device.local_state = self.state.clone();
+            }
+        }
+        self.active = None;
+        self.fan_out(Arc::new(ServerFrame::Mode { separate: true }), None);
+        self.announce();
+    }
+
+    fn reconnect_candidate(&self, requester: &str) -> Option<&Device> {
+        self.devices.iter()
+            .filter(|device| device.local_state.is_some())
+            .max_by_key(|device| (device.info.id != requester, device.local_state.as_ref().map(|state| state.at)))
+    }
+
+    fn rejoin_group(&mut self, winner: Option<&str>) {
+        self.separate = false;
+        self.pending_move = None;
+        for device in &mut self.devices {
+            device.separate = false;
+            device.local_state = None;
+            if Some(device.info.id.as_str()) != winner {
+                device.queue = None;
+                let _ = device.outbox.try_send(Arc::new(ServerFrame::Joined {}));
+            }
+        }
+        self.fan_out(Arc::new(ServerFrame::Mode { separate: false }), None);
+    }
+
     fn listed(&self) -> serde_json::Value {
         let listed: Vec<_> = self
             .devices
@@ -306,7 +347,7 @@ impl Profiles {
         // The newest socket wins: a phone that switched networks must not wait for its old,
         // half-open socket to time out. Dropping the old entry closes that socket.
         let replaced = group.devices.iter().position(|d| d.info.id == info.id);
-        let old_queue = replaced.and_then(|index| group.devices.remove(index).queue);
+        let old = replaced.map(|index| group.devices.remove(index));
         if group.devices.len() >= MAX_DEVICES {
             if group.devices.is_empty() {
                 profiles.remove(&profile);
@@ -321,9 +362,9 @@ impl Profiles {
             info,
             seen: now,
             token,
-            queue: old_queue,
-            separate: false,
-            local_state: None,
+            queue: old.as_ref().and_then(|device| device.queue.clone()),
+            separate: group.separate,
+            local_state: old.and_then(|device| device.local_state),
             outbox,
         });
         group.fan_out(
@@ -333,6 +374,9 @@ impl Profiles {
             }),
             Some(&device),
         );
+        if group.separate {
+            group.deliver(&device, Arc::new(ServerFrame::Mode { separate: true }));
+        }
         let welcome = ServerFrame::Welcome {
             device: device.clone(),
             now,
@@ -391,7 +435,10 @@ impl Session {
                     at: now,
                     from: id.clone(),
                 };
-                if group.devices[me].separate {
+                let completing_move = playing && group.pending_move.as_ref().is_some_and(|pending| {
+                    pending.target == id && now <= pending.expires && pending.track.same_recording(&state.track)
+                });
+                if group.devices[me].separate && !completing_move {
                     group.devices[me].local_state = Some(state);
                     return Ok(true);
                 }
@@ -399,24 +446,18 @@ impl Session {
                 if !mine && !playing {
                     return Ok(true);
                 }
-                if playing
-                    && group.pending_move.as_ref().is_some_and(|pending| {
-                        pending.target == id
-                            && now <= pending.expires
-                            && pending.track.same_recording(&state.track)
-                    })
-                {
+                if completing_move {
                     let pending = group.pending_move.take().expect("matched pending move");
-                    if let Some(source) = group
-                        .devices
-                        .iter_mut()
-                        .find(|d| d.info.id == pending.source)
-                    {
-                        source.separate = false;
-                        source.local_state = None;
-                        source.queue = None;
+                    if group.separate {
+                        group.rejoin_group(Some(&id));
+                    } else {
+                        if let Some(source) = group.devices.iter_mut().find(|d| d.info.id == pending.source) {
+                            source.separate = false;
+                            source.local_state = None;
+                            source.queue = None;
+                        }
+                        group.deliver(&pending.source, Arc::new(ServerFrame::Joined {}));
                     }
-                    group.deliver(&pending.source, Arc::new(ServerFrame::Joined {}));
                 }
                 group.state = Some(state.clone());
                 group.fan_out(Arc::new(ServerFrame::State(state)), Some(&id));
@@ -485,6 +526,46 @@ impl Session {
                 if !target.info.can_play {
                     return Err("That device cannot play");
                 }
+                if group.separate {
+                    let source = &group.devices[me];
+                    let source = if source.local_state.is_some() {
+                        Some(source)
+                    } else {
+                        group.reconnect_candidate(&id)
+                    };
+                    let source = source.ok_or("Nothing is queued on the connected devices")?;
+                    let mut state = source.local_state.as_ref().expect("selected device has state").at(now);
+                    let queue = source.queue.clone();
+                    let source_id = source.info.id.clone();
+                    if source_id == to {
+                        group.state = Some(state.clone());
+                        group.queue = queue;
+                        group.active = Some(to.clone());
+                        group.rejoin_group(Some(&to));
+                        group.fan_out(Arc::new(ServerFrame::State(state)), Some(&to));
+                        if let Some(queue) = &group.queue {
+                            group.fan_out(queue.clone(), Some(&to));
+                        }
+                        group.announce();
+                        return Ok(true);
+                    }
+                    if group.pending_move.as_ref().is_some_and(|pending| pending.expires >= now) {
+                        return Err("A move is already in progress");
+                    }
+                    group.pending_move = Some(PendingMove {
+                        source: source_id,
+                        target: to.clone(),
+                        track: state.track.clone(),
+                        expires: now.saturating_add(60_000),
+                    });
+                    state.playing = true;
+                    group.deliver(&to, Arc::new(ServerFrame::Play {
+                        from: id,
+                        state: Box::new(ServerFrame::State(state)),
+                        queue,
+                    }));
+                    return Ok(true);
+                }
                 let (state, queue) = if local {
                     let source = &group.devices[me];
                     if !source.separate || id == to {
@@ -511,7 +592,31 @@ impl Session {
                 };
                 group.deliver(&to, Arc::new(play));
             }
-            ClientFrame::Mode { separate } => {
+            ClientFrame::Mode { separate, group: all } => {
+                if all && separate {
+                    group.separate_group();
+                    return Ok(true);
+                }
+                if group.separate {
+                    if !separate {
+                        let winner = group.reconnect_candidate(&id);
+                        let state = winner.and_then(|device| device.local_state.clone()).map(|state| state.at(now));
+                        let queue = winner.and_then(|device| device.queue.clone());
+                        let winner = winner.map(|device| device.info.id.clone());
+                        group.state = state.clone();
+                        group.queue = queue.clone();
+                        group.active = winner.clone();
+                        group.rejoin_group(winner.as_deref());
+                        if let Some(state) = state {
+                            group.fan_out(Arc::new(ServerFrame::State(state)), winner.as_deref());
+                        }
+                        if let Some(queue) = queue {
+                            group.fan_out(queue, winner.as_deref());
+                        }
+                        group.announce();
+                    }
+                    return Ok(true);
+                }
                 if group.devices[me].separate == separate {
                     return Ok(true);
                 }
@@ -910,6 +1015,62 @@ mod tests {
             .apply(parse(fixture!("valid/connect.command-playnext")), 13)
             .unwrap();
         assert_eq!(recv(&mut pc).unwrap()["from"], PHONE);
+    }
+
+    #[test]
+    fn profile_mode_keeps_the_other_queue_or_falls_back_to_the_requester() {
+        for other_has_queue in [false, true] {
+            let profiles = Profiles::default();
+            let (mut pc, _) = hello(&profiles, PROFILE, PC, 1);
+            let (mut phone, _) = hello(&profiles, PROFILE, PHONE, 2);
+            phone.apply(parse(r#"{"type":"mode","group":true,"separate":true}"#), 3).unwrap();
+            for frames in [drain(&mut pc), drain(&mut phone)] {
+                assert!(frames.contains(&json!({"type":"mode","separate":true})));
+            }
+            phone.apply(parse(fixture!("valid/connect.state-client")), 4).unwrap();
+            if other_has_queue {
+                pc.apply(parse(fixture!("valid/connect.state-client")), 5).unwrap();
+            }
+            phone.apply(parse(r#"{"type":"mode","group":true,"separate":false}"#), 6).unwrap();
+            let (winner, loser, winner_id) = if other_has_queue {
+                (&mut pc, &mut phone, PC)
+            } else {
+                (&mut phone, &mut pc, PHONE)
+            };
+            let won = drain(winner);
+            let lost = drain(loser);
+            assert!(!won.contains(&json!({"type":"joined"})));
+            assert!(lost.contains(&json!({"type":"joined"})));
+            for frames in [won, lost] {
+                assert!(frames.contains(&json!({"type":"mode","separate":false})));
+                assert!(frames.iter().any(|frame| frame["type"] == "devices" && frame["active"] == winner_id));
+            }
+        }
+    }
+
+    #[test]
+    fn profile_move_uses_the_requesters_queue_and_waits_for_the_target() {
+        let profiles = Profiles::default();
+        let (mut pc, _) = hello(&profiles, PROFILE, PC, 1);
+        let (mut phone, _) = hello(&profiles, PROFILE, PHONE, 2);
+        pc.apply(parse(r#"{"type":"mode","group":true,"separate":true}"#), 3).unwrap();
+        drain(&mut pc);
+        drain(&mut phone);
+        let mut source = file(fixture!("valid/connect.state-client"));
+        source["track"]["id"] = json!("abcdefghijk");
+        let queue = json!({"type":"queue","index":0,"tracks":[source["track"].clone()]});
+        pc.apply(parse(&queue.to_string()), 4).unwrap();
+        pc.apply(parse(&source.to_string()), 5).unwrap();
+        phone.apply(parse(fixture!("valid/connect.state-client")), 6).unwrap();
+        pc.apply(parse(&json!({"type":"transfer","to":PHONE,"local":true}).to_string()), 7).unwrap();
+        let play = recv(&mut phone).unwrap();
+        assert_eq!(play["state"]["track"]["id"], "abcdefghijk");
+        assert_eq!(play["queue"]["tracks"][0]["id"], "abcdefghijk");
+        assert!(drain(&mut pc).is_empty());
+        phone.apply(parse(&queue.to_string()), 8).unwrap();
+        phone.apply(parse(&source.to_string()), 9).unwrap();
+        assert!(drain(&mut pc).contains(&json!({"type":"joined"})));
+        assert!(drain(&mut phone).contains(&json!({"type":"mode","separate":false})));
     }
 
     /// The phone plays, the PC joins and hears it, then pulls playback over: the hub frames

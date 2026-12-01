@@ -305,6 +305,8 @@ import io.github.shizum4.hikarimusic.shared.listentogether.parseListenTogetherIn
 import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.BuiltinPlaylist
 import io.github.shizum4.hikarimusic.shared.model.SearchFilter
+import io.github.shizum4.hikarimusic.shared.model.AlbumItem
+import io.github.shizum4.hikarimusic.shared.model.ArtistItem
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.playback.LocalPlayerSession
 import io.github.shizum4.hikarimusic.shared.playlistimport.PlaylistImportProgressCard
@@ -312,6 +314,7 @@ import io.github.shizum4.hikarimusic.shared.playlistimport.PlaylistImportStatusM
 import io.github.shizum4.hikarimusic.shared.profiles.Profile
 import io.github.shizum4.hikarimusic.shared.profiles.Profiles
 import io.github.shizum4.hikarimusic.shared.scrobble.ScrobbleSessions
+import io.github.shizum4.hikarimusic.shared.settings.KeepScreenOnMode
 import io.github.shizum4.hikarimusic.shared.settings.MiniPlayerType
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 import io.github.shizum4.hikarimusic.shared.settings.defaultOpenTabRoot
@@ -1058,8 +1061,10 @@ fun HikariApp(
                     var lyricsVisible by remember { mutableStateOf(false) }
                     val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
                     val hostView = LocalView.current
+                    val awakeMode = Settings.shared.keepScreenOnMode
                     val keepScreenOn =
-                        (isPlayerExpanded && Settings.shared.keepScreenOnMode.keepsAwake(isPlaying, lyricsVisible)) ||
+                        (isPlayerExpanded &&
+                            awakeMode.keepsAwake(isPlaying || awakeMode != KeepScreenOnMode.LYRICS, lyricsVisible)) ||
                             (currentRoute in setOf(Screen.PlaylistImport, Screen.BackupRestore) && activeImport?.isRunning == true)
                     DisposableEffect(hostView, keepScreenOn) {
                         hostView.keepScreenOn = keepScreenOn
@@ -1100,11 +1105,17 @@ fun HikariApp(
                         }
                         val incoming = intent.toIncomingDestination()
                         if (incoming is IncomingDestination.SoundCloud) {
-                            val song = soundCloud.track(incoming.url)
-                            if (song != null) {
-                                playerConnection.playSong(song, "")
-                            } else {
-                                coroutineScope.launch { snackbarHostState.showSnackbar(soundCloudUnavailable) }
+                            when (val item = soundCloud.resolve(incoming.url)) {
+                                is SongItem -> playerConnection.playSong(item, "")
+                                is AlbumItem -> {
+                                    if (hasMedia) playerBottomSheetState.collapseSoft()
+                                    navigator.navigate(Screen.Album(item.id))
+                                }
+                                is ArtistItem -> {
+                                    if (hasMedia) playerBottomSheetState.collapseSoft()
+                                    navigator.navigate(Screen.Artist(item.id))
+                                }
+                                else -> coroutineScope.launch { snackbarHostState.showSnackbar(soundCloudUnavailable) }
                             }
                             onIncomingIntentConsumed(intent)
                             return@LaunchedEffect
@@ -1471,7 +1482,7 @@ fun HikariApp(
                                                             modifier = Modifier.size(24.dp),
                                                         )
                                                     }
-                                                    if (navigationState.topLevelRoute == Screen.Library &&
+                                                    if (navigationState.topLevelRoute == Screen.Library ||
                                                         downloadRequests.any { it.state.isRunnable }
                                                     ) {
                                                         TopBarIconButton(

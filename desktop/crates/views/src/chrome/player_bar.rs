@@ -24,7 +24,7 @@ use crate::shared::transport::{
 
 const SEEK_MAX: f32 = 560.;
 /// The width of YouTube Music's left and right control blocks.
-const BLOCK: f32 = 328.;
+const BLOCK: f32 = 250.;
 const VOLUME_WIDTH: f32 = 110.;
 const VOLUME_TIGHT: f32 = 72.;
 const CLOCK_SHORT: f32 = 3.4;
@@ -178,11 +178,7 @@ impl PlayerBar {
         if connect.link() != &ConnectLink::Online {
             menu = menu.item(MenuItem::new("offline", t!("connect-offline")).disabled());
         } else {
-            let can_move = if separate {
-                self.playback.read(cx).track().is_some()
-            } else {
-                active.is_some() || connect.state().is_some()
-            };
+            let can_move = separate || active.is_some() || connect.state().is_some();
             if can_move {
                 menu = menu.header(t!("connect-transfer"));
                 for (index, device) in connect.devices().iter().enumerate() {
@@ -316,19 +312,15 @@ impl PlayerBar {
         let bubble = showing.then(|| (level, percent(level)));
         let restore = self.muted.unwrap_or(0.7);
 
-        // YouTube Music keeps the slider's room but shows it only while the pointer is over
-        // the volume control
         div()
-            .group("player-sound")
             .flex()
             .flex_none()
             .items_center()
             .gap_1()
             .on_scroll_wheel(cx.listener(Self::turn_volume))
             .child(
-                Button::new("volume")
+                bar_button(Button::new("volume")
                     .ghost()
-                    .small()
                     .icon(volume_icon(level))
                     .tooltip_above(match level <= 0.001 {
                         true => "player-unmute",
@@ -345,16 +337,12 @@ impl PlayerBar {
                             _ => None,
                         };
                         this.set_volume(wanted, cx);
-                    })),
+                    })), cx),
             )
             .child(
                 div()
                     .w(width)
                     .flex_none()
-                    .when(!showing, |this| {
-                        this.invisible()
-                            .group_hover("player-sound", |style| style.visible())
-                    })
                     .child(
                         Scrubber::new(&self.volume, level)
                             .colors(theme.progress_bar, empty, theme.foreground)
@@ -463,66 +451,35 @@ impl PlayerBar {
             .on_click(|_, window, cx| crate::chrome::together::TogetherDialog::open(window, cx))
     }
 
-    /// Shown only while downloads run: YouTube Music has no Downloading tab, so progress
-    /// lives here and opens the download queue.
-    fn downloads_button(&self, cx: &Context<Self>) -> Option<Button> {
-        Sonora::global(cx).downloads.read(cx).active().then(|| {
-            Button::new("player-downloads")
-                .ghost()
-                .small()
-                .icon("icons/download.svg")
-                .tint(cx.theme().progress_bar)
-                .tooltip_above("nav-downloads")
-                .on_click(|_, _, cx| navigate(Destination::Downloading, cx))
-        })
+    fn downloads_button(&self, cx: &Context<Self>) -> Button {
+        let active = Sonora::global(cx).downloads.read(cx).active();
+        let button = Button::new("player-downloads")
+            .ghost()
+            .icon("icons/download.svg")
+            .when(active, |button| button.tint(cx.theme().progress_bar))
+            .tooltip_above("nav-downloads")
+            .on_click(|_, _, cx| navigate(Destination::Downloading, cx));
+        bar_button(button, cx)
     }
 
-    /// Downloads the current song and shows the same transfer ring as the track table.
-    fn track_download(&self, track: &music::Track, cx: &gpui::App) -> Option<AnyElement> {
-        let id = track.id.as_deref()?;
-        let app = Sonora::global(cx);
-        if music::is_local_id(id)
-            || !track.playable
-            || !app.session.read(cx).capabilities().downloads
-        {
-            return None;
-        }
-        if let Some(progress) = app.downloads.read(cx).progress(id) {
-            return Some(
-                div()
-                    .flex_none()
-                    .child(crate::shared::tracks::download_ring(
-                        Some(progress),
-                        false,
-                        cx,
-                    ))
-                    .into_any_element(),
-            );
-        }
-        if app.vault.read(cx).file(id, cx).is_some() {
-            return Some(
-                Button::new("player-track-downloaded")
-                    .ghost()
-                    .small()
-                    .icon("icons/circle-check.svg")
-                    .tooltip_above("nav-downloads")
-                    .on_click(|_, _, cx| navigate(Destination::Downloading, cx))
-                    .into_any_element(),
-            );
-        }
-        let track = track.clone();
-        let vault = app.vault.clone();
-        Some(
-            Button::new("player-download-track")
-                .ghost()
-                .small()
-                .icon("icons/download.svg")
-                .tooltip_above("menu-download")
-                .on_click(move |_, _, cx| {
-                    vault.update(cx, |vault, cx| vault.download(vec![track.clone()], cx))
-                })
-                .into_any_element(),
-        )
+    fn song_actions(&self, track: Option<music::Track>, cx: &Context<Self>) -> impl IntoElement {
+        let more = Button::new("player-track-actions")
+            .ghost()
+            .icon("icons/ellipsis.svg")
+            .tooltip_above("common-more")
+            .disabled(track.is_none())
+            .on_click(cx.listener({
+                let track = track.clone();
+                move |this, _, window, cx| {
+                    if let Some(track) = &track {
+                        this.devices_at = None;
+                        this.open_context_menu(track.clone(), window.mouse_position(), cx);
+                    }
+                }
+            }));
+        div().flex().items_center().flex_none()
+            .child(bar_button(like(track, cx), cx))
+            .child(bar_button(more, cx))
     }
 
     fn now_playing(&self, room: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -534,10 +491,6 @@ impl PlayerBar {
         let track = self.playback.read(cx).track().cloned();
         let cover = track.as_ref().and_then(|track| track.cover.clone());
         let explicit = track.as_ref().is_some_and(|track| track.explicit);
-        let like = like(track.clone(), cx);
-        let download = track
-            .as_ref()
-            .and_then(|track| self.track_download(track, cx));
 
         div()
             .flex()
@@ -612,9 +565,7 @@ impl PlayerBar {
                                 })
                                 .when(explicit, |this| {
                                     this.child(div().flex_none().child(ExplicitBadge::new()))
-                                })
-                                .child(like)
-                                .children(download),
+                                }),
                         )
                         .when_some(track.clone(), |this, track| {
                             this.child(
@@ -689,6 +640,8 @@ impl Render for PlayerBar {
             None => playback.progress(),
         });
         let remote_playing = remote.map(|remote| remote.playing);
+        let action_track = remote.map(|remote| state::app_track(&remote.track))
+            .or_else(|| self.playback.read(cx).track().cloned());
         let track_view = match remote {
             Some(remote) => div()
                 .min_w_0()
@@ -724,6 +677,7 @@ impl Render for PlayerBar {
                 .into_any_element(),
             None => self.now_playing(show_track, window, cx).into_any_element(),
         };
+        let song_actions = self.song_actions(action_track, cx);
         let clock_width = clock_text
             * match total.as_secs() >= 3600 {
                 true => CLOCK_LONG,
@@ -835,6 +789,7 @@ impl Render for PlayerBar {
                         .gap_2()
                         .w_full()
                         .child(track_view)
+                        .child(song_actions)
                         .child(match remote_playing {
                             Some(playing) => self.remote_transport(playing, cx).into_any_element(),
                             None => {
@@ -851,6 +806,7 @@ impl Render for PlayerBar {
                         .child(div().flex_1().min_w_0().child(seek))
                         .children(sides)
                         .child(self.sound(px(VOLUME_TIGHT), cx))
+                        .child(self.downloads_button(cx))
                         .child(self.device_button(cx))
                         .child(self.together_button(cx))
                         .child(self.fullscreen_button(cx)),
@@ -892,10 +848,11 @@ impl Render for PlayerBar {
                 .child(
                     div()
                         .flex()
-                        .justify_center()
+                        .items_center()
                         .flex_1()
                         .min_w_0()
-                        .child(div().flex().min_w_0().max_w(px(SEEK_MAX)).child(track_view)),
+                        .child(div().flex().min_w_0().max_w(px(SEEK_MAX)).child(track_view))
+                        .child(song_actions),
                 )
                 .child(
                     div()
@@ -906,9 +863,9 @@ impl Render for PlayerBar {
                         .flex_none()
                         .min_w(theme.zoomed(BLOCK))
                         .child(self.sound(px(VOLUME_WIDTH), cx))
-                        .child(self.device_button(cx))
-                        .children(self.downloads_button(cx))
-                        .child(self.together_button(cx))
+                        .child(bar_button(self.device_button(cx), cx))
+                        .child(self.downloads_button(cx))
+                        .child(bar_button(self.together_button(cx), cx))
                         .children(sides)
                         .child(bar_button(repeat(&self.playback, false, cx), cx))
                         .child(bar_button(shuffle(&self.queue, false, cx), cx))

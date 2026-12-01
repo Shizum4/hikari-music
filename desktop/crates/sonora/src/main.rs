@@ -358,6 +358,8 @@ fn follow(items: &[String], cx: &mut App) {
 }
 
 fn resolve_soundcloud(link: String, cx: &mut App) {
+    use music::soundcloud::LinkDestination;
+
     // shortcut: a fresh client re-reads the public client_id once per link, share the provider's if links get frequent.
     let task = state::Io::global(cx).spawn(async move {
         music::soundcloud::SoundCloudClient::new()
@@ -367,9 +369,15 @@ fn resolve_soundcloud(link: String, cx: &mut App) {
     cx.spawn(async move |cx| {
         let outcome = task.await;
         cx.update(|cx| match outcome {
-            Ok(Ok(track)) => {
+            Ok(Ok(LinkDestination::Track(track))) => {
                 let playback = Sonora::global(cx).playback.clone();
-                playback.update(cx, |playback, cx| playback.start(vec![track], 0, None, cx));
+                playback.update(cx, |playback, cx| playback.start(vec![*track], 0, None, cx));
+            }
+            Ok(Ok(LinkDestination::Album(id))) => {
+                router::navigate(router::Destination::Album(id.into()), cx)
+            }
+            Ok(Ok(LinkDestination::Artist(id))) => {
+                router::navigate(router::Destination::Artist(id.into()), cx)
             }
             _ => state::Toasts::show(state::Outcome::Failed, "soundcloud-link-unavailable", cx),
         });

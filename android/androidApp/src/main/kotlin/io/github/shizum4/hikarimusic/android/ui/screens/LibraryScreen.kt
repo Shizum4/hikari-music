@@ -707,7 +707,12 @@ fun LibraryScreen(
                     onShuffle = {
                         playerConnection?.playAlbum(item.id, item.title, shuffle = true)
                     },
-                    onShare = { share(ShareUrls.album(item.id), shareAlbumText) },
+                    onShare = {
+                        scope.launch {
+                            val url = context.resolveMediaLink(item.id) { ShareUrls.album(item.id) } ?: return@launch
+                            share(url, shareAlbumText)
+                        }
+                    },
                     onPlayNext = { queue(item, playNext = true) },
                     onAddToQueue = { queue(item, playNext = false) },
                     onGoToArtist = onNavigateToArtist,
@@ -725,7 +730,12 @@ fun LibraryScreen(
                             playerConnection?.shuffleQueue(it, queueTitle = item.title)
                         }
                     },
-                    onShare = { share(ShareUrls.artist(item.id), shareArtistText) },
+                    onShare = {
+                        scope.launch {
+                            val url = context.resolveMediaLink(item.id) { ShareUrls.artist(item.id) } ?: return@launch
+                            share(url, shareArtistText)
+                        }
+                    },
                     onHideFromLibrary = hideFromLibrary,
                 )
             }

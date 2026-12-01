@@ -274,7 +274,9 @@ impl ArtistDetail {
         }
         let artist = Arc::make_mut(artist);
         if !catalogue.albums.is_empty() {
-            artist.albums = catalogue.albums.clone();
+            let soundcloud = artist.albums.iter()
+                .filter(|album| music::soundcloud::is_album_id(&album.id)).cloned();
+            artist.albums = catalogue.albums.iter().cloned().chain(soundcloud).collect();
         }
         if !catalogue.top_tracks.is_empty() {
             artist.top_tracks = catalogue.top_tracks.clone();

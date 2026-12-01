@@ -575,7 +575,7 @@ impl Playback {
 
     /// Plays a track the user picked, from its start.
     pub fn play(&mut self, track: &Track, cx: &mut Context<Self>) {
-        if !self.route_connect_queue(std::slice::from_ref(track), true) {
+        if !self.connect_queue_route.as_ref().is_some_and(|route| route.start(std::slice::from_ref(track), 0)) {
             self.play_remote(track, cx);
         }
     }
@@ -766,9 +766,7 @@ impl Playback {
         origin: Option<Origin>,
         cx: &mut Context<Self>,
     ) {
-        if tracks
-            .get(index)
-            .is_some_and(|track| self.route_connect_queue(std::slice::from_ref(track), true))
+        if self.connect_queue_route.as_ref().is_some_and(|route| route.start(&tracks, index))
         {
             return;
         }
@@ -794,14 +792,14 @@ impl Playback {
         self.play_remote(&track, cx);
     }
 
-    /// Replaces the queue with `tracks` and plays the first playable one, or a random one when
-    /// shuffle is on.
+    /// Plays playlists in order. Other contexts use the current shuffle setting.
     pub fn start_any(
         &mut self,
         tracks: Vec<Track>,
         origin: Option<Origin>,
         cx: &mut Context<Self>,
     ) {
+        self.prepare_collection_play(origin.as_ref(), cx);
         let index = self.opener(&tracks, cx).unwrap_or_default();
         self.start(tracks, index, origin, cx);
     }
@@ -815,7 +813,14 @@ impl Playback {
     ) {
         self.queue
             .update(cx, |queue, cx| queue.set_shuffle(true, cx));
-        self.start_any(tracks, origin, cx);
+        let index = self.opener(&tracks, cx).unwrap_or_default();
+        self.start(tracks, index, origin, cx);
+    }
+
+    fn prepare_collection_play(&self, origin: Option<&Origin>, cx: &mut Context<Self>) {
+        if origin.is_some_and(|origin| origin.whence == Whence::Playlist) {
+            self.queue.update(cx, |queue, cx| queue.set_shuffle(false, cx));
+        }
     }
 
     /// Which of `tracks` a collection opens with.
@@ -834,7 +839,7 @@ impl Playback {
 
     /// Plays `seed` now and fills the queue behind it with its radio once that arrives.
     pub fn play_radio(&mut self, seed: &Track, cx: &mut Context<Self>) {
-        if self.route_connect_queue(std::slice::from_ref(seed), true) {
+        if self.connect_queue_route.as_ref().is_some_and(|route| route.start(std::slice::from_ref(seed), 0)) {
             return;
         }
         let Some(id) = seed.id.clone() else {
@@ -1400,6 +1405,7 @@ impl Playback {
 
             this.update(cx, |this, cx| match loaded {
                 Ok((tracks, next)) => {
+                    this.prepare_collection_play(Some(&origin), cx);
                     let index = this.opener(&tracks, cx).unwrap_or_default();
                     let station = next.map(|next| Station {
                         origin: origin.clone(),

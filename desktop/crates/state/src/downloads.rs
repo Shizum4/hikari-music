@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use anyhow::{Context as _, Result};
-use futures::{StreamExt as _, stream};
 use gpui::{Context, Entity, EventEmitter};
 use music::{LyricsProvider, LyricsQuery, MusicApi, Track};
 
@@ -13,9 +12,7 @@ use crate::{Io, Outcome, Session, Toasts, join};
 /// How many finished downloads the queue page remembers. The files themselves stay on
 /// disk; this is only the session's own feedback.
 const RECENT: usize = 30;
-const PARALLEL_DOWNLOADS: usize = 1;
 const RETRY_DELAYS: [u64; 3] = [0, 1, 2];
-static FETCH_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(PARALLEL_DOWNLOADS);
 
 /// What the vault hears about a finished download.
 pub enum DownloadEvent {
@@ -24,6 +21,19 @@ pub enum DownloadEvent {
 
 impl EventEmitter<DownloadEvent> for Downloads {}
 
+struct DownloadJob {
+    track: Track,
+    progress: Arc<AtomicU32>,
+    client: Arc<dyn MusicApi>,
+    batch: usize,
+}
+
+struct DownloadBatch {
+    remaining: usize,
+    failed: bool,
+    single: bool,
+}
+
 /// Keeps streamed tracks as files under `~/Music/Hikari`, one background download per track
 /// picked from a menu. A track that is already on disk or already downloading is skipped, so
 /// picking it twice costs nothing. Completion is announced with a toast; the queue page
@@ -31,7 +41,10 @@ impl EventEmitter<DownloadEvent> for Downloads {}
 pub struct Downloads {
     session: Entity<Session>,
     downloading: HashMap<String, Arc<AtomicU32>>,
-    queue: VecDeque<Track>,
+    queue: VecDeque<DownloadJob>,
+    current: Option<Track>,
+    batches: HashMap<usize, DownloadBatch>,
+    next_batch: usize,
     recent: Vec<Track>,
     listing: Vec<Track>,
     lyrics: Vec<Arc<dyn LyricsProvider>>,
@@ -48,6 +61,9 @@ impl Downloads {
             lyrics,
             downloading: HashMap::new(),
             queue: VecDeque::new(),
+            current: None,
+            batches: HashMap::new(),
+            next_batch: 0,
             recent: Vec::new(),
             listing: Vec::new(),
         }
@@ -74,111 +90,64 @@ impl Downloads {
         &self.listing
     }
 
-    /// Downloads `tracks` with bounded concurrency on the tokio runtime, skipping local tracks and
-    /// whatever is already on disk or under way.
-    pub fn download(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
-        let mut wanted = Vec::new();
-        for track in tracks {
-            if track.playable
-                && let Some(id) = track.id.as_ref().filter(|id| !music::is_local_id(id))
-                && !self.downloading.contains_key(id)
-            {
-                let progress = Arc::new(AtomicU32::new(0_f32.to_bits()));
-                self.downloading.insert(id.clone(), progress.clone());
-                wanted.push((track, progress));
-            }
-        }
-        if wanted.is_empty() {
-            return;
-        }
-        self.queue
-            .extend(wanted.iter().map(|(track, _)| track.clone()));
-        self.relist();
-        cx.notify();
+    pub fn is_queued(&self, id: &str) -> bool {
+        self.queue.iter().any(|job| job.track.id.as_deref() == Some(id))
+    }
+
+    /// Direct track requests are moved to the front of the waiting queue.
+    pub fn download(&mut self, tracks: Vec<Track>, priority: bool, cx: &mut Context<Self>) {
         let Some(client) = self.session.read(cx).client() else {
-            for (track, _) in &wanted {
-                self.settled(track.clone(), Err(anyhow::anyhow!("signed out")), cx);
-            }
+            Toasts::show(Outcome::Failed, "toast-download-failed-many", cx);
             return;
         };
-        let single = wanted.len() == 1;
+        let batch = self.next_batch;
+        self.next_batch += 1;
+        let mut added = 0;
+        for track in tracks {
+            let Some(id) = track.id.as_deref().filter(|id| track.playable && !music::is_local_id(id)) else {
+                continue;
+            };
+            if self.downloading.contains_key(id) {
+                if priority && let Some(position) = self.queue.iter().position(|job| job.track.id.as_deref() == Some(id)) {
+                    let job = self.queue.remove(position).expect("found queued download");
+                    self.queue.push_front(job);
+                    Toasts::about(Outcome::Done, "toast-download-prioritized", track.name, cx);
+                }
+                continue;
+            }
+            let progress = Arc::new(AtomicU32::new(0_f32.to_bits()));
+            self.downloading.insert(id.to_owned(), progress.clone());
+            let job = DownloadJob { track, progress, client: client.clone(), batch };
+            if priority {
+                Toasts::about(Outcome::Done, "toast-download-prioritized", job.track.name.clone(), cx);
+                self.queue.push_front(job);
+            } else {
+                self.queue.push_back(job);
+            }
+            added += 1;
+        }
+        if added > 0 {
+            self.batches.insert(batch, DownloadBatch { remaining: added, single: added == 1, failed: false });
+        }
+        self.advance(cx);
+        self.relist();
+        cx.notify();
+    }
+
+    fn advance(&mut self, cx: &mut Context<Self>) {
+        if self.current.is_some() {
+            return;
+        }
+        let Some(job) = self.queue.pop_front() else { return; };
+        self.current = Some(job.track.clone());
         let io = Io::global(cx);
         let lyrics = self.lyrics.clone();
         cx.spawn(async move |this, cx| {
-            let mut failed = 0;
-            let first = wanted.first().map(|(track, _)| track.name.clone());
-            let mut transfers = stream::iter(wanted)
-                .map(|(track, progress)| {
-                    let job = io.spawn({
-                        let client = client.clone();
-                        let track = track.clone();
-                        let lyrics = lyrics.clone();
-                        async move { fetch(client, lyrics, &track, progress).await }
-                    });
-                    async move { (track, join(job).await) }
-                })
-                .buffer_unordered(PARALLEL_DOWNLOADS);
-            while let Some((track, result)) = transfers.next().await {
-                if result.is_err() {
-                    failed += 1;
-                    if let Err(error) = &result {
-                        log::warn!("downloads: cannot keep {}: {error:#}", track.name);
-                    }
-                }
-                this.update(cx, |this: &mut Self, cx| {
-                    if let Some(id) = track.id.as_deref() {
-                        this.downloading.remove(id);
-                    }
-                    this.dequeue(&track);
-                    if let (Ok(path), Some(id)) = (&result, track.id.clone()) {
-                        this.remember(&track);
-                        cx.emit(DownloadEvent::Finished {
-                            id,
-                            path: path.clone(),
-                        });
-                    }
-                    if single {
-                        let name = first.clone().unwrap_or_default();
-                        match &result {
-                            Ok(_) => {
-                                Toasts::about(Outcome::Done, "toast-downloaded", name.clone(), cx)
-                            }
-                            Err(_) => Toasts::about(
-                                Outcome::Failed,
-                                "toast-download-failed",
-                                name.clone(),
-                                cx,
-                            ),
-                        }
-                    }
-                    cx.notify();
-                })
-                .ok();
-            }
-            if !single {
-                this.update(cx, |_, cx| match failed {
-                    0 => Toasts::show(Outcome::Done, "toast-downloaded-many", cx),
-                    _ => Toasts::show(Outcome::Failed, "toast-download-failed-many", cx),
-                })
-                .ok();
-            }
-        })
-        .detach();
-    }
-
-    /// Drops a finished track from the queue, matching by id when it has one.
-    fn dequeue(&mut self, track: &Track) {
-        if let Some(id) = track.id.as_deref()
-            && let Some(place) = self
-                .queue
-                .iter()
-                .position(|queued| queued.id.as_deref() == Some(id))
-        {
-            self.queue.remove(place);
-        } else {
-            self.queue.pop_front();
-        }
-        self.relist();
+            let DownloadJob { track, progress, client, batch } = job;
+            let fetching = track.clone();
+            let result = join(io.spawn(async move { fetch(client, lyrics, &fetching, progress).await })).await;
+            let _ = this.update(cx, |this, cx| this.settled(track, batch, result, cx));
+        }).detach();
     }
 
     /// Remembers a finished download for the queue page, newest first.
@@ -191,31 +160,41 @@ impl Downloads {
 
     /// Rebuilds what the queue page lists after the queue or the recent runs change.
     fn relist(&mut self) {
-        self.listing = self
-            .queue
-            .iter()
-            .chain(self.recent.iter())
+        self.listing = self.current.iter()
+            .chain(self.queue.iter().map(|job| &job.track))
+            .chain(&self.recent)
             .cloned()
             .collect();
     }
 
-    fn settled(&mut self, track: Track, result: Result<PathBuf>, cx: &mut Context<Self>) {
-        if let Some(id) = track.id.as_deref() {
-            self.downloading.remove(id);
+    fn settled(&mut self, track: Track, batch: usize, result: Result<PathBuf>, cx: &mut Context<Self>) {
+        let id = track.id.clone().expect("queued tracks have IDs");
+        self.downloading.remove(&id);
+        self.current = None;
+        match &result {
+            Ok(path) => {
+                self.remember(&track);
+                cx.emit(DownloadEvent::Finished { id, path: path.clone() });
+            }
+            Err(error) => log::warn!("downloads: cannot keep {}: {error:#}", track.name),
         }
-        self.dequeue(&track);
-        match result {
-            Ok(_) => Toasts::about(Outcome::Done, "toast-downloaded", track.name.clone(), cx),
-            Err(error) => {
-                log::warn!("downloads: cannot keep {}: {error:#}", track.name);
-                Toasts::about(
-                    Outcome::Failed,
-                    "toast-download-failed",
-                    track.name.clone(),
-                    cx,
-                );
+        if let Some(status) = self.batches.get_mut(&batch) {
+            status.remaining -= 1;
+            status.failed |= result.is_err();
+            if status.remaining == 0 {
+                let outcome = if status.failed { Outcome::Failed } else { Outcome::Done };
+                if status.single {
+                    let label = if status.failed { "toast-download-failed" } else { "toast-downloaded" };
+                    Toasts::about(outcome, label, track.name, cx);
+                } else {
+                    let label = if status.failed { "toast-download-failed-many" } else { "toast-downloaded-many" };
+                    Toasts::show(outcome, label, cx);
+                }
+                self.batches.remove(&batch);
             }
         }
+        self.advance(cx);
+        self.relist();
         cx.notify();
     }
 }
@@ -228,7 +207,6 @@ async fn fetch(
     track: &Track,
     progress: Arc<AtomicU32>,
 ) -> Result<PathBuf> {
-    let _slot = FETCH_SLOTS.acquire().await?;
     let id = track.id.as_deref().context("the track has no id")?;
     let (download, cover) = tokio::join!(download_audio(&*client, id, &progress), async {
         match track.cover.as_deref() {

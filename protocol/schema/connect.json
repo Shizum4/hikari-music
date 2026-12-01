@@ -142,7 +142,7 @@
       }
     },
     "commandBody": {
-      "description": "what a controller asks a device to do. seek needs position, volume needs volume, index needs index (into the target's last queue frame), track needs track, add and playnext need tracks in queue order",
+      "description": "what a controller asks a device to do. seek needs position, volume needs volume, index needs index (into the target's last queue frame), track needs track and may include the replacement tracks and their selected index, add and playnext need tracks in queue order",
       "type": "object",
       "required": [
         "action"
@@ -385,6 +385,9 @@
             },
             "separate": {
               "type": "boolean"
+            },
+            "group": {
+              "type": "boolean"
             }
           }
         },
@@ -541,6 +544,16 @@
                 }
               ]
             }
+          }
+        },
+        {
+          "title": "mode (shared listening mode for the profile)",
+          "type": "object",
+          "required": ["type", "separate"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "mode" },
+            "separate": { "type": "boolean" }
           }
         },
         {

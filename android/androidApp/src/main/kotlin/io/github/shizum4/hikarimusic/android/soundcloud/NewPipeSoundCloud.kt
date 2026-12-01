@@ -113,12 +113,18 @@ class NewPipeSoundCloud(
     override suspend fun artist(id: String): SoundCloudArtist =
         io {
             val userId = id.removePrefix(SOUNDCLOUD_USER_PREFIX)
-            SoundCloudArtist(
-                artist = parseUser(apiGet("users/$userId").jsonObject) ?: error("SoundCloud user $userId not found"),
-                tracks = parseTracks(collection(apiGet("users/$userId/tracks", "limit" to "50"))),
-                albums = collection(apiGet("users/$userId/albums", "limit" to "30")).mapNotNull { parseSet(it) },
-                playlists = collection(apiGet("users/$userId/playlists_without_albums", "limit" to "30")).mapNotNull { parseSet(it) },
-            )
+            val artist = parseUser(apiGet("users/$userId").jsonObject) ?: error("SoundCloud user $userId not found")
+            val sets = collection(apiGet("users/$userId/playlists", "limit" to "200"))
+            val (albums, playlists) = sets.partition { (it["is_album"] as? JsonPrimitive)?.booleanOrNull == true }
+            val tracks =
+                try {
+                    parseTracks(collection(apiGet("users/$userId/tracks", "limit" to "200")))
+                } catch (error: Exception) {
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    Timber.tag(TAG).w("SoundCloud user tracks failed: %s", error.javaClass.simpleName)
+                    emptyList()
+                }
+            SoundCloudArtist(artist, tracks, albums.mapNotNull(::parseSet), playlists.mapNotNull(::parseSet))
         }
 
     override suspend fun set(id: String): AlbumPage =
@@ -199,21 +205,23 @@ class NewPipeSoundCloud(
             )
         }
 
-    override suspend fun track(url: String): SongItem? =
+    override suspend fun resolve(url: String): YTItem? =
         io {
-            val service = ServiceList.SoundCloud
-            if (!service.streamLHFactory.acceptUrl(url)) return@io null
-            runCatching {
-                val extractor = withClientIdRetry { service.getStreamExtractor(url).also { it.fetchPage() } }
-                SongItem(
-                    id = soundCloudSongId(extractor.id),
-                    title = extractor.name,
-                    thumbnail = extractor.thumbnails.maxByOrNull { it.height }?.url,
-                    artists = listOf(ArtistTiny(null, extractor.uploaderName)),
-                    album = null,
-                    duration = extractor.length.takeIf { it > 0 },
-                )
-            }.onFailure { Timber.tag(TAG).w(it, "SoundCloud link failed") }.getOrNull()
+            if (!isSoundCloudLink(url)) return@io null
+            try {
+                val canonical = url.toHttpUrl().newBuilder().query(null).fragment(null).build()
+                val item = apiGet("resolve", "url" to canonical.toString()).jsonObject
+                when (item.str("kind")) {
+                    "track" -> parseTracks(listOf(item)).firstOrNull()
+                    "playlist" -> parseSet(item)
+                    "user" -> parseUser(item)
+                    else -> null
+                }
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                Timber.tag(TAG).w("SoundCloud link resolution failed: %s", error.javaClass.simpleName)
+                null
+            }
         }
 
     private suspend fun <T> io(block: suspend () -> T): T =
@@ -391,5 +399,6 @@ private val SOUNDCLOUD_HOSTS = setOf("soundcloud.com", "www.soundcloud.com", "m.
 /** soundcloud.com and on.soundcloud.com links the app opens (the manifest routes them here). */
 fun isSoundCloudLink(raw: String): Boolean {
     val url = raw.toHttpUrlOrNull() ?: return false
-    return url.isHttps && url.host in SOUNDCLOUD_HOSTS && url.pathSegments.any { it.isNotEmpty() }
+    return url.isHttps && url.port == 443 && url.username.isEmpty() && url.password.isEmpty() &&
+        url.host in SOUNDCLOUD_HOSTS && url.pathSegments.any { it.isNotEmpty() }
 }
