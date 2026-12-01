@@ -610,10 +610,8 @@ impl Render for PlayerBar {
         let clock_text = theme.text(ui::Text::Tiny);
 
         let show_track = span.fits(Room::Snug);
-        let sides = match SidebarRight::available(window) {
-            true => Some(self.side_buttons(cx)),
-            false => None,
-        };
+        // Queue/lyrics toggles live in the now-playing panel, so they don't need bar buttons.
+        let sides: Option<AnyElement> = None;
 
         let playback = self.playback.read(cx);
         let remote = self.remote(cx);
@@ -805,7 +803,7 @@ impl Render for PlayerBar {
                         .w_full()
                         .child(div().flex_1().min_w_0().child(seek))
                         .children(sides)
-                        .child(self.sound(px(VOLUME_TIGHT), cx))
+                        .child(self.sound(px(VOLUME_WIDTH), cx))
                         .child(self.downloads_button(cx))
                         .child(self.device_button(cx))
                         .child(self.together_button(cx))
