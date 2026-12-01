@@ -44,6 +44,8 @@ fun rememberHikariSettingsRegistry(
                                 listOf(
                                     Res.string.downloads,
                                     Res.string.download_location,
+                                    Res.string.download_progress_notifications,
+                                    Res.string.download_completion_notifications,
                                     Res.string.clear_all_downloads,
                                     Res.string.song_cache,
                                     Res.string.max_song_cache_size,

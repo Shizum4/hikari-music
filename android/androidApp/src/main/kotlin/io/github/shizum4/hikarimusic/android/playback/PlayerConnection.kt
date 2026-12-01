@@ -1215,7 +1215,10 @@ class PlayerConnection(
     }
 
     override fun setVolume(volume: Float) {
-        if (interceptRemote(DcPlaybackCommand(DcPlaybackAction.VOLUME, volume = volume))) return
+        if (interceptRemote(DcPlaybackCommand(DcPlaybackAction.VOLUME, volume = volume))) {
+            _volume.value = volume.coerceIn(0f, 1f)
+            return
+        }
         if (deferUntilConnected { setVolume(volume) }) return
         val service = musicService ?: return
         if (_castState.value.isConnected) {
