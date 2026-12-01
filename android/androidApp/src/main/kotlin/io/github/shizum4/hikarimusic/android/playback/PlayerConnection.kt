@@ -1107,7 +1107,7 @@ class PlayerConnection(
             return
         }
         val selected = songs.getOrNull(startIndex)
-        if (selected != null && hubConnectOrNull?.queueOnRemote(listOf(selected), next = true) == true) return
+        if (selected != null && hubConnectOrNull?.playOnRemote(songs, startIndex) == true) return
         musicService?.playQueue(
             songs,
             startIndex,

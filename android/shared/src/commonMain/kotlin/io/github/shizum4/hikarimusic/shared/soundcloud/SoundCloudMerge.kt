@@ -63,11 +63,8 @@ internal fun mergeCollections(
     val youtubeArtists = summaries.flatMap { it.items }.filterIsInstance<ArtistItem>()
         .distinctBy { it.id }.groupBy { artistNameKey(it.title) }
     val cloudArtists = collections.filterIsInstance<ArtistItem>().distinctBy { it.id }
-    val cloudNameCounts = cloudArtists.groupingBy { artistNameKey(it.title) }.eachCount()
-    val artists = cloudArtists.filter { artist ->
-        val name = artistNameKey(artist.title)
-        youtubeArtists[name]?.size != 1 || cloudNameCounts[name] != 1
-    }
+    // A SoundCloud artist that matches any YouTube Music artist is folded into that single profile.
+    val artists = cloudArtists.filter { artist -> youtubeArtists[artistNameKey(artist.title)].isNullOrEmpty() }
     val albums = collections.filterIsInstance<AlbumItem>()
     var artistsPlaced = false
     var albumsPlaced = false
