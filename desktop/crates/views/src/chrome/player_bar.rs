@@ -847,6 +847,7 @@ impl Render for PlayerBar {
                     div()
                         .flex()
                         .items_center()
+                        .justify_center()
                         .flex_1()
                         .min_w_0()
                         .child(div().flex().min_w_0().max_w(px(SEEK_MAX)).child(track_view))
