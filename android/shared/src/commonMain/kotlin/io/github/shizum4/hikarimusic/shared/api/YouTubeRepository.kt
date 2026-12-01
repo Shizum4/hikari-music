@@ -885,15 +885,22 @@ class YouTubeRepository(
             } else {
                 source.searchCollections(artist.title).filterIsInstance<ArtistItem>()
             }
-            val matching = candidates.filter { artistNameKey(it.title) == name }.distinctBy { it.id }.singleOrNull()
-                ?: return primary
+            val matches = candidates.filter { artistNameKey(it.title) == name }.distinctBy { it.id }
+            if (matches.isEmpty()) return primary
             return if (fromSoundCloud) {
-                val youtube = getYouTubeArtist(matching.id)
+                // Merge YouTube into the SoundCloud page; prefer a YouTube artist with the same name.
+                val youtube = getYouTubeArtist(matches.first().id)
                 combinedArtist(youtube, primary).let { combined ->
                     combined.copy(sections = combined.sections + ("header" to primary.sections.getValue("header")))
                 }
             } else {
-                combinedArtist(primary, soundCloudArtist(matching.id))
+                // Merge every matching SoundCloud artist's albums/tracks into the YouTube page so
+                // SoundCloud-only releases (e.g. an EP) show on the single combined profile.
+                var merged = primary
+                for (match in matches) {
+                    merged = combinedArtist(merged, soundCloudArtist(match.id))
+                }
+                merged
             }
         } catch (error: CancellationException) {
             throw error
