@@ -3,21 +3,32 @@
 Updated 2026-12-01. PLAN.md is the source of truth. Everything lives in
 `~/Documents/oCode/HikariMusic`. Worktrees are in `.worktrees/` and screenshots are in `docs/screens/`.
 
-## 0.2.0 in progress
+## 0.2.1 (2026-12-01, published)
 
-Read [the release plan](../tasks/plan.md) and [the live TODO](../tasks/todo.md) before resuming.
-Update the TODO after every meaningful change and verification, including open issues and next steps.
+Published (versionCode 2001) and installed on the PC (binary answers 0.2.1) and the POCO (adb,
+signed release APK). The code is on branch `release/0.2.0`. gist `latest.json` points at 0.2.1.
+Debug package uninstalled.
+
+- SoundCloud: single combined artist profile (merges all matching SoundCloud artists), canonical
+  share URLs, incoming links resolve, albums addable to library.
+- Downloads: work on VPN-blocked networks via selective proxy (tinyproxy in novpn.slice on PC,
+  only YouTube/Googlevideo traffic proxied; other traffic keeps ProtonVPN). Instant DOWNLOADING
+  feedback on button. Independent notification channels. Direct-download priority.
+- Connect: tap-to-play routes to active device, Listen separately/Reconnect/Move work, volume
+  slider reflects receiver state. Hub on 0.2.0.
+- PC: gradient background option (default on, Appearance), sequential Play vs separate Shuffle,
+  playlist/Likes search, player controls/track menu/persistent volume slider, enlarged bar
+  buttons (48px), track info centered, redundant queue/lyrics buttons removed.
+- Android: keep-awake option (default off), playlist/Likes search.
+- Network: tinyproxy running on PC (100.116.121.87:8888) in novpn.slice, enabled for boot.
+
+## 0.2.0 (2026-12-01)
+
+Published (versionCode 1010) and installed on the PC and POCO. Superseded by 0.2.1.
 
 Verification rule for future work. Start with Android on the physical phone via ADB. Use the PC
 first when the request explicitly identifies a PC issue, then check the phone where applicable.
-Use a physical device for Android checks. For 0.2.0, the final installation is PC only.
-
-The local `release/0.2.0` branch contains the work in progress. El Antisocial must have one
-combined artist catalog across YouTube Music and SoundCloud, as clarified by the user. The first
-POCO debug build opened the SoundCloud EP as six tracks. SoundCloud set sharing and incoming
-links now resolve (rebuilt canonical set URLs, slug retry). The combined catalog, later build
-results, pending Hikari account link, and release steps are recorded in the live TODO's
-**Resume here** section. Production remains 0.1.10.
+Use a physical device for Android checks.
 
 ## 0.1.10 (2026-12-01, Shizu's fix list)
 
