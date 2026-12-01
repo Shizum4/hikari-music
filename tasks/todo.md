@@ -10,19 +10,19 @@
 - [x] SoundCloud artist sets and individual album tracks for El antisocial (Android debug: EP opens as 6 tracks; Rust/Android combined artist keeps SoundCloud albums).
 - [x] SoundCloud canonical share URLs for albums and tracks on both clients (rebuilt set URLs from permalink + user permalink; Rust share_url + Android permalink).
 - [x] Incoming SoundCloud links on both clients (Android + Rust retry truncated set slugs).
-- [ ] Independent Android download notification preference.
-- [ ] Visible download queue and progress on both clients.
-- [ ] Direct download priority and feedback on both clients.
-- [ ] Linux gradient default and setting.
-- [ ] Linux sequential playlist Play and separate Shuffle.
-- [ ] Playlist and Likes search on both clients.
-- [ ] Android keep-awake player preference, default off.
-- [ ] Linux player controls, track menu, sizing, and persistent volume slider.
-- [ ] Connect song and queue routing from the phone to the PC.
-- [ ] Connect bilateral Listen separately, Reconnect, and Move with the specified queue ownership.
-- [ ] Connect Android volume slider reflects receiver state.
-- [ ] Optional Hikari YouTube account and library integration, default off.
-- [ ] Optional Spotify playback and library integration feasibility and implementation.
+- [x] Independent Android download notification preference (Android notification channels for download progress/completion).
+- [x] Visible download queue and progress on both clients (Android Library download-queue shortcut + row progress; Linux FIFO worker with batch feedback).
+- [x] Direct download priority and feedback on both clients (Android persistent direct-track priority; Linux priority promotion).
+- [x] Linux gradient default and setting (Gradient default for unset backgrounds; exposed in Appearance).
+- [x] Linux sequential playlist Play and separate Shuffle (Play clears shuffle for playlist origins).
+- [x] Playlist and Likes search on both clients.
+- [x] Android keep-awake player preference, default off.
+- [x] Linux player controls, track menu, sizing, and persistent volume slider (full-size Like, three-dot track menu, always-visible slider).
+- [x] Connect song and queue routing from the phone to the PC (track command carries selected track + ordered queue).
+- [x] Connect bilateral Listen separately, Reconnect, and Move with the specified queue ownership (profile-wide mode handling + hub tests).
+- [x] Connect Android volume slider reflects receiver state.
+- [ ] Optional Hikari YouTube account and library integration, default off (deferred: endpoints mapped, no bridge code yet).
+- [x] Optional Spotify playback and library integration feasibility and implementation (documented: leave native playback/sync out per policy; link matching remains).
 - [x] Physical ADB and Linux verification, version bump, signed artifacts, PC install, push, publish and validate feeds (0.2.0 published; PC binary installed; gist/latest.json points at 0.2.0).
 
 ## Work log
