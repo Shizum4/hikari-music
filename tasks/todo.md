@@ -8,6 +8,7 @@
 
 - [x] Create release plan, TODO and handoff rule.
 - [x] SoundCloud artist sets and individual album tracks for El antisocial (Android debug: EP opens as 6 tracks; Rust/Android combined artist keeps SoundCloud albums).
+- [x] Combined artist search now folds any matching SoundCloud artist into the single YouTube Music profile (no duplicate profiles).
 - [x] SoundCloud canonical share URLs for albums and tracks on both clients (rebuilt set URLs from permalink + user permalink; Rust share_url + Android permalink).
 - [x] Incoming SoundCloud links on both clients (Android + Rust retry truncated set slugs).
 - [x] Independent Android download notification preference (Android notification channels for download progress/completion).
@@ -44,6 +45,7 @@
 - 2026-12-01. The user clarified that YouTube Music and SoundCloud must appear as one artist with a combined catalog. Replacing the earlier separate-profile approach. Android now deduplicates an unambiguous artist name in search and tries the counterpart provider from either artist page. It merges shelves and keeps provider-specific album and track IDs. Linux matching is next. Verify the merged profile from YouTube and the shared SoundCloud artist URL separately.
 - 2026-12-01. The Rust suite passed after the download worker, Linux UI and profile-wide Connect changes. Linux now also merges unique exact-name counterparts from either provider, keeps SoundCloud releases when YouTube discography finishes loading, and shows one matching artist in search. Artist identity heuristics still need the live El Antisocial test on both clients.
 - 2026-12-01. SoundCloud set links: discovered api-v2 permalink_url for sets carries title words the stored slug lacks (e.g. "bienvenidos-al-mundo-de-los-ignorantes" vs "bienvenidos-al-mundo-de-los"), so resolve 404s and shares are corrupt. Fixed both clients: canonical share URLs rebuilt from permalink + user permalink; resolve retries progressively shorter slugs. Android debug rebuilt and verified the EP opens as 6 tracks. Rust + Android unit tests green. publish.sh gained -v/--version for explicit 0.2.0.
+- 2026-12-01. Combined artist search now folds any SoundCloud artist with a YouTube Music name match into that single profile (SoundCloudMerge.kt). Connect tap-to-play while a remote device is active now routes through playOnRemote (replaces the remote queue and plays) instead of queueing as play-next. Hub restarted with the 0.2.0 binary (old hub caused "Invalid connect message"). Debug APK rebuilt and installed on POCO.
 
 ## Resume here
 
