@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- On PC, Download All stays available when a playlist or album has new songs to queue, even while earlier songs are queued or downloading.
 - Playlist and album downloads follow the displayed track order, skip saved files, and show a progress ring in the header and beside each track.
 - SoundCloud songs and albums appear alongside YouTube Music results, and copy link uses their SoundCloud URL.
 - Favorites and playlist views offer Date added when the entries have a recorded date.
