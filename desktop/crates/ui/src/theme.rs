@@ -691,11 +691,13 @@ impl Theme {
 
     pub fn for_look(look: Look, _overrides: &ThemeOverrides) -> Self {
         let base = px(look.font.clamp(MIN_FONT, MAX_FONT));
-        // Pure black only: no cover tint, theme file, rounding pick or see-through window.
+        // Keep the pure-black UI palette. The player reads the cover colors for its backdrop.
         let mut theme = Self::for_kind(look.kind);
         theme.font_size = base;
         theme.metrics = Metrics::new(base);
         theme.blur = look.blur;
+        theme.tint = look.tint;
+        theme.tint_secondary = look.tint_secondary;
         theme
     }
 
@@ -807,7 +809,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_look_is_hikari_pure_black() {
+    fn cover_colors_are_available_without_recoloring_the_chrome() {
         let look = Look {
             kind: ThemeKind::Light,
             rounding: Rounding::Square,
@@ -835,6 +837,6 @@ mod tests {
         assert_eq!(theme.progress_bar, rgb(0xffbb80).into());
         assert_eq!(theme.radius, px(12.));
         assert!(!theme.transparent);
-        assert_eq!(theme.tint, None);
+        assert_eq!(theme.tint, look.tint);
     }
 }
