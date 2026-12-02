@@ -961,6 +961,15 @@ impl TableSource for TrackSource {
         sort::compare(self.provider.tracks(cx), field, a, b)
     }
 
+    fn missing_sort_value(&self, field: TrackField, row: usize, cx: &App) -> bool {
+        matches!(field, TrackField::AddedAt)
+            && self
+                .provider
+                .tracks(cx)
+                .get(row)
+                .is_none_or(|track| track.added_at.is_none())
+    }
+
     fn group(&self, field: TrackField, row: usize, cx: &App) -> Option<SharedString> {
         sort::group(self.provider.tracks(cx), field, row)
     }

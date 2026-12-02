@@ -117,6 +117,11 @@ pub trait TableSource: 'static {
         a.cmp(&b)
     }
 
+    /// Rows without a sort value stay after dated or otherwise ranked rows in either direction.
+    fn missing_sort_value(&self, _field: Self::Field, _row: usize, _cx: &App) -> bool {
+        false
+    }
+
     fn matches(&self, _row: usize, _query: &str, _cx: &App) -> bool {
         true
     }
@@ -500,10 +505,15 @@ impl<S: TableSource> TableDelegate<S> {
             .collect();
 
         if let Some((field, direction)) = self.sort {
-            match direction {
-                Sort::Ascending => order.sort_by(|&a, &b| self.source.compare(field, a, b, cx)),
-                Sort::Descending => order.sort_by(|&a, &b| self.source.compare(field, b, a, cx)),
-            }
+            order.sort_by(|&a, &b| {
+                self.source
+                    .missing_sort_value(field, a, cx)
+                    .cmp(&self.source.missing_sort_value(field, b, cx))
+                    .then_with(|| match direction {
+                        Sort::Ascending => self.source.compare(field, a, b, cx),
+                        Sort::Descending => self.source.compare(field, b, a, cx),
+                    })
+            });
         }
 
         self.order = order;
