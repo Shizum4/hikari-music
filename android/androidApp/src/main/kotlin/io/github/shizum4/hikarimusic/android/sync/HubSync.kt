@@ -276,11 +276,25 @@ class HubSync(
         val shadowSongs = shadow.obj("likes").obj("songs")
         val songs = LinkedHashMap<String, JsonElement>(shadowSongs)
         val likedKeys = HashSet<String>()
+        var likedDates: Map<String, Long>? = null
         for (song in SongLikeState.likedSongs) {
             val track = track(song) ?: continue
             val key = key(song.id) ?: continue
             likedKeys += key
-            if (shadowSongs[key]?.jsonObject?.isTombstone() != false) songs[key] = live(now, track)
+            val previous = shadowSongs[key]?.jsonObject
+            if (previous?.isTombstone() == false) continue
+            if (previous == null) {
+                // On first sync, use the local like time where the library recorded it.
+                if (likedDates == null) {
+                    likedDates =
+                        dao.songMarks().mapNotNull { mark ->
+                            mark.likedDate?.toInstant(TimeZone.UTC)?.toEpochMilliseconds()?.let { mark.id to it }
+                        }.toMap()
+                }
+                songs[key] = live(likedDates[song.id]?.takeIf { it in 1..now } ?: now, track)
+            } else {
+                songs[key] = live(now, track)
+            }
         }
         // Only keys the phone models can be unliked here; anything else passes through.
         for ((key, entry) in shadowSongs) {

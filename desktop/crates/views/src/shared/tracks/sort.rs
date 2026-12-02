@@ -15,7 +15,18 @@ pub(super) fn compare(tracks: &[Track], field: TrackField, a: usize, b: usize) -
         TrackField::Title => folded(|track| &track.name),
         TrackField::Artists => folded(|track| &track.artists),
         TrackField::Album => folded(|track| &track.album),
-        TrackField::AddedAt | TrackField::PlayedAt => tracks
+        TrackField::AddedAt => {
+            let date = |index: usize| tracks.get(index).and_then(|track| track.added_at);
+            date(a).cmp(&date(b)).then_with(|| {
+                // Keep the vault's millisecond order inside each displayed second.
+                if date(a).is_some() {
+                    b.cmp(&a)
+                } else {
+                    Ordering::Equal
+                }
+            })
+        }
+        TrackField::PlayedAt => tracks
             .get(a)
             .and_then(|track| track.added_at)
             .cmp(&tracks.get(b).and_then(|track| track.added_at)),
@@ -72,7 +83,17 @@ pub(super) fn hits(track: &Track, query: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::initial;
+    use super::{TrackField, compare, initial};
+    use crate::shared::tracks::fixture::track;
+
+    #[test]
+    fn date_added_uses_vault_order_for_tracks_within_the_same_second() {
+        let mut newest = track(180, false, true);
+        newest.added_at = Some(1_700_000_000);
+        let tracks = [newest.clone(), newest];
+        assert!(compare(&tracks, TrackField::AddedAt, 0, 1).is_gt());
+        assert!(compare(&tracks, TrackField::AddedAt, 1, 0).is_lt());
+    }
 
     #[test]
     fn letters_bucket_under_their_uppercase_form() {

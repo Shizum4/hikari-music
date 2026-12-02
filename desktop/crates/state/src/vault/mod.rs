@@ -160,27 +160,39 @@ impl Vault {
 
     // What the Library shows.
 
-    /// The current profile's Library, downloaded or virtual, newest table order.
+    /// The current profile's Library, downloaded or virtual, newest first.
     pub fn tracks(&mut self, cx: &gpui::App) -> Vec<Track> {
         let profile = self.profile(cx);
-        let likes = self.store.doc(&profile).likes.songs.clone();
-        let mut rows: Vec<Track> = self
+        let doc = self.store.doc(&profile);
+        let likes = doc.likes.songs.clone();
+        let downloads = doc.downloads.clone();
+        let mut rows: Vec<_> = self
             .store
             .library(&profile)
             .into_iter()
             .map(|entry| {
                 let mut track = entry.track.clone();
-                // "Date added" sorts by the like, the only add time a Library song records
-                if let Some(doc::Entry::Live { at, .. }) =
-                    track.id.as_deref().and_then(|id| likes.get(&store::key_of(id)))
-                {
-                    track.added_at = Some(seconds(*at));
+                let at = track.id.as_deref().and_then(|id| {
+                    let key = store::key_of(id);
+                    [likes.get(&key), downloads.get(&key)]
+                        .into_iter()
+                        .flatten()
+                        .find_map(|entry| match entry {
+                            doc::Entry::Live { at, .. } => Some(*at),
+                            doc::Entry::Gone(_) => None,
+                        })
+                });
+                if let Some(at) = at {
+                    track.added_at = Some(seconds(at));
                 }
-                track
+                let sort_at = at
+                    .map(i128::from)
+                    .or_else(|| track.added_at.map(|seconds| i128::from(seconds) * 1000));
+                (sort_at, track)
             })
             .collect();
-        rows.reverse();
-        rows
+        rows.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        rows.into_iter().map(|(_, track)| track).collect()
     }
 
     /// The file a song of the current Library is kept in, once downloaded.
