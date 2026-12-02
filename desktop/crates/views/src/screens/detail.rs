@@ -601,7 +601,7 @@ impl DetailView {
         if total == 0 {
             return None;
         }
-        if done == total || !pending.is_empty() {
+        if done + pending.len() == total {
             let ring = if done == total {
                 download_ring(None, true, cx)
             } else {
