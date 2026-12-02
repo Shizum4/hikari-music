@@ -3383,7 +3383,8 @@ class MusicService :
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): ListenableFuture<MediaSession.ConnectionResult> =
-            if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+            if (packageManager.isShioriController(controller) ||
+                controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
                 // Legacy browsers block main until this future completes; startup and restore also need main.
                 Futures.immediateFuture(connectionResult(session, controller))
             } else {
@@ -3526,8 +3527,10 @@ class MusicService :
                 return serviceScope.future {
                     when (args.getString("action")) {
                         "list" -> {
-                            val result = readingPlaylists(database, args.getString("title").orEmpty(),
-                                args.getStringArrayList("tags").orEmpty(), args.getBoolean("recommend"))
+                            val result = withContext(Dispatchers.IO) {
+                                readingPlaylists(database, args.getString("title").orEmpty(),
+                                    args.getStringArrayList("tags").orEmpty(), args.getBoolean("recommend"))
+                            }
                             SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply { putString("playlists", result) })
                         }
                         "pause" -> {
