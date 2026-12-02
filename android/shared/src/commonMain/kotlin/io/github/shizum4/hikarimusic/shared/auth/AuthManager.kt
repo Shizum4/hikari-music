@@ -94,7 +94,7 @@ class AuthManager {
     ): List<AccountsListResponse.Account> {
         val accounts =
             candidateRepository(cookie, visitorData, dataSyncId, authUser)
-                .getAccountsList(publishExpiredSessionNotice = false)
+                .getAccountsList()
         val selectable = accounts.count { it.selectionDataSyncId(dataSyncId) != null || !it.signinUrl.isNullOrBlank() }
         YtLogger.w("YouTubeAuth", "Account discovery parsed=${accounts.size} selectable=$selectable")
         return accounts
@@ -108,7 +108,7 @@ class AuthManager {
     ): Boolean =
         validateAndSaveCredentials(cookie, visitorData, dataSyncId, authUser) {
             candidateRepository(cookie, visitorData, dataSyncId, authUser)
-                .getAccountInfo(publishExpiredSessionNotice = false)
+                .getAccountInfo(reportSyncFailure = false)
         }
 
     internal suspend fun validateAndSaveCredentials(

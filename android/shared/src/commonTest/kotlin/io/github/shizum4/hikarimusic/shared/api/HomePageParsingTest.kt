@@ -220,15 +220,23 @@ class HomePageParsingTest {
                         )
                     },
                 )
+            val accountResponse = """{"activeAccountHeaderRenderer":{"accountName":{"runs":[{"text":"Account"}]}}}"""
+            val accountReplies =
+                listOf(
+                    HttpStatusCode.OK to accountResponse,
+                    HttpStatusCode.OK to SIGNED_OUT_HOME_RESPONSE,
+                    HttpStatusCode.Unauthorized to "{}",
+                    HttpStatusCode.ServiceUnavailable to "{}",
+                )
             for (request in requests) {
-                for (accountStatus in listOf(HttpStatusCode.OK, HttpStatusCode.ServiceUnavailable)) {
+                for ((accountStatus, accountBody) in accountReplies) {
                     val client =
                         HttpClient(
                             MockEngine { request ->
                                 val accountMenu = request.url.encodedPath.endsWith("account_menu")
                                 respond(
                                     if (accountMenu) {
-                                        """{"activeAccountHeaderRenderer":{"accountName":{"runs":[{"text":"Account"}]}}}"""
+                                        accountBody
                                     } else {
                                         SIGNED_OUT_HOME_RESPONSE
                                     },
@@ -249,7 +257,7 @@ class HomePageParsingTest {
                             request(repository, session)
                         }
                         assertEquals(session, innerTube.sessionSnapshot())
-                        assertEquals(if (accountStatus == HttpStatusCode.OK) "Account" else null, repository.lastAccountInfo?.name)
+                        assertEquals(if (accountBody == accountResponse) "Account" else null, repository.lastAccountInfo?.name)
                     } finally {
                         innerTube.close()
                         client.close()
