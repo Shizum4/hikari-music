@@ -71,10 +71,10 @@ internal suspend fun readingPlaylists(
     }.filter { it.songCount > 0 }.map {
         ReadingPlaylist(automotiveStoredPlaylistMediaId(it.playlist), it.title)
     })
-    val online = library.filter { !it.playlist.isLocal && it.songCount > 0 }.mapNotNull {
+    val online = verified(library.filter { !it.playlist.isLocal && it.songCount > 0 }.mapNotNull {
         val id = it.playlist.browseId?.removePrefix("VL") ?: return@mapNotNull null
         ReadingPlaylist(AutomotiveMediaIds.youtubePlaylist(id), it.title)
-    }
+    })
     val local = (stored + verified(online)).distinctBy { it.title.trim().lowercase().replace(Regex("\\s+"), " ") }
     val name = title.trim().take(120)
     val words = tags.map { it.trim().take(32) }.filter { it.isNotEmpty() }.take(3)
