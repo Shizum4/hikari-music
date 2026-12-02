@@ -63,6 +63,8 @@ pub struct Home {
     /// the page is out of sight.
     pending: Option<HomeFeed>,
     task: Option<Task<()>>,
+    discovery: Option<Task<()>>,
+    related: Option<GenreSection>,
     naming: Option<Task<()>>,
     vault: Entity<Vault>,
     /// The current profile's own sections: a Fluent key for the title and its songs.
@@ -119,6 +121,8 @@ impl Home {
             visible: false,
             pending: None,
             task: None,
+            discovery: None,
+            related: None,
             naming: None,
             vault,
             taste: Rc::default(),
@@ -129,7 +133,10 @@ impl Home {
     }
 
     pub fn sections(&self) -> Rc<Vec<GenreSection>> {
-        self.sections.clone()
+        match &self.related {
+            Some(related) => Rc::new(std::iter::once(related.clone()).chain(self.sections.iter().cloned()).collect()),
+            None => self.sections.clone(),
+        }
     }
 
     /// The sections drawn from the current profile's likes and history, empty ones left out.
@@ -161,7 +168,7 @@ impl Home {
     /// a fetch is in flight or the page has anything to draw, Quick picks mixed from the library
     /// included, so the failure only shows where there is nothing else.
     pub fn error(&self) -> Option<&str> {
-        match self.feeding || !self.sections.is_empty() || !self.quick_picks.is_empty() {
+        match self.feeding || self.related.is_some() || !self.sections.is_empty() || !self.quick_picks.is_empty() {
             true => None,
             false => self.error.as_deref(),
         }
@@ -199,6 +206,8 @@ impl Home {
     fn clear(&mut self) {
         self.task = None;
         self.naming = None;
+        self.discovery = None;
+        self.related = None;
         self.recent = Rc::new(Vec::new());
         self.picks = Rc::new(Vec::new());
         self.quick_picks = Rc::new(Vec::new());
@@ -226,6 +235,7 @@ impl Home {
         self.feeding = true;
         self.error = None;
         let io = self.io.clone();
+        self.discover(client.clone(), cx);
         self.task = Some(cx.spawn(async move |this, cx| {
             let opened = join(io.spawn(async move { client.home_paged().await })).await;
             let mut feed = match opened {
@@ -258,6 +268,34 @@ impl Home {
                 }
             }
             this.update(cx, |this, cx| this.fed(cx)).ok();
+        }));
+    }
+
+    fn discover(&mut self, client: Arc<dyn MusicApi>, cx: &mut Context<Self>) {
+        if self.is_local(cx) || self.discovery.is_some() || self.related.is_some() {
+            return;
+        }
+        let (seeds, heard) = self.vault.update(cx, |vault, cx| vault.recommendation_seeds(cx));
+        if seeds.is_empty() {
+            return;
+        }
+        let io = self.io.clone();
+        self.discovery = Some(cx.spawn(async move |this, cx| {
+            let result = io.spawn(async move {
+                let replies = futures::future::join_all(seeds.iter().map(|seed| client.track_radio(seed, None))).await;
+                related_tracks(replies.into_iter().flatten().map(|(tracks, _)| tracks).collect(), heard)
+            }).await;
+            let items = result.unwrap_or_default();
+            this.update(cx, |this, cx| {
+                this.discovery = None;
+                if !items.is_empty() {
+                    this.related = Some(GenreSection {
+                        title: i18n::lookup("home-because-you-listened", None).to_string(),
+                        items,
+                    });
+                    cx.notify();
+                }
+            }).ok();
         }));
     }
 
@@ -524,6 +562,26 @@ fn mixed_tracks(tracks: &[Track], seed: u64) -> Vec<Track> {
     mixed
 }
 
+fn related_tracks(mut pools: Vec<Vec<Track>>, mut heard: HashSet<String>) -> Vec<GenreItem> {
+    let mut artists = std::collections::HashMap::new();
+    let mut picks = Vec::new();
+    for pool in &mut pools { pool.reverse(); }
+    while pools.iter().any(|pool| !pool.is_empty()) && picks.len() < 20 {
+        for pool in &mut pools {
+            let Some(track) = pool.pop() else { continue; };
+            let Some(id) = track.id.as_ref() else { continue; };
+            if !track.playable || !heard.insert(id.clone()) { continue; }
+            let artist = artist_key(&track).to_lowercase();
+            let count = artists.entry(artist.clone()).or_insert(0);
+            if !artist.is_empty() && *count >= 3 { continue; }
+            *count += 1;
+            picks.push(GenreItem::Track(track));
+            if picks.len() == 20 { break; }
+        }
+    }
+    picks
+}
+
 fn artist_key(track: &Track) -> &str {
     track
         .artist_refs
@@ -537,7 +595,7 @@ mod tests {
     use std::collections::HashSet;
     use std::time::Duration;
 
-    use music::{ArtistRef, Track};
+    use music::{ArtistRef, GenreItem, Track};
 
     use super::{GROUP_SIZE, LIMIT, mixed_tracks};
 
@@ -566,6 +624,28 @@ mod tests {
             languages: Vec::new(),
             credits: Vec::new(),
         }
+    }
+
+    #[test]
+    fn discovery_filters_heard_and_limits_artist_repeats() {
+        let make = |id: &str, artist: &str| {
+            let mut song = track(0, 0, true);
+            song.id = Some(id.to_owned());
+            song.artist_refs.clear();
+            song.artists = artist.to_owned();
+            song
+        };
+        let group = |i| make(i, "Main artist");
+        let pools = vec![
+            vec![group("heard"), group("one"), group("two"), group("three"), group("four")],
+            vec![group("one"), make("other", "Other artist")],
+        ];
+        let found = super::related_tracks(pools, ["heard".to_owned()].into());
+        let ids: Vec<&str> = found.iter().filter_map(|item| match item {
+            GenreItem::Track(track) => track.id.as_deref(),
+            _ => None,
+        }).collect();
+        assert_eq!(ids, ["one", "other", "two", "three"]);
     }
 
     #[test]

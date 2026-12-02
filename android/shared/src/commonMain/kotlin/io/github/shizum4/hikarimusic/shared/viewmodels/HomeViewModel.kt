@@ -2727,10 +2727,19 @@ internal fun classicQuickPicks(
             .filterSongs(songs, blocked)
             .filterNot { it.isPodcast || it.isNonMusicalVideo || canonicalHomeItemId(it) in excludedIds }
 
-    return (music(localQuickPicks) + music(localForgottenFavorites).take(8))
+    val related = music(localQuickPicks)
+    val rediscover = music(localForgottenFavorites).shuffled().take(8)
+    val artists = mutableMapOf<String, Int>()
+    return (related.take(12) + rediscover + related.drop(12))
         .distinctBy { it.id }
-        .shuffled()
-        .take(20)
+        .asSequence()
+        .filter { song ->
+            val artist = song.artists.firstOrNull()
+            val key = artist?.id ?: artist?.name?.lowercase().orEmpty()
+            val count = artists.getOrElse(key) { 0 }
+            artists[key] = count + 1
+            key.isEmpty() || count < 3
+        }.take(20).toList()
 }
 
 private fun preferredQuickPicks(

@@ -90,6 +90,7 @@ import io.github.shizum4.hikarimusic.shared.cast.castAudioQuality
 import io.github.shizum4.hikarimusic.shared.cast.forQueueEntry
 import io.github.shizum4.hikarimusic.shared.cast.isPlayableOn
 import io.github.shizum4.hikarimusic.shared.cast.shouldHandleCastPlaybackEnd
+import io.github.shizum4.hikarimusic.shared.db.entities.toSongItem
 import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
 import io.github.shizum4.hikarimusic.shared.deviceconnect.DcPlaybackAction
 import io.github.shizum4.hikarimusic.shared.deviceconnect.DcPlaybackCommand
@@ -108,6 +109,7 @@ import io.github.shizum4.hikarimusic.shared.model.RadioQueueChip
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.model.canSwitchToAudioTrack
 import io.github.shizum4.hikarimusic.shared.model.isLive
+import io.github.shizum4.hikarimusic.shared.model.isNonMusicalVideo
 import io.github.shizum4.hikarimusic.shared.model.isPodcast
 import io.github.shizum4.hikarimusic.shared.model.isVideoSong
 import io.github.shizum4.hikarimusic.shared.model.playlistOccurrenceIdentity
@@ -3401,6 +3403,13 @@ class MusicService :
                 controller.isTrusted,
                 controller.controllerVersion,
             )
+            if (packageManager.isShioriController(controller)) {
+                return MediaSession.ConnectionResult.accept(
+                    MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS.buildUpon()
+                        .add(shioriSoundtrackCommand).build(),
+                    Player.Commands.EMPTY,
+                )
+            }
             if (!canBrowseLibrary(session, controller)) {
                 val authorized = isAuthorizedExternalMediaController(controller)
                 val commands = MediaSession.ConnectionResult.DEFAULT_UNTRUSTED_SESSION_COMMANDS.buildUpon()
@@ -3510,6 +3519,55 @@ class MusicService :
             customCommand: SessionCommand,
             args: Bundle,
         ): ListenableFuture<SessionResult> {
+            if (customCommand == shioriSoundtrackCommand) {
+                if (!packageManager.isShioriController(controller)) {
+                    return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
+                }
+                return serviceScope.future {
+                    when (args.getString("action")) {
+                        "list" -> {
+                            val result = readingPlaylists(database, args.getString("title").orEmpty(),
+                                args.getStringArrayList("tags").orEmpty(), args.getBoolean("recommend"))
+                            SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply { putString("playlists", result) })
+                        }
+                        "pause" -> {
+                            if (AndroidListenTogetherManager.isGuestPlaybackLocked)
+                                return@future SessionResult(SessionError.ERROR_PERMISSION_DENIED)
+                            session.player.pause()
+                            SessionResult(SessionResult.RESULT_SUCCESS)
+                        }
+                        "play" -> {
+                            if (AndroidListenTogetherManager.isGuestPlaybackLocked)
+                                return@future SessionResult(SessionError.ERROR_PERMISSION_DENIED)
+                            val mediaId = args.getString("playlist").orEmpty().take(300)
+                            val local = AutomotiveMediaIds.localPlaylistId(mediaId)
+                            val remote = AutomotiveMediaIds.youtubePlaylistId(mediaId)
+                            val title: String?
+                            val songs = when {
+                                local != null -> {
+                                    title = database.dao().playlist(local).first()?.title
+                                    database.dao().playlistSongs(local).first().map { it.song.toSongItem() }
+                                }
+                                remote != null -> {
+                                    val repository = GlobalYouTubeRepository.instance
+                                    val page = repository.getPlaylistPlaybackPage(remote)
+                                    title = "Reading music"
+                                    repository.completePlaylistPage(page).songs
+                                }
+                                else -> return@future SessionResult(SessionError.ERROR_BAD_VALUE)
+                            }
+                            val playable = BlockedContent.filterSongs(songs).filterNot { it.isPodcast || it.isNonMusicalVideo }
+                            if (playable.isEmpty()) return@future SessionResult(SessionError.ERROR_BAD_VALUE)
+                            if (AndroidListenTogetherManager.isGuestPlaybackLocked)
+                                return@future SessionResult(SessionError.ERROR_PERMISSION_DENIED)
+                            session.player.repeatMode = if (args.getBoolean("repeat")) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+                            playQueue(playable, queueTitle = title, finite = true, songsOnly = true)
+                            SessionResult(SessionResult.RESULT_SUCCESS)
+                        }
+                        else -> SessionResult(SessionError.ERROR_BAD_VALUE)
+                    }
+                }
+            }
             when (customCommand.customAction) {
                 MediaSessionConstants.ACTION_ADD_TO_TARGET_PLAYLIST -> {
                     val song = player.currentSong.value

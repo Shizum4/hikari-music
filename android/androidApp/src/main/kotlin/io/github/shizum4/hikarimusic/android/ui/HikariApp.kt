@@ -694,7 +694,8 @@ fun HikariApp(
         val isDeskMode =
             LocalConfiguration.current.uiMode and Configuration.UI_MODE_TYPE_MASK ==
                 Configuration.UI_MODE_TYPE_DESK
-        val useDesktopLayout = hasMouseDevice || isDeskMode
+        val isQuest = remember(context) { context.packageManager.hasSystemFeature("oculus.hardware.standalone_vr") }
+        val useDesktopLayout = hasMouseDevice || isDeskMode || isQuest
         val adaptiveLayout =
             currentAdaptiveLayout(
                 adaptiveFormFactor,

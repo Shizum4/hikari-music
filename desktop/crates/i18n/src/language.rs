@@ -12,10 +12,11 @@ pub enum Language {
     Russian,
     Polish,
     ChineseSimplified,
+    Korean,
 }
 
 impl Language {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::English,
         Self::German,
         Self::Spanish,
@@ -23,6 +24,7 @@ impl Language {
         Self::Russian,
         Self::Polish,
         Self::ChineseSimplified,
+        Self::Korean,
     ];
 
     pub fn id(self) -> &'static str {
@@ -34,6 +36,7 @@ impl Language {
             Self::Russian => "ru",
             Self::Polish => "pl",
             Self::ChineseSimplified => "zh-CN",
+            Self::Korean => "ko",
         }
     }
 
@@ -46,6 +49,7 @@ impl Language {
             Self::Russian => "Русский",
             Self::Polish => "Polski",
             Self::ChineseSimplified => "简体中文",
+            Self::Korean => "한국어",
         }
     }
 
@@ -74,6 +78,7 @@ impl Language {
             Self::Russian => langid!("ru"),
             Self::Polish => langid!("pl"),
             Self::ChineseSimplified => langid!("zh-CN"),
+            Self::Korean => langid!("ko"),
         }
     }
 
@@ -86,6 +91,7 @@ impl Language {
             Self::Russian => include_str!("../../../assets/i18n/ru/main.ftl"),
             Self::Polish => include_str!("../../../assets/i18n/pl/main.ftl"),
             Self::ChineseSimplified => include_str!("../../../assets/i18n/zh-CN/main.ftl"),
+            Self::Korean => include_str!("../../../assets/i18n/ko/main.ftl"),
         }
     }
 }

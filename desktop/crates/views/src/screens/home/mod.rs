@@ -9,7 +9,7 @@ use gpui::{
 };
 use i18n::t;
 use music::{GenreItem, GenreSection};
-use state::{Home, Network, Playback, SessionState, Shelf, Sonora};
+use state::{Home, Network, Playback, PlaybackState, SessionState, Shelf, Sonora};
 use ui::{ActiveTheme as _, Lazy, Mode, Popup, Scrollbar, Scroller};
 
 use crate::shared::cells;
@@ -244,6 +244,16 @@ impl Render for HomeView {
                 false => vec![shelves.render(sections, Mode::Grid, width, window, cx)],
             });
 
+        let resume = self.playback.read(cx);
+        let continue_listening = (resume.state() == &PlaybackState::Paused)
+            .then(|| resume.track()).flatten()
+            .map(|track| {
+                let playback = self.playback.clone();
+                ui::Button::new("home-resume-playback")
+                    .label(t!("home-resume-playback", track = &track.name))
+                    .on_click(move |_, _, cx| playback.update(cx, |playback, cx| playback.resume(cx)))
+            });
+
         Scroller::new("home-page", &self.scrollbar)
             .px(gutter)
             .pt(theme.zoomed(24.))
@@ -254,6 +264,7 @@ impl Render for HomeView {
                     .flex_col()
                     .gap(theme.zoomed(36.))
                     .children(update_card(cx))
+                    .children(continue_listening)
                     .child(picks)
                     .children(shelves),
             )

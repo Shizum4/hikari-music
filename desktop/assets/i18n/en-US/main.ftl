@@ -396,6 +396,8 @@ release-meta = { $year } • { $kind }
 
 # home page
 home-quick-picks = Quick picks
+home-resume-playback = Resume { $track }
+home-because-you-listened = Because you listened
 home-from-your-likes = From your likes
 home-played-most = Played most
 home-back-in-rotation = Back in rotation

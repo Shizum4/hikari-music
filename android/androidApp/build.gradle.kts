@@ -24,7 +24,6 @@ import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 import org.w3c.dom.Element
 import org.w3c.dom.Node
-import java.util.Locale
 import java.util.zip.ZipFile
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.transform.TransformerFactory
@@ -193,36 +192,7 @@ java {
 
 val sentryAuthToken = providers.environmentVariable("SENTRY_AUTH_TOKEN").filter(String::isNotBlank)
 val appVersion = providers.gradleProperty("appVersion").get()
-val bundledLanguageParser =
-    DocumentBuilderFactory
-        .newInstance()
-        .apply { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-        .newDocumentBuilder()
-val bundledLanguageTags =
-    rootProject
-        .file("shared/src/commonMain/composeResources")
-        .listFiles()
-        .orEmpty()
-        .asSequence()
-        .filter { it.isDirectory && it.name.startsWith("values-") && it.name != "values-xml" }
-        .filter { directory ->
-            val catalog = File(directory, "strings.xml").takeIf(File::isFile) ?: return@filter false
-            val root = bundledLanguageParser.parse(catalog).documentElement
-            root.getElementsByTagName("string").length > 0 || root.getElementsByTagName("plurals").length > 0
-        }.map { directory ->
-            val qualifier = directory.name.removePrefix("values-")
-            val languageTag =
-                if (qualifier.startsWith("b+")) {
-                    qualifier.removePrefix("b+").replace('+', '-')
-                } else {
-                    qualifier.replace(Regex("-r(?=[A-Z]{2}(?:$|-))"), "-")
-                }
-            Locale.forLanguageTag(languageTag).toLanguageTag()
-        }.filter { it.isNotBlank() && it != "und" }
-        .distinct()
-        .sorted()
-        .toList()
-        .also { require(it.isNotEmpty()) { "No bundled language resources were found" } }
+val bundledLanguageTags = providers.gradleProperty("supportedAppLanguageTags").get().split(',')
 
 sentry {
     includeProguardMapping.set(true)

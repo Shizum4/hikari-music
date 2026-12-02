@@ -25,6 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import io.github.shizum4.hikarimusic.android.playback.SHIORI_PACKAGE
+import io.github.shizum4.hikarimusic.android.playback.hasShiori
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -61,6 +64,8 @@ import org.koin.compose.koinInject
  */
 @Composable
 internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
+    val context = LocalContext.current
+    val shiori = remember(context) { context.packageManager.hasShiori() }
     val sync: HubSync = koinInject()
     val scope = rememberCoroutineScope()
     val status by sync.status.collectAsState()
@@ -79,6 +84,21 @@ internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 640.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            if (shiori) {
+                SettingsSubScreenItemRow(
+                    item = SettingsSubScreenItem(
+                        title = "Shiori reading playlists",
+                        description = "Assign a reading playlist to a book or manga",
+                        onClick = {
+                            context.packageManager.getLaunchIntentForPackage(SHIORI_PACKAGE)?.let {
+                                context.startActivity(it.putExtra("moe.shiori.reader.OPEN_READING_MUSIC", true))
+                            }
+                        },
+                    ),
+                    isFirst = true,
+                    isLast = true,
+                )
+            }
             SettingsSubScreenItemRow(
                 item =
                     SettingsSubScreenItem(

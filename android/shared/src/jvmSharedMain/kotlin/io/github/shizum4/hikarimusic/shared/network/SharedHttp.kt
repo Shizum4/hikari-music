@@ -28,7 +28,6 @@ actual fun Throwable.isHttpTransportException(): Boolean = this is IOException
 val sharedOkHttpClient: OkHttpClient by lazy {
     OkHttpClient
         .Builder()
-        .proxySelector(youtubeProxySelector)
         .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
         .addInterceptor(YouTubeWriteGuard)
         .eventListenerFactory {
@@ -88,27 +87,3 @@ actual fun createHttpClient(): HttpClient =
         }
         expectSuccess = false
     }
-
-// Selective proxy for YouTube traffic: routes only YouTube/Googlevideo requests through
-// the configured proxy (e.g. a novpn-slice proxy on the PC) so downloads work on VPN-blocked
-// networks without bypassing the VPN for other traffic.
-internal val youtubeProxySelector: java.net.ProxySelector by lazy {
-    object : java.net.ProxySelector() {
-        private val proxy: java.net.Proxy by lazy {
-            val host = System.getProperty("hikari.youtube.proxy.host") ?: "100.116.121.87"
-            val port = (System.getProperty("hikari.youtube.proxy.port") ?: "8888").toIntOrNull() ?: 8888
-            java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress(host, port))
-        }
-        override fun select(uri: java.net.URI): List<java.net.Proxy> {
-            val host = uri.host?.lowercase().orEmpty()
-            return if (host.contains("youtube.com") || host.contains("googlevideo.com") || host.contains("ytimg.com") || host.contains("googleapis.com")) {
-                listOf(proxy)
-            } else {
-                listOf(java.net.Proxy.NO_PROXY)
-            }
-        }
-        override fun connectFailed(uri: java.net.URI, sa: java.net.SocketAddress, ioe: java.io.IOException) {
-            // fall back handled by caller
-        }
-    }
-}

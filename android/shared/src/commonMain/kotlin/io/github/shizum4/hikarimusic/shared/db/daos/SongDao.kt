@@ -213,31 +213,40 @@ interface SongDao {
     @Transaction
     @Query(
         """
+        WITH seed_scores AS (
+            SELECT event.songId,
+                   SUM((CASE
+                       WHEN event.playTimeKnown = 0 THEN 0.3
+                       WHEN event.playTime < 2000 THEN -0.8
+                       WHEN seed.duration <= 0 THEN 0.3
+                       WHEN event.playTime < seed.duration * 150 THEN -0.8
+                       WHEN event.playTime < seed.duration * 500 THEN 0.2
+                       WHEN event.playTime < seed.duration * 850 THEN 0.6
+                       ELSE 1.0 END) *
+                       (CASE WHEN event.timestamp > :now - 86400000 * 7 THEN 1.0 ELSE 0.5 END)) +
+                   CASE WHEN seed.liked THEN 2.0 ELSE 0 END AS score
+            FROM event JOIN song seed ON seed.id = event.songId
+            WHERE event.timestamp > :now - 86400000 * 30
+            GROUP BY event.songId
+            UNION ALL
+            SELECT id, 2.0 FROM song WHERE liked
+        ), seeds AS (
+            SELECT songId, MAX(score) AS score FROM seed_scores GROUP BY songId
+            HAVING MAX(score) > 0
+            ORDER BY score DESC, songId
+            LIMIT 20
+        )
         SELECT song.*
-        FROM (SELECT relatedSongId, COUNT(1) AS referredCount
-              FROM related_song_map
-              WHERE songId IN (SELECT songId
-                         FROM (SELECT songId
-                               FROM event
-                               ORDER BY ROWID DESC
-                               LIMIT 5)
-                         UNION
-                         SELECT songId
-                         FROM (SELECT songId
-                               FROM event
-                               WHERE timestamp > :now - 86400000 * 7
-                               GROUP BY songId
-                               ORDER BY SUM(CASE WHEN playTimeKnown = 1 THEN playTime ELSE 0 END) DESC
-                               LIMIT 5)
-                         UNION
-                         SELECT id
-                         FROM (SELECT id
-                               FROM song
-                               ORDER BY totalPlayTime DESC
-                               LIMIT 10))
-              GROUP BY relatedSongId) map
-                 JOIN song ON song.id = map.relatedSongId
-        ORDER BY referredCount DESC
+        FROM related_song_map
+        JOIN seeds ON seeds.songId = related_song_map.songId
+        JOIN song ON song.id = related_song_map.relatedSongId
+        WHERE NOT EXISTS (
+            SELECT 1 FROM event
+            WHERE event.songId = song.id AND event.timestamp > :now - 86400000 * 7
+              AND event.playTimeKnown = 1 AND song.duration > 0 AND event.playTime >= song.duration * 800
+        )
+        GROUP BY song.id
+        ORDER BY SUM(seeds.score) DESC, song.id
         LIMIT 100
     """,
     )

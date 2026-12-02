@@ -242,6 +242,21 @@ impl Vault {
         })
     }
 
+    pub(crate) fn recommendation_seeds(&mut self, cx: &gpui::App) -> (Vec<String>, std::collections::HashSet<String>) {
+        let profile = self.profile(cx);
+        let doc = self.store.doc(&profile);
+        let recent = doc.history.iter().take(100);
+        let heard = recent.clone().filter(|play| play.track.source == "yt").map(|play| play.track.id.clone()).collect();
+        let mut ids = std::collections::HashSet::new();
+        let seeds = recent.map(|play| &play.track)
+            .chain(newest_first(&doc.likes.songs).into_iter().map(|(_, track)| track))
+            .filter(|track| track.source == "yt" && ids.insert(track.id.clone()))
+            .take(3)
+            .map(|track| track.id.clone())
+            .collect();
+        (seeds, heard)
+    }
+
     pub fn liked_albums(&mut self, cx: &gpui::App) -> Vec<Album> {
         let profile = self.profile(cx);
         let likes = &self.store.doc(&profile).likes.albums;

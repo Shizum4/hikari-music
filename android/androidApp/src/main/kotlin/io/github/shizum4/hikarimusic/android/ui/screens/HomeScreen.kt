@@ -74,6 +74,7 @@ import io.github.shizum4.hikarimusic.android.viewmodels.HomeViewModel
 import io.github.shizum4.hikarimusic.shared.auth.AuthManager
 import io.github.shizum4.hikarimusic.shared.db.MusicDatabase
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
+import io.github.shizum4.hikarimusic.shared.generated.resources.continue_playback_title
 import io.github.shizum4.hikarimusic.shared.generated.resources.error_occurred
 import io.github.shizum4.hikarimusic.shared.generated.resources.home_load_failed
 import io.github.shizum4.hikarimusic.shared.generated.resources.home_offline_empty
@@ -305,6 +306,20 @@ fun HomeScreen(
                         ) {
                             Text(stringResource(if (showTopRefreshIndicator) Res.string.refreshing else Res.string.refresh))
                         }
+                    }
+                }
+                val pausedSong = currentSong.value
+                if (playerConnection != null && pausedSong != null && !isPlaying.value) {
+                    item(key = "resume_playback") {
+                        ListItem(
+                            headlineContent = { Text(stringResource(Res.string.continue_playback_title)) },
+                            supportingContent = { Text(pausedSong.title) },
+                            modifier = Modifier
+                                .tvFocusHighlight()
+                                .clickable {
+                                    if (!playerConnection.isPlaying.value) playerConnection.togglePlayPause()
+                                },
+                        )
                     }
                 }
                 when {
