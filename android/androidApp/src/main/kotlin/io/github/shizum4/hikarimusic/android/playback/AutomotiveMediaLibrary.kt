@@ -1191,6 +1191,15 @@ internal class AutomotiveMediaLibrary(
         }
     }
 
+    internal suspend fun readingPlaylistSongs(mediaId: String): List<SongItem> {
+        AutomotiveMediaIds.localPlaylistId(mediaId)?.let { return storedPlaylistSongs(it, null) }
+        val remote = AutomotiveMediaIds.youtubePlaylistId(mediaId) ?: return emptyList()
+        val stored = database.dao().playlistsByNameAsc().first()
+            .firstOrNull { automotiveStoredPlaylistMediaId(it.playlist) == mediaId }
+        if (stored != null) return storedPlaylistSongs(stored.playlist.id, null)
+        return loadRemotePlaylistSongs(remote, null)
+    }
+
     private suspend fun storedPlaylistSongs(
         playlistId: String,
         requiredCount: Int?,

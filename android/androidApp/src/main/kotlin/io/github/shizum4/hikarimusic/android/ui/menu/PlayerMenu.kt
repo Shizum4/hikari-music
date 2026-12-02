@@ -4,6 +4,7 @@ package io.github.shizum4.hikarimusic.android.ui.menu
 
 import android.widget.Toast
 import io.github.shizum4.hikarimusic.android.playback.isRunnable
+import io.github.shizum4.hikarimusic.android.playback.DownloadQueueState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -68,6 +69,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.blocked_artists_
 import io.github.shizum4.hikarimusic.shared.generated.resources.could_not_queue_download
 import io.github.shizum4.hikarimusic.shared.generated.resources.disliked_song
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_not_found
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_notification_paused
+import io.github.shizum4.hikarimusic.shared.generated.resources.queued
 import io.github.shizum4.hikarimusic.shared.generated.resources.equalizer
 import io.github.shizum4.hikarimusic.shared.generated.resources.listen_together
 import io.github.shizum4.hikarimusic.shared.generated.resources.music_video_quality_auto
@@ -480,13 +483,17 @@ fun PlayerMenu(
                                                                 requireDownloadNotifications {
                                                                     coroutineScope.launch {
                                                                         val ok = downloadManager.download(song)
-                                                                        if (!ok && downloadManager.queuedRequests().none { it.song.id == song.id && it.state.isRunnable }) {
-                                                                            Toast.makeText(context, getString(Res.string.could_not_queue_download), Toast.LENGTH_SHORT).show()
+                                                                        val request = downloadManager.queuedRequests().firstOrNull { it.song.id == song.id }
+                                                                        val feedback = when {
+                                                                            request?.state == DownloadQueueState.PAUSED -> Res.string.download_notification_paused
+                                                                            ok || request?.state?.isRunnable == true -> Res.string.queued
+                                                                            else -> Res.string.could_not_queue_download
                                                                         }
-                                                                        if (ok) downloadRefreshKey++
+                                                                        Toast.makeText(context, getString(feedback), Toast.LENGTH_SHORT).show()
+                                                                        downloadRefreshKey++
+                                                                        onDismiss()
                                                                     }
                                                                 }
-                                                                onDismiss()
                                                             }
                                                         }
                                                     },

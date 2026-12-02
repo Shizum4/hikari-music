@@ -3540,28 +3540,19 @@ class MusicService :
                             if (AndroidListenTogetherManager.isGuestPlaybackLocked)
                                 return@future SessionResult(SessionError.ERROR_PERMISSION_DENIED)
                             val mediaId = args.getString("playlist").orEmpty().take(300)
-                            val local = AutomotiveMediaIds.localPlaylistId(mediaId)
-                            val remote = AutomotiveMediaIds.youtubePlaylistId(mediaId)
-                            val title: String?
-                            val songs = when {
-                                local != null -> {
-                                    title = database.dao().playlist(local).first()?.title
-                                    database.dao().playlistSongs(local).first().map { it.song.toSongItem() }
-                                }
-                                remote != null -> {
-                                    val repository = GlobalYouTubeRepository.instance
-                                    val page = repository.getPlaylistPlaybackPage(remote)
-                                    title = "Reading music"
-                                    repository.completePlaylistPage(page).songs
-                                }
-                                else -> return@future SessionResult(SessionError.ERROR_BAD_VALUE)
+                            val songs = try {
+                                withContext(Dispatchers.IO) { automotiveLibrary.readingPlaylistSongs(mediaId) }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                return@future SessionResult(SessionError(SessionError.ERROR_IO, "Could not load tracks. Check Hikari Music's connection."))
                             }
-                            val playable = BlockedContent.filterSongs(songs).filterNot { it.isPodcast || it.isNonMusicalVideo }
-                            if (playable.isEmpty()) return@future SessionResult(SessionError.ERROR_BAD_VALUE)
+                            val playable = BlockedContent.filterPlayableSongs(songs).filterNot { it.isPodcast || it.isNonMusicalVideo }
+                            if (playable.isEmpty()) return@future SessionResult(SessionError(SessionError.ERROR_BAD_VALUE, "This playlist has no playable music tracks."))
                             if (AndroidListenTogetherManager.isGuestPlaybackLocked)
                                 return@future SessionResult(SessionError.ERROR_PERMISSION_DENIED)
                             session.player.repeatMode = if (args.getBoolean("repeat")) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
-                            playQueue(playable, queueTitle = title, finite = true, songsOnly = true)
+                            playQueue(playable, queueTitle = "Reading music", finite = true, songsOnly = true, shuffleModeEnabled = false)
                             SessionResult(SessionResult.RESULT_SUCCESS)
                         }
                         else -> SessionResult(SessionError.ERROR_BAD_VALUE)
