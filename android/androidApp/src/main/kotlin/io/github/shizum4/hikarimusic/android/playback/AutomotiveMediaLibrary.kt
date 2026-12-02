@@ -1191,13 +1191,13 @@ internal class AutomotiveMediaLibrary(
         }
     }
 
-    internal suspend fun readingPlaylistSongs(mediaId: String): List<SongItem> {
-        AutomotiveMediaIds.localPlaylistId(mediaId)?.let { return storedPlaylistSongs(it, null) }
+    internal suspend fun readingPlaylistSongs(mediaId: String, requiredCount: Int? = null): List<SongItem> {
+        AutomotiveMediaIds.localPlaylistId(mediaId)?.let { return storedPlaylistSongs(it, requiredCount) }
         val remote = AutomotiveMediaIds.youtubePlaylistId(mediaId) ?: return emptyList()
         val stored = database.dao().playlistsByNameAsc().first()
-            .firstOrNull { automotiveStoredPlaylistMediaId(it.playlist) == mediaId }
-        if (stored != null) return storedPlaylistSongs(stored.playlist.id, null)
-        return loadRemotePlaylistSongs(remote, null)
+            .firstOrNull { !it.playlist.isLocal && it.playlist.browseId?.removePrefix("VL") == remote.removePrefix("VL") }
+        if (stored != null) return storedPlaylistSongs(stored.playlist.id, requiredCount)
+        return loadRemotePlaylistSongs(remote, requiredCount)
     }
 
     private suspend fun storedPlaylistSongs(

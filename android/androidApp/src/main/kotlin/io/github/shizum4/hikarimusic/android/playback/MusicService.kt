@@ -109,7 +109,6 @@ import io.github.shizum4.hikarimusic.shared.model.RadioQueueChip
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.model.canSwitchToAudioTrack
 import io.github.shizum4.hikarimusic.shared.model.isLive
-import io.github.shizum4.hikarimusic.shared.model.isNonMusicalVideo
 import io.github.shizum4.hikarimusic.shared.model.isPodcast
 import io.github.shizum4.hikarimusic.shared.model.isVideoSong
 import io.github.shizum4.hikarimusic.shared.model.playlistOccurrenceIdentity
@@ -184,6 +183,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.compose.resources.getString
 import org.koin.android.ext.android.inject
 import org.koin.core.component.KoinComponent
@@ -3528,8 +3532,9 @@ class MusicService :
                     when (args.getString("action")) {
                         "list" -> {
                             val result = withContext(Dispatchers.IO) {
-                                readingPlaylists(database, args.getString("title").orEmpty(),
-                                    args.getStringArrayList("tags").orEmpty(), args.getBoolean("recommend"))
+                                readingPlaylists(database, automotiveLibrary, args.getString("title").orEmpty(),
+                                    args.getStringArrayList("tags").orEmpty(), args.getBoolean("recommend"),
+                                    args.getStringArrayList("playlists").orEmpty().take(20))
                             }
                             SessionResult(SessionResult.RESULT_SUCCESS, Bundle().apply { putString("playlists", result) })
                         }
@@ -3542,20 +3547,38 @@ class MusicService :
                         "play" -> {
                             if (AndroidListenTogetherManager.isGuestPlaybackLocked)
                                 return@future SessionResult(SessionError.ERROR_PERMISSION_DENIED)
-                            val mediaId = args.getString("playlist").orEmpty().take(300)
+                            val ids = (args.getStringArrayList("playlists") ?: arrayListOf(args.getString("playlist").orEmpty()))
+                                .filter { it.isNotBlank() && it.length <= 300 }.distinct().take(20)
                             val songs = try {
-                                withContext(Dispatchers.IO) { automotiveLibrary.readingPlaylistSongs(mediaId) }
+                                withContext(Dispatchers.IO) {
+                                    val gate = Semaphore(6)
+                                    ids.map { id -> async {
+                                        withTimeoutOrNull(18000) {
+                                            gate.withPermit {
+                                                try {
+                                                    withTimeoutOrNull(6000) { automotiveLibrary.readingPlaylistSongs(id).readingTracks() }.orEmpty()
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (_: Exception) {
+                                                    emptyList()
+                                                }
+                                            }
+                                        }.orEmpty()
+                                    } }.awaitAll().flatten()
+                                }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (_: Exception) {
                                 return@future SessionResult(SessionError(SessionError.ERROR_IO, "Could not load tracks. Check Hikari Music's connection."))
                             }
-                            val playable = BlockedContent.filterPlayableSongs(songs).filterNot { it.isPodcast || it.isNonMusicalVideo }
-                            if (playable.isEmpty()) return@future SessionResult(SessionError(SessionError.ERROR_BAD_VALUE, "This playlist has no playable music tracks."))
+                            val playable = songs.distinctBy { it.id }
+                            if (playable.isEmpty()) return@future SessionResult(SessionResult.RESULT_SUCCESS,
+                                Bundle().apply { putString("playlists", "{\"empty\":true}") })
                             if (AndroidListenTogetherManager.isGuestPlaybackLocked)
                                 return@future SessionResult(SessionError.ERROR_PERMISSION_DENIED)
                             session.player.repeatMode = if (args.getBoolean("repeat")) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
-                            playQueue(playable, queueTitle = "Reading music", finite = true, songsOnly = true, shuffleModeEnabled = false)
+                            playQueue(playable, queueTitle = "Reading music", finite = true, songsOnly = true,
+                                shuffleModeEnabled = args.getBoolean("shuffle"))
                             SessionResult(SessionResult.RESULT_SUCCESS)
                         }
                         else -> SessionResult(SessionError.ERROR_BAD_VALUE)
