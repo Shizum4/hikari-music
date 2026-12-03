@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +53,8 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.continue_action
 import io.github.shizum4.hikarimusic.shared.generated.resources.dismiss
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_cancel_all
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_cancel_selected
+import io.github.shizum4.hikarimusic.shared.generated.resources.download_retry_selected
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_error_generic
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_error_incomplete
 import io.github.shizum4.hikarimusic.shared.generated.resources.download_error_network
@@ -80,6 +85,9 @@ fun DownloadsScreen(onNavigateBack: () -> Unit) {
     val manager: SongDownloadManager = koinInject()
     val requests by manager.requests.collectAsStateWithLifecycle()
     val visible = remember(requests) { requests.pendingDownloads() }
+    var checked by remember { mutableStateOf(emptySet<String>()) }
+    val selected = visible.filter { it.song.id in checked }
+    val selectedFailures = selected.filter { it.state == DownloadQueueState.FAILED }
     SettingsSubScreen(
         title = stringResource(Res.string.downloads),
         onNavigateBack = onNavigateBack,
@@ -105,9 +113,28 @@ fun DownloadsScreen(onNavigateBack: () -> Unit) {
         if (visible.isEmpty()) {
             DownloadsEmptyState()
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                items(visible, key = { it.song.id }) { request ->
-                    DownloadQueueRow(request, manager, Modifier.animateItem())
+            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+                if (selected.isNotEmpty()) {
+                    Row {
+                        TextButton(onClick = {
+                            manager.cancelSelected(selected.map { it.song })
+                            checked = emptySet()
+                        }) { Text(stringResource(Res.string.download_cancel_selected)) }
+                        TextButton(
+                            onClick = {
+                                manager.retrySelected(selectedFailures.mapTo(mutableSetOf()) { it.song.id })
+                                checked = emptySet()
+                            },
+                            enabled = selectedFailures.isNotEmpty(),
+                        ) { Text(stringResource(Res.string.download_retry_selected)) }
+                    }
+                }
+                LazyColumn(Modifier.weight(1f)) {
+                    items(visible, key = { it.song.id }) { request ->
+                        DownloadQueueRow(request, manager, Modifier.animateItem(), request.song.id in checked) { selected ->
+                            checked = if (selected) checked + request.song.id else checked - request.song.id
+                        }
+                    }
                 }
             }
         }
@@ -246,9 +273,18 @@ private fun DownloadQueueRow(
     request: DownloadRequest,
     manager: SongDownloadManager,
     modifier: Modifier = Modifier,
+    checked: Boolean = false,
+    onChecked: ((Boolean) -> Unit)? = null,
 ) {
     val songId = request.song.id
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onChecked != null) {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = onChecked,
+                modifier = Modifier.semantics { contentDescription = request.song.title },
+            )
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(request.song.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val progress = request.totalBytes?.takeIf { it > 0 }?.let { (request.downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
@@ -327,4 +363,10 @@ private const val PANEL_ROWS = 3
 
 private fun List<DownloadRequest>.pendingDownloads(): List<DownloadRequest> =
     filter { it.state != DownloadQueueState.CANCELLED && it.state != DownloadQueueState.COMPLETED }
-        .sortedWith(compareBy<DownloadRequest>({ it.state != DownloadQueueState.RUNNING }, { it.state.ordinal }).then(downloadQueueOrder))
+        .sortedWith(compareBy<DownloadRequest> {
+            when (it.state) {
+                DownloadQueueState.RUNNING -> 0
+                DownloadQueueState.FAILED -> 1
+                else -> 2
+            }
+        }.then(downloadQueueOrder))

@@ -322,7 +322,7 @@ pub(crate) fn length<F>(cell: &Cell<F>, value: Duration, muted: Hsla) -> AnyElem
 pub(crate) fn stamp(seconds: Option<i64>) -> SharedString {
     seconds
         .and_then(|seconds| jiff::Timestamp::new(seconds, 0).ok())
-        .map(|stamp| release_date_label(&stamp.strftime("%Y-%m-%d").to_string()))
+        .map(|stamp| release_date_label(&stamp.to_zoned(jiff::tz::TimeZone::system()).strftime("%Y-%m-%d").to_string()))
         .unwrap_or_default()
 }
 

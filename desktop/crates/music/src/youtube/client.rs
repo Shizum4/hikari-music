@@ -655,9 +655,25 @@ impl MusicApi for YouTubeClient {
     }
 
     async fn search_artists(&self, query: &str) -> Result<Vec<SavedArtist>> {
-        match &self.soundcloud {
-            Some(source) => source.search_artists(query).await,
-            None => Ok(Vec::new()),
+        let (youtube, cloud) = tokio::join!(subscriptions::search(&self.api, query), async {
+            match &self.soundcloud {
+                Some(source) => tokio::time::timeout(
+                    std::time::Duration::from_secs(3),
+                    source.search_artists(query),
+                )
+                .await
+                .context("SoundCloud artist search timed out")?,
+                None => Ok(Vec::new()),
+            }
+        });
+        match (youtube, cloud) {
+            (Ok(mut youtube), Ok(cloud)) => {
+                youtube.extend(cloud);
+                Ok(youtube)
+            }
+            (Ok(youtube), Err(_)) => Ok(youtube),
+            (Err(_), Ok(cloud)) if !cloud.is_empty() => Ok(cloud),
+            (Err(error), _) => Err(error),
         }
     }
 

@@ -31,6 +31,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.mp.KoinPlatform
@@ -171,7 +172,7 @@ class SearchViewModel(
         cancelLoadMore()
         searchJob =
             scope.launch {
-                pendingHistoryMutation?.join()
+                withTimeoutOrNull(1_000) { pendingHistoryMutation?.join() }
                 _uiState.update {
                     it.copy(
                         isSearching = true,
@@ -187,21 +188,24 @@ class SearchViewModel(
                     val soundCloudResults = soundCloud?.let { source -> async { searchSoundCloud { source.search(currentQuery) } } }
                     val soundCloudCollections = soundCloud?.let { source -> async { searchSoundCloud { source.searchCollections(currentQuery) } } }
                     val summary =
-                        repository
-                            .getSearchSummary(
-                                currentQuery,
-                                recordSearchHistory = recordSearchHistory,
-                            ).withSoundCloud(soundCloudResults?.await().orEmpty(), soundCloudCollections?.await().orEmpty())
-                    if (isCurrentSearchRequest(_uiState.value, currentQuery, filter = null)) {
-                        _uiState.update { state ->
-                            state.copy(
-                                unfilteredSearchSummary = summary,
-                                searchSummary = summary.withoutBlockedSongs(),
-                                searchFailed = summary.onlineSearchFailed,
-                                isSearching = false,
-                            )
+                        repository.getSearchSummary(currentQuery, recordSearchHistory = recordSearchHistory)
+                    publishSummary(currentQuery, summary)
+
+                    val fallbackArtists = if (summary.summaries.none { shelf -> shelf.items.any { it is ArtistItem } }) {
+                        async {
+                            withTimeoutOrNull(8_000) {
+                                repository.searchFiltered(currentQuery, SearchFilter.ARTIST, recordSearchHistory = false)
+                                    .items.filterIsInstance<ArtistItem>()
+                            }.orEmpty()
                         }
+                    } else {
+                        null
                     }
+                    val enriched = summary.withSoundCloud(
+                        soundCloudResults?.await().orEmpty(),
+                        soundCloudCollections?.await().orEmpty() + fallbackArtists?.await().orEmpty(),
+                    )
+                    publishSummary(currentQuery, enriched)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -211,6 +215,18 @@ class SearchViewModel(
                     }
                 }
             }
+    }
+
+    private fun publishSummary(query: String, summary: SearchSummaryPage) {
+        _uiState.update { state ->
+            if (!isCurrentSearchRequest(state, query, filter = null)) return@update state
+            state.copy(
+                unfilteredSearchSummary = summary,
+                searchSummary = summary.withoutBlockedSongs(),
+                searchFailed = summary.onlineSearchFailed,
+                isSearching = false,
+            )
+        }
     }
 
     fun searchFiltered(filter: SearchFilter) {
@@ -225,7 +241,7 @@ class SearchViewModel(
         cancelLoadMore()
         filterJob =
             scope.launch {
-                pendingHistoryMutation?.join()
+                withTimeoutOrNull(1_000) { pendingHistoryMutation?.join() }
                 _uiState.update { it.copy(isSearching = true, selectedFilter = filter, searchFailed = false) }
 
                 try {
@@ -239,11 +255,9 @@ class SearchViewModel(
                         }
                     }
                     val result =
-                        repository.searchFiltered(
-                            currentQuery,
-                            filter,
-                            recordSearchHistory = recordSearchHistory,
-                        ).let { page ->
+                        (withTimeoutOrNull(12_000) {
+                            repository.searchFiltered(currentQuery, filter, recordSearchHistory = recordSearchHistory)
+                        } ?: SearchResultPage(emptyList(), null, onlineSearchFailed = true)).let { page ->
                             val cloudItems = cloud.await()
                             val items = mergeSoundCloudResults(
                                 listOf(SearchSummary(filter.label, page.items)),
@@ -617,7 +631,7 @@ class SearchViewModel(
 
     private suspend fun <T : YTItem> searchSoundCloud(search: suspend () -> List<T>): List<T> =
         try {
-            search()
+            withTimeoutOrNull(3_000) { search() }.orEmpty()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -634,14 +648,26 @@ class SearchViewModel(
             onlineSearchFailed = onlineSearchFailed && songs.isEmpty() && collections.isEmpty(),
         )
 
-    private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage =
-        copy(
-            summaries =
-                summaries.mapNotNull { summary ->
-                    val items = BlockedContent.filterItems(summary.items)
-                    if (items.isEmpty()) null else summary.copy(items = items)
-                },
-        )
+    private fun SearchSummaryPage.withoutBlockedSongs(): SearchSummaryPage {
+        val visible = summaries.mapNotNull { summary ->
+            val items = BlockedContent.filterItems(summary.items)
+            if (items.isEmpty()) null else summary.copy(items = items)
+        }
+        val topArtists = visible.filter { it.isTopResult }.flatMap { it.items.filterIsInstance<ArtistItem>() }
+        val topIds = topArtists.mapTo(hashSetOf()) { it.id }
+        val query = _uiState.value.query.trim()
+        val artists = visible.asSequence().filterNot { it.isTopResult }.flatMap { it.items.asSequence() }
+            .filterIsInstance<ArtistItem>().filterNot { it.id in topIds }.distinctBy { it.id }.toList()
+            .sortedByDescending { it.title.equals(query, ignoreCase = true) }
+            .take((3 - topIds.size).coerceAtLeast(0))
+        val shownIds = artists.mapTo(topIds) { it.id }
+        val rest = visible.filterNot { it.isTopResult }.mapNotNull { summary ->
+            val remaining = summary.items.filterNot { it is ArtistItem && it.id in shownIds }
+            if (remaining.isEmpty()) null else summary.copy(items = remaining)
+        }
+        val preview = if (artists.isEmpty()) emptyList() else listOf(SearchSummary(SearchFilter.ARTIST.label, artists))
+        return copy(summaries = visible.filter { it.isTopResult } + preview + rest)
+    }
 
     private fun SearchResultPage.withoutBlockedItems(): SearchResultPage = copy(items = BlockedContent.filterItems(items))
 

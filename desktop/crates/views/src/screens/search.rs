@@ -713,7 +713,8 @@ impl SearchView {
     fn seats(&self, only: &[Kind], cx: &App) -> Vec<(usize, usize)> {
         let mut taken = [0; Kind::ALL.len()];
 
-        self.search
+        let mut rows: Vec<_> = self
+            .search
             .read(cx)
             .hits()
             .iter()
@@ -726,7 +727,12 @@ impl SearchView {
                 let lead = at == 0 && self.filter.is_none();
                 (only.contains(&kind) && !lead).then_some((at, place))
             })
-            .collect()
+            .collect();
+        if self.filter.is_none() {
+            let hits = self.search.read(cx).hits();
+            rows.sort_by_key(|&(at, place)| hits[at].kind() != Kind::Artist || place >= 3);
+        }
+        rows
     }
 
     fn deck(

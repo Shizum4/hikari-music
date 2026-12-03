@@ -640,6 +640,7 @@ class Settings(
     var queueYouTubeHistoryWhenOffline by preference(false)
     var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey, "")
     var downloadQueueJson by preference(DownloadQueueJsonKey, "")
+    var hikariDownloadFailuresJson by preference("{}")
     var defaultOpenTab by preference(DefaultOpenTabKey, "HOME")
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)

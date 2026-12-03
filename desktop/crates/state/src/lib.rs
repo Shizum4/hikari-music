@@ -234,7 +234,7 @@ pub fn init(
     let queue = cx.new(|cx| Queue::new(session.clone(), settings.clone(), cx));
     let playback = cx.new(|cx| Playback::new(session.clone(), queue.clone(), settings.clone(), cx));
     let profiles = cx.new(|_| Profiles::standard());
-    let downloads = cx.new(|cx| Downloads::new(session.clone(), lyrics_providers.clone(), cx));
+    let downloads = cx.new(|cx| Downloads::new(session.clone(), lyrics_providers.clone(), database.clone(), cx));
     let vault = cx.new(|cx| {
         Vault::new(
             profiles.clone(),

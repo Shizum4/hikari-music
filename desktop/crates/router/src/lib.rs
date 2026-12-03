@@ -21,16 +21,18 @@ pub enum NavEntry {
     Home,
     Explore,
     Library,
+    Downloads,
 }
 
 impl NavEntry {
-    pub const ALL: [Self; 3] = [Self::Home, Self::Explore, Self::Library];
+    pub const ALL: [Self; 4] = [Self::Home, Self::Explore, Self::Library, Self::Downloads];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::Home => "home",
             Self::Explore => "explore",
             Self::Library => "library",
+            Self::Downloads => "downloads",
         }
     }
 
@@ -39,6 +41,7 @@ impl NavEntry {
             Self::Home => "nav-home",
             Self::Explore => "nav-explore",
             Self::Library => "nav-library",
+            Self::Downloads => "nav-downloads",
         }
     }
 }

@@ -38,12 +38,15 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koin.mp.KoinPlatform
@@ -73,7 +76,29 @@ class SongDownloadManager(
             Settings.shared.downloadQueueJson = if (requests.isEmpty()) "" else json.encodeToString(requests)
         }
 
-    private val queueRestored = workerScope.async { requestState.value = restoreQueue() }
+    private val failures by lazy {
+        val saved = runCatching { json.decodeFromString<Map<String, Int>>(Settings.shared.hikariDownloadFailuresJson) }.getOrDefault(emptyMap())
+        saved.toMutableMap().apply {
+            readQueue().forEach { request ->
+                if (request.attemptCount > (get(request.song.id) ?: 0)) put(request.song.id, request.attemptCount)
+            }
+        }
+    }
+    private val queueRestored = workerScope.async {
+        requestState.value = restoreQueue()
+        synchronized(queueLock) {
+            if (failures.isNotEmpty()) Settings.shared.hikariDownloadFailuresJson = json.encodeToString(failures)
+        }
+    }
+
+    private fun rememberFailures(songId: String, count: Int) {
+        val old = failures[songId] ?: 0
+        if (old == count) return
+        if (count == 0) failures.remove(songId) else failures[songId] = count
+        Settings.shared.hikariDownloadFailuresJson = json.encodeToString(failures)
+    }
+
+    private fun bulkBlocked(songId: String) = (failures[songId] ?: 0) >= DOWNLOAD_RESOURCE_ATTEMPTS
 
     internal suspend fun flushQueue() {
         queueRestored.await()
@@ -118,13 +143,15 @@ class SongDownloadManager(
             DownloadService.start(context)
         }
 
-    fun cancel(song: SongItem) =
+    fun cancel(song: SongItem) = cancelSelected(listOf(song))
+
+    fun cancelSelected(songs: List<SongItem>) =
         workerScope.launch {
             queueRestored.await()
             synchronized(queueLock) {
                 cancellationRevision++
-                writeQueue(cancelDownloadQueue(readQueue(), song))
-                activeDownloads[song.id]?.control?.cancel()
+                writeQueue(songs.fold(readQueue()) { queue, song -> cancelDownloadQueue(queue, song) })
+                songs.forEach { activeDownloads[it.id]?.control?.cancel() }
             }
             showAggregateNotification(force = true)
         }
@@ -282,13 +309,19 @@ class SongDownloadManager(
             }
             val song = request.song
             var transferStarted = false
+            var failedAttempts = 0
             try {
                 val currentState = queuedRequests().firstOrNull { it.song.id == song.id }?.state
                 if (currentState == null || currentState == DownloadQueueState.CANCELLED || currentState == DownloadQueueState.PAUSED) {
                     return@withContext true
                 }
                 if (audioCacheManager.isDownloaded(song.id)) {
-                    updateRequest(song.id) { it.copy(state = DownloadQueueState.COMPLETED, updatedAt = System.currentTimeMillis()) }
+                    synchronized(queueLock) {
+                        rememberFailures(song.id, 0)
+                        updateRequestLocked(song.id) {
+                            it.copy(state = DownloadQueueState.COMPLETED, updatedAt = System.currentTimeMillis(), attemptCount = 0)
+                        }
+                    }
                     return@withContext true
                 }
                 showAggregateNotification(force = true)
@@ -299,24 +332,53 @@ class SongDownloadManager(
                     publishProgress(task)
                     showAggregateNotification()
                 }
-                if (!downloadFromCache(song, task.control, onProgress)) {
-                    // A failed SABR transfer retries over plain ranges, never SABR again (POCO 2026-11-30:
-                    // SABR failed every time there, and the old retry preferred SABR, so downloads always failed).
-                    var triedSabr = false
-                    downloadWithResourceRefresh(
-                        resolve = { refresh -> resolve(song, refresh, triedSabr) },
-                        isCancelled = { task.control.isCancelled },
-                    ) { resource ->
-                        triedSabr = triedSabr || resource.isSabr
-                        audioCacheManager.downloadSong(song = song, resource = resource, control = task.control, onProgress = onProgress)
+                val completed = withTimeoutOrNull(DOWNLOAD_DEADLINE_MS) {
+                    if (!downloadFromCache(song, task.control, onProgress)) {
+                        // A failed SABR transfer retries over plain ranges, never SABR again (POCO 2026-11-30:
+                        // SABR failed every time there, and the old retry preferred SABR, so downloads always failed).
+                        var triedSabr = false
+                        downloadWithResourceRefresh(
+                            resolve = { refresh ->
+                                coroutineScope {
+                                    val resolving = async { resolve(song, refresh, triedSabr) }
+                                    val canceled = async { task.control.awaitCancellation() }
+                                    try {
+                                        select<PlaybackResource?> {
+                                            resolving.onAwait { it }
+                                            canceled.onAwait { null }
+                                        }
+                                    } finally {
+                                        resolving.cancel()
+                                        canceled.cancel()
+                                    }
+                                }
+                            },
+                            isCancelled = { task.control.isCancelled },
+                            onFailure = { failedAttempts++ },
+                            attempts = if (request.priority > 0) {
+                                DOWNLOAD_RESOURCE_ATTEMPTS
+                            } else {
+                                synchronized(queueLock) { (DOWNLOAD_RESOURCE_ATTEMPTS - (failures[song.id] ?: 0)).coerceAtLeast(1) }
+                            },
+                        ) { resource ->
+                            triedSabr = triedSabr || resource.isSabr
+                            audioCacheManager.downloadSong(song = song, resource = resource, control = task.control, onProgress = onProgress)
+                        }
                     }
+                    true
+                }
+                if (completed == null) {
+                    failedAttempts++
+                    throw DownloadTransferException(java.io.IOException("Download timed out"))
                 }
                 saveLyricsBeside(song)
                 synchronized(queueLock) {
                     if (!task.control.isCancelled) {
+                        rememberFailures(song.id, 0)
                         updateRequestLocked(song.id) {
                             it.copy(
                                 state = DownloadQueueState.COMPLETED,
+                                attemptCount = 0,
                                 downloadedBytes = task.downloadedBytes,
                                 totalBytes = task.totalBytes,
                                 updatedAt = System.currentTimeMillis(),
@@ -329,11 +391,13 @@ class SongDownloadManager(
                 if (e is CancellationException) throw e
                 synchronized(queueLock) {
                     if (!task.control.isCancelled) {
+                        val attempts = ((failures[song.id] ?: 0) + failedAttempts.coerceAtLeast(1)).coerceAtMost(DOWNLOAD_RESOURCE_ATTEMPTS)
+                        rememberFailures(song.id, attempts)
                         updateRequestLocked(song.id) {
                             it.copy(
                                 state = DownloadQueueState.FAILED,
                                 updatedAt = System.currentTimeMillis(),
-                                attemptCount = it.attemptCount + 1,
+                                attemptCount = attempts,
                                 lastError = downloadFailureCode(e).name,
                             )
                         }
@@ -372,10 +436,20 @@ class SongDownloadManager(
         workerScope.launch {
             queueRestored.await()
             synchronized(queueLock) {
-                writeQueue(retryDownloadQueue(readQueue(), songId))
+                writeQueue(retryDownloadQueue(readQueue(), songId, ::bulkBlocked))
             }
             persistence.flush()
             DownloadService.start(context)
+        }
+
+    fun retrySelected(ids: Set<String>) =
+        workerScope.launch {
+            queueRestored.await()
+            synchronized(queueLock) {
+                writeQueue(ids.fold(readQueue()) { queue, id -> retryDownloadQueue(queue, id) })
+            }
+            persistence.flush()
+            if (hasRunnableDownloads()) DownloadService.start(context)
         }
 
     fun dismissFailed() =
@@ -409,15 +483,21 @@ class SongDownloadManager(
                 if (trackedPlaylistId != null && (trackedPlaylistId !in readTrackedPlaylistIds() || syncRevision != cancellationRevision)) {
                     return 0
                 }
+                val eligible = when {
+                    trackedPlaylistId != null -> songs.filterNot { (failures[it.id] ?: 0) > 0 }
+                    prioritize && songs.size == 1 -> songs
+                    else -> songs.filterNot { bulkBlocked(it.id) }
+                }
+                if (eligible.isEmpty()) return 0
                 val queue = readQueue()
                 val starts = queue.filterNot { it.state == DownloadQueueState.CANCELLED }.map { it.state }.isTerminalBatch()
                 val retained = if (starts) queue.filter { it.state == DownloadQueueState.CANCELLED } else queue
                 val merged =
                     if (trackedPlaylistId == null) {
                         val now = maxOf(System.currentTimeMillis(), retained.maxOfOrNull { it.enqueuedAt } ?: 0L)
-                        mergeDownloadQueue(retained, songs, now, inDisplayOrder, prioritize)
+                        mergeDownloadQueue(retained, eligible, now, inDisplayOrder, prioritize)
                     } else {
-                        mergeTrackedPlaylistDownloads(retained, songs, System.currentTimeMillis())
+                        mergeTrackedPlaylistDownloads(retained, eligible, System.currentTimeMillis())
                     }
                 if (merged == retained) return 0
                 writeQueue(merged)
@@ -689,10 +769,12 @@ internal fun ContentHints.forAudioDownload(
 internal suspend fun <T : Any> downloadWithResourceRefresh(
     resolve: suspend (refresh: Boolean) -> T?,
     isCancelled: () -> Boolean = { false },
+    onFailure: () -> Unit = {},
+    attempts: Int = DOWNLOAD_RESOURCE_ATTEMPTS,
     download: suspend (T) -> Unit,
 ) {
     var lastFailure: Exception? = null
-    repeat(DOWNLOAD_RESOURCE_ATTEMPTS) { attempt ->
+    repeat(attempts) { attempt ->
         if (attempt > 0) kotlinx.coroutines.delay(attempt * 500L)
         check(!isCancelled()) { "Download cancelled" }
         val resource =
@@ -702,6 +784,7 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
                 throw e
             } catch (e: Exception) {
                 if (isCancelled()) throw e
+                onFailure()
                 lastFailure = e
                 return@repeat
             }
@@ -711,7 +794,9 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (isCancelled() || e !is DownloadTransferException) throw e
+            if (isCancelled()) throw e
+            onFailure()
+            if (e !is DownloadTransferException) throw e
             lastFailure = e
         }
     }
@@ -721,6 +806,7 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 internal fun trackablePlaylistId(playlistId: String): String? = trackedDownloadPlaylistId(playlistId)
 
 private const val DOWNLOAD_RESOURCE_ATTEMPTS = 4
+private const val DOWNLOAD_DEADLINE_MS = 45_000L
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,
@@ -784,15 +870,19 @@ internal fun changeDownloadQueueState(
 internal fun retryDownloadQueue(
     queue: List<DownloadRequest>,
     songId: String?,
+    bulkBlocked: (String) -> Boolean = { false },
 ): List<DownloadRequest> =
     queue.map { request ->
-        if (request.state == DownloadQueueState.FAILED && (songId == null || request.song.id == songId)) {
+        if (request.state == DownloadQueueState.FAILED &&
+            (if (songId == null) !bulkBlocked(request.song.id) else request.song.id == songId)
+        ) {
             request.copy(
                 state = DownloadQueueState.QUEUED,
                 updatedAt = System.currentTimeMillis(),
                 downloadedBytes = 0L,
                 totalBytes = null,
                 lastError = null,
+                priority = if (songId != null) System.currentTimeMillis() else request.priority,
             )
         } else {
             request

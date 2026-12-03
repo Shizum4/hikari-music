@@ -20,6 +20,7 @@ import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.profiles.Profiles
 import io.github.shizum4.hikarimusic.shared.settings.Settings
+import io.github.shizum4.hikarimusic.shared.settings.YouTubeAccountMode
 import io.github.shizum4.hikarimusic.shared.soundcloud.soundCloudSongId
 import io.github.shizum4.hikarimusic.shared.state.SongLikeState
 import kotlinx.coroutines.CancellationException
@@ -110,6 +111,9 @@ class HubSync(
     /** True while a sync is talking to the PC, so Settings can show it working. */
     val syncing = _syncing.asStateFlow()
 
+    val pausedForYouTube: Boolean
+        get() = Settings.shared.youTubeAccountMode == YouTubeAccountMode.FULL && Settings.shared.hasYouTubeAccount
+
     suspend fun address(): String? = dao.meta(HUB_KEY)
 
     /** Asks a PC for its profiles; throws with a readable message when it is not a Hikari Music PC. */
@@ -195,6 +199,7 @@ class HubSync(
     suspend fun syncOnce() =
         withContext(Dispatchers.IO) {
             mutex.withLock {
+                if (pausedForYouTube) return@withLock
                 val hub = address() ?: return@withLock
                 library.awaitInitialProfile()
                 val profile = currentProfile() ?: return@withLock
@@ -240,11 +245,18 @@ class HubSync(
                     ?.content
             if (hubRev == lastRev) return
         }
-        val answer = post("$hub/api/profiles/$id/merge", local)
-        val merged = SyncMerge.merge(local, answer.getValue("doc").jsonObject)
+        // Only send changed like registers. Replaying the shadow can undo a date repair on the hub.
+        val entries = local.obj("likes").obj("songs")
+        val before = shadow.obj("likes").obj("songs")
+        val changes = entries.filter { (key, entry) -> before[key] != entry }
+        val outgoing = JsonObject(local + ("likes" to JsonObject(local.obj("likes") + ("songs" to JsonObject(changes)))))
+        if (pausedForYouTube || currentProfile() != profile) return
+        val answer = post("$hub/api/profiles/$id/merge", outgoing)
+        val merged = answer.getValue("doc").jsonObject
         // The user may have switched profile while the request ran; the next sync covers it.
-        if (currentProfile() != profile) return
+        if (pausedForYouTube || currentProfile() != profile) return
         apply(profile, local, merged)
+        SongLikeState.awaitPersistence()
         writeShadow(profile, merged)
         dao.upsertMeta(HikariMeta(REV_KEY + profile, answer.getValue("rev").jsonPrimitive.content))
     }
@@ -256,6 +268,7 @@ class HubSync(
         id: String,
         shadow: JsonObject,
     ): JsonObject {
+        val likedSongs = SongLikeState.likedSongsFlow.value
         val now = System.currentTimeMillis()
         val name =
             Profiles.all().firstOrNull { it.id == profile }?.name?.trim()?.take(40)?.ifBlank { null } ?: "Me"
@@ -277,24 +290,21 @@ class HubSync(
         val songs = LinkedHashMap<String, JsonElement>(shadowSongs)
         val likedKeys = HashSet<String>()
         var likedDates: Map<String, Long>? = null
-        for (song in SongLikeState.likedSongs) {
-            val track = track(song) ?: continue
+        for (song in likedSongs) {
             val key = key(song.id) ?: continue
             likedKeys += key
+            val track = track(song) ?: continue
             val previous = shadowSongs[key]?.jsonObject
             if (previous?.isTombstone() == false) continue
-            if (previous == null) {
-                // On first sync, use the local like time where the library recorded it.
-                if (likedDates == null) {
-                    likedDates =
-                        dao.songMarks().mapNotNull { mark ->
-                            mark.likedDate?.toInstant(TimeZone.UTC)?.toEpochMilliseconds()?.let { mark.id to it }
-                        }.toMap()
-                }
-                songs[key] = live(likedDates[song.id]?.takeIf { it in 1..now } ?: now, track)
-            } else {
-                songs[key] = live(now, track)
+            if (likedDates == null && song.libraryAddedAt == null) {
+                likedDates =
+                    dao.songMarks().mapNotNull { mark ->
+                        mark.likedDate?.toInstant(TimeZone.UTC)?.toEpochMilliseconds()?.let { mark.id to it }
+                    }.toMap()
             }
+            val at = (song.libraryAddedAt ?: likedDates?.get(song.id))?.takeIf { it in 1..now } ?: 0L
+            // A cached like with no evidence of a new action cannot revive a newer removal.
+            if (previous == null || at > previous.at()) songs[key] = live(at, track)
         }
         // Only keys the phone models can be unliked here; anything else passes through.
         for ((key, entry) in shadowSongs) {
@@ -400,10 +410,10 @@ class HubSync(
             if (entry == sentSongs[key]) continue
             val id = songId(key) ?: continue
             val value = entry.jsonObject
-            if (value.isTombstone()) remove += id else add += songItem(value.obj("item"))
+            if (value.isTombstone()) remove += id else add += songItem(value.obj("item")).copy(libraryAddedAt = value.at())
         }
-        if (add.isNotEmpty()) SongLikeState.addLikes(add, download = false)
-        if (remove.isNotEmpty()) SongLikeState.removeLikes(remove, release = false)
+        if (add.isNotEmpty()) SongLikeState.addLikes(add, download = false, fromHub = true)
+        if (remove.isNotEmpty()) SongLikeState.removeLikes(remove, release = false, fromHub = true)
 
         val sentPlaylists = local.obj("playlists")
         for ((id, entry) in merged.obj("playlists")) {
@@ -482,7 +492,7 @@ class HubSync(
         shadows.mkdirs()
         val temp = File(shadows, "$profile.json.tmp")
         temp.writeText(doc.toString())
-        temp.renameTo(shadowFile(profile))
+        check(temp.renameTo(shadowFile(profile))) { "Could not save the library sync shadow" }
     }
 
     private fun get(url: String): JsonObject = call(Request.Builder().url(url).get().build())

@@ -22,6 +22,14 @@ class SongDownloadRetryTest {
     }
 
     @Test
+    fun retryAllSkipsBlockedTracksButAnExplicitRetryAllowsThem() {
+        val song = SongItem("blocked", "Blocked", thumbnail = null, artists = emptyList(), album = null)
+        val request = DownloadRequest(song, enqueuedAt = 1, state = DownloadQueueState.FAILED, attemptCount = 4)
+        assertEquals(listOf(request), retryDownloadQueue(listOf(request), null) { true })
+        assertEquals(DownloadQueueState.QUEUED, retryDownloadQueue(listOf(request), song.id) { true }.single().state)
+    }
+
+    @Test
     fun resolverAndTransferFailuresBothRetryBeforeCompleting() =
         runBlocking {
             val refreshes = mutableListOf<Boolean>()

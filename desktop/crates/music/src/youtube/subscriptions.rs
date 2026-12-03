@@ -15,10 +15,25 @@ pub async fn saved(api: &YtMusic) -> Result<Vec<SavedArtist>> {
             json!({ "browseId": LIBRARY_SUBSCRIPTIONS }),
         )
         .await?;
+    Ok(artists(&response))
+}
+
+pub async fn search(api: &YtMusic, query: &str) -> Result<Vec<SavedArtist>> {
+    let response = api
+        .execute(
+            "search",
+            Client::Music,
+            json!({ "query": query, "params": ytmusic::search::ARTISTS }),
+        )
+        .await?;
+    Ok(artists(&response))
+}
+
+fn artists(response: &serde_json::Value) -> Vec<SavedArtist> {
     let renderers = ["musicTwoRowItemRenderer", "musicResponsiveListItemRenderer"]
         .into_iter()
-        .flat_map(|kind| ytmusic::parse::find_renderers(&response, kind));
-    Ok(renderers.filter_map(saved_artist).collect())
+        .flat_map(|kind| ytmusic::parse::find_renderers(response, kind));
+    renderers.filter_map(saved_artist).collect()
 }
 
 fn saved_artist(renderer: &serde_json::Value) -> Option<SavedArtist> {

@@ -598,7 +598,7 @@ object SongLikeState {
             val index = currentList.indexOfFirst { it.id == song.id }
             val liked = !isLiked(song.id)
 
-            val likedSong = song.copy(originalQueueItemId = null)
+            val likedSong = song.copy(originalQueueItemId = null, libraryAddedAt = Clock.System.now().toEpochMilliseconds())
             if (liked) {
                 currentList.add(0, likedSong)
                 removeDislike(song.id, sync = false)
@@ -623,16 +623,20 @@ object SongLikeState {
     fun addLikes(
         songs: List<SongItem>,
         download: Boolean = Settings.shared.autoDownloadOnLike,
+        fromHub: Boolean = false,
     ): Int =
         remoteSyncGate.withLock {
             activateOrderAccount()
             val ids = _likedSongsFlow.value.mapTo(hashSetOf(), SongItem::id)
-            val added = songs.map { it.copy(originalQueueItemId = null) }.filter { it.id.isNotBlank() && ids.add(it.id) }
+            val at = Clock.System.now().toEpochMilliseconds()
+            val added = songs.filter { it.id.isNotBlank() && ids.add(it.id) }.map {
+                it.copy(originalQueueItemId = null, libraryAddedAt = if (fromHub) it.libraryAddedAt else at)
+            }
             if (added.isEmpty()) return 0
             updateLikedSongs(added.asReversed() + _likedSongsFlow.value, ids)
             added.forEach { removeDislike(it.id, sync = false) }
             saveLikedSongs()
-            queueVotes(added.associate { it.id to SongVote.LIKE })
+            if (!fromHub) queueVotes(added.associate { it.id to SongVote.LIKE })
             scope.launch { added.forEach { _newLikes.emit(it) } }
             if (download) LibraryHolds.want(added)
             added.size
@@ -675,6 +679,7 @@ object SongLikeState {
     fun removeLikes(
         songIds: Collection<String>,
         release: Boolean = true,
+        fromHub: Boolean = false,
     ): Int =
         remoteSyncGate.withLock {
             activateOrderAccount()
@@ -683,7 +688,7 @@ object SongLikeState {
             if (removed.isEmpty()) return 0
             updateLikedSongs(_likedSongsFlow.value.filterNot { it.id in ids })
             saveLikedSongs()
-            queueVotes(removed.associate { it.id to SongVote.INDIFFERENT })
+            if (!fromHub) queueVotes(removed.associate { it.id to SongVote.INDIFFERENT })
             if (release) LibraryHolds.release(removed.map(SongItem::id))
             removed.size
         }

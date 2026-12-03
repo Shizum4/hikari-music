@@ -127,6 +127,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -1730,10 +1731,9 @@ class YouTubeRepository(
         val wasConnected = PlaybackNetworkStateStore.current.connected
         val remote =
             if (wasConnected) {
-                searchOperations.getSearchSummary(
-                    query,
-                    recordSearchHistory,
-                )
+                withTimeoutOrNull(12_000) {
+                    searchOperations.getSearchSummary(query, recordSearchHistory)
+                }
             } else {
                 null
             }

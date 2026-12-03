@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::Context as _;
 use gpui::{Context, Entity, Task};
 use music::{Album, ArtistRef, Playlist, SavedArtist, Track};
 
@@ -9,6 +9,7 @@ use crate::{Io, Library, Network, Session, SessionEvent, Shelf, join};
 
 const DEBOUNCE: Duration = Duration::from_millis(250);
 const LIMIT: usize = 20;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 const EXACT: u32 = 100;
 const PREFIX: u32 = 80;
 const WORD: u32 = 60;
@@ -77,6 +78,13 @@ impl Hit {
             Hit::Playlist(_) => Kind::Playlist,
         }
     }
+}
+
+enum SearchPart {
+    Songs(Vec<Track>),
+    Albums(Vec<Album>),
+    Artists(Vec<SavedArtist>),
+    Playlists(Vec<Playlist>),
 }
 
 #[derive(Default)]
@@ -232,6 +240,8 @@ impl Search {
             return;
         }
 
+        self.catalog.clear();
+        self.served = None;
         self.rank(cx);
 
         let Some(client) = self.session.read(cx).client() else {
@@ -247,58 +257,78 @@ impl Search {
         self.task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DEBOUNCE).await;
 
-            let songs = {
-                let client = client.clone();
-                let asked = query.clone();
-                io.spawn(async move { client.search(&asked).await })
-            };
-            let albums = {
-                let client = client.clone();
-                let asked = query.clone();
-                io.spawn(async move { client.search_albums(&asked).await })
-            };
-            let artists = {
-                let client = client.clone();
-                let asked = query.clone();
-                io.spawn(async move { client.search_artists(&asked).await })
-            };
+            let (sender, mut results) = tokio::sync::mpsc::channel(Kind::ALL.len());
             let asked = query.clone();
-            let playlists = io.spawn(async move { client.search_playlists(&asked).await });
-            let (songs, albums, playlists, artists) = (
-                join(songs).await,
-                join(albums).await,
-                join(playlists).await,
-                join(artists).await,
-            );
+            let fetch = io.spawn(async move {
+                let mut requests = tokio::task::JoinSet::new();
+                for kind in Kind::ALL {
+                    let client = client.clone();
+                    let asked = asked.clone();
+                    requests.spawn(async move {
+                        tokio::time::timeout(REQUEST_TIMEOUT, async move {
+                            match kind {
+                                Kind::Song => client.search(&asked).await.map(SearchPart::Songs),
+                                Kind::Album => {
+                                    client.search_albums(&asked).await.map(SearchPart::Albums)
+                                }
+                                Kind::Artist => {
+                                    client.search_artists(&asked).await.map(SearchPart::Artists)
+                                }
+                                Kind::Playlist => client
+                                    .search_playlists(&asked)
+                                    .await
+                                    .map(SearchPart::Playlists),
+                            }
+                        })
+                        .await
+                        .context("search request timed out")?
+                    });
+                }
+                while let Some(part) = requests.join_next().await {
+                    if sender
+                        .send(part.map_err(anyhow::Error::from).and_then(|part| part))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            });
+            let mut trouble = Vec::new();
+            while let Some(part) = results.recv().await {
+                let Ok(()) = this.update(cx, |this, cx| {
+                    if this.query != query {
+                        return;
+                    }
+                    match part {
+                        Ok(SearchPart::Songs(tracks)) => this.catalog.tracks = tracks,
+                        Ok(SearchPart::Albums(albums)) => this.catalog.albums = albums,
+                        Ok(SearchPart::Artists(artists)) => this.catalog.artists = artists,
+                        Ok(SearchPart::Playlists(playlists)) => this.catalog.playlists = playlists,
+                        Err(error) => {
+                            log::warn!("search: {error:#}");
+                            trouble.push(format!("{error:#}"));
+                        }
+                    }
+                    this.rank(cx);
+                }) else {
+                    fetch.abort();
+                    return;
+                };
+            }
 
             this.update(cx, |this, cx| {
                 if this.query != query {
                     return;
                 }
                 this.loading = false;
-
-                // a part that failed keeps what it showed before, so a refused request
-                // never blanks the page; the query counts as served only once every part
-                // answered, so asking it again fetches the rest
-                let mut trouble = Vec::new();
-                let Catalog {
-                    artists: kept_artists,
-                    tracks,
-                    albums: kept_albums,
-                    playlists: kept_playlists,
-                } = std::mem::take(&mut this.catalog);
-                this.catalog = Catalog {
-                    artists: salvaged(artists, kept_artists, &mut Vec::new()),
-                    tracks: salvaged(songs, tracks, &mut trouble),
-                    albums: salvaged(albums, kept_albums, &mut trouble),
-                    playlists: salvaged(playlists, kept_playlists, &mut trouble),
-                };
-                match trouble.first() {
-                    Some(reason) => Network::failed(reason, cx),
-                    None => {
-                        Network::reached(cx);
-                        this.served = Some(query);
-                    }
+                if trouble.len() == Kind::ALL.len() {
+                    Network::failed(&trouble[0], cx);
+                } else {
+                    Network::reached(cx);
+                }
+                if trouble.is_empty() {
+                    this.served = Some(query);
                 }
                 this.error =
                     (!trouble.is_empty() && this.catalog.is_empty()).then(|| trouble.join(" · "));
@@ -309,6 +339,9 @@ impl Search {
     }
 
     fn fetch_portraits(&mut self, cx: &mut Context<Self>) {
+        if self.faces.is_some() {
+            return;
+        }
         let wanted: Vec<String> = self
             .hits
             .iter()
@@ -328,18 +361,17 @@ impl Search {
         };
 
         let io = self.io.clone();
-        let asked = wanted.clone();
+        for id in &wanted {
+            self.portraits.entry(id.clone()).or_default();
+        }
         self.faces = Some(cx.spawn(async move |this, cx| {
             let found = join(io.spawn(async move { client.artist_images(wanted).await })).await;
 
             this.update(cx, |this, cx| {
-                let Ok(found) = found else {
-                    return;
-                };
-                for id in asked {
-                    this.portraits.entry(id).or_default();
+                this.faces = None;
+                if let Ok(found) = found {
+                    this.portraits.extend(found);
                 }
-                this.portraits.extend(found);
                 this.rank(cx);
             })
             .ok();
@@ -686,19 +718,6 @@ fn capped(mut scored: Vec<Scored>) -> Vec<Scored> {
     order(&mut scored);
     scored.truncate(LIMIT);
     scored
-}
-
-/// The rows a search part answered with, or the rows it showed before when the request
-/// failed. The failure is logged and recorded in `trouble`.
-fn salvaged<T>(found: Result<Vec<T>>, kept: Vec<T>, trouble: &mut Vec<String>) -> Vec<T> {
-    match found {
-        Ok(found) => found,
-        Err(error) => {
-            log::warn!("search: {error:#}");
-            trouble.push(format!("{error:#}"));
-            kept
-        }
-    }
 }
 
 fn kept(library: &[Track], track: &Track) -> bool {

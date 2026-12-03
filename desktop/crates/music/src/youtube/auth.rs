@@ -6,6 +6,11 @@ pub(crate) const PROOF: &[&str] = &["SAPISID", "__Secure-3PAPISID"];
 /// Normalizes a `Cookie` header value to `name=value` pairs joined by `; ` and refuses one that
 /// carries no proof of a signed-in account.
 pub fn header(input: &str) -> Result<String> {
+    let input = input.trim();
+    let input = match input.split_once(':') {
+        Some((name, value)) if name.eq_ignore_ascii_case("cookie") => value.trim(),
+        _ => input,
+    };
     let pairs: Vec<&str> = input
         .split(';')
         .map(str::trim)
@@ -27,7 +32,7 @@ mod tests {
 
     #[test]
     fn keeps_a_signed_in_header() {
-        let value = header("VISITOR_INFO1_LIVE=abc;  SAPISID=xyz; PREF=f1").unwrap();
+        let value = header("Cookie: VISITOR_INFO1_LIVE=abc;  SAPISID=xyz; PREF=f1").unwrap();
         assert_eq!(value, "VISITOR_INFO1_LIVE=abc; SAPISID=xyz; PREF=f1");
     }
 

@@ -582,6 +582,8 @@ impl DetailView {
         let mut ids = std::collections::HashSet::new();
         let mut done = 0;
         let mut pending = Vec::new();
+        let mut queued = 0;
+        let mut blocked = 0;
         let downloads = app.downloads.read(cx);
         let vault = app.vault.read(cx);
         for track in &tracks {
@@ -594,14 +596,18 @@ impl DetailView {
                     pending.push(progress);
                 } else if vault.file(id, cx).is_some() {
                     done += 1;
+                } else if downloads.is_queued(id) {
+                    queued += 1;
+                } else if downloads.is_blocked(id) {
+                    blocked += 1;
                 }
             }
         }
-        let total = ids.len();
+        let total = ids.len() - blocked;
         if total == 0 {
             return None;
         }
-        if done + pending.len() == total {
+        if done + pending.len() + queued == total {
             let ring = if done == total {
                 download_ring(None, true, cx)
             } else {

@@ -14,6 +14,11 @@ const SCHEMA: &str = "
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS canceled_downloads (track_id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS download_failures (
+        track_id TEXT PRIMARY KEY,
+        attempts INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS plays (
         scope TEXT NOT NULL,
         provider TEXT NOT NULL,

@@ -9,6 +9,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Select tracks in the download queue to cancel or retry them together.
+- Stalled transfers time out after 45 seconds. Failed tracks stay visible for retry and stop resuming automatically.
+
+- Open the desktop download queue from Downloads in the sidebar. Queued and failed tracks show a distinct status.
+- Bulk downloads skip tracks after four failed attempts until the track is explicitly retried.
+- Quick Picks fills from the current library while the home feed loads, and filters duplicate or unavailable tracks.
+- Date added uses the PC's local timezone.
+
+- Library sync preserves Favorites dates and no longer gives undated imported likes a new date on refresh.
+- Search shows matching artists near the top and displays available results while other categories load.
+- Hikari library sync pauses while the full YouTube Music account is connected.
+- PC YouTube Music sign-in accepts a copied Cookie header with its name included.
+
 - On PC, Download All stays available when a playlist or album has new songs to queue, even while earlier songs are queued or downloading.
 - Playlist and album downloads follow the displayed track order, skip saved files, and show a progress ring in the header and beside each track.
 - SoundCloud songs and albums appear alongside YouTube Music results, and copy link uses their SoundCloud URL.

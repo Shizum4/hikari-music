@@ -309,6 +309,14 @@ impl<S: TableSource> TableDelegate<S> {
         self.marked.clear();
     }
 
+    /// Restores picked rows after a data source has reordered its items.
+    pub fn restore_picked(&mut self, rows: Vec<usize>) {
+        self.clear_selection();
+        self.selected = rows.last().copied();
+        self.anchor = self.selected;
+        self.marked.extend(rows);
+    }
+
     fn pick(&mut self, row: usize, extend: bool, toggle: bool) {
         if !self.source.picking() {
             self.marked.clear();

@@ -7,7 +7,7 @@ use gpui::{App, Context, Entity, Task};
 use music::{GenreItem, GenreSection, HomeFeed, MusicApi, Track};
 
 use crate::{
-    Io, Library, LibraryPart, LibraryState, Network, Session, SessionEvent, Shelf, Sonora, Vault,
+    Io, Library, LibraryPart, Network, Session, SessionEvent, Shelf, Sonora, Vault,
     join,
 };
 
@@ -192,7 +192,7 @@ impl Home {
 
     fn shelf(&self, cx: &App) -> Shelf {
         let session = self.session.read(cx);
-        if session.guest() {
+        if session.guest() && session.local_client().is_some() {
             Shelf::Local
         } else {
             Shelf::Streaming
@@ -366,27 +366,17 @@ impl Home {
     /// Rebuilds what the page draws as Quick picks: the recent items, then the picks that are
     /// not among them already, up to `PICKS_LIMIT`.
     fn merge(&mut self) {
-        let mut quick_picks = self.recent.as_ref().clone();
-        let played: HashSet<&str> = self
-            .recent
-            .iter()
-            .filter_map(|item| match item {
-                GenreItem::Track(track) => track.id.as_deref(),
-                _ => None,
-            })
-            .collect();
-        let room = PICKS_LIMIT.saturating_sub(quick_picks.len());
-        let picks: Vec<GenreItem> = self
-            .picks
-            .iter()
-            .filter(|track| track.id.as_deref().is_none_or(|id| !played.contains(id)))
-            .take(room)
+        let mut seen = HashSet::new();
+        let recent = self.recent.iter().filter_map(|item| match item {
+            GenreItem::Track(track) => Some(track),
+            _ => None,
+        });
+        self.quick_picks = Rc::new(recent.chain(self.picks.iter())
+            .filter(|track| track.playable && track.id.as_ref().is_some_and(|id| seen.insert(id)))
+            .take(PICKS_LIMIT)
             .cloned()
             .map(GenreItem::Track)
-            .collect();
-        quick_picks.extend(picks);
-        quick_picks.truncate(PICKS_LIMIT);
-        self.quick_picks = Rc::new(quick_picks);
+            .collect());
     }
 
     /// Tells the feed whether the home page is on screen. Leaving it lands whatever was held
@@ -472,15 +462,20 @@ impl Home {
     /// while the account is still being restored or the feed is in flight, and never over picks
     /// already there. A signed-out run has no feed, so it mixes as soon as the library is ready.
     fn mix(&mut self, cx: &mut Context<Self>) {
-        if self.feeding || !self.picks.is_empty() || self.session.read(cx).is_pending() {
+        if !self.picks.is_empty() {
             return;
         }
         let shelf = self.shelf(cx);
-        let ready = matches!(self.library.read(cx).state(shelf), LibraryState::Ready(_));
-        if !ready {
+        let local = picks(&self.library, shelf, self.picks_seed, cx);
+        self.picks = if local.is_empty() {
+            let tracks = self.vault.update(cx, |vault, cx| vault.tracks(cx));
+            Rc::new(mixed_tracks(&tracks, self.picks_seed))
+        } else {
+            local
+        };
+        if self.picks.is_empty() {
             return;
         }
-        self.picks = picks(&self.library, shelf, self.picks_seed, cx);
         self.merge();
         cx.notify();
     }

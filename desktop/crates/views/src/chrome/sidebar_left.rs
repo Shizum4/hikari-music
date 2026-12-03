@@ -11,8 +11,8 @@ use router::{Destination, LibraryTab, NavEntry, Navigation, NavigationEvent, nav
 use state::{Addition, AppSettings, Library, Shelf, Sonora};
 use ui::{ActiveTheme as _, Button, Panel, SNUG, Scroller, Shield, Side};
 
-/// YouTube Music's three sections. Library is the current profile's songs on disk.
-const NAV: [(NavEntry, &str, Destination); 3] = [
+/// Main navigation, including the live download queue.
+const NAV: [(NavEntry, &str, Destination); 4] = [
     (NavEntry::Home, "icons/house.svg", Destination::Home),
     (NavEntry::Explore, "icons/compass.svg", Destination::Search),
     (
@@ -20,6 +20,7 @@ const NAV: [(NavEntry, &str, Destination); 3] = [
         "icons/library-big.svg",
         Destination::Library(LibraryTab::Playlists),
     ),
+    (NavEntry::Downloads, "icons/download.svg", Destination::Downloading),
 ];
 /// Wide enough for the menu button and the logo in the top bar above it.
 const MIN_WIDTH: Pixels = px(204.);

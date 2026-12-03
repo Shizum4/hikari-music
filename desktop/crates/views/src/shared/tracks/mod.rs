@@ -251,6 +251,7 @@ pub(crate) struct TrackSource {
     is_liked: Option<Entity<Library>>,
     downloads: Option<Entity<Downloads>>,
     roomy: bool,
+    download_labels: bool,
     starrable: Option<Shelf>,
     album: Option<Entity<Detail>>,
     playlist: Option<Entity<Detail>>,
@@ -299,6 +300,7 @@ impl TrackSource {
             is_liked: None,
             downloads: None,
             roomy: false,
+            download_labels: false,
             starrable: None,
             album: None,
             playlist: None,
@@ -369,6 +371,11 @@ impl TrackSource {
     }
 
     /// Tall two-line rows with no header, for listings read like a playlist.
+    pub(crate) fn with_download_labels(mut self) -> Self {
+        self.download_labels = true;
+        self
+    }
+
     pub(crate) fn roomy(mut self) -> Self {
         self.roomy = true;
         self
@@ -669,7 +676,23 @@ impl TrackSource {
         }
         match Sonora::global(cx).vault.read(cx).file(id, cx).is_some() {
             true => Some(download_ring(None, self.roomy, cx)),
-            false => None,
+            false => {
+                let (icon, text) = if state.is_queued(id) {
+                    ("icons/download.svg", t!("download-status-queued"))
+                } else if state.has_failed(id) {
+                    ("icons/circle-alert.svg", t!("download-status-failed"))
+                } else {
+                    return None;
+                };
+                Some(div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(svg().path(icons::path(icon)).size(px(MARK)))
+                    .when(self.download_labels, |row| row.child(text))
+                    .into_any_element())
+            }
         }
     }
 

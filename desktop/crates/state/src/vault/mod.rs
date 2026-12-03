@@ -178,8 +178,8 @@ impl Vault {
                         .into_iter()
                         .flatten()
                         .find_map(|entry| match entry {
-                            doc::Entry::Live { at, .. } => Some(*at),
-                            doc::Entry::Gone(_) => None,
+                            doc::Entry::Live { at, .. } if *at > 0 => Some(*at),
+                            _ => None,
                         })
                 });
                 if let Some(at) = at {
@@ -218,7 +218,7 @@ impl Vault {
                     .entry(&item.id)
                     .map(|entry| entry.track.clone())
                     .unwrap_or_else(|| store::app_track(item));
-                track.added_at = Some(seconds(at));
+                track.added_at = (at > 0).then(|| seconds(at));
                 track
             })
             .collect()
@@ -1000,17 +1000,13 @@ impl Vault {
 
     /// Restarts the downloads a previous run left unfinished.
     fn resume(&mut self, cx: &mut Context<Self>) {
-        let unfinished: Vec<Track> = self
-            .store
-            .unfinished()
-            .into_iter()
-            .filter(|track| {
-                track
-                    .id
-                    .as_deref()
-                    .is_some_and(|id| !music::is_local_id(id))
-            })
-            .collect();
+        let mut unfinished = self.store.unfinished();
+        self.downloads.update(cx, |downloads, cx| {
+            downloads.restore_failed(&unfinished, cx);
+            unfinished.retain(|track| {
+                track.id.as_deref().is_some_and(|id| !music::is_local_id(id) && downloads.can_resume(id))
+            });
+        });
         self.fetch(unfinished, cx);
     }
 

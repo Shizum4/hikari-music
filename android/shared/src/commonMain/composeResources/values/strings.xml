@@ -200,6 +200,8 @@
     <!-- Translators: Imperative action label for resume all in the downloads. -->
     <string name="download_resume_all">Resume all</string>
     <!-- Translators: Imperative action label for cancel all in the downloads. -->
+    <string name="download_cancel_selected">Cancel selected</string>
+    <string name="download_retry_selected">Retry selected</string>
     <string name="download_cancel_all">Cancel all</string>
     <!-- Translators: Empty-state message shown on the downloads screen when nothing is downloading. -->
     <string name="downloads_empty">No downloads in progress</string>
@@ -5763,6 +5765,7 @@
     <string name="hub_sync_now">Sync now</string>
     <string name="hub_syncing">Syncing…</string>
     <string name="hub_last_synced">Last synced %1$s</string>
+    <string name="hub_paused_for_youtube">Library sync is paused while using the full YouTube Music account.</string>
     <string name="hub_never_synced">Not synced yet</string>
     <string name="hub_just_now">just now</string>
     <string name="hub_no_downloads">Sync only shares your Library. Nothing downloads: songs stream until you download them.</string>

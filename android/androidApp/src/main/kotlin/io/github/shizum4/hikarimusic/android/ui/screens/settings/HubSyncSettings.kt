@@ -45,6 +45,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.hub_find
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_just_now
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_last_synced
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_never_synced
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_paused_for_youtube
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_no_downloads
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_not_connected
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_pick_profile
@@ -110,6 +111,7 @@ internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
                         description =
                             when {
                                 !linked -> stringResource(Res.string.hub_not_connected)
+                                sync.pausedForYouTube -> stringResource(Res.string.hub_paused_for_youtube)
                                 !status.isNullOrEmpty() -> stringResource(Res.string.hub_failed, status.orEmpty())
                                 lastSynced != null -> {
                                     val at = lastSynced!!

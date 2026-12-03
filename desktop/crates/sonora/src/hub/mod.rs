@@ -145,6 +145,12 @@ async fn merge(
     Path(id): Path<String>,
     body: axum::body::Bytes,
 ) -> Response {
+    if state::vault::account_mode() == Some(music::youtube::account::AccountMode::Full) {
+        return error(
+            StatusCode::CONFLICT,
+            "Hikari library sync is paused while the PC uses the full YouTube Music account",
+        );
+    }
     let Ok(doc) = serde_json::from_slice::<Value>(&body) else {
         return error(StatusCode::BAD_REQUEST, "the body is not JSON");
     };
