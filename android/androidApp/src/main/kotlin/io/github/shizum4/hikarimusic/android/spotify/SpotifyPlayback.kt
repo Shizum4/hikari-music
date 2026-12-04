@@ -1,5 +1,6 @@
 package io.github.shizum4.hikarimusic.android.spotify
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -124,7 +125,7 @@ internal class SpotifyPlayback(
                 .appendQueryParameter("scope", "streaming user-read-private playlist-read-private user-library-read")
                 .build()
             withContext(Dispatchers.Main) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, authorization).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                openAuthorizationBrowser(authorization)
             }
             val deadline = android.os.SystemClock.elapsedRealtime() + 180_000
             while (android.os.SystemClock.elapsedRealtime() < deadline) {
@@ -162,6 +163,28 @@ internal class SpotifyPlayback(
             }
             throw IOException("Spotify sign-in timed out")
         }
+    }
+
+    private fun openAuthorizationBrowser(authorization: Uri) {
+        val manager = context.packageManager
+        val view = Intent(Intent.ACTION_VIEW, authorization)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val preferred = view.resolveActivity(manager)?.packageName
+        val browser = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+        val packages = manager.queryIntentActivities(browser, 0)
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .sortedBy { it != preferred }
+        for (name in packages) {
+            try {
+                context.startActivity(Intent(view).setPackage(name))
+                return
+            } catch (_: ActivityNotFoundException) {
+                // Try the next browser if this one cannot open the authorization URL.
+            }
+        }
+        throw IOException("No installed browser can open Spotify sign-in")
     }
 
     private fun exchange(code: String, verifier: String): String {
