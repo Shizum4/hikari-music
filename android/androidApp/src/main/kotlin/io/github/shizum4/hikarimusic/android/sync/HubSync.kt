@@ -80,6 +80,7 @@ class HubSync(
     context: Context,
     private val database: MusicDatabase,
     private val library: HikariLibrary,
+    private val spotifyFullAccount: () -> Boolean,
 ) {
     data class HubProfile(
         val id: String,
@@ -113,6 +114,10 @@ class HubSync(
 
     val pausedForYouTube: Boolean
         get() = Settings.shared.youTubeAccountMode == YouTubeAccountMode.FULL && Settings.shared.hasYouTubeAccount
+
+    val pausedForSpotify: Boolean get() = spotifyFullAccount()
+
+    private val paused: Boolean get() = pausedForYouTube || pausedForSpotify
 
     suspend fun address(): String? = dao.meta(HUB_KEY)
 
@@ -199,16 +204,17 @@ class HubSync(
     suspend fun syncOnce() =
         withContext(Dispatchers.IO) {
             mutex.withLock {
-                if (pausedForYouTube) return@withLock
+                if (paused) return@withLock
                 val hub = address() ?: return@withLock
                 library.awaitInitialProfile()
                 val profile = currentProfile() ?: return@withLock
                 val id = dao.meta(LINK_KEY + profile) ?: return@withLock
                 _syncing.value = true
                 try {
-                    sync(hub, profile, id)
-                    _status.value = ""
-                    _lastSynced.value = System.currentTimeMillis()
+                    if (sync(hub, profile, id)) {
+                        _status.value = ""
+                        _lastSynced.value = System.currentTimeMillis()
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -224,7 +230,7 @@ class HubSync(
         hub: String,
         profile: String,
         id: String,
-    ) {
+    ): Boolean {
         val stored = readShadow(profile)
         val shadow = stored ?: emptyDoc(id)
         if (dao.meta(SOUNDCLOUD_REPLAY_KEY + profile) == null) {
@@ -243,22 +249,23 @@ class HubSync(
                     ?.get("rev")
                     ?.jsonPrimitive
                     ?.content
-            if (hubRev == lastRev) return
+            if (hubRev == lastRev) return !paused && currentProfile() == profile
         }
         // Only send changed like registers. Replaying the shadow can undo a date repair on the hub.
         val entries = local.obj("likes").obj("songs")
         val before = shadow.obj("likes").obj("songs")
         val changes = entries.filter { (key, entry) -> before[key] != entry }
         val outgoing = JsonObject(local + ("likes" to JsonObject(local.obj("likes") + ("songs" to JsonObject(changes)))))
-        if (pausedForYouTube || currentProfile() != profile) return
+        if (paused || currentProfile() != profile) return false
         val answer = post("$hub/api/profiles/$id/merge", outgoing)
         val merged = answer.getValue("doc").jsonObject
         // The user may have switched profile while the request ran; the next sync covers it.
-        if (pausedForYouTube || currentProfile() != profile) return
+        if (paused || currentProfile() != profile) return false
         apply(profile, local, merged)
         SongLikeState.awaitPersistence()
         writeShadow(profile, merged)
         dao.upsertMeta(HikariMeta(REV_KEY + profile, answer.getValue("rev").jsonPrimitive.content))
+        return true
     }
 
     // Building the phone's document

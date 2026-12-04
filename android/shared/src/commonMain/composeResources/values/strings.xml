@@ -5817,8 +5817,13 @@
     <string name="download_completion_notifications">Download completion notifications</string>
     <string name="download_priority_feedback">%1$s moved to the front of the download queue</string>
     <string name="spotify_account_title">Spotify account</string>
-    <string name="spotify_account_overview">Play and search Spotify with a Premium account.</string>
-    <string name="spotify_account_sign_in">Connect Spotify</string>
+    <string name="spotify_account_overview">Import Spotify songs into your Hikari library, or connect Premium for Spotify playback. Offline Spotify downloads are available in the Spotify app.</string>
+    <string name="spotify_account_import">Import Spotify songs</string>
+    <string name="spotify_account_playback">Playback only</string>
+    <string name="spotify_account_full">Full account</string>
+    <string name="spotify_account_playback_active">Spotify playback is connected. Hikari library sync is available.</string>
+    <string name="spotify_account_full_active">Spotify playback is connected and Hikari library sync is paused. You can import your Spotify songs below.</string>
+    <string name="hub_paused_for_spotify">Hikari library sync is paused while the full Spotify account is connected.</string>
     <string name="spotify_account_sign_out">Disconnect Spotify</string>
     <string name="spotify_account_connecting">Waiting for Spotify sign-in…</string>
     <string name="spotify_account_cancel">Cancel sign-in</string>

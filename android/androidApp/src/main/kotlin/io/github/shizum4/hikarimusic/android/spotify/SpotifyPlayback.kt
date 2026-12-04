@@ -47,20 +47,41 @@ internal object SpotifyNative {
 internal class SpotifyPlayback(
     private val context: Context,
 ) : SpotifySearchSource {
-    private val directory = File(context.noBackupFilesDir, "spotify-playback")
+    private val directory = File(context.noBackupFilesDir, "spotify-account")
     private val credential = File(directory, "credentials.json")
+    private val preferences = context.getSharedPreferences("spotify-account", Context.MODE_PRIVATE)
     private val accountLock = Mutex()
+    val fullAccount: Boolean get() = configured && preferences.getBoolean("full", false)
     override val configured: Boolean get() = credential.isFile
 
-    suspend fun connectAccount(): String = accountLock.withLock {
+    suspend fun connectAccount(full: Boolean): String = accountLock.withLock {
         withContext(Dispatchers.IO) {
-            SpotifyNative.connect(directory.path, CLIENT_ID, authorize())
+            check(!configured) { "Disconnect Spotify before signing in again" }
+            val token = authorize()
+            saveAccountMode(full)
+            SpotifyNative.connect(directory.path, CLIENT_ID, token).also {
+                check(configured) { "Could not save the Spotify session" }
+            }
+        }
+    }
+
+    suspend fun setFullAccount(full: Boolean) = accountLock.withLock {
+        withContext(Dispatchers.IO) {
+            check(configured) { "Connect Spotify first" }
+            saveAccountMode(full)
+        }
+    }
+
+    private fun saveAccountMode(full: Boolean) {
+        if (!preferences.edit().putBoolean("full", full).commit()) {
+            throw IOException("Could not save the Spotify account mode")
         }
     }
 
     suspend fun disconnect() = accountLock.withLock {
         withContext(Dispatchers.IO) {
             if (credential.exists() && !credential.delete()) throw IOException("Could not remove the Spotify session")
+            preferences.edit().remove("full").apply()
             SpotifyNative.disconnect()
         }
     }
@@ -118,6 +139,7 @@ internal class SpotifyPlayback(
             val authorization = Uri.parse("https://accounts.spotify.com/authorize").buildUpon()
                 .appendQueryParameter("client_id", CLIENT_ID)
                 .appendQueryParameter("response_type", "code")
+                .appendQueryParameter("show_dialog", "true")
                 .appendQueryParameter("redirect_uri", CALLBACK)
                 .appendQueryParameter("code_challenge_method", "S256")
                 .appendQueryParameter("code_challenge", challenge)

@@ -8,13 +8,15 @@ mod protocol;
 mod store;
 mod together;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Path, State, WebSocketUpgrade},
+    extract::{DefaultBodyLimit, Path, Request, State, WebSocketUpgrade},
     http::StatusCode,
+    middleware::{self, Next},
     response::{IntoResponse, Response},
     routing::{get, post},
 };
@@ -49,7 +51,10 @@ pub fn run() -> Result<()> {
         .worker_threads(2)
         .enable_all()
         .build()?
-        .block_on(serve(config, router(hub)))
+        .block_on(serve(
+            config,
+            router(hub, music::spotify::AuthConfig::from_env().file()),
+        ))
 }
 
 async fn serve(config: net::Config, app: Router) -> Result<()> {
@@ -77,12 +82,16 @@ async fn serve(config: net::Config, app: Router) -> Result<()> {
     Ok(())
 }
 
-fn router(hub: Hub) -> Router {
+fn router(hub: Hub, spotify_credentials: PathBuf) -> Router {
     Router::new()
-        .route("/api/health", get(health))
         .route("/api/profiles", get(profiles))
         .route("/api/profiles/{id}", get(profile))
         .route("/api/profiles/{id}/merge", post(merge))
+        .route_layer(middleware::from_fn_with_state(
+            spotify_credentials,
+            pause_for_spotify,
+        ))
+        .route("/api/health", get(health))
         .route(
             "/api/together",
             get(|State(hub): State<Hub>, ws: WebSocketUpgrade| async move {
@@ -116,6 +125,21 @@ async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     tokio::task::spawn_blocking(job).await?
+}
+
+/// Pauses profile reads and merges while the desktop holds a Full Spotify account.
+async fn pause_for_spotify(
+    State(credentials): State<PathBuf>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if credentials.is_file() {
+        return error(
+            StatusCode::CONFLICT,
+            "Hikari library sync is paused while the PC uses the full Spotify account",
+        );
+    }
+    next.run(request).await
 }
 
 async fn health() -> Json<Value> {
@@ -177,7 +201,7 @@ fn answer(doc: Value) -> Response {
 mod tests {
     use super::*;
     use axum::body::Body;
-    use axum::http::Request;
+    use axum::http::Request as HttpRequest;
     use tower::ServiceExt as _;
 
     fn fixture(name: &str) -> Value {
@@ -194,7 +218,7 @@ mod tests {
         uri: &str,
         body: Option<&Value>,
     ) -> (StatusCode, Value) {
-        let request = Request::builder()
+        let request = HttpRequest::builder()
             .method(method)
             .uri(uri)
             .header("content-type", "application/json");
@@ -220,15 +244,19 @@ mod tests {
     async fn merge_creates_lists_and_serves_a_profile() {
         let dir = tempfile::tempdir().unwrap();
         let schema = Arc::new(protocol::validator().unwrap());
-        let app = router(Hub {
-            store: Arc::new(VaultStore {
-                dir: dir.path().to_owned(),
-                schema: schema.clone(),
-            }),
-            schema,
-            rooms: together::Rooms::default(),
-            connect: connect::Profiles::default(),
-        });
+        let spotify = dir.path().join("spotify-credentials.json");
+        let app = router(
+            Hub {
+                store: Arc::new(VaultStore {
+                    dir: dir.path().to_owned(),
+                    schema: schema.clone(),
+                }),
+                schema,
+                rooms: together::Rooms::default(),
+                connect: connect::Profiles::default(),
+            },
+            spotify.clone(),
+        );
         let doc = fixture("profile-doc.full");
         let id = doc["profile"]["id"].as_str().unwrap().to_owned();
 
@@ -243,6 +271,19 @@ mod tests {
                 .0,
             StatusCode::NOT_FOUND
         );
+
+        std::fs::write(&spotify, "{}").unwrap();
+        for (method, path) in [
+            ("GET", "/api/profiles".to_owned()),
+            ("GET", format!("/api/profiles/{id}")),
+            ("POST", format!("/api/profiles/{id}/merge")),
+        ] {
+            let (status, body) = call(&app, method, &path, Some(&doc)).await;
+            assert_eq!(status, StatusCode::CONFLICT);
+            assert!(body["error"].as_str().unwrap().contains("full Spotify account"));
+        }
+        assert_eq!(call(&app, "GET", "/api/health", None).await.0, StatusCode::OK);
+        std::fs::remove_file(&spotify).unwrap();
 
         let (status, merged) = call(
             &app,
@@ -340,15 +381,19 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let schema = Arc::new(protocol::validator().unwrap());
-        let app = router(Hub {
-            store: Arc::new(VaultStore {
-                dir: dir.path().to_owned(),
-                schema: schema.clone(),
-            }),
-            schema,
-            rooms: together::Rooms::default(),
-            connect: connect::Profiles::default(),
-        });
+        let spotify = dir.path().join("spotify-credentials.json");
+        let app = router(
+            Hub {
+                store: Arc::new(VaultStore {
+                    dir: dir.path().to_owned(),
+                    schema: schema.clone(),
+                }),
+                schema,
+                rooms: together::Rooms::default(),
+                connect: connect::Profiles::default(),
+            },
+            spotify,
+        );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("ws://{}/api/together", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, app).await });
@@ -421,15 +466,19 @@ mod tests {
 
         let dir = tempfile::tempdir().unwrap();
         let schema = Arc::new(protocol::validator().unwrap());
-        let app = router(Hub {
-            store: Arc::new(VaultStore {
-                dir: dir.path().to_owned(),
-                schema: schema.clone(),
-            }),
-            schema,
-            rooms: together::Rooms::default(),
-            connect: connect::Profiles::default(),
-        });
+        let spotify = dir.path().join("spotify-credentials.json");
+        let app = router(
+            Hub {
+                store: Arc::new(VaultStore {
+                    dir: dir.path().to_owned(),
+                    schema: schema.clone(),
+                }),
+                schema,
+                rooms: together::Rooms::default(),
+                connect: connect::Profiles::default(),
+            },
+            spotify,
+        );
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("ws://{}/api/connect", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, app).await });

@@ -131,6 +131,9 @@ All JSON, `Content-Type: application/json`, UTF-8. Errors are `{"error": "short 
 | `GET /api/together` | | WebSocket upgrade, see Listen Together |
 | `GET /api/connect` | | WebSocket upgrade, see Hikari Connect |
 
+While the desktop is connected to a full Spotify account, the three profile endpoints answer
+HTTP 409. Disconnecting the Spotify account resumes library sync on the next poll.
+
 `rev` is opaque (for example a hash of the stored document): it changes whenever the hub's copy
 of that profile changes, and only the hub makes it. The hub validates every body against the
 schema before merging and refuses documents over 8 MiB.

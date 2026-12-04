@@ -9,6 +9,7 @@ use crate::{PromptSink, SignInFailure, SignInProblem, SignInPrompt, credentials}
 use librespot_core::authentication::Credentials;
 use librespot_core::cache::Cache;
 use librespot_core::{Session, SessionConfig};
+use librespot_protocol::authentication::AuthenticationType;
 use oauth2::{
     AuthUrl, AuthorizationCode, ClientId, CsrfToken, PkceCodeChallenge, RedirectUrl, Scope,
     TokenResponse as _, TokenUrl, basic::BasicClient,
@@ -45,7 +46,7 @@ impl Default for AuthConfig {
         Self {
             client_id: DEFAULT_CLIENT_ID.to_owned(),
             redirect_uri: DEFAULT_REDIRECT_URI.to_owned(),
-            cache_dir: credentials::dir("spotify"),
+            cache_dir: credentials::dir("spotify-account"),
         }
     }
 }
@@ -96,28 +97,62 @@ pub async fn restore(config: &AuthConfig) -> Result<Option<Session>> {
         return Ok(None);
     };
 
-    session.connect(credentials, true).await.map_err(denied)?;
+    session.connect(credentials, false).await.map_err(denied)?;
     premium(&session).await?;
     Ok(Some(session))
 }
 
-pub async fn login(config: &AuthConfig, prompt: PromptSink) -> Result<Session> {
+/// Authorizes a Spotify session. Import sessions request read-only scopes.
+pub(super) async fn login(
+    config: &AuthConfig,
+    prompt: PromptSink,
+    playback: bool,
+) -> Result<Session> {
     let client_id = config.client_id.clone();
     let redirect_uri = config.redirect_uri.clone();
 
     let access_token =
-        tokio::task::spawn_blocking(move || authorize(&client_id, &redirect_uri, prompt)).await??;
+        tokio::task::spawn_blocking(move || authorize(&client_id, &redirect_uri, prompt, playback))
+            .await??;
 
     let session = session(config)?;
     session
-        .connect(Credentials::with_access_token(access_token), true)
+        .connect(Credentials::with_access_token(access_token), false)
         .await
         .map_err(denied)?;
-    premium(&session).await?;
+    if playback {
+        premium(&session).await?;
+    }
     Ok(session)
 }
 
-fn authorize(client_id: &str, redirect_uri: &str, prompt: PromptSink) -> Result<String> {
+/// Saves the reusable credentials after both the account and its profile have been validated.
+pub(super) fn remember(config: &AuthConfig, session: &Session) -> Result<()> {
+    let auth_data = session.auth_data();
+    anyhow::ensure!(
+        !auth_data.is_empty(),
+        "Spotify did not return reusable credentials"
+    );
+    let mut file = tempfile::NamedTempFile::new_in(&config.cache_dir)?;
+    serde_json::to_writer(
+        &mut file,
+        &Credentials {
+            username: Some(session.username()),
+            auth_type: AuthenticationType::AUTHENTICATION_STORED_SPOTIFY_CREDENTIALS,
+            auth_data,
+        },
+    )?;
+    file.persist(config.file())
+        .context("cannot save the Spotify credentials")?;
+    Ok(())
+}
+
+fn authorize(
+    client_id: &str,
+    redirect_uri: &str,
+    prompt: PromptSink,
+    playback: bool,
+) -> Result<String> {
     let client = BasicClient::new(ClientId::new(client_id.to_owned()))
         .set_auth_uri(AuthUrl::new(
             "https://accounts.spotify.com/authorize".to_owned(),
@@ -127,10 +162,20 @@ fn authorize(client_id: &str, redirect_uri: &str, prompt: PromptSink) -> Result<
         )?)
         .set_redirect_uri(RedirectUrl::new(redirect_uri.to_owned())?);
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
-    let scopes = SCOPES.iter().map(|scope| Scope::new((*scope).to_owned()));
+    let scopes = SCOPES
+        .iter()
+        .filter(|scope| {
+            playback
+                || matches!(
+                    **scope,
+                    "playlist-read-collaborative" | "playlist-read-private" | "user-library-read"
+                )
+        })
+        .map(|scope| Scope::new((*scope).to_owned()));
     let (url, state) = client
         .authorize_url(CsrfToken::new_random)
         .add_scopes(scopes)
+        .add_extra_param("show_dialog", "true")
         .set_pkce_challenge(challenge)
         .url();
     let address =
@@ -245,7 +290,8 @@ async fn premium(session: &Session) -> Result<()> {
             }
         }
         if tokio::time::Instant::now() >= deadline {
-            return Ok(());
+            session.shutdown();
+            return Err(anyhow!("Spotify did not confirm the account type"));
         }
         tokio::time::sleep(PRODUCT_POLL).await;
     }

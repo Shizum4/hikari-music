@@ -301,7 +301,7 @@ private suspend fun resolveImportError(throwable: Throwable?): String {
 
 @Composable
 @Suppress("FunctionName")
-fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
+fun BackupRestoreScreen(onNavigateBack: () -> Unit, spotifyOnly: Boolean = false) {
     val importedPlaylistText = stringResource(Res.string.imported_playlist)
     val playlistText = stringResource(Res.string.playlist)
     val unknownText = stringResource(Res.string.unknown)
@@ -379,7 +379,7 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     var duplicateWarning by remember { mutableStateOf<ImportProgressState.DuplicateDetected?>(null) }
     var pendingDuplicateDestination by remember { mutableStateOf<PlaylistImportManager.Destination?>(null) }
 
-    var showSpotifyProviderDialog by remember { mutableStateOf(false) }
+    var showSpotifyProviderDialog by remember { mutableStateOf(spotifyOnly) }
     var spotifyInputUrl by remember { mutableStateOf("") }
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var isSpotifyAuthenticating by remember { mutableStateOf(false) }
@@ -1941,9 +1941,22 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
     }
 
     SettingsSubScreen(
-        title = stringResource(Res.string.backup_restore_title),
+        title = stringResource(if (spotifyOnly) Res.string.import_provider_spotify else Res.string.backup_restore_title),
         onNavigateBack = onNavigateBack,
     ) {
+        if (spotifyOnly) {
+            SettingsSubScreenGroup(
+                items = listOf(
+                    SettingsSubScreenItem(
+                        title = stringResource(Res.string.import_provider_spotify),
+                        description = stringResource(Res.string.import_provider_spotify_desc),
+                        enabled = controlsEnabled,
+                        onClick = { showSpotifyProviderDialog = true },
+                    ),
+                ),
+            )
+            return@SettingsSubScreen
+        }
         val frequency = AutoBackupFrequency.fromSetting(appSettings.autoBackupFrequency)
         SettingsSubScreenGroup(
             title = stringResource(Res.string.automatic_backup),

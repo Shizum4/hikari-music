@@ -32,6 +32,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Import Spotify liked songs and playlists into Hikari. A full Spotify account pauses Hikari library sync while it is connected.
+
 - Settings can choose a download folder and move existing files there.
 - The Now Playing page can show a matching music video when FFmpeg is available, or an animated background selected for the current song.
 

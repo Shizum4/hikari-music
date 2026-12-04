@@ -136,6 +136,9 @@ impl Vault {
     /// Merges in what the hub received from other devices. Library edits stay virtual; nothing
     /// is downloaded here.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        if self.session.read(cx).provider_slug() == Some("spotify") {
+            return;
+        }
         let profile = self.profile(cx);
         let changed = self.store.refresh(&profile);
         if changed {
@@ -564,6 +567,9 @@ impl Vault {
 
     /// Fetches the songs added to every followed playlist kept in sync, for every profile.
     pub fn sync_playlists(&mut self, cx: &mut Context<Self>) {
+        if self.session.read(cx).provider_slug() == Some("spotify") {
+            return;
+        }
         let profiles: Vec<String> = self
             .profiles
             .read(cx)
@@ -775,6 +781,57 @@ impl Vault {
         cx.notify();
     }
 
+    /// Imports Spotify songs as local library entries with portable track IDs.
+    pub fn import_spotify(&mut self, cx: &mut Context<Self>) {
+        let session = self.session.read(cx);
+        if self.importing.is_some() || session.is_pending() {
+            return;
+        }
+        let client = session
+            .client()
+            .filter(|_| session.provider_slug() == Some("spotify"));
+        let profile = self.profile(cx);
+        let io = self.io.clone();
+        self.importing = Some(cx.spawn(async move |this, cx| {
+            let result =
+                join(io.spawn(async move { music::import_spotify_library(client).await })).await;
+            this.update(cx, |this, cx| {
+                this.importing = None;
+                match result {
+                    Ok((library, skipped)) => {
+                        let added = apply_account(&mut this.store, &profile, &library);
+                        Toasts::about(
+                            Outcome::Done,
+                            "toast-spotify-imported",
+                            added.to_string(),
+                            cx,
+                        );
+                        if skipped > 0 {
+                            Toasts::about(
+                                Outcome::Failed,
+                                "toast-spotify-import-skipped",
+                                skipped.to_string(),
+                                cx,
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        log::warn!("vault: Spotify import failed: {error:#}");
+                        Toasts::about(
+                            Outcome::Failed,
+                            "toast-import-failed",
+                            format!("{error:#}"),
+                            cx,
+                        );
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
     /// The YouTube playlist an own playlist was imported from, while the account is in Full
     /// mode: edits to it go to the account too.
     fn account_playlist(&mut self, profile: &str, id: &str) -> Option<String> {
@@ -796,7 +853,9 @@ impl Vault {
             Box<dyn std::future::Future<Output = anyhow::Result<()>> + Send>,
         >,
     ) {
-        if account_mode() != Some(AccountMode::Full) {
+        if account_mode() != Some(AccountMode::Full)
+            || self.session.read(cx).provider_slug() == Some("spotify")
+        {
             return;
         }
         let Some(client) = self.client(cx) else {
@@ -1354,7 +1413,11 @@ pub fn apply_account(
                 list.items.iter().map(doc::DocTrack::key).collect::<std::collections::HashSet<_>>(),
             ),
             None => (
-                store.create_playlist(profile, &playlist.name, Some(source)),
+                store.create_playlist(
+                    profile,
+                    &playlist.name,
+                    (!source.starts_with("spotify:")).then_some(source),
+                ),
                 Default::default(),
             ),
         };

@@ -109,6 +109,16 @@ mod tests {
         candidate.duration = original.duration;
         candidate.artists = "Cover Artist".into();
         assert!(!same_recording(&original, &candidate));
+
+        let mut missing = original.clone();
+        missing.id = Some("unmatched".into());
+        let mut tracks = vec![original, missing];
+        let id = tracks[0].id.clone().unwrap();
+        candidate.id = Some("youtube0000".into());
+        candidate.artists = "The Artist".into();
+        let matches = std::collections::HashMap::from([(id, candidate.clone())]);
+        assert_eq!(super::super::apply_matches(&mut tracks, &matches), 1);
+        assert_eq!(tracks, vec![candidate]);
     }
 
     #[test]

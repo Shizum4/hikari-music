@@ -45,6 +45,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.hub_find
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_just_now
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_last_synced
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_never_synced
+import io.github.shizum4.hikarimusic.shared.generated.resources.hub_paused_for_spotify
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_paused_for_youtube
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_no_downloads
 import io.github.shizum4.hikarimusic.shared.generated.resources.hub_not_connected
@@ -111,6 +112,7 @@ internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
                         description =
                             when {
                                 !linked -> stringResource(Res.string.hub_not_connected)
+                                sync.pausedForSpotify -> stringResource(Res.string.hub_paused_for_spotify)
                                 sync.pausedForYouTube -> stringResource(Res.string.hub_paused_for_youtube)
                                 !status.isNullOrEmpty() -> stringResource(Res.string.hub_failed, status.orEmpty())
                                 lastSynced != null -> {
@@ -135,6 +137,7 @@ internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
                         SettingsSubScreenItem(
                             title = stringResource(if (syncing) Res.string.hub_syncing else Res.string.hub_sync_now),
                             description = stringResource(Res.string.hub_no_downloads),
+                            enabled = !sync.pausedForSpotify && !sync.pausedForYouTube,
                             onClick = { if (!syncing) scope.launch { sync.syncOnce() } },
                         ),
                     isFirst = false,

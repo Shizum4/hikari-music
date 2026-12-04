@@ -2398,17 +2398,29 @@ impl SettingsView {
         )
     }
 
+    /// Settings > Spotify account: use Spotify's library or copy its songs into Hikari.
     fn spotify_account_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let session = self.session.read(cx);
-        let account = session.providers().find(|provider| provider.slug == "spotify");
+        let account = session
+            .providers()
+            .find(|provider| provider.slug == "spotify");
         let pending = account.as_ref().is_some_and(|provider| provider.pending);
         let stored = account.as_ref().is_some_and(|provider| provider.stored);
-        let detail = match (pending, account.and_then(|provider| provider.error), session.state()) {
+        let active = account.as_ref().is_some_and(|provider| provider.active);
+        let busy = Sonora::global(cx).vault.read(cx).importing();
+        let detail = match (
+            pending,
+            account.and_then(|provider| provider.error),
+            session.state(),
+        ) {
             (true, _, _) => t!("settings-spotify-account-pending"),
             (_, Some(error), _) => error.summary.into(),
-            (_, _, SessionState::SignedIn(profile)) if stored => {
-                t!("settings-spotify-account-connected", name = &profile.display_name)
+            (_, _, SessionState::SignedIn(profile)) if stored && active => {
+                t!(
+                    "settings-spotify-account-connected",
+                    name = &profile.display_name
+                )
             }
             _ => t!("settings-spotify-account-detail"),
         };
@@ -2417,28 +2429,53 @@ impl SettingsView {
         } else if stored {
             t!("settings-account-disconnect")
         } else {
-            t!("settings-account-connect")
+            t!("settings-spotify-account-connect")
         };
         self.row(
             t!("settings-spotify-account"),
             detail,
             theme.muted_foreground,
             theme.text(Text::Small),
-            Button::new("spotify-account")
-                .label(label)
-                .small()
-                .outline()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.session.update(cx, |session, cx| {
-                        if pending {
-                            session.cancel_sign_in(cx);
-                        } else if stored {
-                            session.forget("spotify", cx);
-                        } else {
-                            session.sign_in("spotify", music::SignIn::Default, cx);
-                        }
-                    });
-                }))
+            div()
+                .flex()
+                .gap_2()
+                .when(!pending, |actions| {
+                    actions.child(
+                        Button::new("spotify-import")
+                            .label(if busy {
+                                t!("settings-importing")
+                            } else {
+                                t!("settings-spotify-account-import")
+                            })
+                            .small()
+                            .outline()
+                            .disabled(busy)
+                            .on_click(|_, _, cx| {
+                                Sonora::global(cx)
+                                    .vault
+                                    .clone()
+                                    .update(cx, |vault, cx| vault.import_spotify(cx));
+                            }),
+                    )
+                })
+                .child(
+                    Button::new("spotify-account")
+                        .label(label)
+                        .small()
+                        .outline()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.session.update(cx, |session, cx| {
+                                if pending {
+                                    session.cancel_sign_in(cx);
+                                } else if stored {
+                                    session.forget("spotify", cx);
+                                } else {
+                                    session.sign_in("spotify", music::SignIn::Default, cx);
+                                }
+                            });
+                        }))
+                        .disabled(busy),
+                )
                 .into_any_element(),
         )
     }

@@ -82,7 +82,10 @@ val appModule =
         single<SpotifySearchSource> { get<SpotifyPlayback>() }
 
         single { HikariLibrary(get(), get()) }
-        single { HubSync(androidContext(), get(), get()) }
+        single {
+            val spotify = get<SpotifyPlayback>()
+            HubSync(androidContext(), get(), get()) { spotify.fullAccount }
+        }
         single { HubConnect(androidContext(), get()) }
 
         single<ImageLoader> {
