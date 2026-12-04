@@ -6,6 +6,8 @@
 
 package io.github.shizum4.hikarimusic.shared.ui.settings
 
+import io.github.shizum4.hikarimusic.shared.generated.resources.spotify_account_overview
+import io.github.shizum4.hikarimusic.shared.generated.resources.spotify_account_title
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
@@ -214,6 +216,13 @@ fun rememberHikariSettingsRegistry(
         SettingsTone.BLUE,
     )
     customPage(
+        SettingsPageId.SPOTIFY_ACCOUNT,
+        stringResource(Res.string.spotify_account_title),
+        stringResource(Res.string.spotify_account_overview),
+        HikariIcons.Outlined.AccountCircle,
+        SettingsTone.ROSE,
+    )
+    customPage(
         SettingsPageId.YOUTUBE_ACCOUNT,
         stringResource(Res.string.ytm_account_title),
         stringResource(Res.string.ytm_account_overview),
@@ -283,7 +292,7 @@ fun rememberHikariSettingsRegistry(
     builder.rootGroup(stringResource(Res.string.settings_privacy_security), SettingsPageId.PRIVACY)
     builder.rootGroup(
         stringResource(Res.string.settings_storage_data),
-        *listOf(SettingsPageId.SYNC, SettingsPageId.YOUTUBE_ACCOUNT, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE)
+        *listOf(SettingsPageId.SYNC, SettingsPageId.YOUTUBE_ACCOUNT, SettingsPageId.SPOTIFY_ACCOUNT, SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE)
             .filter {
                 it in host.availablePages
             }.toTypedArray(),

@@ -1,5 +1,6 @@
 package io.github.shizum4.hikarimusic.android.playback
 
+import io.github.shizum4.hikarimusic.shared.spotify.isSpotifyTrackId
 import android.Manifest
 import android.app.Notification
 import android.app.PendingIntent
@@ -202,7 +203,7 @@ class SongDownloadManager(
             holdsLock.withLock {
                 hold(songs, profile)
                 val downloadedIds = audioCacheManager.downloadedIds(songs.map { it.id })
-                val validSongs = songs.filter { it.id.isNotBlank() && !it.isLocal && it.id !in downloadedIds }.distinctBy { it.id }
+                val validSongs = songs.filter { it.id.isNotBlank() && !isSpotifyTrackId(it.id) && !it.isLocal && it.id !in downloadedIds }.distinctBy { it.id }
                 val added = enqueue(validSongs, inDisplayOrder = inDisplayOrder, prioritize = prioritize)
                 persistence.flush()
                 if (added > 0 && hasRunnableDownloads() && !DownloadService.start(context)) return@withLock 0
@@ -470,13 +471,14 @@ class SongDownloadManager(
         }
 
     private suspend fun enqueue(
-        songs: List<SongItem>,
+        candidates: List<SongItem>,
         trackedPlaylistId: String? = null,
         syncRevision: Long? = null,
         inDisplayOrder: Boolean = false,
         prioritize: Boolean = false,
     ): Int {
         queueRestored.await()
+        val songs = candidates.filterNot { isSpotifyTrackId(it.id) }
         if (songs.isEmpty()) return 0
         val added =
             synchronized(queueLock) {

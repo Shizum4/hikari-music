@@ -1,5 +1,8 @@
 package io.github.shizum4.hikarimusic.android.playback
 
+import org.koin.mp.KoinPlatform
+import io.github.shizum4.hikarimusic.android.spotify.SpotifyDataSource
+import io.github.shizum4.hikarimusic.android.spotify.SpotifyPlayback
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
@@ -3846,6 +3849,16 @@ private fun buildAudioMediaSource(
     onAudioSourceOpened: (SeekableMediaSource) -> Unit = {},
     deferStart: Boolean = false,
 ): MediaSource {
+    if (resource.url.startsWith("hikari-spotify://")) {
+        val spotify = KoinPlatform.getKoin().get<SpotifyPlayback>()
+        return buildStreamingMediaSource(
+            DataSource.Factory { SpotifyDataSource(spotify, resource.durationSeconds ?: 0) },
+            resource.url,
+            resource.mimeType,
+            keepBufferDuringNetworkRecovery = true,
+            tag = resource,
+        )
+    }
     val factory: DataSource.Factory =
         if (resource.isSabr) {
             val bootstrap = resource.sabrBootstrap ?: error("Missing SABR audio bootstrap")

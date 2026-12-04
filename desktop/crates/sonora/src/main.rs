@@ -69,7 +69,9 @@ fn main() {
         });
         match outcome {
             Ok(songs) => {
-                println!("hikari-music: liked {songs} songs into the virtual Library (nothing downloaded)")
+                println!(
+                    "hikari-music: liked {songs} songs into the virtual Library (nothing downloaded)"
+                )
             }
             Err(error) => {
                 eprintln!("hikari-music --like-playlist: {error:#}");
@@ -190,8 +192,10 @@ fn main() {
         }
 
         let database = storage::Database::standard();
-        let providers: Vec<Arc<dyn music::MusicProvider>> =
-            vec![Arc::new(music::youtube::YouTubeProvider::new())];
+        let providers: Vec<Arc<dyn music::MusicProvider>> = vec![
+            Arc::new(music::spotify::SpotifyProvider::from_env()),
+            Arc::new(music::youtube::YouTubeProvider::new()),
+        ];
         let local_provider: Arc<dyn music::MusicProvider> =
             Arc::new(music::local::LocalProvider::new(
                 dirs::cache_dir()
@@ -203,6 +207,7 @@ fn main() {
         let lyrics: Vec<Arc<dyn LyricsProvider>> = vec![
             Arc::new(music::local::LocalLyrics),
             Arc::new(music::youtube::YouTubeLyrics::new()),
+            Arc::new(music::spotify::SpotifyLyrics::from_env()),
             Arc::new(music::musixmatch::Musixmatch::new()),
             Arc::new(music::lrclib::LrcLib::new()),
             Arc::new(music::kugou::Kugou::new()),
@@ -256,7 +261,10 @@ fn main() {
         memory::watch(cx);
 
         open_window(cx);
-        if let Some(query) = std::env::var("HIKARI_MUSIC_PAGE").ok().and_then(|page| page.strip_prefix("search:").map(str::to_owned)) {
+        if let Some(query) = std::env::var("HIKARI_MUSIC_PAGE")
+            .ok()
+            .and_then(|page| page.strip_prefix("search:").map(str::to_owned))
+        {
             views::prefill_search(query, cx);
         }
         let session = Sonora::global(cx).session.clone();
@@ -386,16 +394,43 @@ fn resolve_soundcloud(link: String, cx: &mut App) {
 }
 
 fn resolve_spotify(url: reqwest::Url, cx: &mut App) {
-    let task = state::Io::global(cx).spawn(spotify::resolve(url));
+    let session = Sonora::global(cx).session.clone();
+    let io = state::Io::global(cx);
     cx.spawn(async move |cx| {
-        let outcome = task.await;
+        let deadline = std::time::Instant::now() + Duration::from_secs(12);
+        let spotify_client = loop {
+            let (spotify, restoring, client) = cx.update(|cx| {
+                let session = session.read(cx);
+                (
+                    session.provider_slug() == Some("spotify"),
+                    matches!(session.state(), state::SessionState::Restoring),
+                    session.client(),
+                )
+            });
+            if !spotify {
+                break None;
+            }
+            if let Some(client) = client {
+                break Some(client);
+            }
+            if !restoring || std::time::Instant::now() >= deadline {
+                cx.update(|cx| {
+                    state::Toasts::show(state::Outcome::Failed, "spotify-link-unavailable", cx)
+                });
+                return;
+            }
+            cx.background_executor()
+                .timer(Duration::from_millis(100))
+                .await;
+        };
+        let outcome = io.spawn(spotify::resolve(url, spotify_client)).await;
         cx.update(|cx| match outcome {
             Ok(Ok(spotify::Match::Song(track))) => {
                 let playback = Sonora::global(cx).playback.clone();
                 let id = track.id.clone().unwrap_or_default();
                 // A SoundCloud match has no YouTube radio to start from.
                 playback.update(cx, |playback, cx| {
-                    match music::soundcloud::is_track_id(&id) {
+                    match music::soundcloud::is_track_id(&id) || music::spotify::is_track_id(&id) {
                         true => playback.start(vec![track], 0, None, cx),
                         false => playback.play_origin(state::Origin::radio(id), cx),
                     }
@@ -543,7 +578,14 @@ fn open_window(cx: &mut App) {
             is_resizable: true,
             app_owns_titlebar_drag: true,
             // debug builds get their own id, like their own instance socket, so test windows can be ruled apart
-            app_id: Some(if cfg!(debug_assertions) { "hikari-music-dev" } else { "hikari-music" }.into()),
+            app_id: Some(
+                if cfg!(debug_assertions) {
+                    "hikari-music-dev"
+                } else {
+                    "hikari-music"
+                }
+                .into(),
+            ),
             window_min_size: Some(LEAST_SIZE),
             #[cfg(any(target_os = "linux", target_os = "freebsd"))]
             window_decorations: Some(decorations),

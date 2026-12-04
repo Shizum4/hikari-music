@@ -1,5 +1,6 @@
 package io.github.shizum4.hikarimusic.android.playback
 
+import io.github.shizum4.hikarimusic.shared.spotify.isSpotifyTrackId
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -866,8 +867,9 @@ class PlayerConnection(
         }
     }
 
-    // Podcast episodes and local files have no YouTube radio to follow them.
-    private val SongItem.startsRadio: Boolean get() = !isPodcast && !isLocal && !id.startsWith("local_")
+    // Spotify tracks, podcasts and local files cannot seed YouTube radio.
+    private val SongItem.startsRadio: Boolean
+        get() = !isPodcast && !isLocal && !id.startsWith("local_") && !isSpotifyTrackId(id)
 
     fun playNext(song: SongItem) {
         addToQueue(song, playNext = true)

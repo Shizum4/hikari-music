@@ -57,7 +57,7 @@ data class PlaybackResource(
 
     val isDirectFile: Boolean
         get() =
-            !isSabr && !mimeType.orEmpty().contains("mpegurl", ignoreCase = true) &&
+            !isSabr && !url.startsWith("hikari-spotify://") && !mimeType.orEmpty().contains("mpegurl", ignoreCase = true) &&
                 !mimeType.orEmpty().contains("dash+xml", ignoreCase = true) &&
                 !url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) &&
                 !url.substringBefore('?').endsWith(".mpd", ignoreCase = true)

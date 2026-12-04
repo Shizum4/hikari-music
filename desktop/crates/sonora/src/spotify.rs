@@ -1,7 +1,8 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Result, bail, ensure};
-use music::MusicProvider;
+use music::{MusicApi, MusicProvider};
 use reqwest::{Client, Url, redirect};
 
 const MAX_PAGE_BYTES: usize = 1024 * 1024;
@@ -37,7 +38,7 @@ fn is_spotify(url: &Url) -> bool {
         && matches!(url.host_str(), Some("open.spotify.com" | "spotify.link"))
 }
 
-fn kind(url: &Url) -> Option<Kind> {
+fn item(url: &Url) -> Option<(Kind, &str)> {
     if url.host_str() != Some("open.spotify.com") {
         return None;
     }
@@ -47,23 +48,29 @@ fn kind(url: &Url) -> Option<Kind> {
         category = parts.next()?;
     }
     let id = parts.next()?;
-    if id.len() != 22 || !id.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+    if !music::spotify::is_track_id(id) {
         return None;
     }
     if parts.any(|segment| !segment.is_empty()) {
         return None;
     }
     match category {
-        "track" => Some(Kind::Track),
-        "album" => Some(Kind::Album),
-        "playlist" => Some(Kind::Playlist),
+        "track" => Some((Kind::Track, id)),
+        "album" => Some((Kind::Album, id)),
+        "playlist" => Some((Kind::Playlist, id)),
         _ => None,
     }
 }
 
 pub fn supported_link(link: &str) -> Option<Url> {
-    let mut url = Url::parse(link).ok()?;
-    if !is_spotify(&url) || (url.host_str() == Some("open.spotify.com") && kind(&url).is_none()) {
+    let url = if let Some(uri) = link.strip_prefix("spotify:") {
+        let (kind, id) = uri.split_once(':')?;
+        Url::parse(&format!("https://open.spotify.com/{kind}/{id}"))
+    } else {
+        Url::parse(link)
+    };
+    let mut url = url.ok()?;
+    if !is_spotify(&url) || (url.host_str() == Some("open.spotify.com") && item(&url).is_none()) {
         return None;
     }
     if url.host_str() == Some("open.spotify.com") {
@@ -73,7 +80,7 @@ pub fn supported_link(link: &str) -> Option<Url> {
     Some(url)
 }
 
-async fn fetch(url: Url) -> Result<Metadata> {
+async fn fetch_page(url: Url) -> Result<reqwest::Response> {
     ensure!(is_spotify(&url), "unsupported Spotify link");
     let client = Client::builder()
         .timeout(Duration::from_secs(10))
@@ -85,8 +92,11 @@ async fn fetch(url: Url) -> Result<Metadata> {
             }
         }))
         .build()?;
-    let mut response = client.get(url).send().await?.error_for_status()?;
-    let Some(kind) = kind(response.url()) else {
+    Ok(client.get(url).send().await?.error_for_status()?)
+}
+
+async fn fetch(mut response: reqwest::Response) -> Result<Metadata> {
+    let Some((kind, _)) = item(response.url()) else {
         bail!("unsupported Spotify content");
     };
     let mut bytes = Vec::new();
@@ -107,8 +117,23 @@ pub enum Match {
     Search(String),
 }
 
-pub async fn resolve(url: Url) -> Result<Match> {
-    let metadata = fetch(url).await?;
+pub async fn resolve(url: Url, spotify: Option<Arc<dyn MusicApi>>) -> Result<Match> {
+    if let Some(spotify) = spotify {
+        let url = if item(&url).is_some() {
+            url
+        } else {
+            fetch_page(url).await?.url().clone()
+        };
+        let Some((kind, id)) = item(&url) else {
+            bail!("unsupported Spotify content");
+        };
+        return match kind {
+            Kind::Track => spotify.track(id).await.map(Match::Song),
+            Kind::Album => Ok(Match::Album(id.to_owned())),
+            Kind::Playlist => Ok(Match::Playlist(id.to_owned())),
+        };
+    }
+    let metadata = fetch(fetch_page(url).await?).await?;
     let query = metadata.query();
     let youtube = music::youtube::YouTubeProvider::new()
         .restore()
@@ -261,7 +286,13 @@ mod tests {
     fn validates_direct_and_shared_spotify_links() {
         let direct = "https://open.spotify.com/intl-es/track/6rqhFgbbKwnb9MLmUQDhG6?si=tracking";
         let url = supported_link(direct).unwrap();
-        assert_eq!(kind(&url), Some(Kind::Track));
+        assert_eq!(item(&url), Some((Kind::Track, "6rqhFgbbKwnb9MLmUQDhG6")));
+        assert_eq!(
+            supported_link("spotify:track:6rqhFgbbKwnb9MLmUQDhG6")
+                .as_ref()
+                .and_then(item),
+            item(&url)
+        );
         assert!(url.query().is_none());
         assert!(supported_link("https://spotify.link/share").is_some());
         assert!(

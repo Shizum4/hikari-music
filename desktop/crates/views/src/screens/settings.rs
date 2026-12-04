@@ -117,6 +117,7 @@ enum Slot {
     DownloadLikes,
     Account,
     AccountMode,
+    SpotifyAccount,
     MusicFolder,
     ImportFolder,
     ImportTakeout,
@@ -450,6 +451,7 @@ impl SettingsView {
                 Slot::Title("settings-group-account"),
                 Slot::Account,
                 Slot::AccountMode,
+                Slot::SpotifyAccount,
                 Slot::Title("settings-group-downloads"),
                 Slot::DownloadLikes,
                 Slot::UnlikeAction,
@@ -577,6 +579,10 @@ impl SettingsView {
             Slot::AccountMode => (
                 t!("settings-account-mode"),
                 t!("settings-account-mode-detail"),
+            ),
+            Slot::SpotifyAccount => (
+                t!("settings-spotify-account"),
+                t!("settings-spotify-account-detail"),
             ),
             Slot::MusicFolder => (
                 t!("settings-music-folder"),
@@ -817,6 +823,7 @@ impl SettingsView {
             Slot::DownloadLikes => self.download_likes_row(cx).element,
             Slot::Account => self.account_row(cx).element,
             Slot::AccountMode => self.account_mode_row(cx).element,
+            Slot::SpotifyAccount => self.spotify_account_row(cx).element,
             Slot::MusicFolder => self.music_folder_row(cx).element,
             Slot::ImportFolder => self.import_row(cx).element,
             Slot::ImportTakeout => self.takeout_row(cx).element,
@@ -2388,6 +2395,51 @@ impl SettingsView {
             theme.muted_foreground,
             theme.text(Text::Small),
             actions.into_any_element(),
+        )
+    }
+
+    fn spotify_account_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let session = self.session.read(cx);
+        let account = session.providers().find(|provider| provider.slug == "spotify");
+        let pending = account.as_ref().is_some_and(|provider| provider.pending);
+        let stored = account.as_ref().is_some_and(|provider| provider.stored);
+        let detail = match (pending, account.and_then(|provider| provider.error), session.state()) {
+            (true, _, _) => t!("settings-spotify-account-pending"),
+            (_, Some(error), _) => error.summary.into(),
+            (_, _, SessionState::SignedIn(profile)) if stored => {
+                t!("settings-spotify-account-connected", name = &profile.display_name)
+            }
+            _ => t!("settings-spotify-account-detail"),
+        };
+        let label = if pending {
+            t!("settings-spotify-account-cancel")
+        } else if stored {
+            t!("settings-account-disconnect")
+        } else {
+            t!("settings-account-connect")
+        };
+        self.row(
+            t!("settings-spotify-account"),
+            detail,
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            Button::new("spotify-account")
+                .label(label)
+                .small()
+                .outline()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.session.update(cx, |session, cx| {
+                        if pending {
+                            session.cancel_sign_in(cx);
+                        } else if stored {
+                            session.forget("spotify", cx);
+                        } else {
+                            session.sign_in("spotify", music::SignIn::Default, cx);
+                        }
+                    });
+                }))
+                .into_any_element(),
         )
     }
 
@@ -4029,6 +4081,8 @@ fn import_folder(cx: &mut App) {
 fn reconnect_youtube(cx: &mut App) {
     let session = Sonora::global(cx).session.clone();
     session.update(cx, |session, cx| {
-        session.sign_in("youtube", music::SignIn::Anonymous, cx);
+        if session.provider_slug() != Some("spotify") {
+            session.sign_in("youtube", music::SignIn::Anonymous, cx);
+        }
     });
 }

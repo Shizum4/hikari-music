@@ -215,6 +215,28 @@ sentry {
     authToken.set(sentryAuthToken)
 }
 
+val spotifyNativeOutput = layout.buildDirectory.dir("generated/spotify/jniLibs")
+val spotifyNativeSource = rootProject.layout.projectDirectory.dir("spotify-native")
+val spotifyNativeNdk = libs.versions.androidNdk.get()
+val spotifyNativeSdk = androidComponents.sdkComponents.sdkDirectory
+val spotifyNative = tasks.register<Exec>("buildSpotifyNative") {
+    inputs.files(fileTree(spotifyNativeSource) { exclude("target/**") })
+    inputs.property("ndkVersion", spotifyNativeNdk)
+    outputs.dir(spotifyNativeOutput)
+    val target = spotifyNativeSource.dir("target").asFile
+    commandLine(
+        "bash",
+        spotifyNativeSource.file("build-android.sh").asFile,
+        spotifyNativeSdk.get().dir("ndk/$spotifyNativeNdk").asFile,
+        spotifyNativeOutput.get().asFile,
+        target,
+    )
+}
+
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("JniLibFolders")) dependsOn(spotifyNative)
+}
+
 android {
     namespace = "io.github.shizum4.hikarimusic.android"
     compileSdk {
@@ -232,7 +254,7 @@ android {
         applicationId = "io.github.shizum4.hikarimusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2006
+        versionCode = 2007
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -311,6 +333,7 @@ android {
     }
 
     sourceSets {
+        getByName("main").jniLibs.directories += spotifyNativeOutput.get().asFile.absolutePath
         getByName("test").resources.directories +=
             rootProject
                 .project(

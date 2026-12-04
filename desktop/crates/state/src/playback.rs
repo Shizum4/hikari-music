@@ -637,6 +637,12 @@ impl Playback {
         }
     }
 
+    fn spotify_match_needed(&self, id: &str, cx: &App) -> bool {
+        self.session.read(cx).provider_slug() == Some("spotify")
+            && !music::is_local_id(id)
+            && !music::spotify::is_track_id(id)
+    }
+
     /// Fetches a track ahead, as when the pointer rests on its row, so playing it starts at
     /// once. Asked once per track; the current track is never preloaded.
     pub fn preload(&mut self, track: &Track, cx: &App) {
@@ -649,7 +655,8 @@ impl Playback {
         };
         let source = crate::vault::downloaded_source(id, cx);
         let resolved = source.as_deref().unwrap_or(id);
-        if (!track.playable && source.is_none())
+        if self.spotify_match_needed(resolved, cx)
+            || (!track.playable && source.is_none())
             || self.source_id.as_deref() == Some(resolved)
             || (segue && music::is_local_id(resolved) != self.local_active())
         {
@@ -720,6 +727,14 @@ impl Playback {
             self.throttles = 0;
         }
 
+        let match_track = self.spotify_match_needed(&id, cx)
+            .then(|| self.session.read(cx).client())
+            .flatten()
+            .map(|client| (client, track.clone()));
+        if match_track.is_some() && let Some(engine) = self.active_engine() {
+            engine.pause();
+        }
+
         self.track = Some(track.clone());
         self.source_id = Some(id.clone());
         self.state = PlaybackState::Loading;
@@ -740,12 +755,28 @@ impl Playback {
             .unwrap_or_default()
             .max(start.debounce());
 
+        let io = crate::Io::global(cx);
         self.load = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(wait).await;
+            let preferred = if let Some((client, track)) = match_track {
+                io.spawn(async move {
+                    tokio::time::timeout(Duration::from_secs(8), client.preferred_track(&track)).await?
+                }).await.map_err(anyhow::Error::from).and_then(|result| result)
+            } else {
+                Ok(None)
+            };
             this.update(cx, |this, cx| {
                 if this.intent == Intent::Pause {
                     return this.hold(at, cx);
                 }
+                let id = match preferred {
+                    Ok(track) => track.and_then(|track| track.id).unwrap_or(id),
+                    Err(error) => {
+                        let reason = crate::blamed(&error, cx);
+                        return this.failed(reason, cx);
+                    }
+                };
+                this.source_id = Some(id.clone());
                 let Some(engine) = this.engine_for(&id) else {
                     return;
                 };
@@ -1898,6 +1929,9 @@ impl Playback {
         };
         let id = crate::vault::downloaded_source(id, cx).unwrap_or_else(|| id.to_owned());
         self.source_id = Some(id.clone());
+        if self.spotify_match_needed(&id, cx) {
+            return;
+        }
         let Some(engine) = self.engine_for(&id) else {
             return;
         };

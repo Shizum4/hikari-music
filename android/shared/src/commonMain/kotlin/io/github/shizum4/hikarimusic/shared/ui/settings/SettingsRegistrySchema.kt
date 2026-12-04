@@ -49,6 +49,7 @@ enum class SettingsPageId {
     STORAGE,
     SYNC,
     YOUTUBE_ACCOUNT,
+    SPOTIFY_ACCOUNT,
     BACKUP_RESTORE,
     UPDATES,
     UPDATE_DETAILS,

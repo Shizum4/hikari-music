@@ -190,6 +190,11 @@ class SearchViewModel(
                     val summary =
                         repository.getSearchSummary(currentQuery, recordSearchHistory = recordSearchHistory)
                     publishSummary(currentQuery, summary)
+                    if (summary.spotifyFirst) {
+                        soundCloudResults?.cancel()
+                        soundCloudCollections?.cancel()
+                        return@launch
+                    }
 
                     val fallbackArtists = if (summary.summaries.none { shelf -> shelf.items.any { it is ArtistItem } }) {
                         async {
@@ -258,6 +263,10 @@ class SearchViewModel(
                         (withTimeoutOrNull(12_000) {
                             repository.searchFiltered(currentQuery, filter, recordSearchHistory = recordSearchHistory)
                         } ?: SearchResultPage(emptyList(), null, onlineSearchFailed = true)).let { page ->
+                            if (page.spotifyFirst) {
+                                cloud.cancel()
+                                return@let page
+                            }
                             val cloudItems = cloud.await()
                             val items = mergeSoundCloudResults(
                                 listOf(SearchSummary(filter.label, page.items)),

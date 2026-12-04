@@ -5816,4 +5816,10 @@
     <string name="download_progress_notifications">Download progress notifications</string>
     <string name="download_completion_notifications">Download completion notifications</string>
     <string name="download_priority_feedback">%1$s moved to the front of the download queue</string>
+    <string name="spotify_account_title">Spotify account</string>
+    <string name="spotify_account_overview">Play and search Spotify with a Premium account.</string>
+    <string name="spotify_account_sign_in">Connect Spotify</string>
+    <string name="spotify_account_sign_out">Disconnect Spotify</string>
+    <string name="spotify_account_connecting">Waiting for Spotify sign-in…</string>
+    <string name="spotify_account_cancel">Cancel sign-in</string>
 </resources>

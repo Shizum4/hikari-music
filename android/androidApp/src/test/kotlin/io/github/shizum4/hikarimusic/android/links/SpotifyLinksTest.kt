@@ -14,6 +14,8 @@ class SpotifyLinksTest {
         val id = "6rqhFgbbKwnb9MLmUQDhG6"
         assertNotNull(SpotifyLinks.parseLink("https://open.spotify.com/intl-es/track/$id?si=share"))
         assertNotNull(SpotifyLinks.parseLink("https://spotify.link/example"))
+        assertEquals("https://open.spotify.com/track/$id", SpotifyLinks.parseLink("spotify:track:$id").toString())
+        assertNull(SpotifyLinks.parseLink("spotify:episode:$id"))
         assertNull(SpotifyLinks.parseLink("https://open.spotify.com:8443/track/$id"))
         assertNull(SpotifyLinks.parseLink("https://open.spotify.com@example.org/track/$id"))
     }

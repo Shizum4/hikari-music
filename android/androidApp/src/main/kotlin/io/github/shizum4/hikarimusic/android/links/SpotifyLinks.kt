@@ -33,7 +33,14 @@ internal object SpotifyLinks {
     }
 
     fun parseLink(raw: String): HttpUrl? {
-        val url = raw.toHttpUrlOrNull()?.takeIf(::isSpotify) ?: return null
+        val candidate = if (raw.startsWith("spotify:")) {
+            val item = raw.removePrefix("spotify:").split(':')
+            if (item.size != 2 || !idPattern.matches(item[1])) return null
+            "https://open.spotify.com/${item[0]}/${item[1]}"
+        } else {
+            raw
+        }
+        val url = candidate.toHttpUrlOrNull()?.takeIf(::isSpotify) ?: return null
         if (url.host == "spotify.link") return url.newBuilder().fragment(null).build()
         if (kind(url) == null) return null
         return url.newBuilder().query(null).fragment(null).build()
@@ -57,6 +64,25 @@ internal object SpotifyLinks {
             else -> null
         }
     }
+
+    suspend fun playbackUri(start: HttpUrl): String? =
+        withContext(Dispatchers.IO) {
+            var url = start
+            repeat(5) {
+                if (!isSpotify(url)) return@withContext null
+                val kind = kind(url)
+                if (kind != null) {
+                    val id = url.pathSegments.dropLastWhile { it.isEmpty() }.last()
+                    return@withContext "spotify:${kind.name.lowercase(Locale.ROOT)}:$id"
+                }
+                if (url.host != "spotify.link") return@withContext null
+                client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                    if (!response.isRedirect) return@withContext null
+                    url = response.header("Location")?.let(url::resolve) ?: return@withContext null
+                }
+            }
+            null
+        }
 
     suspend fun metadata(start: HttpUrl): Metadata? =
         withContext(Dispatchers.IO) {

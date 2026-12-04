@@ -1,5 +1,7 @@
 package io.github.shizum4.hikarimusic.android.di
 
+import io.github.shizum4.hikarimusic.shared.spotify.SpotifySearchSource
+import io.github.shizum4.hikarimusic.android.spotify.SpotifyPlayback
 import coil3.ImageLoader
 import coil3.imageLoader
 import io.github.shizum4.hikarimusic.android.playback.AudioCacheManager
@@ -76,6 +78,8 @@ val appModule =
         }
 
         single<SoundCloudSource> { NewPipeSoundCloud() }
+        single { SpotifyPlayback(androidContext()) }
+        single<SpotifySearchSource> { get<SpotifyPlayback>() }
 
         single { HikariLibrary(get(), get()) }
         single { HubSync(androidContext(), get(), get()) }

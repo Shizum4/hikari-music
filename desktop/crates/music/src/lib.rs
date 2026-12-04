@@ -21,6 +21,7 @@ pub mod scrobble;
 mod sink;
 pub mod soundcloud;
 mod spectrum;
+pub mod spotify;
 mod stream;
 pub mod takeout;
 mod trim;
@@ -188,6 +189,11 @@ pub trait MusicApi: Send + Sync {
     }
 
     async fn track(&self, track_id: &str) -> Result<Track>;
+
+    /// Looks up the same recording in the active provider for a track from another catalogue.
+    async fn preferred_track(&self, _track: &Track) -> Result<Option<Track>> {
+        Ok(None)
+    }
 
     /// Delete a track file from disk (only for local provider)
     async fn delete_track_file(&self, _track_id: &str) -> Result<()> {

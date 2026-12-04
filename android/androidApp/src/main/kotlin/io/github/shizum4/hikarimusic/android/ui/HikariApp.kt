@@ -2,6 +2,7 @@
 
 package io.github.shizum4.hikarimusic.android.ui
 
+import io.github.shizum4.hikarimusic.android.spotify.SpotifyPlayback
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
@@ -625,6 +626,7 @@ fun HikariApp(
         val downloadManager: SongDownloadManager = koinInject()
         val database: MusicDatabase = koinInject()
         val soundCloud: SoundCloudSource = koinInject()
+        val spotifyPlayback: SpotifyPlayback = koinInject()
         val downloadedSongIds by
             remember(database, Settings.shared.currentProfileId) {
                 database.dao().hikariDownloadedIds(Settings.shared.currentProfileId).distinctUntilChanged().map { ids ->
@@ -1123,6 +1125,29 @@ fun HikariApp(
                         }
                         val destination =
                             if (incoming is IncomingDestination.Spotify) {
+                                if (spotifyPlayback.configured) {
+                                    try {
+                                        val uri = SpotifyLinks.playbackUri(incoming.url)
+                                        if (uri != null) {
+                                            if (uri.startsWith("spotify:track:")) {
+                                                playerConnection.playSong(spotifyPlayback.track(uri.substringAfterLast(':')), "")
+                                            } else {
+                                                val songs = spotifyPlayback.collection(uri)
+                                                if (songs.isEmpty()) {
+                                                    coroutineScope.launch { snackbarHostState.showSnackbar(spotifyUnavailable) }
+                                                } else {
+                                                    playerConnection.playQueue(songs, finite = true)
+                                                }
+                                            }
+                                            onIncomingIntentConsumed(intent)
+                                            return@LaunchedEffect
+                                        }
+                                    } catch (_: java.io.IOException) {
+                                        coroutineScope.launch { snackbarHostState.showSnackbar(spotifyUnavailable) }
+                                        onIncomingIntentConsumed(intent)
+                                        return@LaunchedEffect
+                                    }
+                                }
                                 val metadata =
                                     try {
                                         SpotifyLinks.metadata(incoming.url)

@@ -40,6 +40,14 @@ time.workspace = true
 tokio.workspace = true
 ytmusic.workspace = true
 
+futures.workspace = true
+jiff.workspace = true
+librespot-core.workspace = true
+librespot-playback.workspace = true
+librespot-protocol.workspace = true
+oauth2.workspace = true
+protobuf.workspace = true
+
 [dev-dependencies]
 env_logger.workspace = true
 rustls.workspace = true

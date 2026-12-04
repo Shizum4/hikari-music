@@ -1,5 +1,6 @@
 package io.github.shizum4.hikarimusic.shared.api
 
+import io.github.shizum4.hikarimusic.shared.spotify.SpotifySearchSource
 import com.metrolist.innertubex.InnerTube
 import com.metrolist.innertubex.InnerTubeHttpException
 import com.metrolist.innertubex.bodyAsTextLimited
@@ -1706,6 +1707,12 @@ class YouTubeRepository(
 
     private val searchOperations = YouTubeSearchOperations(innerTube)
 
+    private suspend fun primarySpotifySongs(query: String): List<SongItem> {
+        if (query.isBlank()) return emptyList()
+        val spotify = KoinPlatform.getKoinOrNull()?.getOrNull<SpotifySearchSource>()
+        return if (spotify?.configured == true) spotify.searchSongs(query) else emptyList()
+    }
+
     suspend fun search(
         query: String,
         recordSearchHistory: Boolean = false,
@@ -1728,6 +1735,15 @@ class YouTubeRepository(
         query: String,
         recordSearchHistory: Boolean = false,
     ): SearchSummaryPage {
+        if (PlaybackNetworkStateStore.current.connected) {
+            val songs = primarySpotifySongs(query)
+            if (songs.isNotEmpty()) {
+                return SearchSummaryPage(
+                    listOf(SearchSummary("Spotify", BlockedContent.filterItems(songs))),
+                    spotifyFirst = true,
+                )
+            }
+        }
         val wasConnected = PlaybackNetworkStateStore.current.connected
         val remote =
             if (wasConnected) {
@@ -1793,6 +1809,12 @@ class YouTubeRepository(
         allowOfflineFallback: Boolean = true,
     ): SearchResultPage {
         check(allowOfflineFallback || PlaybackNetworkStateStore.current.connected) { "Network unavailable for track resolution" }
+        if (filter == SearchFilter.SONG && continuation == null && allowOfflineFallback &&
+            PlaybackNetworkStateStore.current.connected
+        ) {
+            val songs = primarySpotifySongs(query)
+            if (songs.isNotEmpty()) return SearchResultPage(BlockedContent.filterItems(songs), spotifyFirst = true)
+        }
         val wasConnected = PlaybackNetworkStateStore.current.connected
         val remote =
             if (wasConnected) {

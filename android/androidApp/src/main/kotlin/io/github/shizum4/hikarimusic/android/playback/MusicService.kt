@@ -1,5 +1,8 @@
 package io.github.shizum4.hikarimusic.android.playback
 
+import io.github.shizum4.hikarimusic.android.spotify.SpotifyPlayback
+import io.github.shizum4.hikarimusic.android.spotify.spotifyResource
+import io.github.shizum4.hikarimusic.shared.spotify.isSpotifyTrackId
 import io.github.shizum4.hikarimusic.android.sync.HubConnect
 import io.github.shizum4.hikarimusic.android.sync.HubSync
 import io.github.shizum4.hikarimusic.android.sync.number
@@ -3104,6 +3107,18 @@ class MusicService :
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {
             val connected = PlaybackNetworkStateStore.current.connected
+            if (isSpotifyTrackId(song.id)) {
+                return@withContext if (connected) PlaybackFetchResult(resource = song.spotifyResource()) else PlaybackFetchResult()
+            }
+            val spotify = getKoin().get<SpotifyPlayback>()
+            if (connected && spotify.configured && !song.isLocal && !song.id.startsWith("local_") && !song.isPodcast && !song.isVideoSong) {
+                val equivalent = try {
+                    spotify.preferredTrack(song)
+                } catch (error: java.io.IOException) {
+                    return@withContext PlaybackFetchResult(errorReason = error.message, failure = error)
+                }
+                if (equivalent != null) return@withContext PlaybackFetchResult(resource = equivalent.spotifyResource(song.id))
+            }
             // Video mode stays on across songs, but a plain song has no video of its own, so its saved file wins.
             val skipSavedAudio = wantVideo && connected && (song.isVideoSong || song.isPodcast)
             cachedAudioResource(skipSavedAudio) { audioCacheManager.getCachedPlaybackResource(song) }

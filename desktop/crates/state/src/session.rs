@@ -137,8 +137,12 @@ impl Session {
         let local_folders = settings.read(cx).local_folders().to_vec();
         let active = providers
             .iter()
-            .position(|provider| provider.slug() == remembered)
-            // a first run remembers nothing, so it starts on the first provider that is ready
+            .position(|provider| provider.slug() == "spotify" && provider.stored())
+            .or_else(|| {
+                providers
+                    .iter()
+                    .position(|provider| provider.slug() == remembered && provider.stored())
+            })
             .or_else(|| providers.iter().position(|provider| provider.stored()));
         let local_playback = local_provider.playback_factory();
         let mut session = Self {
@@ -272,7 +276,9 @@ impl Session {
     }
 
     pub fn switch(&mut self, slug: &str, cx: &mut Context<Self>) {
-        if self.is_pending() {
+        if self.is_pending()
+            || (slug != "spotify" && self.provider_slug() == Some("spotify") && self.authenticated)
+        {
             return;
         }
         let Some(index) = self
