@@ -32,7 +32,7 @@ internal object SpotifyLinks {
         val query: String get() = listOfNotNull(title, artist).joinToString(" ")
     }
 
-    fun parseLink(raw: String): HttpUrl? {
+    private fun spotifyUrl(raw: String): HttpUrl? {
         val candidate = if (raw.startsWith("spotify:")) {
             val item = raw.removePrefix("spotify:").split(':')
             if (item.size != 2 || !idPattern.matches(item[1])) return null
@@ -40,7 +40,11 @@ internal object SpotifyLinks {
         } else {
             raw
         }
-        val url = candidate.toHttpUrlOrNull()?.takeIf(::isSpotify) ?: return null
+        return candidate.toHttpUrlOrNull()?.takeIf(::isSpotify)
+    }
+
+    fun parseLink(raw: String): HttpUrl? {
+        val url = spotifyUrl(raw) ?: return null
         if (url.host == "spotify.link") return url.newBuilder().fragment(null).build()
         if (kind(url) == null) return null
         return url.newBuilder().query(null).fragment(null).build()
@@ -54,9 +58,7 @@ internal object SpotifyLinks {
             (url.host == "spotify.link" || url.host == "open.spotify.com")
 
     private fun kind(url: HttpUrl): Kind? {
-        if (url.host != "open.spotify.com") return null
-        val parts = url.pathSegments.dropWhile { it.startsWith("intl-") }.dropLastWhile { it.isEmpty() }
-        if (parts.size != 2 || !idPattern.matches(parts[1])) return null
+        val parts = itemPath(url) ?: return null
         return when (parts[0]) {
             "track" -> Kind.TRACK
             "album" -> Kind.ALBUM
@@ -65,11 +67,28 @@ internal object SpotifyLinks {
         }
     }
 
-    suspend fun playbackUri(start: HttpUrl): String? =
+    private fun itemPath(url: HttpUrl): List<String>? {
+        if (url.host != "open.spotify.com") return null
+        val parts = url.pathSegments.dropWhile { it.startsWith("intl-") }.dropLastWhile { it.isEmpty() }
+        return parts.takeIf { it.size == 2 && idPattern.matches(it[1]) }
+    }
+
+    suspend fun libraryUri(raw: String): String? = spotifyUrl(raw.trim())?.let { resolveUri(it, includeArtist = true) }
+
+    suspend fun playbackUri(start: HttpUrl): String? = resolveUri(start, includeArtist = false)
+
+    private suspend fun resolveUri(
+        start: HttpUrl,
+        includeArtist: Boolean,
+    ): String? =
         withContext(Dispatchers.IO) {
             var url = start
             repeat(5) {
                 if (!isSpotify(url)) return@withContext null
+                if (includeArtist) {
+                    val parts = itemPath(url)
+                    if (parts?.first() == "artist") return@withContext "spotify:artist:${parts[1]}"
+                }
                 val kind = kind(url)
                 if (kind != null) {
                     val id = url.pathSegments.dropLastWhile { it.isEmpty() }.last()

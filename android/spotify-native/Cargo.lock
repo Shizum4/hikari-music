@@ -668,12 +668,15 @@ name = "hikari-spotify-android"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "http",
  "jni",
  "librespot-core",
  "librespot-metadata",
  "librespot-playback",
  "librespot-protocol",
  "percent-encoding",
+ "protobuf",
+ "protobuf-codegen",
  "serde",
  "serde_json",
  "tokio",

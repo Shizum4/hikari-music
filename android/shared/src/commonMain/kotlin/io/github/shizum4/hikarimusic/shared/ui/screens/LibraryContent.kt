@@ -262,6 +262,7 @@ fun LibraryContent(
     onSearchDescendingChange: (Boolean) -> Unit = {},
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
     presentation: LibraryPresentation = remember { LibraryPresentation() },
+    headerAction: (@Composable () -> Unit)? = null,
 ) {
     val currentSongIdState = rememberUpdatedState(currentSongId)
     val isPlayingState = rememberUpdatedState(isPlaying)
@@ -489,6 +490,11 @@ fun LibraryContent(
                                 onFilterChange = onFilterChange,
                                 onGridViewChange = onGridViewChange,
                             )
+                        }
+                        if (headerAction != null) {
+                            item(key = "library_header_action", span = { GridItemSpan(maxLineSpan) }) {
+                                headerAction()
+                            }
                         }
                         if (onSearchQueryChange != null) {
                             item(key = "library_search", contentType = "search", span = { GridItemSpan(maxLineSpan) }) {

@@ -11,6 +11,9 @@ import io.github.shizum4.hikarimusic.shared.model.SongItem
 import io.github.shizum4.hikarimusic.shared.spotify.SpotifySearchSource
 import io.github.shizum4.hikarimusic.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -26,7 +29,6 @@ import java.net.URL
 import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlin.coroutines.coroutineContext
-import kotlinx.coroutines.ensureActive
 
 @Keep
 internal object SpotifyNative {
@@ -39,10 +41,26 @@ internal object SpotifyNative {
     external fun search(query: String): String
     external fun track(id: String): String
     external fun collection(uri: String): String
+
+    external fun library(view: String): String
+
+    external fun editLibrary(
+        uri: String,
+        playlist: String?,
+        occurrence: Int,
+        saved: Boolean,
+    )
+
     external fun open(id: String, positionMs: Int): Long
     external fun read(handle: Long): ByteArray?
     external fun close(handle: Long)
 }
+
+internal data class SpotifyLibraryEntry(
+    val uri: String,
+    val title: String?,
+    val canEdit: Boolean,
+)
 
 internal class SpotifyPlayback(
     private val context: Context,
@@ -53,6 +71,8 @@ internal class SpotifyPlayback(
     private val accountLock = Mutex()
     val fullAccount: Boolean get() = configured && preferences.getBoolean("full", false)
     override val configured: Boolean get() = credential.isFile
+    private val fullAccountState = MutableStateFlow(fullAccount)
+    val fullAccountEnabled = fullAccountState.asStateFlow()
 
     suspend fun connectAccount(full: Boolean): String = accountLock.withLock {
         withContext(Dispatchers.IO) {
@@ -61,6 +81,7 @@ internal class SpotifyPlayback(
             saveAccountMode(full)
             SpotifyNative.connect(directory.path, CLIENT_ID, token).also {
                 check(configured) { "Could not save the Spotify session" }
+                fullAccountState.value = fullAccount
             }
         }
     }
@@ -69,6 +90,7 @@ internal class SpotifyPlayback(
         withContext(Dispatchers.IO) {
             check(configured) { "Connect Spotify first" }
             saveAccountMode(full)
+            fullAccountState.value = fullAccount
         }
     }
 
@@ -81,6 +103,7 @@ internal class SpotifyPlayback(
     suspend fun disconnect() = accountLock.withLock {
         withContext(Dispatchers.IO) {
             if (credential.exists() && !credential.delete()) throw IOException("Could not remove the Spotify session")
+            fullAccountState.value = false
             preferences.edit().remove("full").apply()
             SpotifyNative.disconnect()
         }
@@ -107,6 +130,46 @@ internal class SpotifyPlayback(
     suspend fun collection(uri: String): List<SongItem> = withContext(Dispatchers.IO) {
         restore()
         SpotifyNative.collection(uri).songs()
+    }
+
+    suspend fun libraryEntries(section: String): List<SpotifyLibraryEntry> =
+        readLibrary(section) { result ->
+            val entries = JSONArray(result)
+            List(entries.length()) { index ->
+                val entry = entries.getJSONObject(index)
+                SpotifyLibraryEntry(
+                    uri = entry.getString("uri"),
+                    title = if (entry.isNull("title")) null else entry.getString("title"),
+                    canEdit = entry.getBoolean("can_edit"),
+                )
+            }
+        }
+
+    suspend fun librarySongs(uri: String): List<SongItem> = readLibrary(uri) { it.songs() }
+
+    private suspend fun <T> readLibrary(
+        view: String,
+        parse: (String) -> T,
+    ): T =
+        withContext(Dispatchers.IO) {
+            check(fullAccount) { "Connect Spotify in Full account mode first" }
+            restore()
+            parse(SpotifyNative.library(view))
+        }
+
+    suspend fun editLibrary(
+        uri: String,
+        saved: Boolean,
+        playlist: String? = null,
+        occurrence: Int = 0,
+    ) {
+        accountLock.withLock {
+            withContext(Dispatchers.IO) {
+                check(fullAccount) { "Connect Spotify in Full account mode first" }
+                restore()
+                SpotifyNative.editLibrary(uri, playlist, occurrence, saved)
+            }
+        }
     }
 
     suspend fun preferredTrack(original: SongItem): SongItem? {

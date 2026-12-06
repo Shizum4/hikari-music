@@ -5822,9 +5822,16 @@
     <string name="spotify_account_playback">Playback only</string>
     <string name="spotify_account_full">Full account</string>
     <string name="spotify_account_playback_active">Spotify playback is connected. Hikari library sync is available.</string>
-    <string name="spotify_account_full_active">Spotify playback is connected and Hikari library sync is paused. You can import your Spotify songs below.</string>
+    <string name="spotify_account_full_active">Spotify playback is connected. Open Spotify library in Library to browse and edit your account. Hikari cloud sync is paused.</string>
     <string name="hub_paused_for_spotify">Hikari library sync is paused while the full Spotify account is connected.</string>
     <string name="spotify_account_sign_out">Disconnect Spotify</string>
+    <string name="spotify_library">Spotify library</string>
+    <string name="spotify_library_link">Spotify link or URI</string>
+    <string name="spotify_library_invalid_link">Enter a link to a Spotify track, album, artist or playlist.</string>
+    <string name="spotify_library_invalid_track_link">Enter a link to a Spotify track.</string>
+    <string name="spotify_library_updated">Spotify library updated</string>
+    <string name="spotify_library_edit_error">Could not update Spotify. Check access and refresh before trying again.</string>
+    <string name="spotify_library_load_error">Could not load your Spotify library</string>
     <string name="spotify_account_connecting">Waiting for Spotify sign-in…</string>
     <string name="spotify_account_cancel">Cancel sign-in</string>
 </resources>

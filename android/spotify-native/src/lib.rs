@@ -391,3 +391,5 @@ extern "system" fn Java_io_github_shizum4_hikarimusic_android_spotify_SpotifyNat
     let stream = STREAMS.lock().unwrap().remove(&handle);
     drop(stream);
 }
+
+mod library;

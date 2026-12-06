@@ -220,6 +220,7 @@ import io.github.shizum4.hikarimusic.android.ui.screens.RecognitionHistoryScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.RecognitionScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.SearchScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.SettingsScreen
+import io.github.shizum4.hikarimusic.android.ui.screens.SpotifyLibraryScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAboutScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAutoScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidWrappedScreen
@@ -2449,12 +2450,17 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToPlaylistImport = { navigator.navigate(Screen.PlaylistImport) },
+                onNavigateToSpotifyLibrary = { navigator.navigate(Screen.SpotifyLibrary) },
                 onNavigateToAutoPlaylist = { type ->
                     // Keep podcast auto playlists on the Library stack so Back returns to the podcast library.
                     navigator.navigate(Screen.Library)
                     navigator.navigate(Screen.AutoPlaylist(type))
                 },
             )
+        }
+
+        entry<Screen.SpotifyLibrary>(metadata = navTabMetadata) {
+            SpotifyLibraryScreen(koinInject(), onBack = { navigator.goBack() })
         }
 
         entry<Screen.Search>(metadata = navTabMetadata) {

@@ -3,6 +3,7 @@ package io.github.shizum4.hikarimusic.android.links
 import io.github.shizum4.hikarimusic.android.ui.IncomingDestination
 import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.SongItem
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -19,6 +20,18 @@ class SpotifyLinksTest {
         assertNull(SpotifyLinks.parseLink("https://open.spotify.com:8443/track/$id"))
         assertNull(SpotifyLinks.parseLink("https://open.spotify.com@example.org/track/$id"))
     }
+
+    @Test
+    fun resolvesArtistLinksForLibraryEditsWithoutChangingPlaybackLinks() =
+        runBlocking {
+            val id = "6rqhFgbbKwnb9MLmUQDhG6"
+            val artist = "https://open.spotify.com/intl-es/artist/$id?si=share"
+            assertEquals("spotify:artist:$id", SpotifyLinks.libraryUri(artist))
+            assertEquals("spotify:track:$id", SpotifyLinks.libraryUri("spotify:track:$id"))
+            assertNull(SpotifyLinks.parseLink(artist))
+            assertNull(SpotifyLinks.libraryUri("https://open.spotify.com@example.org/artist/$id"))
+            assertNull(SpotifyLinks.libraryUri("spotify:episode:$id"))
+        }
 
     @Test
     fun decodesPublicMetadataAndRequiresTheRightArtist() {
