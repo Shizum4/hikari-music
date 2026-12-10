@@ -4,7 +4,32 @@ How the phone and the PC share each profile's library, and how Listen Together w
 machine-readable contract (schemas, fixtures, reference merge) is in [`protocol/`](../protocol/README.md).
 When this file and `protocol/` disagree, `protocol/check.py` is right.
 
-## Model
+## Direct library sync
+
+Use **Settings → Sync with your PC → Direct library sync** on Android and Quest.
+Generate a pairing code on one device and enter it for the intended library
+profile on every other device. Each device can send and receive. Direct sync
+runs while the app is open and exchanges library metadata, including deletes.
+Downloaded audio files remain on each device.
+
+On desktop, open Hikari Music on the profile you want to pair. Run
+`hikari-music --pair-peer` and paste the same code at the prompt, then restart
+the app. The command pairs the currently selected profile. If you need to
+turn desktop pairing off, remove `peer-sync.json` from Hikari Music's per-user
+configuration directory and restart the app. Run the command again to re-pair.
+
+Devices discover each other on the same network if it allows device-to-device
+traffic. If discovery is unavailable or you're using an existing private
+mesh, add the other device's reachable address in the Android dialog, or pass
+it after `--pair-peer` on desktop. Direct library sync uses TCP and UDP port
+18797. Remote devices need a network route and overlapping online time.
+
+Android uses direct library sync when PC sync is disconnected. Full account
+modes still pause local library sync. The Listen Together and hub-based Hikari
+Connect WebSockets continue to use the hub described below. Android Device
+Connect has its own nearby playback pairing.
+
+## PC sync model
 
 Copied from Hikari (`~/Documents/oCode/Hikari/server/tubehaus_server.py`, its phone client
 `android/common/src/app/tubehaus/data/ServerSync.kt`):

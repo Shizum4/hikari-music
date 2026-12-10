@@ -3,6 +3,7 @@
 //! reads and writes the same files under the same lock, so both can run at once.
 
 mod connect;
+mod nearby;
 mod net;
 mod protocol;
 mod store;
@@ -34,6 +35,19 @@ struct Hub {
     connect: connect::Profiles,
 }
 
+pub fn configure_nearby(addresses: Vec<String>) -> Result<()> {
+    nearby::configure(addresses)
+}
+
+pub fn start_nearby(handle: &tokio::runtime::Handle) {
+    handle.spawn(async {
+        if let Err(error) = nearby::run().await {
+            log::error!("Direct library sync: {error:#}");
+        }
+    });
+}
+
+#[cfg(target_os = "linux")]
 pub fn run() -> Result<()> {
     let config = net::Config::from_env()?;
     let schema = Arc::new(protocol::validator()?);
@@ -57,6 +71,7 @@ pub fn run() -> Result<()> {
         ))
 }
 
+#[cfg(target_os = "linux")]
 async fn serve(config: net::Config, app: Router) -> Result<()> {
     if config.addresses.is_empty() {
         log::warn!("hub: HIKARI_MUSIC_BIND is empty, no phone can connect");

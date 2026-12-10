@@ -6,7 +6,6 @@ mod assets;
 mod browser;
 mod dock;
 mod http;
-#[cfg(target_os = "linux")]
 mod hub;
 mod logging;
 mod memory;
@@ -51,6 +50,15 @@ fn main() {
         return;
     }
     let all: Vec<String> = std::env::args().collect();
+    if let [_, command, addresses @ ..] = all.as_slice()
+        && command == "--pair-peer"
+    {
+        if let Err(error) = hub::configure_nearby(addresses.to_vec()) {
+            eprintln!("hikari-music: {error:#}");
+            exit(1);
+        }
+        return;
+    }
     if let [_, flag, playlist] = all.as_slice()
         && flag == "--like-playlist"
     {
@@ -176,6 +184,8 @@ fn main() {
             return;
         }
     };
+
+    hub::start_nearby(&io.handle());
 
     let app = gpui_platform::application()
         .with_assets(assets::Assets)

@@ -16,6 +16,9 @@ bundled-sqlite = ["state/bundled-sqlite"]
 
 [dependencies]
 serde_json.workspace = true
+base64.workspace = true
+ring = "0.17"
+tempfile.workspace = true
 serde.workspace = true
 profile-vault.workspace = true
 jsonschema.workspace = true
@@ -66,7 +69,6 @@ windows.workspace = true
 windows-sys.workspace = true
 
 [dev-dependencies]
-tempfile = { workspace = true }
 tower = { version = "0.5", features = ["util"] }
 tokio = { workspace = true, features = ["rt", "signal", "macros", "test-util"] }
 tokio-tungstenite.workspace = true
