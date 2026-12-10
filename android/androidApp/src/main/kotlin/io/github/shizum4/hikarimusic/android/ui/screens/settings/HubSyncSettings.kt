@@ -5,6 +5,8 @@
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,7 @@ import io.github.shizum4.hikarimusic.android.playback.hasShiori
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.shizum4.hikarimusic.android.deviceconnect.AndroidDeviceConnect
 import io.github.shizum4.hikarimusic.android.sync.HubSync
 import io.github.shizum4.hikarimusic.shared.generated.resources.Res
 import io.github.shizum4.hikarimusic.shared.generated.resources.cancel
@@ -79,6 +82,11 @@ internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
     val nearby by nearbyFlow.collectAsState(initial = HubSync.NearbySettings("", ""))
     var nearbyEdit by remember { mutableStateOf<HubSync.NearbySettings?>(null) }
     var invalidCode by remember { mutableStateOf(false) }
+    var nearbyPermissionDenied by remember { mutableStateOf(false) }
+    val nearbyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        nearbyPermissionDenied = !granted
+        if (granted) nearbyEdit = nearby
+    }
     LaunchedEffect(status) { address = sync.address() }
     val linked = address != null
 
@@ -138,11 +146,21 @@ internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
                 item = SettingsSubScreenItem(
                     title = "Direct library sync",
                     description = when {
+                        nearbyPermissionDenied -> "Allow local network access to find paired devices"
                         nearby.code.isEmpty() -> "Share this library with paired devices"
                         lastSynced != null -> "Library exchanged with a paired device"
                         else -> "Waiting for a paired device"
                     },
-                    onClick = { invalidCode = false; nearbyEdit = nearby },
+                    onClick = {
+                        invalidCode = false
+                        val permission = AndroidDeviceConnect.requiredLocalNetworkPermission()
+                        if (permission != null && !AndroidDeviceConnect.canUseLocalNetwork(context)) {
+                            nearbyPermission.launch(permission)
+                        } else {
+                            nearbyPermissionDenied = false
+                            nearbyEdit = nearby
+                        }
+                    },
                 ),
                 isFirst = true,
                 isLast = true,
