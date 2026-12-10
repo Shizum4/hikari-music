@@ -486,6 +486,7 @@ class App :
                         if (target != null) get<PlayerConnection>().ensureConnected()
                     }
                 }
+                launch { sync.runNearby() }
                 sync.run()
             }
         }

@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -186,6 +187,73 @@ class HubSync(
             syncOnce()
             delay(POLL_MS)
         }
+    }
+
+    internal data class NearbySettings(val code: String, val addresses: String, val profile: String? = null)
+
+    internal fun nearbySettings() =
+        merge(
+            library.settledProfile.map { Unit },
+            database.invalidationTracker.createFlow("hikari_meta").map { Unit },
+        ).map {
+            val profile = currentProfile()
+            if (profile == null || address() != null) NearbySettings("", "")
+            else NearbySettings(dao.meta(NEARBY_KEY + profile).orEmpty(), dao.meta(NEARBY_ADDRESSES_KEY + profile).orEmpty(), profile)
+        }.distinctUntilChanged()
+
+    internal fun createNearbyCode(): String = NearbyLibraryTransport.createCode()
+
+    internal suspend fun setNearbySettings(code: String, addresses: String): Boolean = mutex.withLock {
+        val value = code.trim()
+        if (value.isNotEmpty() && NearbyLibraryTransport.decodeCode(value) == null) return@withLock false
+        val profile = currentProfile() ?: return@withLock false
+        database.withDatabaseTransaction {
+            dao.upsertMeta(HikariMeta(NEARBY_KEY + profile, value))
+            dao.upsertMeta(HikariMeta(NEARBY_ADDRESSES_KEY + profile, addresses.trim()))
+        }
+        true
+    }
+
+    internal suspend fun runNearby() {
+        nearbySettings().collectLatest { settings ->
+            val key = NearbyLibraryTransport.decodeCode(settings.code) ?: return@collectLatest
+            val profile = settings.profile ?: return@collectLatest
+            NearbyLibraryTransport.run(
+                key,
+                settings.addresses,
+                snapshot = { nearbyDocument(profile, settings.code) },
+                merge = { mergeNearby(profile, settings.code, it) },
+            )
+        }
+    }
+
+    private suspend fun validNearby(profile: String, code: String): Boolean =
+        !paused && currentProfile() == profile && address() == null && dao.meta(NEARBY_KEY + profile) == code
+
+    private suspend fun nearbyDocument(profile: String, code: String): JsonObject? = mutex.withLock {
+        if (!validNearby(profile, code)) return@withLock null
+        val id = dao.meta(LINK_KEY + profile) ?: profile
+        val shadow = readShadow(profile) ?: emptyDoc(id)
+        val local = build(profile, id, shadow)
+        if (!validNearby(profile, code)) return@withLock null
+        if (local != shadow) writeShadow(profile, local)
+        local
+    }
+
+    private suspend fun mergeNearby(profile: String, code: String, incoming: JsonObject): JsonObject? = mutex.withLock {
+        if (!validNearby(profile, code) || (incoming["v"] as? JsonPrimitive)?.longOrNull != 1L) return@withLock null
+        val id = dao.meta(LINK_KEY + profile) ?: profile
+        val shadow = readShadow(profile) ?: emptyDoc(id)
+        val local = build(profile, id, shadow)
+        val merged = SyncMerge.merge(local, JsonObject(incoming + ("profile" to local.obj("profile"))))
+        if (!validNearby(profile, code)) return@withLock null
+        if (merged != local) {
+            apply(profile, local, merged)
+            SongLikeState.awaitPersistence()
+        }
+        if (merged != shadow) writeShadow(profile, merged)
+        _lastSynced.value = System.currentTimeMillis()
+        merged
     }
 
     internal fun connectTargets() =
@@ -526,6 +594,8 @@ class HubSync(
         private const val HISTORY_LIMIT = 5000
         private const val UNLIKE_ACTION = "unlikeAction"
         private const val HUB_KEY = "sync.hub"
+        private const val NEARBY_KEY = "sync.nearby."
+        private const val NEARBY_ADDRESSES_KEY = "sync.nearby-addresses."
         private const val LINK_KEY = "sync.link."
         private const val REV_KEY = "sync.rev."
         private const val INSTALL_KEY = "sync.install"

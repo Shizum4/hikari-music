@@ -7504,6 +7504,7 @@ version = "0.2.9"
 dependencies = [
  "anyhow",
  "axum",
+ "base64",
  "dirs",
  "embed",
  "env_logger",
@@ -7528,6 +7529,7 @@ dependencies = [
  "raw-window-handle",
  "reqwest 0.13.4",
  "resvg",
+ "ring",
  "router",
  "rustls 0.23.43",
  "serde",
