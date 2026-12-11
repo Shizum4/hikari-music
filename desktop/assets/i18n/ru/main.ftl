@@ -879,3 +879,18 @@ settings-account-mode-import = Импортировать один раз
 settings-account-mode-downloads = Только загрузки
 settings-account-mode-full = Всё
 toast-account-imported = Импортировано элементов из аккаунта YouTube Music: { $name }
+
+settings-music-folder = Папка музыки
+settings-music-folder-open = Открыть
+settings-music-folder-change = Изменить…
+settings-music-folder-moving = Перемещение…
+confirm-move-music-title = Переместить музыку?
+confirm-move-music-detail = { $count ->
+    [one] Переместить { $count } скачанный трек в { $folder }? Оригинал удаляется только после проверки копии.
+    [few] Переместить { $count } скачанных трека в { $folder }? Оригиналы удаляются только после проверки каждой копии.
+   *[other] Переместить { $count } скачанных треков в { $folder }? Оригиналы удаляются только после проверки каждой копии.
+}
+confirm-move-music-action = Переместить
+toast-relocated = Папка музыки перемещена (файлов: { $name })
+toast-relocate-failed = Папка музыки не перемещена. { $name }
+toast-relocate-busy = Дождитесь окончания загрузок и импорта, прежде чем перемещать папку музыки

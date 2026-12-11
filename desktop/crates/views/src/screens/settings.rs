@@ -117,6 +117,7 @@ enum Slot {
     DownloadLikes,
     Account,
     AccountMode,
+    MusicFolder,
     ImportFolder,
     ImportTakeout,
     Visualizer,
@@ -449,6 +450,7 @@ impl SettingsView {
                 Slot::Title("settings-group-downloads"),
                 Slot::DownloadLikes,
                 Slot::UnlikeAction,
+                Slot::MusicFolder,
                 Slot::ImportFolder,
                 Slot::ImportTakeout,
                 Slot::Title("settings-group-library"),
@@ -574,6 +576,10 @@ impl SettingsView {
             ),
             Slot::Account => (t!("settings-account"), t!("settings-account-detail")),
             Slot::AccountMode => (t!("settings-account-mode"), t!("settings-account-mode-detail")),
+            Slot::MusicFolder => (
+                t!("settings-music-folder"),
+                Sonora::global(cx).vault.read(cx).music_root().display().to_string().into(),
+            ),
             Slot::ImportFolder => (t!("settings-import"), t!("settings-import-detail")),
             Slot::ImportTakeout => (t!("settings-takeout"), t!("settings-takeout-detail")),
             Slot::LocalFolder => (
@@ -794,6 +800,7 @@ impl SettingsView {
             Slot::DownloadLikes => self.download_likes_row(cx).element,
             Slot::Account => self.account_row(cx).element,
             Slot::AccountMode => self.account_mode_row(cx).element,
+            Slot::MusicFolder => self.music_folder_row(cx).element,
             Slot::ImportFolder => self.import_row(cx).element,
             Slot::ImportTakeout => self.takeout_row(cx).element,
             Slot::Visualizer => self.visualizer_style_row(cx).element,
@@ -964,6 +971,47 @@ impl SettingsView {
 
     /// Settings > Downloads > Import folder: pick a folder, confirm, then move its audio files
     /// into the music folder (verified before anything is deleted).
+    /// Settings > Downloads > Music folder: where downloads live, with a way to move them.
+    fn music_folder_row(&self, cx: &mut Context<Self>) -> Setting {
+        let theme = *cx.theme();
+        let vault = Sonora::global(cx).vault.read(cx);
+        let busy = vault.importing();
+        let root = vault.music_root().to_owned();
+        let buttons = div()
+            .flex()
+            .gap(px(8.))
+            .child(
+                Button::new("open-music-folder")
+                    .label(t!("settings-music-folder-open"))
+                    .small()
+                    .outline()
+                    .on_click(move |_, _, _| {
+                        if let Err(error) = open_path(&root) {
+                            log::warn!("settings: cannot open {}: {error}", root.display());
+                        }
+                    }),
+            )
+            .child(
+                Button::new("change-music-folder")
+                    .label(match busy {
+                        true => t!("settings-music-folder-moving"),
+                        false => t!("settings-music-folder-change"),
+                    })
+                    .icon("icons/folder-plus.svg")
+                    .small()
+                    .outline()
+                    .disabled(busy)
+                    .on_click(|_, _, cx| change_music_folder(cx)),
+            );
+        self.row(
+            t!("settings-music-folder"),
+            vault.music_root().display().to_string().into(),
+            theme.muted_foreground,
+            theme.text(Text::Small),
+            buttons.into_any_element(),
+        )
+    }
+
     fn import_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -3775,6 +3823,38 @@ fn hertz(frequency: f32) -> SharedString {
         ),
         false => t!("settings-equalizer-hertz", hz = frequency.round() as i64),
     }
+}
+
+/// Asks for a new music folder, then moves every download there once the listener confirms.
+fn change_music_folder(cx: &mut App) {
+    let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: None,
+    });
+    cx.spawn(async move |cx| {
+        let Ok(Ok(Some(paths))) = receiver.await else {
+            return;
+        };
+        let Some(folder) = paths.into_iter().next() else {
+            return;
+        };
+        cx.update(|cx| {
+            let vault = Sonora::global(cx).vault.clone();
+            let count = vault.read(cx).placed_count();
+            let shown = folder.display().to_string().into();
+            crate::shared::confirm::Confirm::ask(
+                crate::shared::confirm::Kind::MoveMusic {
+                    folder: shown,
+                    count,
+                },
+                move |cx| vault.update(cx, |vault, cx| vault.relocate(folder, cx)),
+                cx,
+            );
+        });
+    })
+    .detach();
 }
 
 /// Asks for an extracted Takeout folder and imports it into the current profile.

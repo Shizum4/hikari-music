@@ -754,3 +754,17 @@ settings-account-mode-import = Einmal importieren
 settings-account-mode-downloads = Nur Downloads
 settings-account-mode-full = Alles
 toast-account-imported = { $name } Einträge aus deinem YouTube-Music-Konto importiert
+
+settings-music-folder = Musikordner
+settings-music-folder-open = Öffnen
+settings-music-folder-change = Ändern…
+settings-music-folder-moving = Wird verschoben…
+confirm-move-music-title = Musik verschieben?
+confirm-move-music-detail = { $count ->
+    [one] 1 heruntergeladenen Song nach { $folder } verschieben? Das Original wird erst gelöscht, wenn die Kopie geprüft ist.
+   *[other] { $count } heruntergeladene Songs nach { $folder } verschieben? Die Originale werden erst gelöscht, wenn jede Kopie geprüft ist.
+}
+confirm-move-music-action = Verschieben
+toast-relocated = Musikordner verschoben ({ $name } Dateien)
+toast-relocate-failed = Musikordner nicht verschoben. { $name }
+toast-relocate-busy = Warte, bis Downloads und Importe fertig sind, bevor du den Musikordner verschiebst

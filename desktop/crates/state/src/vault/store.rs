@@ -85,6 +85,16 @@ impl Store {
         &self.root
     }
 
+    /// Points the store at a new music root (after `music::downloads::relocate`).
+    pub fn set_root(&mut self, root: PathBuf) {
+        self.root = root;
+    }
+
+    /// Every finished download's path, relative to the root.
+    pub fn placed_paths(&self) -> Vec<PathBuf> {
+        self.files.entries.values().filter_map(|entry| entry.path.clone()).collect()
+    }
+
     /// The document of local profile `profile`, read or created on first use.
     pub fn doc(&mut self, profile: &str) -> &mut ProfileDoc {
         let path = self.dir.join(format!("{profile}.json"));

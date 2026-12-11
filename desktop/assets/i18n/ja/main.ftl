@@ -689,3 +689,16 @@ settings-account-mode-import = 一度だけ取り込む
 settings-account-mode-downloads = ダウンロードのみ
 settings-account-mode-full = すべて
 toast-account-imported = YouTube Music アカウントから { $name } 件を取り込みました
+
+settings-music-folder = 音楽フォルダー
+settings-music-folder-open = 開く
+settings-music-folder-change = 変更…
+settings-music-folder-moving = 移動中…
+confirm-move-music-title = 音楽を移動しますか？
+confirm-move-music-detail = { $count ->
+   *[other] ダウンロード済みの { $count } 曲を { $folder } に移動しますか？元のファイルはコピーの確認後にのみ削除されます。
+}
+confirm-move-music-action = 移動
+toast-relocated = 音楽フォルダーを移動しました（{ $name } ファイル）
+toast-relocate-failed = 音楽フォルダーを移動できませんでした。{ $name }
+toast-relocate-busy = 音楽フォルダーを移動する前に、ダウンロードとインポートの完了を待ってください

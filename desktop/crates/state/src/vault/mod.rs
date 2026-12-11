@@ -860,6 +860,58 @@ impl Vault {
         cx.notify();
     }
 
+    /// How many downloaded files a move of the music folder would carry.
+    pub fn placed_count(&self) -> usize {
+        self.store.placed_paths().len()
+    }
+
+    /// Moves every downloaded file to `to`, then makes it the music folder. Refused while an
+    /// import, a move or a download runs, since a file landing mid-move would be left behind.
+    pub fn relocate(&mut self, to: std::path::PathBuf, cx: &mut Context<Self>) {
+        if self.importing.is_some() || self.downloads.read(cx).active() {
+            Toasts::about(Outcome::Failed, "toast-relocate-busy", String::new(), cx);
+            return;
+        }
+        let from = self.store.root().to_owned();
+        if from == to {
+            return;
+        }
+        let files = self.store.placed_paths();
+        let io = self.io.clone();
+        let target = to.clone();
+        self.importing = Some(cx.spawn(async move |this, cx| {
+            let result = io
+                .spawn_blocking(move || {
+                    let moved = music::downloads::relocate(&from, &target, &files)?;
+                    music::downloads::set_music_dir(&target)?;
+                    Ok::<_, anyhow::Error>(moved)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.importing = None;
+                match result {
+                    Ok(Ok(moved)) => {
+                        this.store.set_root(to);
+                        Toasts::about(Outcome::Done, "toast-relocated", moved.to_string(), cx);
+                    }
+                    Ok(Err(error)) => {
+                        log::warn!("vault: moving the music folder failed: {error:#}");
+                        Toasts::about(
+                            Outcome::Failed,
+                            "toast-relocate-failed",
+                            format!("{error:#}"),
+                            cx,
+                        );
+                    }
+                    Err(error) => log::warn!("vault: move task failed: {error}"),
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
     // Internals.
 
     fn client(&self, cx: &gpui::App) -> Option<Arc<dyn MusicApi>> {

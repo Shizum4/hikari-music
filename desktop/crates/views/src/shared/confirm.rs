@@ -18,6 +18,11 @@ pub(crate) enum Kind {
         folder: gpui::SharedString,
         count: usize,
     },
+    /// Moving every download into a newly chosen music folder.
+    MoveMusic {
+        folder: gpui::SharedString,
+        count: usize,
+    },
 }
 
 impl Kind {
@@ -26,6 +31,7 @@ impl Kind {
             Self::PlaylistSongs(_) => t!("confirm-remove-playlist-title"),
             Self::History(_) => t!("confirm-remove-history-title"),
             Self::Import { .. } => t!("confirm-import-title"),
+            Self::MoveMusic { .. } => t!("confirm-move-music-title"),
             _ => t!("confirm-remove-library-title"),
         }
     }
@@ -38,6 +44,11 @@ impl Kind {
             Self::Albums(count) => t!("confirm-remove-albums", count = count),
             Self::Artists(count) => t!("confirm-remove-artists", count = count),
             Self::Playlists(count) => t!("confirm-remove-playlists", count = count),
+            Self::MoveMusic { folder, count } => t!(
+                "confirm-move-music-detail",
+                folder = folder.to_string(),
+                count = count
+            ),
             Self::Import { folder, count } => {
                 t!(
                     "confirm-import-detail",
@@ -51,6 +62,7 @@ impl Kind {
     fn action(&self) -> gpui::SharedString {
         match self {
             Self::Import { .. } => t!("confirm-import-action"),
+            Self::MoveMusic { .. } => t!("confirm-move-music-action"),
             _ => t!("common-delete"),
         }
     }
