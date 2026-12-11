@@ -5,7 +5,6 @@ androidxCore = "1.19.1"
 androidxTest = "1.8.0-alpha04"
 componentsResources = "1.13.0-rc01"
 composenativetray = "2.1.7"
-# Every Nucleus module must share one version: they all depend on nucleus.core-runtime.
 nucleusframework = "3.0.0-dev-202611222143"
 kotlin = "2.4.21"
 compose = "1.13.0-rc01"

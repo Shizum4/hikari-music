@@ -13,11 +13,9 @@ enum class UpdateInstallMethod { SYSTEM, ROOT, SHIZUKU }
 
 enum class PrivilegedAccess { GRANTED, UNAVAILABLE, DENIED }
 
-/** Installs updates through a root or Shizuku shell, so no installer prompt appears. */
 internal object PrivilegedInstaller {
     private const val SHIZUKU_PERMISSION_REQUEST = 1401
 
-    // Long enough for the user to answer the root manager's grant prompt.
     private const val COMMAND_TIMEOUT_MILLIS = 5 * 60 * 1_000L
 
     fun shizukuRunning(): Boolean = runCatching { Shizuku.pingBinder() && !Shizuku.isPreV11() }.getOrDefault(false)
@@ -32,7 +30,6 @@ internal object PrivilegedInstaller {
             }
 
             UpdateInstallMethod.ROOT -> {
-                // Asking for `id` makes the root manager show its grant prompt.
                 val output = withContext(Dispatchers.IO) { run(method, "id -u") }
                 if (output?.trim() == "0") PrivilegedAccess.GRANTED else PrivilegedAccess.DENIED
             }
@@ -43,7 +40,6 @@ internal object PrivilegedInstaller {
 
                     shizukuGranted() -> PrivilegedAccess.GRANTED
 
-                    // Shizuku throws when its binder dies between these calls.
                     runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(true) -> PrivilegedAccess.DENIED
 
                     else -> if (requestShizukuPermission()) PrivilegedAccess.GRANTED else PrivilegedAccess.DENIED
@@ -72,20 +68,17 @@ internal object PrivilegedInstaller {
             }
         }
 
-    /** Records Hikari Music as the installer of its own package, which lets Android 12+ update it without a prompt. */
     fun claimInstaller(
         method: UpdateInstallMethod,
         packageName: String,
     ): Boolean = run(method, "pm set-installer $packageName $packageName") != null
 
-    /** Streams [apk] into `pm install` and returns true when the package manager reports success. */
     fun install(
         method: UpdateInstallMethod,
         packageName: String,
         apk: File,
     ): Boolean = run(method, "pm install -r -i $packageName -S ${apk.length()}", apk)?.contains("Success") == true
 
-    /** Returns the command's output when it exits with status 0, or null. */
     private fun run(
         method: UpdateInstallMethod,
         command: String,
@@ -93,7 +86,6 @@ internal object PrivilegedInstaller {
     ): String? =
         runCatching {
             val process = start(method, command)
-            // Process.waitFor(long, TimeUnit) needs API 26. Destroying the process also unblocks the stream I/O below.
             val watchdog =
                 thread(isDaemon = true) {
                     try {
@@ -123,7 +115,6 @@ internal object PrivilegedInstaller {
 
             UpdateInstallMethod.SHIZUKU -> {
                 check(shizukuGranted()) { "Shizuku is not available" }
-                // shortcut: Shizuku 13 made newProcess private and plans a UserService replacement; move to that when API 14 drops it.
                 val newProcess =
                     Shizuku::class.java.getDeclaredMethod(
                         "newProcess",

@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.profiles
 
@@ -10,7 +7,6 @@ import kotlinx.serialization.json.Json
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-/** One person using the app on this device, like Hikari's people. [photo] is a file in the app's files dir, or "". */
 @Serializable
 data class Profile(
     val id: String,
@@ -18,10 +14,6 @@ data class Profile(
     val photo: String = "",
 )
 
-/**
- * The profiles on this device, stored in [Settings.hikariProfilesJson], and the one in use in
- * [Settings.currentProfileId]. There is always at least one: the first run creates it.
- */
 object Profiles {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -30,10 +22,6 @@ object Profiles {
 
     fun encode(list: List<Profile>): String = json.encodeToString(list)
 
-    /**
-     * The list with a default profile added when there is none, and a current id that names one of them.
-     * Unreadable JSON returns null so the caller never overwrites what it could not read.
-     */
     fun normalized(
         text: String,
         currentId: String,
@@ -49,7 +37,6 @@ object Profiles {
     @OptIn(ExperimentalUuidApi::class)
     fun newId(): String = Uuid.random().toString()
 
-    /** First run: creates the default profile and picks it. Leaves storage alone when it cannot be read. */
     fun ensureDefault(defaultName: String) {
         val settings = Settings.shared
         val (list, current) = normalized(settings.hikariProfilesJson, settings.currentProfileId, defaultName, ::newId) ?: return
@@ -66,7 +53,6 @@ object Profiles {
         if (all().any { it.id == id }) Settings.shared.currentProfileId = id
     }
 
-    /** Adds a profile and switches to it; false when the stored list cannot be read (it is never overwritten then). */
     fun add(profile: Profile): Boolean {
         val list = decode(Settings.shared.hikariProfilesJson) ?: return false
         Settings.shared.hikariProfilesJson = encode(list + profile)

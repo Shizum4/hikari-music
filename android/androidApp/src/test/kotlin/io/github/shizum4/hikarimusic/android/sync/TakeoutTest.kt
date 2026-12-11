@@ -30,7 +30,6 @@ class TakeoutTest {
         assertEquals(1, data.plays.size)
         assertEquals("La Promesa & Co", data.plays[0].song.title)
         assertEquals("Calva Louise", data.plays[0].song.artist)
-        // 2026-11-28 22:16:39 EST = 2026-11-29 03:16:39 UTC, same as the PC parser's test
         assertEquals(1795922199000L, data.plays[0].at)
     }
 }

@@ -1,6 +1,5 @@
 package io.github.shizum4.hikarimusic.shared.state
 
-// Regions YouTube Music accepts as gl; InnerTube answers 400 for any other region (#5150).
 val contentCountryCodes: Set<String> =
     setOf(
         "AE",
@@ -116,7 +115,6 @@ val contentCountryCodes: Set<String> =
         "ZW",
     )
 
-// Language tags YouTube accepts as hl; InnerTube answers 400 for any other tag (#5150).
 internal val youTubeLanguageTags: Set<String> =
     setOf(
         "af",

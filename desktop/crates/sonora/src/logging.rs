@@ -42,9 +42,6 @@ pub fn init() {
     );
 }
 
-/// Writes a panic to the log before the default hook prints it. A Sonora started from a
-/// desktop entry or a tray has no terminal to lose it to, so this is the only place a crash
-/// leaves a trace. `RUST_BACKTRACE` still decides whether there is a backtrace to write.
 fn catch_panics() {
     let default = std::panic::take_hook();
 
@@ -63,9 +60,6 @@ fn catch_panics() {
     }));
 }
 
-/// The log file under the size limit: a write that would carry it past `LIMIT` rotates it
-/// first and lands in a fresh file, so a flood of lines churns through the two files instead
-/// of filling the disk.
 struct Capped {
     path: PathBuf,
     file: File,
@@ -135,8 +129,6 @@ fn append(path: &Path) -> Option<File> {
     OpenOptions::new().create(true).append(true).open(path).ok()
 }
 
-/// Moves the file to `PREVIOUS`, dropping what was there, so however much is written the
-/// two files together never exceed twice the limit.
 fn rotate(path: &Path) {
     let Some(folder) = path.parent() else { return };
     let _ = fs::rename(path, folder.join(PREVIOUS));

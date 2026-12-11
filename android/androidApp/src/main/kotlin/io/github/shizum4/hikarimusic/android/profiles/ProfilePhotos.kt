@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.profiles
 
@@ -13,17 +10,11 @@ import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
 
-/** Profile photos live in the app's files dir (profiles/), one small JPEG each. */
 object ProfilePhotos {
     private const val MAX_SIDE = 512
 
     private fun dir(context: Context) = File(context.filesDir, "profiles")
 
-    /**
-     * Copies the picked image, scaled down, to a new file and returns its path; null when it cannot be read.
-     * A new name each time so the image cache never shows the old photo. The old file stays until the caller saved.
-     * shortcut: EXIF rotation is ignored, add it if camera photos show up sideways.
-     */
     suspend fun save(
         context: Context,
         uri: Uri,
@@ -50,7 +41,6 @@ object ProfilePhotos {
             }.onFailure { Timber.w(it, "Profile photo not saved") }.getOrNull()
         }
 
-    /** Deletes a photo this class wrote; anything outside profiles/ is left alone. */
     fun delete(
         context: Context,
         path: String,

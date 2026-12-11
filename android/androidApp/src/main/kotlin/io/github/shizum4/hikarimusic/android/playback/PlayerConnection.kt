@@ -135,7 +135,6 @@ internal fun queueSelectionTargetIndex(
     isSuggested: Boolean,
 ): Int = if (isSuggested && index > currentIndex) currentIndex + 1 else index
 
-/** Entry keys of a mirrored Connect queue: far above local keys, and `key - base` is the index the hub expects. */
 internal const val REMOTE_QUEUE_KEY_BASE = 1L shl 48
 
 internal fun queueEntryIndex(
@@ -273,7 +272,6 @@ class PlayerConnection(
     private val _bufferedPosition = MutableStateFlow(0L)
     override val bufferedPosition: StateFlow<Long> = _bufferedPosition.asStateFlow()
 
-    // Kept with the resource it describes, so a new track never shows the stored share of the previous one.
     private var storedSong: Pair<PlaybackResource, Float>? = null
 
     private val _duration = MutableStateFlow(0L)
@@ -488,7 +486,6 @@ class PlayerConnection(
     private val hubConnectOrNull: HubConnect? by lazy { GlobalContext.getOrNull()?.getOrNull<HubConnect>() }
     private val hubConnect: HubConnect get() = checkNotNull(hubConnectOrNull)
 
-    /** True while the player shows the song another Hikari Connect device plays (this phone is idle). */
     @Volatile
     private var remoteMirroring = false
 
@@ -537,7 +534,6 @@ class PlayerConnection(
                 if (remote.queue.isNotEmpty()) {
                     _queueSongs.value = remote.queue
                     _currentMediaItemIndex.value = remote.index
-                    // The queue sheet reads queueState: show the active device's queue, keyed so taps map back to its index.
                     _queueState.value =
                         MusicQueueState(
                             entries = remote.queue.mapIndexed { index, song -> MusicQueueEntry(REMOTE_QUEUE_KEY_BASE + index, song) },
@@ -642,7 +638,6 @@ class PlayerConnection(
         scope.launch {
             combine(player.currentSong, player.currentPosition, player.duration, player.bufferedPosition) { _, _, _, _ ->
                 if (remoteMirroring) {
-                    // Hikari Connect shows another device's song until this phone plays.
                 } else if (!_castState.value.isConnected) {
                     _currentSong.value = player.currentSong.value
                     _currentPosition.value = player.currentPosition.value
@@ -722,7 +717,6 @@ class PlayerConnection(
                 updateProgress()
             }
         }
-        // A stored song can play to its end offline, so its buffered track runs past the player's own buffer.
         scope.launch {
             player.currentPlaybackResource
                 .flatMapLatest { resource ->
@@ -735,7 +729,6 @@ class PlayerConnection(
                             flowOf(1f)
                         }
 
-                        // A partial capture is neither contiguous nor measured in playback time, so only a complete one counts.
                         else -> {
                             cacheableAudioResource(resource)?.let(DirectPlaybackCache::coverage)?.map { if (it >= 1f) 1f else 0f }
                                 ?: flowOf(0f)
@@ -791,11 +784,8 @@ class PlayerConnection(
                 when {
                     inVideoMode -> buffered
 
-                    // A cast receiver streams on its own, so this phone's buffer and stored audio say nothing about it.
                     _castState.value.isConnected -> 0f
 
-                    // In audio mode the buffered track shows how far the song plays without the network: the player's buffer,
-                    // or all of it once the song is stored.
                     else -> maxOf(buffered, storedSong?.takeIf { it.first === _currentPlaybackResource.value }?.second ?: 0f)
                 }
         } else {
@@ -867,7 +857,6 @@ class PlayerConnection(
         }
     }
 
-    // Spotify tracks, podcasts and local files cannot seed YouTube radio.
     private val SongItem.startsRadio: Boolean
         get() = !isPodcast && !isLocal && !id.startsWith("local_") && !isSpotifyTrackId(id)
 
@@ -1056,7 +1045,6 @@ class PlayerConnection(
         }
         cancelPlaylistRequest()
         val generation = playlistRequestGeneration
-        // Synced queue snapshots have no continuation cursor in the wire protocol.
         if (playlistPage?.hasMore == true &&
             (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.willStartRemotePlayback)
         ) {

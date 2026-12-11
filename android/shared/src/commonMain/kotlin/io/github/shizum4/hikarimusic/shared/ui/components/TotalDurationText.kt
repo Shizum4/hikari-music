@@ -11,7 +11,6 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.minutes
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Formats a playlist or album length as "1 day, 2 hours, 45 minutes", omitting zero units. */
 @Composable
 internal fun totalDurationText(seconds: Long): String {
     val totalMinutes = seconds / 60

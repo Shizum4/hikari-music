@@ -108,7 +108,6 @@ internal fun HomeViewModel.HomeUiState.startupSnapshot(): HomeViewModel.HomeUiSt
         data = data?.bounded(),
         discoverySections = discoverySections.bounded(),
         sections = sections.ifEmpty { uncategorizedHomeSections(data.orEmpty()) }.bounded(),
-        // A continuation from the full feed would skip shelves omitted from this startup snapshot.
         continuation = null,
         requestedHomeContinuations = emptySet(),
         trending = trending.take(HOME_SNAPSHOT_ITEMS),
@@ -295,7 +294,6 @@ class HomeViewModel(
     private var loadJob: Job? = null
     private val quickPicksRebuildMutex = Mutex()
 
-    /** Local taste (PLAN.md Home): a radio from a recent like; SoundCloud likes cannot seed a YouTube radio. */
     private suspend fun likesRadio(
         liked: List<SongItem>,
         shuffleSeed: Boolean,
@@ -363,7 +361,6 @@ class HomeViewModel(
                 }
             }.distinctUntilChanged()
                 .collectLatest {
-                    // Keep this change pending when a new load or chip selection supersedes a rebuild.
                     do {
                         _uiState.first { it.canRebuildQuickPicks() }
                     } while (!rebuildQuickPicks())
@@ -405,8 +402,6 @@ class HomeViewModel(
                     lastKnownLocaleSignature = "${locale.hl}:${locale.gl}"
                     cachedAllContent = restored
                 }
-                // The snapshot may have been written with the other
-                // recommendations mode; rebuild picks for the current setting.
                 rebuildQuickPicks()
                 scope.launch {
                     val restoredMetadata =
@@ -1446,8 +1441,6 @@ class HomeViewModel(
             if (!state.canRebuildQuickPicks()) return@withLock false
             val selectedChip = state.selectedChip
             val isFiltered = isFilteredHome(selectedChip?.params, selectedChip?.browseId ?: "FEmusic_home")
-            // A restored startup snapshot keeps quickPicks separately and may lack
-            // the API shelf; fall back to the current picks so they are not lost.
             val dataSections = state.data.orEmpty()
             val heardInShortsIds = (dataSections + state.sections + state.chipFeeds.flatMap { it.sections }).heardInShortsItemIds()
             val apiQuickPicks =
@@ -1486,8 +1479,6 @@ class HomeViewModel(
                     current
                 }
             }
-            // Mirror the rebuild into the caches and the persisted snapshot so
-            // pagination and chip round trips keep the rebuilt picks.
             val updated = _uiState.value
             if (generation != contentLoadGeneration || !updated.canRebuildQuickPicks() ||
                 updated.selectedChip != selectedChip || updated.quickPicks != publishedQuickPicks
@@ -1507,8 +1498,6 @@ class HomeViewModel(
             true
         }
 
-    // The mode change applies to the cached All feed too; rebuild its picks so
-    // returning to All does not restore the previous mode's selection.
     private fun rebuildCachedAllQuickPicks(
         localQuickPicks: List<SongItem>,
         localForgottenFavorites: List<SongItem>,
@@ -2128,9 +2117,7 @@ class HomeViewModel(
         val newReleases: List<AlbumItem> = emptyList(),
         val keepListening: List<SongItem> = emptyList(),
         val forgottenFavorites: List<SongItem> = emptyList(),
-        /** A radio seeded by one of this profile's newest liked YouTube songs. */
         val likesRadio: List<SongItem> = emptyList(),
-        /** This profile's liked songs it has not played lately. */
         val likedNotLately: List<SongItem> = emptyList(),
         val communityPlaylist: List<PlaylistItem> = emptyList(),
         val moodsAndGenres: List<Genre> = emptyList(),
@@ -2711,10 +2698,6 @@ internal fun HomeViewModel.HomeUiState.withoutHiddenHomeItems(filter: HomeConten
         sections = filter.filterSections(sections),
     )
 
-/**
- * Classic (13.x) Quick picks: songs related to what you played recently plus a few forgotten
- * favourites, all from the local listening history, shuffled.
- */
 internal fun classicQuickPicks(
     localQuickPicks: List<SongItem>,
     localForgottenFavorites: List<SongItem>,

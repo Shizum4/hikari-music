@@ -25,7 +25,6 @@ expect fun Throwable.isHttpTransportException(): Boolean
 
 val ExpectedHttpFailureStatusCodes = AttributeKey<Set<Int>>("ExpectedHttpFailureStatusCodes")
 
-/** Requests made in this context fail too often for reasons outside the app (lyrics lookups) to be worth logging. */
 object QuietHttpFailures : AbstractCoroutineContextElement(QuietHttpFailuresKey)
 
 private object QuietHttpFailuresKey : CoroutineContext.Key<QuietHttpFailures>

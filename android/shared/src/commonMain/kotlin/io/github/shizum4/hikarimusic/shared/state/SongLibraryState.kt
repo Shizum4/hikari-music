@@ -23,7 +23,6 @@ object SongLibraryState {
     private const val TAG = "SongLibraryState"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    // Songs from lists keep their YouTube tokens until the list reloads, so this session's choice wins over them.
     private val choices = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
     fun canToggle(song: SongItem): Boolean = !song.isLocal && !song.isUploaded && song.podcastId == null

@@ -290,7 +290,6 @@ fun AnimatedCoverVideo(
                                         currentZoom = 1f
                                         frameSampler.reset()
                                         currentOnFrame.value?.invoke(null)
-                                        // Keep the texture alive until the decoder has detached on its own looper.
                                         session.detachSurface(texture)
                                         return false
                                     }

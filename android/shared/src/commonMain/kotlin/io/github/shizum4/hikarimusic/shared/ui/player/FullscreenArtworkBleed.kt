@@ -43,13 +43,11 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 import androidx.compose.ui.graphics.Canvas as GraphicsCanvas
 
-// Blur radii in px at REFERENCE_WIDTH. The steps are fine at the low end so the first blurred rows are not a visible band.
 private val BLUR_RADII = floatArrayOf(0f, 1f, 2f, 3.5f, 5.5f, 8f, 11f, 15f, 20f, 27f, 36f, 48f, 63f, 82f, 105f, 135f, 170f, 210f, 250f)
 private const val REFERENCE_WIDTH = 1080f
 private const val BLUR_START = 0.70f
 private const val BLUR_END = 1.55f
 
-// A steep start keeps the first blurred rows indistinguishable from the sharp art.
 private const val BLUR_CURVE = 1.8f
 private const val BLUR_PASSES = 3
 private const val TONE_START = 0.90f
@@ -58,22 +56,18 @@ private const val TONE_STRENGTH = 0.90f
 private const val SHADOW_LOW = 0.10f
 private const val SHADOW_HIGH = 0.45f
 
-// Small blur radii need full resolution; everything below DETAIL_END is blurred enough for a quarter-width render.
 private const val DETAIL_HEIGHT = 0.40f
 private const val SOFT_DIVISOR = 4
 
-// Blur strengths (in canvas px) from which a half or quarter size copy is indistinguishable from a full size one.
 private const val HALF_RES_SIGMA = 4f
 private const val QUARTER_RES_SIGMA = 8f
 private const val GRAIN_TILE = 64
 private const val GRAIN_ALPHA = 3
 private const val BLEED_CACHE_SIZE = 4
 
-// Only the cover's bottom rows feed the area below it, so no large shape can be reflected there.
 private const val BLEED_SOURCE = 0.18f
 private const val CROSSFADE_ROWS = 48
 
-// The cover reaches this share of the player height, cropping its sides, within MAX_COVER_ZOOM.
 private const val COVER_HEIGHT_FRACTION = 0.6f
 private const val MAX_COVER_ZOOM = 1.6f
 
@@ -91,7 +85,6 @@ private class FullscreenBleed(
     val sourceWidth: Int,
 )
 
-// Only touched from the main thread, so a plain map is enough.
 private val bleedCache = LinkedHashMap<BleedKey, FullscreenBleed>()
 
 private val grainBrush: ShaderBrush by lazy {
@@ -100,11 +93,6 @@ private val grainBrush: ShaderBrush by lazy {
     ShaderBrush(ImageShader(pixelsToImageBitmap(pixels, GRAIN_TILE, GRAIN_TILE), TileMode.Repeated, TileMode.Repeated))
 }
 
-/**
- * Static artwork for the portrait Full screen style: the cover pinned to the top and zoomed so it fills most of the
- * player, continuing below into a stretched copy of its bottom rows under a progressive blur, so no sharp layer ghosts
- * over the blur. The bleed is built at the zoomed width and centered, which crops the cover's sides.
- */
 @Composable
 internal fun FullscreenArtworkBleed(
     url: String,
@@ -117,13 +105,10 @@ internal fun FullscreenArtworkBleed(
     val container = IntSize((viewport.width * zoom).roundToInt(), viewport.height)
     val key = BleedKey(url, container)
     val artHeight = (container.width * artwork.height / artwork.width.toFloat()).roundToInt().coerceAtLeast(1)
-    // Both bitmaps start on a multiple of SOFT_DIVISOR so the quarter-width part lines up with the detail part.
     val detailTop = fullscreenArtworkDetailTop(container.width, artHeight)
     val softTop = detailTop + ceil(DETAIL_HEIGHT * container.width / SOFT_DIVISOR).toInt() * SOFT_DIVISOR
     var bleed by remember(key) { mutableStateOf(bleedCache[key]) }
     LaunchedEffect(key, artwork) {
-        // The mini player's smaller image can arrive first; a bleed built from it would keep the cover blurry, so rebuild
-        // once the full-size one lands.
         val current = bleed
         if (container.height <= detailTop || (current?.detail != null && current.sourceWidth >= artwork.width)) return@LaunchedEffect
         val coarse = current ?: withContext(Dispatchers.Default) { renderCoarseBleed(artwork, container, artHeight, detailTop) }
@@ -152,7 +137,6 @@ internal fun fullscreenArtworkDetailTop(
     width: Int,
     artHeight: Int,
 ): Int {
-    // Wide video thumbnails can end before the usual blur start; overlap the fade with their bottom edge.
     val start = min(BLUR_START * width, (artHeight - CROSSFADE_ROWS).coerceAtLeast(0).toFloat())
     return (start / SOFT_DIVISOR).toInt() * SOFT_DIVISOR
 }
@@ -177,8 +161,6 @@ private fun DrawScope.drawBleed(
             filterQuality = FilterQuality.Low,
         )
     }
-    // The bleed is generated from this exact copy, so the two match pixel for pixel where the blur starts; a separate
-    // GPU-scaled copy of the cover resamples slightly differently and shows as a line.
     bleed?.art?.let { drawImage(it, alpha = bleedAlpha) }
     bleed?.detail?.let { detail ->
         drawImage(detail, dstOffset = IntOffset(0, detailTop), alpha = bleedAlpha)
@@ -226,8 +208,6 @@ private suspend fun renderBleedBitmaps(
     return FullscreenBleed(coarse.tone, coarse.preview, art, detail, soft, sourceWidth)
 }
 
-// A bleed from a quarter-size copy of the cover, ready within a few frames, so the cover's bottom edge is never shown bare
-// while the detailed version is still being generated.
 private suspend fun renderCoarseBleed(
     artwork: ImageBitmap,
     container: IntSize,
@@ -244,7 +224,6 @@ private suspend fun renderCoarseBleed(
     return FullscreenBleed(Color(tone), preview, null, null, null, 0)
 }
 
-// Rows [firstRow].. of a quarter-size canvas, with the top [fadeRows] fading in from transparent.
 private suspend fun softBitmap(
     canvas: IntArray,
     width: Int,
@@ -259,7 +238,6 @@ private suspend fun softBitmap(
     return pixelsToImageBitmap(rows, width, height - firstRow)
 }
 
-// The blur starts at radius 0, so processed rows begin identical to the cover; fading them in hides any resampling difference.
 private fun fadeInTopRows(
     pixels: IntArray,
     width: Int,
@@ -289,7 +267,6 @@ private fun smootherstep(x: Float): Float {
 
 private fun luminance(argb: Int): Int = 299 * ((argb shr 16) and 0xFF) + 587 * ((argb shr 8) and 0xFF) + 114 * (argb and 0xFF)
 
-/** The cover's shadow colour, kept dark and muted so the bleed stays behind white controls on any cover. */
 internal fun bleedTone(art: IntArray): Int {
     val byLuminance = art.sortedBy(::luminance)
     val from = (art.size * SHADOW_LOW).toInt()
@@ -321,10 +298,6 @@ internal fun bleedTone(art: IntArray): Int {
     return Color.hsl(hue, min(saturation, 0.5f), (lightness * 1.15f).coerceIn(0.07f, 0.30f)).toArgb()
 }
 
-/**
- * The cover followed by its bottom rows flipped and stretched down to [height]. The first row below the cover is the
- * cover's last row, so the seam is continuous, and stretching turns whatever is there into soft colour fields.
- */
 internal fun bleedCanvas(
     art: IntArray,
     width: Int,
@@ -336,7 +309,6 @@ internal fun bleedCanvas(
     val stripRows = (artHeight * BLEED_SOURCE).roundToInt().coerceIn(minOf(2, artHeight), artHeight)
     val below = height - artHeight
     for (y in artHeight until height) {
-        // Position in the flipped strip, where 0 is the cover's last row; Catmull-Rom between the four nearest strip rows.
         val at = (y - artHeight) * (stripRows - 1f) / below
         val base = at.toInt()
         val t = at - base
@@ -368,7 +340,6 @@ internal fun bleedCanvas(
     return canvas
 }
 
-// Box-averages rows [top]..[bottom] by [factor]; the output grid is anchored at [top], so callers keep it on a multiple of [factor].
 private fun IntArray.downsampled(
     width: Int,
     height: Int,
@@ -405,10 +376,6 @@ private fun blurRadiusAt(row: Float): Float {
     return BLUR_RADII.last() * ((row - BLUR_START) / (BLUR_END - BLUR_START)).coerceAtMost(1f).pow(BLUR_CURVE)
 }
 
-/**
- * Renders rows [firstRow]..[lastRow] of [canvas]: each row is blended between the two pre-blurred levels nearest its
- * radius, then pulled toward [tone]. [unit] is how many canvas pixels one container width spans.
- */
 internal suspend fun renderBleedRows(
     canvas: IntArray,
     width: Int,
@@ -422,7 +389,6 @@ internal suspend fun renderBleedRows(
     val radii = FloatArray(rows) { blurRadiusAt((firstRow + it) / unit) }
     val upper = IntArray(rows) { BLUR_RADII.indexOfFirst { level -> level >= radii[it] } }
     val lower = IntArray(rows) { max(upper[it] - 1, 0) }
-    // A level only feeds the rows between its neighbours, so blur just those rows rather than the whole region.
     val usedFirst = IntArray(upper.max() + 1) { Int.MAX_VALUE }
     val usedLast = IntArray(usedFirst.size) { -1 }
     for (row in 0 until rows) {
@@ -486,8 +452,6 @@ private fun towards(
     amount: Float,
 ): Int = (value + (target - value) * amount).roundToInt().coerceIn(0, 255)
 
-// Blurs only the rows asked for, plus the margin the blur reaches into, so low-radius levels stay cheap. A strong blur
-// has no fine detail left to lose, so it runs on a reduced copy and is scaled back up, which makes it far cheaper.
 private fun blurredRows(
     canvas: IntArray,
     width: Int,
@@ -502,7 +466,6 @@ private fun blurredRows(
             sigma >= HALF_RES_SIGMA -> 2
             else -> 1
         }
-    // Half-width of each box pass whose combined variance over BLUR_PASSES equals sigma squared.
     val scaled = sigma / factor
     val half = (sqrt(1f + 4f * scaled * scaled) - 1f) / 2f
     val margin = (ceil(BLUR_PASSES * half).toInt() + 1) * factor
@@ -521,7 +484,6 @@ private fun blurredRows(
     return upsampledRows(slice, sliceWidth, sliceHeight, width, firstRow - sliceTop, lastRow - sliceTop, factor)
 }
 
-// Bilinear: rows [first]..[last] of the full-size image that [small] was reduced from by [factor].
 private fun upsampledRows(
     small: IntArray,
     smallWidth: Int,
@@ -575,8 +537,6 @@ private fun bilinear(
     return (top + (bottom - top) * y).roundToInt().coerceIn(0, 255)
 }
 
-// Running-sum box blur along one axis with clamped edges; the fractional part of [half] weights the two outer samples
-// so the radius, and with it the blur strength, changes continuously.
 private fun blurPass(
     src: IntArray,
     dst: IntArray,

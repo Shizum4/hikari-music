@@ -84,12 +84,8 @@ pub struct Root {
     toolbar: Option<Entity<Toolbar>>,
     pending: Option<Focus>,
     navigation_transition: Option<Task<()>>,
-    /// The entrance the shell plays as the window moves into or out of fullscreen.
     shell_entrance: Option<Entrance>,
-    /// The OS fullscreen move the next render owes the fullscreen view, true as it opens and
-    /// false as it closes.
     os_follow: Option<bool>,
-    /// Whether the window is in OS fullscreen because opening the fullscreen view put it there.
     os_entered: bool,
     screens: Screens,
     adaptive: Entity<Adaptive>,
@@ -219,15 +215,10 @@ impl Root {
         })
         .detach();
 
-        // Re-read the system preference when the window becomes active instead of keeping a
-        // long-lived portal listener alive. This picks up changes after the user returns from
-        // the desktop accessibility settings.
         cx.observe_window_activation(window, |_, window, cx| {
             if !window.is_window_active() {
                 return;
             }
-            // Pick up plays made on other devices while Sonora was in the background, off the
-            // window coming back to the foreground rather than a poll.
             Sonora::global(cx)
                 .history
                 .clone()
@@ -432,9 +423,6 @@ impl Root {
             .update(cx, |workspace, cx| workspace.show_side(tab, cx));
     }
 
-    /// Tells the adaptive theme and the wake lock whether fullscreen is up. The ambient
-    /// background is painted out of the cover's hues, so fullscreen samples the cover even with
-    /// the adaptive theme off, and leaving drops the tint again.
     fn announce_fullscreen(&self, fullscreen: bool, cx: &mut Context<Self>) {
         self.adaptive
             .update(cx, |adaptive, cx| adaptive.set_fullscreen(fullscreen, cx));
@@ -442,9 +430,6 @@ impl Root {
         wake.update(cx, |wake, cx| wake.set_fullscreen(fullscreen, cx));
     }
 
-    /// Carries the window into or out of OS fullscreen with the fullscreen view when the setting
-    /// asks for it. Closing the view leaves OS fullscreen only if opening it went there, so a
-    /// window put there with F11 stays.
     fn follow_os_fullscreen(&mut self, window: &mut Window, cx: &App) {
         let Some(opening) = self.os_follow.take() else {
             return;
@@ -526,7 +511,6 @@ impl Root {
         }));
     }
 
-    /// Plays the page entrance over the whole shell, for the move into and out of fullscreen.
     fn reveal_shell(&mut self, cx: &mut Context<Self>) {
         let entrance = Entrance::start();
         self.shell_entrance = Some(entrance);
@@ -541,10 +525,6 @@ impl Root {
         }));
     }
 
-    /// How much of the shell its entrance still hides, asking for the next frame while it runs.
-    /// A see-through window fades the shell itself, so every frame of that fade is a full
-    /// refresh, or the workspace's cached views would replay the opacity they were first
-    /// painted with.
     fn shell_hidden(&mut self, window: &mut Window, cx: &Context<Self>) -> f32 {
         let Some(entrance) = self.shell_entrance else {
             return 0.;
@@ -562,8 +542,6 @@ impl Root {
         entrance.hidden()
     }
 
-    /// Loads the screen on show again, which is what a page that gave up while the network was
-    /// gone needs once it is back. Focus stays where the user left it, since nothing moved.
     fn reload(&mut self, cx: &mut Context<Self>) {
         let destination = router::trail(cx).read(cx).current();
         let pending = self.pending.take();
@@ -577,7 +555,6 @@ impl Root {
         if opening != matches!(self.view, RootView::Fullscreen) {
             self.os_follow = Some(opening);
         }
-        // Leaving settings is what clears the note about the last scan, so every move tells it.
         let settings = matches!(destination, Destination::Settings(_));
         Scan::global(cx).update(cx, |scan, cx| scan.viewing_settings(settings, cx));
         let home = matches!(destination, Destination::Home);
@@ -730,7 +707,6 @@ fn scripts(custom: bool) -> &'static FontFallbacks {
     }
 }
 
-/// Tells the wake lock whether the window has focus, which the display lock needs.
 fn update_focus_for_wake(window: &Window, cx: &mut App) {
     let focused = window.is_window_active();
     let wake = Sonora::global(cx).wake.clone();
@@ -744,7 +720,6 @@ enum Zoom {
     Reset,
 }
 
-/// Zooms the whole UI by changing the body text size, which every metric follows.
 fn zoom(step: Zoom, cx: &mut App) {
     let settings = Sonora::global(cx).settings.clone();
     let look = settings.read(cx).look();
@@ -769,7 +744,6 @@ fn zoom(step: Zoom, cx: &mut App) {
     );
 }
 
-/// The body size Ctrl+0 returns to (state's default font size).
 const ZOOM_DEFAULT: f32 = 14.;
 
 fn zoom_catch(_cx: &mut App) -> impl IntoElement {
@@ -828,9 +802,6 @@ impl Render for Root {
             window.set_background_appearance(appearance);
         }
 
-        // Windows can only round a window's corners while it's opaque (DWM never rounds a
-        // per-pixel-alpha window), so this only takes effect once `backdrop` above lands on
-        // `Opaque`; Linux/FreeBSD round their own chrome directly instead, below.
         #[cfg(target_os = "windows")]
         {
             let rounding = match window.is_fullscreen() {
@@ -852,27 +823,13 @@ impl Render for Root {
             }
         }
 
-        // GPUI can't clip a subtree to a rounded parent (its content mask is a plain
-        // rectangle), so on Linux/FreeBSD each edge of the chrome that actually touches a
-        // corner rounds itself to match — see `chrome::window_radius`, and `TitleBar` /
-        // `PlayerBar` for the top and bottom edges. Rounding the root too keeps its own
-        // background quad correct and costs nothing.
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         let radius = crate::chrome::window_radius(Sonora::global(cx).settings.read(cx), cx, window);
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<gpui::Pixels> = None;
 
-        // The ambient field covers the window whole and carries the window's own opacity, so
-        // the page colour under it would only stack a second alpha beneath that and leave a
-        // see-through fullscreen reading nearly solid.
         let ambient = matches!(self.view, RootView::Fullscreen) && ambient::shown(cx);
 
-        // The shell enters the way a page enters the workspace. An opaque window fades it
-        // under a scrim of the page colour, which leaves the workspace's cached views alone,
-        // and a see-through one fades the shell itself. The scrim reaches the bottom corners
-        // of the window, so it rounds them. Neither shell takes the veil. The renderer drops a
-        // backdrop inside a filtered layer, so fullscreen's frosted controls and the settings
-        // header's haze would show flat until the veil lifted.
         let hidden = self.shell_hidden(window, cx);
         let dissolving = theme.transparent;
         let shell = match self.view {
@@ -971,7 +928,6 @@ impl Render for Root {
             .on_action(
                 cx.listener(|this, _: &ToggleLyrics, _, cx| this.show_side(SideTab::Lyrics, cx)),
             )
-            // The ambient background sits behind everything, title bar included.
             .when(ambient, |this| this.child(self.ambient.clone()))
             .child(zoom_catch(cx))
             .child(self.title_bar.clone())

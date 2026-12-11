@@ -13,15 +13,10 @@ const HOME: &str = "FEmusic_home";
 const LISTEN_AGAIN: &str = "Listen again";
 const QUICK_PICKS: &str = "Quick picks";
 const FROM_LIBRARY: &str = "From your library";
-/// The shelves that open the page after Listen again, in this order; every other shelf keeps
-/// YouTube's order behind.
 const LEADING: [&str; 2] = [FROM_LIBRARY, "Recaps"];
-/// How many of the library's playlists stand in for `FROM_LIBRARY` until YouTube's own comes.
 const STAND_IN: usize = 10;
-/// A shelf of music videos: Sonora plays audio only, so it is left out.
 const VIDEOS: &str = "Music videos for you";
 const QUICK_PICKS_LIMIT: usize = 15;
-/// How many lots of shelves the home feed is followed for; the web client stops around here.
 const PAGES: usize = 8;
 const CATEGORIES: &str = "FEmusic_moods_and_genres";
 const CATEGORY: &str = "FEmusic_moods_and_genres_category";
@@ -29,20 +24,6 @@ const THUMB: u32 = 120;
 const ARTIST_PAGE: &str = "MUSIC_PAGE_TYPE_ARTIST";
 const SEPARATOR: &str = " • ";
 
-/// The home feed. YouTube hands it out a few shelves at a time behind a continuation, and
-/// the web client asks for the next lot as the page scrolls, so this follows the chain until
-/// it ends or `PAGES` is reached. Listen again and Quick picks are lifted out wherever they
-/// turn up, every other shelf keeps its place. A lot that fails ends the feed with what came
-/// before it.
-///
-/// The page opens with four things: Listen again, "From your library", Recaps and Quick
-/// picks. Those are sent as soon as each lot brings one, with nothing else beside them, and
-/// only once all four are in does the rest come, in one message at the end, so the page
-/// settles quickly and then fills below the fold rather than reshuffling lot by lot.
-///
-/// "From your library" is among the last shelves YouTube sends, yet it opens the page, so
-/// the first lot carries a stand-in built from the library's own playlists, fetched beside
-/// the first page; YouTube's shelf takes its place when it comes.
 pub(crate) fn home(api: Arc<YtMusic>, account: String) -> Feed {
     let (sink, feed) = tokio::sync::mpsc::channel(PAGES);
     tokio::spawn(async move {
@@ -93,7 +74,6 @@ pub(crate) fn home(api: Arc<YtMusic>, account: String) -> Feed {
     feed
 }
 
-/// Whether the four the page opens with are all in.
 fn opened(feed: &HomeFeed) -> bool {
     !feed.listen_again.is_empty()
         && feed.quick_picks.is_some()
@@ -119,8 +99,6 @@ fn gather(answer: &Value, feed: &mut HomeFeed) {
     }
 }
 
-/// Adds a shelf to the feed, in place of one already there under the same title, so a
-/// stand-in gives way to the shelf it stood in for.
 fn place(feed: &mut HomeFeed, section: GenreSection) {
     match feed
         .sections
@@ -132,8 +110,6 @@ fn place(feed: &mut HomeFeed, section: GenreSection) {
     }
 }
 
-/// The library's first playlists as the `FROM_LIBRARY` shelf, the way `playlists` lists them:
-/// YouTube's own shelf is those and the saved albums, so this is close until it arrives.
 fn stand_in(playlists: Vec<ytmusic::Playlist>, account: &str) -> Option<GenreSection> {
     let items: Vec<GenreItem> = playlists
         .into_iter()
@@ -148,8 +124,6 @@ fn stand_in(playlists: Vec<ytmusic::Playlist>, account: &str) -> Option<GenreSec
     })
 }
 
-/// The feed with the `LEADING` shelves first, in their order; while `opening`, those are the
-/// only shelves in it.
 fn arranged(feed: &HomeFeed, opening: bool) -> HomeFeed {
     let mut sections = feed.sections.clone();
     let mut arranged = Vec::with_capacity(sections.len());
@@ -208,7 +182,6 @@ fn section(shelf: &Value) -> Option<GenreSection> {
     (!items.is_empty()).then_some(GenreSection { title, items })
 }
 
-/// The songs and videos of a shelf, for a row that plays rather than browses.
 fn tracks(shelf: &Value) -> Vec<Track> {
     items(shelf)
         .into_iter()
@@ -219,7 +192,6 @@ fn tracks(shelf: &Value) -> Vec<Track> {
         .collect()
 }
 
-/// Every card of a shelf in the order YouTube lists them, whatever each one is.
 fn items(shelf: &Value) -> Vec<GenreItem> {
     shelf
         .items(&["contents"])
@@ -233,7 +205,6 @@ fn shelf_title(shelf: &Value) -> Option<String> {
     shelf.run_text(&["header", "musicCarouselShelfBasicHeaderRenderer", "title"])
 }
 
-/// What kind of page a browse card leads to.
 fn page_type(renderer: &Value) -> Option<&str> {
     renderer.str_at(&[
         "navigationEndpoint",
@@ -288,16 +259,12 @@ fn track(item: &Value) -> Option<ytmusic::Track> {
     })
 }
 
-/// The token for the next lot of shelves, wherever this page keeps it: the first page under
-/// its section list, a continuation under `continuationContents`.
 fn continuation(answer: &Value) -> Option<&str> {
     parse::find_renderers(answer, "nextContinuationData")
         .into_iter()
         .find_map(|next| next.str_at(&["continuation"]))
 }
 
-/// A shelf card as the item it stands for. A browse card is told apart by where it leads, so a
-/// playlist and an album are tried first; a song or a video is what is left with a play button.
 fn item(node: &Value, index: usize) -> Option<GenreItem> {
     if let Some(source) = parse::two_row_playlist(node) {
         let thumb = thumb(&source.thumbnails);
@@ -322,9 +289,6 @@ fn item(node: &Value, index: usize) -> Option<GenreItem> {
     Some(GenreItem::Track(wire::track(source, index as u32)))
 }
 
-/// The artists under a song or video card. A channel with a page comes as a link; one without,
-/// which many videos have, is plain text, so the words before the first separator are taken
-/// as the name when no link is there.
 fn card_artists(runs: &[Value]) -> Vec<ytmusic::ArtistRef> {
     let linked = parse::artist_runs(runs);
     if !linked.is_empty() {
@@ -343,9 +307,6 @@ fn card_artists(runs: &[Value]) -> Vec<ytmusic::ArtistRef> {
         .collect()
 }
 
-/// Who a shelf playlist is by, as YouTube words it under the card: "Made for ekipazh fx" on a
-/// recap, the artists of a mix, "Auto playlist" on the liked songs. The kind and the song count
-/// are dropped from the subtitle, since the card says those on its own.
 fn playlist_owner(node: &Value) -> Option<String> {
     let renderer = node.at(&["musicTwoRowItemRenderer"])?;
     let subtitle: String = renderer

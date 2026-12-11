@@ -44,7 +44,6 @@ fun HomeSection.isHeardInShortsSection(): Boolean {
         return true
     }
     if (!hasTitle || items.none { it is SongItem }) return false
-    // shortcut: Match the "Heard in Shorts" shelf by title because YouTube Music omits a browseId on it; prefer browseId if YouTube adds one.
     return title.containsHeardInShortsToken()
 }
 
@@ -119,7 +118,6 @@ fun mergeAndDeduplicateHomeSections(
         val existingIndex =
             destination?.let { seenBrowseDestinations[it] }
                 ?: titleKey?.takeIf { destination?.second == null }?.let { seenUnparameterizedTitles[it] }?.takeIf { index ->
-                    // Identical labels can refer to different browse destinations.
                     val existingDestination = result[index].browseDestination()
                     destination == null || existingDestination == null || destination == existingDestination
                 }

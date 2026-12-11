@@ -105,7 +105,6 @@ internal fun parseTtmlToMlx(
     configuredTranslationLanguage: String? = null,
 ): String {
     if (!isTtmlWithinLimits(ttml)) return ""
-    // Read the setting only for documents with translations; parsing must not depend on platform storage otherwise.
     val translationLanguage =
         if (ttml.contains("translation")) {
             configuredTranslationLanguage ?: lyricsTranslationTargetLanguage()

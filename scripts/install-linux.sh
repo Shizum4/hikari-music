@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Install Hikari Music for this user (docs/UPDATES.md).
-#
-#   scripts/install-linux.sh          from the repo: desktop/target/release/hikari-music + desktop/assets/linux
-#   scripts/install-linux.sh DIR      from an extracted hikari-music-linux-x.y.z.tar.gz
-#
-# Add --https-handler before DIR to route music links from other apps.
-# Installs the hub unit but does not enable or start it (Phase 3 does).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,7 +20,6 @@ fi
 
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
-# install replaces the file, plain cp fails with "Text file busy" while Hikari Music runs
 install -Dm755 "$bin" "$HOME/.local/bin/hikari-music"
 install -Dm644 "$assets/hikari-music.desktop" "$data/applications/hikari-music.desktop"
 for png in "$assets"/icons/hicolor/*/apps/hikari-music.png; do

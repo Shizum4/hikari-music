@@ -180,7 +180,6 @@ fun PodcastScreen(
                 onDismiss = { showPodcastMenu = false },
                 onPlay = { withAllEpisodes { playerConnection?.playQueue(it, queueTitle = currentPage.podcast.title, finite = true) } },
                 onShuffle = { withAllEpisodes { playerConnection?.shuffleQueue(it, currentPage.podcast.title, finite = true) } },
-                // Episodes load newest first.
                 onPlayOldestFirst = {
                     withAllEpisodes { playerConnection?.playQueue(it.asReversed(), queueTitle = currentPage.podcast.title, finite = true) }
                 },

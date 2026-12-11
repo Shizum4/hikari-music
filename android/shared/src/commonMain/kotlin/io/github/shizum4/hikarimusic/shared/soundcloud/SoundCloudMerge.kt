@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.soundcloud
 
@@ -15,7 +12,6 @@ private val BRACKETS = Regex("""[(\[][^)\]]*[)\]]""")
 private val FEATURING = Regex("""\s(feat\.?|ft\.?|featuring)\s.*$""")
 private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
 
-/** Title or artist reduced to its words: case, brackets ("(Official Video)"), "feat. …" and punctuation removed. */
 internal fun searchKey(text: String): String =
     text
         .lowercase()
@@ -26,7 +22,6 @@ internal fun searchKey(text: String): String =
 internal fun artistNameKey(name: String): String =
     name.trim().lowercase().removeSuffix(" - topic").split(Regex("\\s+")).joinToString(" ")
 
-/** The same recording: equal title words, one artist name inside the other, lengths within 3 s when both are known. */
 internal fun sameRecording(
     a: SongItem,
     b: SongItem,
@@ -40,11 +35,6 @@ internal fun sameRecording(
     return abs(lengthA - lengthB) <= 3
 }
 
-/**
- * One result list for both sources: a SoundCloud track that YouTube already has is dropped (YouTube
- * streams are the better known quality and SoundCloud previews never get here), the rest join the
- * songs shelf. [fallbackTitle] names a shelf only when YouTube returned no songs at all.
- */
 fun mergeSoundCloudResults(
     summaries: List<SearchSummary>,
     soundCloud: List<SongItem>,
@@ -52,9 +42,6 @@ fun mergeSoundCloudResults(
     collections: List<YTItem> = emptyList(),
 ): List<SearchSummary> = mergeSongs(mergeCollections(summaries, collections), soundCloud, fallbackTitle)
 
-/**
- * A matched artist opens one combined catalog. Album results retain their provider identities.
- */
 internal fun mergeCollections(
     summaries: List<SearchSummary>,
     collections: List<YTItem>,
@@ -63,7 +50,6 @@ internal fun mergeCollections(
     val youtubeArtists = summaries.flatMap { it.items }.filterIsInstance<ArtistItem>()
         .distinctBy { it.id }.groupBy { artistNameKey(it.title) }
     val cloudArtists = collections.filterIsInstance<ArtistItem>().distinctBy { it.id }
-    // A SoundCloud artist that matches any YouTube Music artist is folded into that single profile.
     val artists = cloudArtists.filter { artist -> youtubeArtists[artistNameKey(artist.title)].isNullOrEmpty() }
     val albums = collections.filterIsInstance<AlbumItem>()
     var artistsPlaced = false

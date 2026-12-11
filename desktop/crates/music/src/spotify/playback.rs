@@ -18,22 +18,14 @@ use crate::{
 };
 
 const TRACK_PREFIX: &str = "spotify:track:";
-/// Position reports that can still come from before a seek or load: one already in the channel
-/// and one for a packet decoded before the player read the command.
 const STALE_POSITIONS: u8 = 2;
 
-/// The engine's events, with one correction: librespot says `Playing` when the decoder is
-/// ready and `Seeked` when it has moved, both before it has buffered or written anything. Each
-/// waits here for the sink's next write, which the same player thread makes strictly after it.
 pub struct Events {
     player: UnboundedReceiver<PlayerEvent>,
     output: UnboundedReceiver<()>,
     cue: Cue,
     written: UnboundedReceiver<()>,
-    /// The `Playing` or `Seeked` waiting for the sink; a newer one replaces an older one.
     held: Option<PlaybackEvent>,
-    /// Position reports seen while the cue refuses writes. A seek or load that took keeps the
-    /// player thread busy, so a run of them means it never left the old position.
     stale: u8,
 }
 
@@ -41,8 +33,6 @@ pub struct Events {
 impl PlaybackEvents for Events {
     async fn next(&mut self) -> Option<PlaybackEvent> {
         loop {
-            // librespot's event always precedes the write it led to, so it is taken first when
-            // both are ready at once.
             tokio::select! {
                 biased;
                 event = self.player.recv() => {
@@ -87,7 +77,6 @@ impl PlaybackEvents for Events {
     }
 }
 
-/// Builds a Spotify engine on a connected session.
 pub struct Factory(Session);
 
 impl Factory {
@@ -103,8 +92,6 @@ impl PlaybackFactory for Factory {
     }
 }
 
-/// The librespot player with our sink behind it. Every method queues a command to librespot's
-/// own thread, which answers through `Events`.
 pub struct Engine {
     player: Arc<Player>,
     volume: Volume,
@@ -240,9 +227,6 @@ fn track_uri(track_id: &str) -> Result<SpotifyUri> {
         .with_context(|| format!("{track_id} is not a track id"))
 }
 
-/// librespot's event as ours, or `None` for the ones the state has no use for. A denied audio
-/// key is `Refused` and one refused for now is `Throttled`. Any other unavailability names the
-/// track.
 fn translate(event: PlayerEvent) -> Option<PlaybackEvent> {
     let millis = |position_ms: u32| Duration::from_millis(position_ms as u64);
     let track_id = |uri: SpotifyUri| uri.to_id().ok();

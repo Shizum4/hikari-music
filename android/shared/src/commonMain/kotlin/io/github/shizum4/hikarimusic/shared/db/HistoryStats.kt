@@ -45,7 +45,6 @@ data class HistoryStatGroup(
     val measuredPlayCount: Int = 0,
 )
 
-/** Last.fm-only rows have no local song to play or open. */
 val HistoryStatGroup.isPlayable: Boolean get() = !songId.startsWith("lastfm:")
 
 data class HistoryArtistCredit(
@@ -115,9 +114,7 @@ private fun historyStatsQuery(
     val tables = "JOIN song s ON s.id = e.songId LEFT JOIN history_snapshot h ON h.eventId = e.id"
     val sql =
         if (mergeSourcesByDay) {
-            // YouTube's date groups cannot identify individual local plays. Keep the larger count without deleting either source.
             val day = "strftime('%Y-%m-%d', e.timestamp / 1000, 'unixepoch', 'localtime')"
-            // Android's system SQLite on API 24 does not support window functions.
             "WITH eligible AS (SELECT e.*, $day AS localDay FROM event e $tables WHERE $where), " +
                 "local_counts AS (SELECT songId, localDay, COUNT(*) AS playCount FROM eligible " +
                 "WHERE source != 'YOUTUBE' GROUP BY songId, localDay), " +
@@ -195,7 +192,6 @@ private suspend fun <T> MusicDatabase.withHistoryStatExclusions(
                     .chunked(500)
                     .flatMap { dao().historyBlockedArtistCredits(it, sinceMs, untilMs) }
                     .groupBy({ it.songId }, { it.name })
-            // Resolve distinct credits with Kotlin case folding; SQLite lower() only folds ASCII.
             dao().historySnapshotCredits(sinceMs, untilMs).forEach { credit ->
                 val credits = credit.artistNamesJson?.let { Json.decodeFromString<List<String>>(it) } ?: listOf(credit.artists)
                 val key = credit.artistNamesJson ?: credit.artists
@@ -389,7 +385,6 @@ private fun albumStatistics(
                 latest.thumbnailUrl,
                 plays.sumOf { it.playCount },
                 plays.sumOf { it.playTimeMs },
-                // Foreign backups can carry release IDs that aren't YouTube browse IDs.
                 id = latest.albumId?.takeIf { it.isAlbumBrowseId() || it.startsWith("FEmusic_library_privately_owned_release") },
                 artistNames = latest.names(credits),
             )
@@ -413,7 +408,6 @@ private suspend fun MusicDatabase.timeBuckets(
 ): List<HistoryBucket> {
     val format = if (hourly) "%H" else "%Y-%m-%d"
     val zone = if (localTime) ", 'localtime'" else ""
-    // Date buckets and legacy imports without measured playback do not establish an hour.
     val precisionFilter =
         if (hourly) "AND e.remoteDateLabel IS NULL AND (e.source != 'YOUTUBE' OR e.playTimeKnown = 1)" else ""
     return run {
@@ -429,7 +423,6 @@ private suspend fun MusicDatabase.timeBuckets(
     }
 }
 
-/** Adds Last.fm plays to day buckets keyed like the SQL `strftime('%Y-%m-%d')` buckets. */
 private fun List<HistoryBucket>.withPlays(
     playTimes: List<Long>,
     localTime: Boolean,
@@ -497,7 +490,6 @@ private suspend fun MusicDatabase.statisticsSnapshot(
                     .flatMap { song ->
                         (song.artists.map { it.name } + song.artists.joinToString(", ") { it.name }).map { song.title to it }
                     }.toSet()
-            // Excluded songs need their own artist credits so a scrobble naming one guest artist still matches them.
             val allMetadata = if (lastFm.isEmpty()) storedMetadata else artistMetadata(allGroups)
             val merged = mergeLastFmHistory(stored, lastFm, storedMetadata, allMetadata, allGroups, visibleGroups, excludedNames)
             val groups = merged.groups
@@ -537,7 +529,6 @@ private suspend fun MusicDatabase.statisticsSnapshot(
                 if (mergeSourcesByDay) {
                     emptyList()
                 } else {
-                    // Hourly stays local: merged plays are matched per day, so their hour cannot be told apart from a local play's.
                     timeBuckets(sinceMs, untilMs, true, localTime, catalogArtistIds)
                 },
                 songItems = statisticsSongs(songs.filterNot { it.songId.startsWith("lastfm:") }.take(500)).distinctBy { it.id },
@@ -816,7 +807,6 @@ internal suspend fun MusicDatabase.visibleHistoryRows(
     if (limit == 0) return emptyList()
     return withContext(Dispatchers.Default) {
         withHistoryStatExclusions(sinceMs ?: Long.MIN_VALUE, untilMs ?: Long.MAX_VALUE) {
-            // Values here are typed integers; keep the range explicit so SQLite seeks to the cursor.
             val cursor =
                 before
                     ?.let {
@@ -893,7 +883,6 @@ private const val HISTORY_ARTISTS =
         "WHERE m.songId = e.songId ORDER BY m.position)) END"
 private const val HISTORY_ALBUM = "CASE WHEN h.eventId IS NOT NULL THEN h.album ELSE s.albumName END"
 
-// SQLite's lower()/NOCASE only fold ASCII. GLOB character classes preserve Unicode case-insensitive search.
 private fun historySearch(query: String): Pair<String, List<String>> {
     val normalized = query.trim()
     if (normalized.isEmpty()) return "" to emptyList()

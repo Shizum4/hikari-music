@@ -221,7 +221,6 @@ internal class YouTubePlaylistEdits(
             } catch (_: Exception) {
                 return null
             }
-        // Header-only edits can succeed, but an explicit rejection must not be treated as a missing image.
         if (validateRemovalStatus && "status" in root) {
             check(root["status"]?.jsonPrimitive?.contentOrNull == "STATUS_SUCCEEDED") { "Remove playlist cover was rejected" }
         }

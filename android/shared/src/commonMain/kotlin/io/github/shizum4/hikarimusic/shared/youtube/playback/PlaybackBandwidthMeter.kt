@@ -6,7 +6,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-/** Estimates throughput in bits per second. */
 object PlaybackBandwidthMeter : SynchronizedObject() {
     private const val DEFAULT_BROADBAND_BPS = 20 * 1_000_000L
     private const val DEFAULT_CELLULAR_BPS = 3 * 1_000_000L
@@ -63,7 +62,6 @@ object PlaybackBandwidthMeter : SynchronizedObject() {
         }
     }
 
-    /** Returns null with less than one second of transfer time; unlike EMA, drops stale fast samples. */
     fun recentBandwidthBps(window: Duration = 30.seconds): Long? =
         synchronized(this) {
             val samples = recentSamples.filter { it.at.elapsedNow() <= window }

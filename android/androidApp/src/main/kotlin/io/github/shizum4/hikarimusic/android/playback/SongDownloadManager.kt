@@ -157,7 +157,6 @@ class SongDownloadManager(
             showAggregateNotification(force = true)
         }
 
-    /** Drops the song from the active profile's Library; the file is deleted only when no profile holds it any more. */
     suspend fun removeDownload(song: SongItem): Boolean = removeDownload(song.id)
 
     suspend fun removeDownload(songId: String, profile: String = Settings.shared.currentProfileId): Boolean =
@@ -335,8 +334,6 @@ class SongDownloadManager(
                 }
                 val completed = withTimeoutOrNull(DOWNLOAD_DEADLINE_MS) {
                     if (!downloadFromCache(song, task.control, onProgress)) {
-                        // A failed SABR transfer retries over plain ranges, never SABR again (POCO 2026-11-30:
-                        // SABR failed every time there, and the old retry preferred SABR, so downloads always failed).
                         var triedSabr = false
                         downloadWithResourceRefresh(
                             resolve = { refresh ->
@@ -464,7 +461,6 @@ class SongDownloadManager(
             queueRestored.await()
             synchronized(queueLock) {
                 cancellationRevision++
-                // shortcut: Cancelled IDs stay durable; prune them if queue storage grows too large.
                 writeQueue(cancelDownloadQueue(readQueue()))
                 activeDownloads.values.forEach { it.control.cancel() }
             }
@@ -561,7 +557,6 @@ class SongDownloadManager(
         }
     }
 
-    // A complete cache entry needs no stream, so it downloads offline too; a failed copy falls back to downloading.
     private suspend fun downloadFromCache(
         song: SongItem,
         control: AudioDownloadControl,
@@ -577,7 +572,6 @@ class SongDownloadManager(
             false
         }
 
-    // Best effort and off the queue: a missing lyrics source never fails or delays the download.
     private fun saveLyricsBeside(song: SongItem) {
         lyricsScope.launch {
             try {

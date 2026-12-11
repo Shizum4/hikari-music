@@ -348,16 +348,11 @@ class Settings(
     var knownUploadIdsJson by preference(KnownUploadIdsJsonKey, "")
     var hasNewUploads by preference(HasNewUploadsKey, false)
 
-    // Hikari Music profiles (see profiles/Profiles.kt). Phase 2 scopes likes and history by currentProfileId.
     var hikariProfilesJson by preference(HikariProfilesJsonKey, "")
     var currentProfileId by preference(HikariCurrentProfileIdKey, "")
 
     var uiEnhancements by preference(true)
 
-    // Hikari Music is AMOLED pure black only. The theme settings read as constants so every
-    // caller (theme, widgets, car lights, migration, backup restore) follows without its own branch.
-    // The stored preferences stay registered so older backups still validate and restore.
-    // shortcut: setters are no-ops and the old preferences are left in storage, drop them with Phase 1 skin tokens.
     private var storedMaterialYouEnabled by preference("materialYouEnabled", true)
     private var storedDynamicTheme by preference("dynamicTheme", true)
     private var storedThemeMode by preference("themeMode", ThemeMode.AUTO)
@@ -487,7 +482,6 @@ class Settings(
     var loudnessLevel by preference(LoudnessLevelKey, LoudnessLevel.BALANCED)
     var volume by preference(0.7f)
 
-    /** False until a volume is saved, so Android keeps full volume instead of the desktop default. */
     val hasSavedVolume: Boolean get() = settings.hasKey("volume")
     var previousVolume by preference(0.7f)
     var persistentQueue by preference(true)
@@ -661,18 +655,13 @@ class Settings(
     var audioCacheLocation by preference("INTERNAL")
     private var storedAutoDownloadSavedCollections by preference("autoDownloadSavedCollections", false)
 
-    // Shizu 2026-11-30: the download folder is choosable (SHARED_MEDIA = Music/Hikari, INTERNAL, CUSTOM tree uri).
-    // Fresh keys: Metrolist-era installs may hold INTERNAL under "downloadLocation", and every Hikari build used Music/Hikari.
     var downloadLocation by preference("hikariDownloadLocation", "SHARED_MEDIA")
     var customDownloadPath by preference("hikariCustomDownloadPath", "")
-    // Shizu 2026-11-30: a like made on this device downloads it, on by default, can be turned off.
-    // A fresh key: Metrolist-era installs may hold an old false under "autoDownloadOnLike".
     var autoDownloadOnLike by preference("hikariAutoDownloadOnLike", true)
     var autoDownloadSavedCollections: Boolean
         get() = true
         set(_) {}
 
-    /** "delete" or "keep": what unliking or removing from a playlist does to the download. Per profile (swapped on switch). */
     var hikariUnlikeAction by preference(HikariUnlikeActionKey, "delete")
     var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
     var desktopStoppedDownloadIdsJson by preference(DesktopStoppedDownloadIdsJsonKey, "")
@@ -684,7 +673,6 @@ class Settings(
     var updateNotifications by preference(true)
     var updateChannel by preference("")
 
-    /** Android only: name of the update install method (SYSTEM, ROOT or SHIZUKU). */
     var updateInstallMethod by preference(UpdateInstallMethodKey, "SYSTEM")
     var autoInstallUpdates by preference(AutoInstallUpdatesKey, false)
     var installedNightlyDigest by preference("")
@@ -783,32 +771,23 @@ class Settings(
     var disableLoadMoreWhenRepeatAll by preference(false)
     var preventDuplicateTracksInQueue by preference(false)
 
-    /**
-     * YouTube Music account level (Shizu 2026-11-30): [YouTubeAccountMode]. Only FULL lets the app act
-     * signed in (personal Home, account library, likes and playlist edits sent to Google). IMPORT reads
-     * the account once and forgets it, DOWNLOADS sends the cookie on player requests only.
-     */
     var youTubeAccountMode by preference("hikariYouTubeAccountMode", YouTubeAccountMode.OFF)
 
-    /** True while an account import reads the library: the import is the only signed-in reader then. */
     var youTubeImportRunning = false
 
     private var storedInnerTubeCookie by preference("innerTubeCookie", "")
 
-    /** The cookie app features see: signed in only in FULL mode or while an import runs. */
     var innerTubeCookie: String
         get() = if (youTubeAccountMode == YouTubeAccountMode.FULL || youTubeImportRunning) storedInnerTubeCookie else ""
         set(value) {
             storedInnerTubeCookie = value
         }
 
-    /** The cookie InnerTube holds: DOWNLOADS keeps it there for player requests, browse stays signed out. */
     val innerTubeSessionCookie: String
         get() = if (youTubeAccountMode == YouTubeAccountMode.DOWNLOADS) storedInnerTubeCookie else innerTubeCookie
 
     val hasYouTubeAccount: Boolean get() = storedInnerTubeCookie.isNotBlank()
 
-    /** Anything that changes the Google account (likes, playlists, subscriptions, watch history). */
     val youTubeWritesAllowed: Boolean get() = youTubeAccountMode == YouTubeAccountMode.FULL
     var isQueueLocked by preference(true)
     var playerConfigRemoteJson by preference("")
@@ -820,7 +799,6 @@ class Settings(
     var devtoolsBenchmarkClients by preference(DevtoolsBenchmarkClientsKey, "")
     var desktopRenderBackend by preference(DesktopRenderBackendKey, "AUTO")
 
-    /** Disabling Devtools clears playback overrides because playback reads them even while Devtools are hidden. */
     fun setDevtoolsEnabled(enabled: Boolean) {
         devtoolsUnlocked = enabled
         if (!enabled) {
@@ -885,7 +863,6 @@ class Settings(
         cachedSongsCustomOrder = Json.encodeToString(order.distinct())
     }
 
-    /** Resolves the persisted sort option for the cached collection. */
     fun cachedCollectionSorting(): SavedPlaylistCollectionSorting =
         playlistCollectionSorting("special:cached", cachedCollectionSort, cachedCollectionSortDirection)
 
@@ -950,7 +927,6 @@ class Settings(
 
     var gridItemSize by preference(GridItemSizeKey, GridItemSize.BIG)
 
-    /** The year whose Wrapped Home card was dismissed or finished; the card returns next December. */
     var wrappedCardDismissedYear by preference(WrappedCardDismissedYearKey, 0)
     private var storedLibraryGridColumns by preference(LibraryGridColumnsKey, 3)
     var libraryGridColumns: Int
@@ -1072,7 +1048,6 @@ class Settings(
     var savedWidth by preference(1080)
     var savedHeight by preference(720)
 
-    // Read these non-reactive payloads on demand to avoid retaining a second copy in Compose state.
     private fun blobPreference(key: String): ReadWriteProperty<Settings, String> {
         settingTypes[key] = SettingType.STRING
         return object : ReadWriteProperty<Settings, String> {
@@ -1486,14 +1461,12 @@ class Settings(
                     "aiSlopBlocklistUpdatedAt",
                     SpeedDialArtworkRefreshTimesKey,
                     "customDownloadPath",
-                    // a folder grant and a place on this device only
                     "hikariDownloadLocation",
                     "hikariCustomDownloadPath",
                     CarLightsDeviceAddressKey,
                     CarLightsDeviceNameKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",
-                    // photo paths are this device's files; profiles travel through the hub sync (Phase 3)
                     HikariProfilesJsonKey,
                     HikariCurrentProfileIdKey,
                     "desktopOnboardingComplete",

@@ -13,12 +13,10 @@ pub(crate) enum Kind {
     Albums(usize),
     Artists(usize),
     Playlists(usize),
-    /// Moving a folder's audio files into the music folder: the folder and the file count.
     Import {
         folder: gpui::SharedString,
         count: usize,
     },
-    /// Moving every download into a newly chosen music folder.
     MoveMusic {
         folder: gpui::SharedString,
         count: usize,
@@ -100,9 +98,6 @@ impl Confirm {
         cx.global::<Installed>().0.clone()
     }
 
-    /// Whether taking the heart off `id` only unstars it, so no question is worth asking. On a
-    /// `Shape::Catalog` shelf the favorites sit over a library that stays put; on a
-    /// `Shape::Saved` one the heart is the library itself, and the question stands.
     pub(crate) fn unstarring(id: &str, cx: &App) -> bool {
         Sonora::global(cx).library.read(cx).shape(Shelf::of(id)) == Shape::Catalog
     }

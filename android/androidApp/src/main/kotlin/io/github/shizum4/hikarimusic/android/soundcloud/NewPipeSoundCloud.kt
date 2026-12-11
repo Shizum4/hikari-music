@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.soundcloud
 
@@ -55,11 +52,6 @@ import timber.log.Timber
 import java.util.concurrent.TimeUnit
 import okhttp3.Request as HttpRequest
 
-/**
- * SoundCloud through NewPipeExtractor, no account. NewPipe scrapes the public client_id from
- * SoundCloud's web JS and extracts streams and links; search reads api-v2 with that client_id so
- * Go+ previews (policy SNIP) can be dropped before they reach a list, as the PC provider does.
- */
 class NewPipeSoundCloud(
     private val http: OkHttpClient =
         OkHttpClient
@@ -105,7 +97,6 @@ class NewPipeSoundCloud(
             }
             try {
                 val raw = apiGet(path).jsonObject
-                // api-v2 permalink_url for sets can carry words the set does not resolve to; rebuild it from parts.
                 val setUrl =
                     if (id.startsWith(SOUNDCLOUD_SET_PREFIX)) {
                         val owner = (raw["user"] as? JsonObject)?.str("permalink")
@@ -143,7 +134,6 @@ class NewPipeSoundCloud(
             val setId = id.removePrefix(SOUNDCLOUD_SET_PREFIX)
             val set = apiGet("playlists/$setId").jsonObject
             val album = parseSet(set) ?: error("SoundCloud set $setId not found")
-            // Sets carry full data for their first few tracks only; the rest are ids, filled in 50 at a time.
             val raw = (set["tracks"] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
             val filled =
                 raw
@@ -157,7 +147,6 @@ class NewPipeSoundCloud(
             AlbumPage(album.copy(thumbnail = album.thumbnail ?: songs.firstOrNull()?.thumbnail, songCount = songs.size), songs)
         }
 
-    /** A GET on api-v2 with the scraped client_id (refreshed once on an auth failure). */
     private fun apiGet(
         path: String,
         vararg params: Pair<String, String>,
@@ -274,8 +263,6 @@ class NewPipeSoundCloud(
             "401" in message || "403" in message
         }
 
-    // NewPipe 0.27.1 searches just the first 50 KB of each bundle for one spelling.
-    // Seed the same field so its link and stream extractors use the discovered ID too.
     private fun clientId(rejected: String? = null): String =
         synchronized(SoundcloudParsingHelper::class.java) {
             val field = SoundcloudParsingHelper::class.java.getDeclaredField("clientId").apply { isAccessible = true }
@@ -330,7 +317,6 @@ class NewPipeSoundCloud(
 
         internal fun parseClientId(script: String): String? = CLIENT_ID.find(script)?.groupValues?.get(1)
 
-        /** Set links can carry title words that the stored slug lacks; retry with trailing words dropped. */
         internal fun setResolveCandidates(url: HttpUrl): List<HttpUrl> {
             val segments = url.pathSegments
             val slug = segments.lastOrNull()?.takeIf(String::isNotEmpty) ?: return listOf(url)
@@ -352,7 +338,6 @@ class NewPipeSoundCloud(
         private const val API_TRACK_URL = "https://api-v2.soundcloud.com/tracks/"
         private const val USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
-        /** Progressive first (downloadable as a file), then HLS (playable only); highest bitrate within each. */
         internal fun pickStream(streams: List<AudioStream>): AudioStream? =
             streams
                 .filter { it.isUrl }
@@ -361,7 +346,6 @@ class NewPipeSoundCloud(
                         .thenByDescending { it.averageBitrate },
                 ).firstOrNull()
 
-        /** Tracks from api-v2 `search/tracks`, without Go+ previews, blocked or unstreamable ones. */
         internal fun parseSearch(response: JsonObject): List<SongItem> = parseTracks(collection(response))
 
         private fun collection(response: JsonElement): List<JsonObject> =
@@ -371,7 +355,6 @@ class NewPipeSoundCloud(
 
         private fun String.large(): String = replace("-large.", "-t500x500.")
 
-        /** An api-v2 user as an artist with an `sc:user:` id. */
         internal fun parseUser(user: JsonObject): ArtistItem? {
             val id = user.long("id") ?: return null
             return ArtistItem(
@@ -382,7 +365,6 @@ class NewPipeSoundCloud(
             )
         }
 
-        /** An api-v2 set (album or playlist) as an album with an `sc:set:` id. */
         internal fun parseSet(set: JsonObject): AlbumItem? {
             val id = set.long("id") ?: return null
             val user = set["user"] as? JsonObject
@@ -398,7 +380,6 @@ class NewPipeSoundCloud(
             )
         }
 
-        /** Tracks without Go+ previews, blocked or unstreamable ones; the artist links to the uploader's `sc:user:` page. */
         internal fun parseTracks(tracks: List<JsonObject>): List<SongItem> =
             tracks.mapNotNull { element ->
                 val track = element
@@ -413,7 +394,6 @@ class NewPipeSoundCloud(
                 if (!full) return@mapNotNull null
                 val id = track.long("id") ?: return@mapNotNull null
                 val user = track["user"] as? JsonObject
-                // Label uploads name the real artist and album here; the uploader handle is only a fallback.
                 val publisher = track["publisher_metadata"] as? JsonObject
                 val artist = publisher?.str("artist")?.takeIf { it.isNotBlank() } ?: user?.str("username")
                 SongItem(
@@ -434,7 +414,6 @@ class NewPipeSoundCloud(
 
 private val SOUNDCLOUD_HOSTS = setOf("soundcloud.com", "www.soundcloud.com", "m.soundcloud.com", "on.soundcloud.com")
 
-/** soundcloud.com and on.soundcloud.com links the app opens (the manifest routes them here). */
 fun isSoundCloudLink(raw: String): Boolean {
     val url = raw.toHttpUrlOrNull() ?: return false
     return url.isHttps && url.port == 443 && url.username.isEmpty() && url.password.isEmpty() &&

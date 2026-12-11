@@ -78,9 +78,6 @@
 
           asset = release.assets.${pkgs.stdenv.hostPlatform.system};
 
-          # WebKit plays a page's media through GStreamer and aborts its web process when no
-          # audio sink element exists. The Nix webkitgtk closure carries only core and base, and
-          # autoaudiosink lives in good, so the plugin path has to name all three.
           gstPluginPath = pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" (
             with pkgs.gst_all_1;
             [
@@ -337,9 +334,6 @@
               ]
             else
               [ ];
-          # Apple's own xcrun, so `xcrun metal` can reach the Metal toolchain that
-          # Xcode 26 mounts outside DEVELOPER_DIR. The xcbuild shim the Apple SDK
-          # drags onto PATH cannot, and neither can any xcrun pointed at the Nix SDK.
           xcodeXcrun = pkgs.runCommandLocal "xcode-xcrun" { } ''
             mkdir -p $out/bin
             ln -s /usr/bin/xcrun $out/bin/xcrun
@@ -373,7 +367,6 @@
                 "";
 
             shellHook =
-              # WebKit composites through EGL, which has to find the same drivers.
               pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
                 if [ ! -d /run/opengl-driver ]; then
                   export VK_DRIVER_FILES="${pkgs.mesa}/share/vulkan/icd.d"
@@ -394,12 +387,6 @@
                   )
                 }''${GST_PLUGIN_SYSTEM_PATH_1_0:+:$GST_PLUGIN_SYSTEM_PATH_1_0}"
               ''
-              # gpui_apple compiles its shaders with `xcrun -sdk macosx metal` at build
-              # time. The Nix Apple SDK has no Metal toolchain, so hand xcrun back to the
-              # installed Xcode. Clang follows DEVELOPER_DIR too and then reads Xcode's C
-              # headers beside the Nix libc++, which breaks any C++ a build script compiles,
-              # so C++ compiles are pinned to the Nix SDK through CXXFLAGS. Only compiles: the
-              # link still has to see Xcode's SDK, which is where libsqlite3 comes from.
               + lib.optionalString pkgs.stdenv.hostPlatform.isDarwin ''
                 # xcode-select echoes DEVELOPER_DIR back when it is set, so ask with it unset.
                 if xcode="$(env -u DEVELOPER_DIR /usr/bin/xcode-select -p 2>/dev/null)"; then

@@ -17,8 +17,6 @@ pub(crate) fn hit(source: &'static str, query: &LyricsQuery, lyrics: Lyrics) -> 
     }
 }
 
-/// Match the recording before requesting its sheet, retaining the catalogue's metadata so
-/// the final lyrics ranking can still reject a different artist, version or duration.
 pub(crate) fn candidates(
     source: &'static str,
     query: &LyricsQuery,

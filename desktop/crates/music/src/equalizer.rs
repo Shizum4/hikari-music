@@ -1,7 +1,3 @@
-//! A ten band graphic equalizer applied to the interleaved PCM just before the volume ramp.
-//! `Equalizer` is the handle the UI and the settings hold, `Equalized` is the rodio `Source`
-//! that reads it on the audio thread. One handle can feed several outputs at once, since each
-//! output keeps its own filter state and recomputes its own coefficients for its own rate.
 
 use std::num::NonZero;
 use std::sync::Arc;
@@ -11,29 +7,19 @@ use std::time::Duration;
 use rodio::Source;
 use rodio::source::SeekError;
 
-/// How many bands the equalizer has, one per octave from 31 Hz to 16 kHz.
 pub const BANDS: usize = 10;
-/// The centre frequency of each band, in hertz.
 pub const FREQUENCIES: [f32; BANDS] = [
     31.25, 62.5, 125., 250., 500., 1_000., 2_000., 4_000., 8_000., 16_000.,
 ];
-/// The lowest gain a band accepts, in decibels.
 pub const MIN_GAIN: f32 = -12.;
-/// The highest gain a band accepts, in decibels.
 pub const MAX_GAIN: f32 = 12.;
 
-/// Per band gains, in decibels, from the lowest band to the highest.
 pub type Gains = [f32; BANDS];
 
-/// One octave wide bands. Q relates the centre frequency to the bandwidth at the half gain
-/// points, and the square root of two is what makes adjacent octave bands meet there.
 const Q: f32 = std::f32::consts::SQRT_2;
-/// How long a gain change takes to settle, so a dragged slider never clicks.
 const RAMP: Duration = Duration::from_millis(40);
-/// A band this close to the Nyquist frequency is left flat rather than aliased.
 const NYQUIST_MARGIN: f32 = 0.95;
 
-/// A named set of gains that a user can pick instead of shaping each band.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
     Flat,
@@ -100,7 +86,6 @@ impl Preset {
         }
     }
 
-    /// The preset these gains spell, if they match one to within a tenth of a decibel.
     pub fn matching(gains: &Gains) -> Option<Self> {
         Self::ALL.into_iter().find(|preset| {
             preset
@@ -112,7 +97,6 @@ impl Preset {
     }
 }
 
-/// Clamps every band into the accepted range and turns anything that is not a number flat.
 pub fn clamped(gains: &Gains) -> Gains {
     gains.map(|gain| match gain.is_finite() {
         true => gain.clamp(MIN_GAIN, MAX_GAIN),
@@ -123,12 +107,9 @@ pub fn clamped(gains: &Gains) -> Gains {
 struct Shared {
     enabled: AtomicBool,
     gains: [AtomicU32; BANDS],
-    /// Bumped on every write so an output reads the bands only when they moved.
     generation: AtomicU32,
 }
 
-/// The equalizer settings as the audio thread sees them: lock free, read once per frame.
-/// Cloning shares the same values, so every output an engine opens follows one setting.
 #[derive(Clone)]
 pub struct Equalizer(Arc<Shared>);
 
@@ -162,7 +143,6 @@ impl Equalizer {
         self.0.generation.fetch_add(1, Ordering::Release);
     }
 
-    /// The gains the output should apply right now: flat while disabled.
     fn effective(&self) -> Gains {
         match self.enabled() {
             true => self.gains(),
@@ -190,7 +170,6 @@ impl Default for Equalizer {
     }
 }
 
-/// One peaking biquad in transposed direct form II. `a0` is normalised away.
 #[derive(Clone, Copy, Default)]
 struct Biquad {
     b0: f32,
@@ -201,8 +180,6 @@ struct Biquad {
 }
 
 impl Biquad {
-    /// The RBJ cookbook peaking filter, or a pass through when the band sits above what the
-    /// rate can carry.
     fn peaking(frequency: f32, gain_db: f32, rate: f32) -> Self {
         if gain_db == 0. || frequency >= rate / 2. * NYQUIST_MARGIN {
             return Self::identity();
@@ -230,7 +207,6 @@ impl Biquad {
     }
 }
 
-/// The two delay elements one biquad keeps for one channel.
 #[derive(Clone, Copy, Default)]
 struct Delay {
     z1: f32,
@@ -247,9 +223,6 @@ impl Delay {
     }
 }
 
-/// Runs the equalizer over an interleaved source. The gains it applies glide toward the
-/// handle's values over `RAMP`, and the whole chain is skipped while every band is flat, so
-/// a disabled equalizer costs nothing and changes nothing.
 pub struct Equalized<I> {
     input: I,
     equalizer: Equalizer,
@@ -262,9 +235,7 @@ pub struct Equalized<I> {
     ramp_frames: u32,
 
     coefficients: [Biquad; BANDS],
-    /// Delay lines indexed by band, then channel.
     delays: Vec<[Delay; BANDS]>,
-    /// Whether any coefficient is doing work, so a flat chain is skipped whole.
     active: bool,
 
     channel: usize,
@@ -296,8 +267,6 @@ impl<I: Source> Equalized<I> {
         this
     }
 
-    /// Follows the source's rate and channel count. A change resets the delay lines, since
-    /// what they hold belongs to another rate, and recomputes every coefficient.
     fn resync(&mut self) {
         let channels = self.input.channels().get() as usize;
         let rate = self.input.sample_rate().get();
@@ -321,7 +290,6 @@ impl<I: Source> Equalized<I> {
         self.active = self.current.iter().any(|gain| *gain != 0.);
     }
 
-    /// Once per frame: picks up a new target and moves one step toward it.
     fn advance(&mut self) {
         let generation = self.equalizer.generation();
         if generation != self.seen {

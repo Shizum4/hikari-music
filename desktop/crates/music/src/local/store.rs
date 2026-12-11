@@ -10,7 +10,6 @@ pub struct Stored {
     pub modified_at: i64,
 }
 
-/// Which local favorites table a star lands in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Starred {
     Tracks,
@@ -49,7 +48,6 @@ impl Store {
         self.database.open().context("cannot open local playlists")
     }
 
-    /// The starred ids of one kind, newest first, with the moment each was starred.
     pub fn starred(&self, kind: Starred) -> Result<Vec<(String, i64)>> {
         let connection = self.open()?;
         let mut query = connection
@@ -67,7 +65,6 @@ impl Store {
             .context("cannot read local favorites")
     }
 
-    /// Local track IDs ordered by play count, then most recent play.
     pub fn most_played(&self, limit: usize) -> Result<Vec<String>> {
         let connection = self.open()?;
         let mut query = connection

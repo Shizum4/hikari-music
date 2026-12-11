@@ -313,10 +313,8 @@ internal object YouTubeArtistParser {
     }
 }
 
-/** Shelves an artist or channel page shows at most; YouTube can return dozens on a channel. */
 internal const val ARTIST_SECTION_LIMIT = 8
 
-/** Drops items an earlier shelf already showed, then empty shelves, then everything past [ARTIST_SECTION_LIMIT]. */
 internal fun capArtistSections(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> {
     val seen = mutableSetOf<String>()
     var shelves = 0

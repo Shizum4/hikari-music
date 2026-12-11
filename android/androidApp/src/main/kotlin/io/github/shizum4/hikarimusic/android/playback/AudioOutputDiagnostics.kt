@@ -126,7 +126,6 @@ internal class DiagnosticAudioOutput(
         try {
             sampleTrack(now)
         } catch (_: RuntimeException) {
-            // A vendor diagnostic getter must not interrupt playback.
             probeAvailable = false
             record("probe_unavailable")
         }
@@ -242,7 +241,6 @@ internal fun AudioDeviceInfo?.outputSignal(stalled: Boolean = false): AudioOutpu
             },
     )
 
-// These signals request diagnostics only. Neither proves that the endpoint is audible.
 internal class AudioOutputProbe {
     private var previousHead = -1L
     private var unchangedSinceMs = 0L

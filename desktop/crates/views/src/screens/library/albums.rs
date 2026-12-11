@@ -91,7 +91,6 @@ pub(super) const COLUMNS: &[ColumnSpec<AlbumField>] = &[
 pub(super) struct AlbumSource {
     library: Entity<Library>,
     playback: Entity<Playback>,
-    /// The state of the row menu's Add to playlist submenu.
     menu: ItemMenu,
     shelf: Shelf,
     year_span: Option<(f32, f32)>,
@@ -137,9 +136,6 @@ impl AlbumSource {
         self.albums(cx).get(row).cloned()
     }
 
-    /// Every year the shelf holds, in order and without repeats. The stops deliberately ignore
-    /// the search and the other filters, so narrowing the grid to nothing still leaves the
-    /// slider standing at its full span.
     pub(super) fn years(&self, cx: &App) -> Vec<f32> {
         let stamp = self.albums(cx).len();
         if let Some(spread) = self.spread.borrow().as_ref()
@@ -168,7 +164,6 @@ impl AlbumSource {
         self.library.read(cx).state(self.shelf).albums()
     }
 
-    /// Whether the shelf lists more than the favorites, so a favorites filter has something to do.
     fn catalog(&self, cx: &App) -> bool {
         self.library.read(cx).shape(self.shelf) == Shape::Catalog
     }

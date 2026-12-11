@@ -1,6 +1,3 @@
-/**
- * Expressive design: ported from Expressive (see THIRD_PARTY notices upstream).
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.design.expressive.theme
 

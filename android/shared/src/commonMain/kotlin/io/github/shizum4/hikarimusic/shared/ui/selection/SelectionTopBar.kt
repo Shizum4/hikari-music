@@ -29,10 +29,6 @@ import io.github.shizum4.hikarimusic.shared.ui.navigation.navigationPopupSource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * The one selection top bar used by every screen: close (X), "N selected", a select-all
- * checkbox and the three-dots button that opens the screen's selection menu.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SelectionTopBar(
@@ -89,7 +85,6 @@ fun SelectionTopBar(
         },
         colors =
             TopAppBarDefaults.topAppBarColors(
-                // Same colour as the screen background so the bar blends in instead of standing out.
                 containerColor = MaterialTheme.colorScheme.surface,
                 scrolledContainerColor = MaterialTheme.colorScheme.surface,
             ),

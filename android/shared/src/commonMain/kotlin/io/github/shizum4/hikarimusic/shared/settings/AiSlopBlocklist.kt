@@ -20,7 +20,6 @@ object AiSlopBlocklist {
     private const val SOURCE_URL = "https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt"
     private const val TAG = "AiSlopBlocklist"
 
-    // The upstream list passed 1 MB in November 2026. The limit leaves room for growth and still bounds memory.
     internal const val MAX_RESPONSE_CHARACTERS = 8 * 1024 * 1024
     private const val REFRESH_INTERVAL_MS = 24L * 60L * 60L * 1_000L
 

@@ -50,7 +50,6 @@ class ConcurrentBackupExportTest {
                 val firstExport = async { BackupRestoreManager(context, database).backup(first.uri) }
                 try {
                     withTimeout(15_000) { first.opened.await() }
-                    // Navigating back cancels the old screen scope while the provider call is blocked.
                     firstExport.cancel()
                     database.dao().upsert(SongEntity(id = "second-snapshot", title = "New song"))
                     val secondExport = async { BackupRestoreManager(context, database).backup(second.uri) }

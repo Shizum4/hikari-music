@@ -8,18 +8,12 @@ use gpui::{
 
 type Build = Box<dyn FnOnce(&mut Window, &mut App) -> AnyElement>;
 
-/// A block inside a scrolling region that builds its content only while the content is on
-/// screen. Off screen it holds the height the content had when it was last built, so the region
-/// keeps its extent. Content that changed height while away is corrected with one redraw on the
-/// frame it scrolls back into view.
 pub struct Lazy {
     id: ElementId,
     style: StyleRefinement,
     build: Option<Build>,
 }
 
-/// What a lazy block remembers between frames: how tall its content stood and whether it was
-/// on screen, which decides whether the next frame lays the content out in place.
 #[derive(Clone, Copy)]
 struct Seen {
     height: Pixels,

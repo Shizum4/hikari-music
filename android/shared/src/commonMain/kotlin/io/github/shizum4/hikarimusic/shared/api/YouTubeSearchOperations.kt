@@ -80,7 +80,6 @@ internal class YouTubeSearchOperations(
                         .search(YouTubeClient.WEB_REMIX, query = query, setLogin = recordSearchHistory)
                         .also { check(it.status.isSuccess()) { "Search failed with HTTP ${it.status.value}" } }
                         .bodyLimited<JsonObject>(FEED_RESPONSE_LIMIT)
-                // Merge inferred and API shelves by title to avoid duplicate LazyColumn header keys.
                 val blockSnapshot = lazy { BlockedContent.snapshot() }
                 val summaries = LinkedHashMap<String, MutableList<YTItem>>()
 
@@ -600,7 +599,6 @@ internal class YouTubeSearchOperations(
                 }
             }
 
-            // Profiles and Podcasts can nest result renderers under extra itemSection or carousel wrappers.
             if (items.isEmpty() || filter in setOf(SearchFilter.PODCAST, SearchFilter.EPISODE, SearchFilter.PROFILE)) {
                 fun collectNested(element: JsonElement) {
                     when (element) {

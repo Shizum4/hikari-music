@@ -137,7 +137,6 @@ val CollectionSort.defaultDirection: SortDirection
             SortDirection.DESCENDING
         }
 
-/** Presents a collection using [sort]/[direction] while merging external [playCounts] into [metadata]. */
 fun List<SongItem>.presentCollectionWithPlayCounts(
     sort: CollectionSort,
     direction: SortDirection = sort.defaultDirection,

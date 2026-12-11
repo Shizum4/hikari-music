@@ -39,7 +39,6 @@ pub(super) struct PublicAlbum {
     published_at: Option<String>,
     track_count: Option<u32>,
     pub permalink_url: Option<String>,
-    /// The resolvable slug; `permalink_url` can carry extra title words that the API cannot resolve.
     permalink: Option<String>,
     user: Option<User>,
     #[serde(default)]
@@ -47,7 +46,6 @@ pub(super) struct PublicAlbum {
 }
 
 impl PublicAlbum {
-    /// The set link the provider's resolve endpoint accepts; `permalink_url` can 404 on it.
     pub fn share_url(&self) -> Option<String> {
         let owner = self.user.as_ref()?.permalink_url.as_deref()?;
         let slug = self.permalink.as_deref()?;
@@ -116,8 +114,6 @@ pub(super) struct PublicTrack {
     duration: Option<u64>,
     full_duration: Option<u64>,
     user: Option<User>,
-    /// What the label or artist filled in: the real artist and album, where the uploader is
-    /// often a channel name.
     publisher_metadata: Option<Publisher>,
     artwork_url: Option<String>,
     pub permalink_url: Option<String>,

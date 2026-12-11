@@ -500,7 +500,6 @@ fun AutoPlaylistScreen(
     val uploadLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
             pendingUploads += uris.size
-            // Picked files upload one at a time; picking again while uploading adds to the queue.
             uris.forEach { uri ->
                 scope.launch {
                     try {

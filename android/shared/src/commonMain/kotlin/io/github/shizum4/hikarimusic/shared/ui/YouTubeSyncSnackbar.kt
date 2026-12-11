@@ -57,5 +57,4 @@ fun YouTubeSyncSnackbar(snackbarHostState: SnackbarHostState) {
     }
 }
 
-// Passive refreshes can fail independently of account health or playback.
 private val backgroundRefreshes = setOf("account", "library", "history", "playlist-membership")

@@ -10,7 +10,6 @@ use crate::shared::confirm::Confirm;
 use crate::shared::pins::Pinned as _;
 use crate::shared::playlist_editor::{Edit, PlaylistEditor};
 
-/// Something a context menu can open on, wherever it was clicked.
 #[derive(Clone)]
 pub(crate) enum Item {
     Album(Album),
@@ -20,7 +19,6 @@ pub(crate) enum Item {
 }
 
 impl Item {
-    /// The item behind a shelf card; a genre has no menu.
     pub(crate) fn of(item: &GenreItem) -> Option<Self> {
         match item {
             GenreItem::Album(album) => Some(Self::Album(album.clone())),
@@ -31,8 +29,6 @@ impl Item {
         }
     }
 
-    /// The item's menu. A track's carries the playlist and artist submenus, whose state
-    /// `menus` holds; the rest need only the playback.
     pub(crate) fn menu(
         &self,
         menus: &ItemMenu,
@@ -170,10 +166,6 @@ impl ItemMenu {
         self.build(tracks, None, Some(forget), None, columns, cx)
     }
 
-    /// The Add to playlist submenu for `addition`: a New playlist entry, then the playlists on
-    /// `shelf` the listener can add to. A playlist that already holds every named track is
-    /// checked, and `many` says whether one track or a run of them is being added. An album is
-    /// never checked, since its tracks are only read once it is added.
     fn playlists(&self, addition: Addition, shelf: Shelf, many: bool, cx: &App) -> Menu {
         let library = Sonora::global(cx).library.clone();
         let playlists: Vec<Playlist> = library
@@ -373,8 +365,6 @@ impl ItemMenu {
             Playback::enqueue,
             Playback::enqueue_all,
         );
-        // A provider that lists no station tracks gets no station item at all, rather than one
-        // that plays the seed and stops.
         let stations = Sonora::global(cx).session.read(cx).capabilities().radio;
         let radio = match (many || !stations, track.id.is_some() && track.playable) {
             (true, _) => None,
@@ -493,8 +483,6 @@ impl ItemMenu {
     }
 }
 
-/// A queue item for the playable tracks of a selection. It is disabled when there are none, and
-/// picking it hands a single track to `one` and a run of them to `many`.
 fn queue_item(
     id: &'static str,
     label: SharedString,
@@ -517,8 +505,6 @@ fn queue_item(
     })
 }
 
-/// A download item for the tracks of a selection the current profile's Library does not hold
-/// yet. When it holds all of them, the item removes them from the Library instead.
 fn download_item(tracks: &[Track], cx: &App) -> MenuItem {
     let vault = Sonora::global(cx).vault.clone();
     let streaming: Vec<&Track> = tracks
@@ -600,7 +586,6 @@ fn counted(one: &'static str, many: &'static str, count: usize) -> SharedString 
     i18n::lookup(many, Some(&args))
 }
 
-/// The same for one album, and nothing on a provider whose library is its favorites.
 fn album_membership_item(album: Album, cx: &App) -> Option<MenuItem> {
     let session = Sonora::global(cx).session.read(cx);
     if !session.capabilities().library || music::is_local_id(&album.id) {
@@ -644,8 +629,6 @@ fn sections(menu: Menu, groups: Vec<Vec<MenuItem>>) -> Menu {
         })
 }
 
-/// An album's menu, laid out like a track's: Add to playlist and the library first, then the
-/// queue, then the link and the pin. `menus` holds the playlist submenu's state.
 pub(crate) fn album_menu(
     album: Album,
     playback: Entity<Playback>,
@@ -953,8 +936,6 @@ pub(crate) fn playlist_menu(playlist: Playlist, playback: Entity<Playback>, cx: 
     )
 }
 
-/// Pins or unpins anything the app can open. Every context menu carries it, and the provider
-/// that keeps pins of its own is told alongside the local list.
 pub(crate) fn pin_action(pin: &Pin, cx: &App) -> MenuItem {
     let pins = Sonora::global(cx).pins.clone();
     let session = Sonora::global(cx).session.clone();
@@ -1031,7 +1012,6 @@ pub(crate) fn new_playlist_menu(
     )
 }
 
-/// "Move up" and "Move down" for one song of the profile's own playlist on screen.
 fn own_playlist_moves(tracks: &[Track], detail: &Entity<Detail>, cx: &App) -> Vec<MenuItem> {
     let [track] = tracks else {
         return Vec::new();

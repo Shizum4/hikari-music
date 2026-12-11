@@ -11,7 +11,6 @@ use crate::library::{Library, LibraryEvent, Shelf};
 use crate::session::Session;
 use crate::settings::AppSettings;
 
-/// An automatic order for the pinned list. No sort at all means the order the user dragged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PinSort {
     Alphabetical,
@@ -21,7 +20,6 @@ pub enum PinSort {
 impl PinSort {
     pub const ALL: [Self; 2] = [Self::Alphabetical, Self::Kind];
 
-    /// The stored id. Anything else, the empty string included, means the dragged order.
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|sort| sort.id() == id)
     }
@@ -41,26 +39,13 @@ impl PinSort {
     }
 }
 
-/// The one pinned list, whatever provider each entry came from. Order is kept locally and covers
-/// every entry at once, so a provider that cannot reorder its own pins still follows the drag, and
-/// a streamed pin can sit between two local ones.
-///
-/// A provider that keeps pins of its own is told about every change, and the local list is put
-/// back when it refuses.
 pub struct Pins {
     settings: Entity<AppSettings>,
     library: Entity<Library>,
     session: Entity<Session>,
-    /// What the provider last reported as pinned, by uri, so only a change since then is
-    /// followed.
     mirrored: HashMap<String, Pin>,
-    /// `entries` as last laid out. Cleared whenever the settings, the session or the library
-    /// move, so a frame reads the list without rebuilding it.
     laid: OnceCell<Rc<Vec<Pin>>>,
-    /// `library` as last laid out, cleared alongside `laid`.
     rest: OnceCell<Rc<Vec<Pin>>>,
-    /// The digest of what the shelves last listed, so a library notify that changed nothing
-    /// the sidebar shows does not rebuild it.
     seen: u64,
 }
 
@@ -109,8 +94,6 @@ impl Pins {
         }
     }
 
-    /// Every pin of the live providers, laid out the way the user asked for. The list is built
-    /// once per change and shared afterwards.
     pub fn entries(&self, cx: &App) -> Rc<Vec<Pin>> {
         self.laid
             .get_or_init(|| {
@@ -122,17 +105,12 @@ impl Pins {
             .clone()
     }
 
-    /// Everything the live shelves hold that is not pinned: albums, artists and playlists, laid
-    /// out the same way the pins above them are. Nothing else a provider lists belongs here,
-    /// since the sidebar can only open these three. Built once per change, like `entries`.
     pub fn library(&self, cx: &App) -> Rc<Vec<Pin>> {
         self.rest
             .get_or_init(|| Rc::new(self.gather_library(cx)))
             .clone()
     }
 
-    /// A digest of the albums, artists and playlists the live shelves list, with the names
-    /// and covers the sidebar shows for them.
     fn fingerprint(&self, cx: &App) -> u64 {
         let mut hasher = DefaultHasher::new();
         let library = self.library.read(cx);
@@ -154,13 +132,11 @@ impl Pins {
         hasher.finish()
     }
 
-    /// Drops both laid-out lists so the next read rebuilds them.
     fn forget(&mut self) {
         self.laid.take();
         self.rest.take();
     }
 
-    /// Forgets the laid-out lists and tells the observers.
     fn changed(&mut self, cx: &mut Context<Self>) {
         self.forget();
         cx.notify();
@@ -192,13 +168,11 @@ impl Pins {
         rest
     }
 
-    /// The pins in the order they are stored in, whatever the current sort shows.
     fn dragged(&self, cx: &App) -> Vec<Pin> {
         let slugs = self.session.read(cx).active_slugs();
         self.settings.read(cx).pinned(&slugs)
     }
 
-    /// The automatic order in effect, or `None` for the order the user dragged.
     pub fn sort(&self, cx: &App) -> Option<PinSort> {
         self.settings.read(cx).sidebar_pin_sort()
     }
@@ -211,8 +185,6 @@ impl Pins {
         self.sort(cx).is_some()
     }
 
-    /// Applies the automatic order, if there is one. Without one the list keeps the order it
-    /// arrived in, which for the pins is the one the user dragged.
     fn lay_out(&self, pins: &mut [Pin], cx: &App) {
         match self.sort(cx) {
             Some(PinSort::Alphabetical) => pins.sort_by_key(|pin| pin.title.to_lowercase()),
@@ -226,8 +198,6 @@ impl Pins {
         }
     }
 
-    /// Steps one order along: off, then down, then off again. Picking another order starts it
-    /// from the top.
     pub fn choose(&mut self, sort: PinSort, cx: &mut Context<Self>) {
         let next = match (self.sort(cx) == Some(sort), self.reversed(cx)) {
             (true, false) => Some((sort, true)),
@@ -255,8 +225,6 @@ impl Pins {
         }
     }
 
-    /// Pins at `gap`, a slot counted among the pins already shown, or moves an existing pin there.
-    /// `None` appends, and never moves a pin that is already in the list.
     pub fn place(&mut self, pin: Pin, gap: Option<usize>, cx: &mut Context<Self>) {
         let Some(slug) = self.session.read(cx).slug_for(&pin.id) else {
             return;
@@ -287,8 +255,6 @@ impl Pins {
         self.changed(cx);
     }
 
-    /// Mirrors a change into the provider's own pins. Nothing happens for a provider that keeps
-    /// none, or for an item it does not carry in its library.
     fn tell(&mut self, pin: &Pin, pinned: bool, cx: &mut Context<Self>) {
         let Some(uri) = self.remote(pin, cx) else {
             return;
@@ -310,8 +276,6 @@ impl Pins {
         });
     }
 
-    /// Freezes the list the way it reads on screen and goes back to the dragged order, so a slot
-    /// the user aimed at means the same thing in the store as it did on screen.
     fn settle(&mut self, cx: &mut Context<Self>) {
         if !self.sorted(cx) {
             return;
@@ -325,7 +289,6 @@ impl Pins {
         self.forget();
     }
 
-    /// Puts the local list back after the provider refused the change.
     fn revert(&mut self, pin: Pin, attempted: bool, cx: &mut Context<Self>) {
         let Some(slug) = self.session.read(cx).slug_for(&pin.id) else {
             return;
@@ -338,10 +301,6 @@ impl Pins {
         self.changed(cx);
     }
 
-    /// The provider's own uri for a pin, when the provider keeps pins itself. A listed item
-    /// keeps the uri it was listed with, and the provider builds one for anything else. A
-    /// provider that keeps no pins, as YouTube does, answers `None`, so the pin stays a local
-    /// one rather than failing on a call it cannot make.
     fn remote(&self, pin: &Pin, cx: &App) -> Option<String> {
         let session = self.session.read(cx);
         if !session.capabilities().pins || music::is_local_id(&pin.id) {
@@ -361,10 +320,6 @@ impl Pins {
         })
     }
 
-    /// Follows the provider's own pins: one it pinned elsewhere joins the local list, one it
-    /// dropped elsewhere leaves it. Only a change since the last look counts, so a local pin the
-    /// provider never held stays put, and the first look after signing in imports what is there.
-    /// A dropped pin is found in `mirrored`, since a provider may stop listing it altogether.
     fn absorb(&mut self, cx: &mut Context<Self>) {
         if self.library.read(cx).pin_pending() {
             return;
@@ -423,8 +378,6 @@ fn rank(kind: PinKind) -> u8 {
     }
 }
 
-/// The pin a provider's pin target stands for, or `None` for a row Sonora cannot open on its own,
-/// such as a folder or a podcast.
 fn pin_of(item: &PinTarget) -> Option<Pin> {
     let kind = match item.kind {
         PinTargetKind::Playlist => PinKind::Playlist,
@@ -437,7 +390,6 @@ fn pin_of(item: &PinTarget) -> Option<Pin> {
     Some(Pin::new(kind, id, item.name.clone()).cover(item.cover.clone()))
 }
 
-/// The provider's kind for a pin, or `None` for a song, which no provider pins.
 fn target_kind(kind: PinKind) -> Option<PinTargetKind> {
     match kind {
         PinKind::Playlist => Some(PinTargetKind::Playlist),

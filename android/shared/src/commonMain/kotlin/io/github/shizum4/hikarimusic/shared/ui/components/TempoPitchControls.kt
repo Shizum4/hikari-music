@@ -311,7 +311,6 @@ private fun TempoPitchSlider(
                     },
                     keyboardOptions =
                         KeyboardOptions(
-                            // Some decimal keyboards omit the minus key needed for pitch.
                             keyboardType = if (range.start < 0) KeyboardType.Text else KeyboardType.Decimal,
                             imeAction = ImeAction.Done,
                         ),

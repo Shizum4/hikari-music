@@ -18,7 +18,6 @@ pub(super) fn compare(tracks: &[Track], field: TrackField, a: usize, b: usize) -
         TrackField::AddedAt => {
             let date = |index: usize| tracks.get(index).and_then(|track| track.added_at);
             date(a).cmp(&date(b)).then_with(|| {
-                // Keep the vault's millisecond order inside each displayed second.
                 if date(a).is_some() {
                     b.cmp(&a)
                 } else {

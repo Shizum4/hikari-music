@@ -112,7 +112,6 @@ private class ScrollContainerOverlayClip(
                 if (mask == null) visible else visible.intersect(full.copy(left = full.left + mask.left, right = full.left + mask.right))
             }
         val content = overlay.contentCoordinates?.takeIf { it.isAttached }?.let { root.localBoundingBoxOf(it) }
-        // Restore margins near the slot; vertical settling inside the row must not widen the horizontal mask.
         val expanded = albumArtworkOverlayBounds(bounds, full, visible)
         val clip = content?.let { expanded.intersect(it) } ?: expanded
         if (clip.isEmpty) return Path()

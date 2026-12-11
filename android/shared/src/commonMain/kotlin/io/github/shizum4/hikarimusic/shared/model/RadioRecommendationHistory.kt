@@ -22,7 +22,6 @@ class RadioRecommendationHistory {
         loadMore: suspend (String) -> RadioQueuePage,
     ): RadioQueuePage? {
         if (classic) {
-            // Classic (13.x) behaviour: keep YouTube's own order and don't skip songs recommended before.
             val seenContinuations = mutableSetOf<String>()
             var page = firstPage
             var continuation: String? = null
@@ -34,7 +33,6 @@ class RadioRecommendationHistory {
                 if (eligible.isNotEmpty()) {
                     return firstPage.copy(songs = eligible, continuation = continuation)
                 }
-                // Stop before fetching a page the loop can no longer inspect.
                 if (pageIndex == 9) break
                 val token = continuation ?: break
                 page =

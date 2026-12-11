@@ -5,12 +5,8 @@ use crate::motion::{Motion, Motioned as _, Movement, mix};
 use crate::theme::ActiveTheme as _;
 
 const SCALE: f32 = 0.6;
-/// How much of the mark's width the hole in the middle takes.
 const HOLE: f32 = 0.34;
 
-/// The round mark that says which one of a set is chosen: filled in the accent colour with a
-/// hole punched in the middle when it is, an empty ring when it is not. It takes no clicks of
-/// its own, so the row around it is what the pointer presses.
 #[derive(IntoElement)]
 pub struct Radio {
     id: ElementId,

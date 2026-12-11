@@ -60,8 +60,6 @@ fun List<Playlist>.selectablePlaylistDetails(
         .map { details.getValue(it.id) }
 }
 
-// Saved YouTube playlists cannot be written while signed out; the chooser lists them only to show membership.
-// Mixes are left out because their membership lookup never reaches the end of their continuations.
 fun List<Playlist>.readOnlyPlaylistDetails(
     signedIn: Boolean,
     hiddenKeys: Set<HiddenLibraryItemKey> = emptySet(),
@@ -79,7 +77,6 @@ fun List<PlaylistEntity>.localPlaylists(): List<PlaylistEntity> =
     filter { it.isEditable && it.bookmarkedAt != null && (it.isLocal || it.browseId == null) && !it.isSystemPlaylist() }
         .distinctBy { it.localCopyKey() }
 
-// A local copy of a YouTube playlist is its own playlist, separate from the saved remote one.
 private fun PlaylistEntity.localCopyKey(): String = if (isLocal) id else browseId?.removePrefix("VL") ?: id
 
 fun List<PlaylistItem>.distinctPlaylistItems(): List<PlaylistItem> = distinctBy { it.id.removePrefix("VL") }

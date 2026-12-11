@@ -197,7 +197,6 @@ class ScrobbleManager internal constructor(
             return
         }
 
-        // A handoff cannot distinguish sent from unsent pending work, so duplicate delivery remains possible.
         if (session != null) hasInheritedScrobblePending = false
         if (song != null && playing) {
             if (currentSong?.id != song.id) {
@@ -604,7 +603,6 @@ class ScrobbleManager internal constructor(
     private fun isHeldForExpiredSession(account: ScrobbleAccount): Boolean =
         account.provider == ScrobbleProvider.LAST_FM && Settings.shared.lastFmSessionExpired
 
-    // Error 9 means the stored session no longer matches the API key; only signing in again fixes it.
     private fun isExpiredLastFmSession(
         account: ScrobbleAccount,
         failure: Throwable?,

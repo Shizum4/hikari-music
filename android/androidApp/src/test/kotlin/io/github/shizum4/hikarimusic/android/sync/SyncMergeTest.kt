@@ -33,7 +33,6 @@ class SyncMergeTest {
         for (track in items) {
             val song = HubSync.songItem(track)
             assertEquals(track.getValue("source").jsonPrimitive.content == "sc", song.id.startsWith("sc:"))
-            // Display fields aside, a track survives phone -> song -> phone unchanged in identity.
             val back = HubSync.track(song)!!
             assertEquals(track["source"], back["source"])
             assertEquals(track["id"], back["id"])
@@ -50,7 +49,6 @@ class SyncMergeTest {
         val stripped = HubSync.withoutSoundCloud(doc)
         assertEquals(setOf("yt:dQw4w9WgXcQ", "yt:kJQP7kiw5Fk"), stripped.getValue("likes").jsonObject.getValue("songs").jsonObject.keys)
         assertEquals(setOf("yt:dQw4w9WgXcQ"), stripped.getValue("downloads").jsonObject.keys)
-        // A playlist holding an sc: song is replayed whole, an all-YouTube one is not.
         assertEquals(setOf("p2"), stripped.getValue("playlists").jsonObject.keys)
         assertEquals(doc.getValue("history"), stripped.getValue("history"))
         assertEquals(doc.getValue("settings"), stripped.getValue("settings"))

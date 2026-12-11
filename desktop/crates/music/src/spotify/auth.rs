@@ -60,7 +60,6 @@ impl AuthConfig {
         config
     }
 
-    /// The stored credential librespot writes after a successful connect.
     pub fn file(&self) -> PathBuf {
         self.cache_dir.join("credentials.json")
     }
@@ -102,7 +101,6 @@ pub async fn restore(config: &AuthConfig) -> Result<Option<Session>> {
     Ok(Some(session))
 }
 
-/// Authorizes a Spotify session. Import sessions request read-only scopes.
 pub(super) async fn login(
     config: &AuthConfig,
     prompt: PromptSink,
@@ -126,7 +124,6 @@ pub(super) async fn login(
     Ok(session)
 }
 
-/// Saves the reusable credentials after both the account and its profile have been validated.
 pub(super) fn remember(config: &AuthConfig, session: &Session) -> Result<()> {
     let auth_data = session.auth_data();
     anyhow::ensure!(
@@ -261,8 +258,6 @@ fn authorize(
     Ok(response.access_token().secret().to_owned())
 }
 
-/// Carries one oauth2 request over reqwest. oauth2 only knows the reqwest it was built against,
-/// so the workspace one is handed in as a plain function instead.
 fn exchange(request: oauth2::HttpRequest) -> Result<oauth2::HttpResponse, reqwest::Error> {
     let sent = reqwest::blocking::Client::builder()
         .redirect(reqwest::redirect::Policy::none())

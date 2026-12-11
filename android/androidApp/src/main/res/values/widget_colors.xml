@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Hikari's pure black scheme (shared/.../ui/theme/HikariTheme.kt), the same on every Android version and mode -->
     <color name="widget_surface">#FF000000</color>
     <color name="widget_surface_highest">#FF232428</color>
     <color name="widget_on_surface">#FFF1F1F1</color>

@@ -90,7 +90,6 @@ class GlyphmindDictionaryWiringTest {
             withFixture(MockEngine { respond(packBytes.copyOf(packBytes.size + 1)) }) { fixture ->
                 assertFalse(fixture.prepare())
                 fixture.assertUninstalled()
-                // The HTTP limit fails before the dictionary installer's size/hash validation.
                 assertPreparationFailure("IllegalStateException")
             }
         }

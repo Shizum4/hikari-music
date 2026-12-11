@@ -26,7 +26,6 @@ interface PlayerSession {
     val bufferedProgress: StateFlow<Float>
     val shuffleModeEnabled: StateFlow<Boolean>
 
-    /** Media3 repeat mode constants: 0 = off, 1 = one, 2 = all. */
     val repeatMode: StateFlow<Int>
     val queueSongs: StateFlow<List<SongItem>>
     val queueState: StateFlow<MusicQueueState>

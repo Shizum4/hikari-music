@@ -30,7 +30,6 @@ use crate::shared::pins::Pinned as _;
 use crate::shared::shelves;
 use crate::shared::trouble;
 
-/// Places for the songs beside the top result, clear of the list's own, so their ids differ.
 const BESIDE: usize = 10_000;
 const ROW_GAP: f32 = 0.25;
 const SONGS: &[Kind] = &[Kind::Song];
@@ -68,8 +67,6 @@ impl HitMenu {
     }
 }
 
-/// The one search field, drawn in the top bar on every page as on YouTube Music. Typing in it
-/// from another page opens the results.
 pub(crate) struct SearchField(pub Entity<Input>);
 
 impl gpui::Global for SearchField {}
@@ -243,7 +240,6 @@ impl SearchView {
         cx.notify();
     }
 
-    /// The kinds the results list shows: all of them, or the one its chip narrows it to.
     fn only(&self) -> &'static [Kind] {
         match self.filter {
             None => &Kind::ALL,
@@ -254,8 +250,6 @@ impl SearchView {
         }
     }
 
-    /// YouTube Music's filter chips over the results. A chip narrows the list to its kind, and
-    /// pressing the chosen one again brings every kind back.
     fn chips(&self, cx: &Context<Self>) -> AnyElement {
         const CHIPS: [(Kind, &str, &str); 4] = [
             (Kind::Song, "search-chip-songs", "nav-songs"),
@@ -476,8 +470,6 @@ impl SearchView {
         Some((playing, play))
     }
 
-    /// YouTube Music's top result: the best match as a large card, and beside it, when the
-    /// window is wide, the next three songs.
     fn best(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let theme = *cx.theme();
         let hit = self.search.read(cx).best()?;
@@ -583,10 +575,6 @@ impl SearchView {
         )
     }
 
-    /// The page search shows in place of its results. Nothing here works without the network,
-    /// so the No connection state covers the whole screen the moment it is gone, and a failed
-    /// search or a failed browse shows its own reason otherwise. Asking again is the retry,
-    /// since neither loader counts a failure as served.
     fn failure(&self, asked: bool, gutter: Pixels, cx: &Context<Self>) -> Option<AnyElement> {
         let offline = Network::lost(cx);
         let (id, reason, retry) = match asked {
@@ -631,7 +619,6 @@ impl SearchView {
 
     fn browse(&self, gutter: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let found = self.genres.read(cx).genres();
-        // YouTube Music's page gutter
         let pad = Chrome::gutter(window, cx);
         let width = cells::content_width(window, pad * 2., cx);
         let plates = shelves::grid("genre", found, width, window, cx);
@@ -655,8 +642,6 @@ impl SearchView {
             .into_any_element()
     }
 
-    /// The home feed's albums and singles, newest shelf order kept, so the explore page
-    /// opens on releases instead of only genres.
     fn new_releases(&self, width: Pixels, cx: &App) -> Option<AnyElement> {
         const COUNT: usize = 10;
         let albums: Vec<Album> = self
@@ -723,7 +708,6 @@ impl SearchView {
                 let kind = hit.kind();
                 let place = taken[seat(kind)];
                 taken[seat(kind)] += 1;
-                // the top result card already shows the first hit
                 let lead = at == 0 && self.filter.is_none();
                 (only.contains(&kind) && !lead).then_some((at, place))
             })
@@ -976,7 +960,6 @@ impl Focusable for SearchView {
 impl Render for SearchView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
-        // YouTube Music's page gutter
         let pad = Chrome::gutter(window, cx);
         let width = cells::content_width(window, pad * 2., cx);
         let inset = match width > VAST {
@@ -1007,7 +990,6 @@ impl Render for SearchView {
             }))
         });
 
-        // The browse page lays its grid out over the full width, so only results are centred.
         let gutter = match asked {
             true => pad + inset,
             false => pad,

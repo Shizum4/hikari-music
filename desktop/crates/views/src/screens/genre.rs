@@ -88,8 +88,6 @@ impl Tooled for GenreView {
 }
 
 impl GenreView {
-    /// The page a genre that did not load shows instead of its shelves. Opening the same genre
-    /// again is the retry, since a failed load leaves the page empty.
     fn failure(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let id = self.detail.read(cx).id()?.to_owned();
         let reason = match trouble::unreachable(&id, cx) {

@@ -16,7 +16,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
-/** All state is confined to Dispatchers.Main by AndroidTokenProvider. */
 internal class RemotePoTokenMinter(
     context: Context,
 ) {
@@ -117,7 +116,6 @@ internal class RemotePoTokenMinter(
             try {
                 context.unbindService(old)
             } catch (_: IllegalArgumentException) {
-                // bindService can fail before Android registers the connection.
             }
         }
     }
@@ -159,7 +157,6 @@ internal class RemotePoTokenMinter(
     }
 
     companion object {
-        // Includes process startup, the 17s attestation timeout and two 5s token requests.
         const val REQUEST_TIMEOUT_MS = 35_000L
 
         const val IDLE_TIMEOUT_MS = 6L * 60_000L

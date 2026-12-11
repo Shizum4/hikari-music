@@ -17,7 +17,6 @@ internal class CurrentSessionArtwork(
 
     fun uriForMetadata(uri: Uri): Uri =
         if (revision > 0 && authority != null && uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority == authority) {
-            // Media3 caches a failed bitmap request until its URI changes.
             uri.buildUpon().appendQueryParameter("reconnect", revision.toString()).build()
         } else {
             uri

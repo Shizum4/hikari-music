@@ -18,7 +18,6 @@ actual object DeviceCrypto {
     private const val GCM_IV_LEN = 12
     private const val GCM_TAG_LEN = 128
 
-    // AES-GCM IVs and keys require a cryptographic random source.
     private val secureRandom = SecureRandom()
 
     actual fun generateEcKeyPair(): EcKeyPair {

@@ -13,7 +13,6 @@ internal actual fun ImageRequest.Builder.configurePreparedArtwork(): ImageReques
 
 actual fun Image.toImageBitmap(): ImageBitmap {
     val bitmap = toBitmap()
-    // Software canvases used by image export cannot draw hardware-backed bitmaps.
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
         checkNotNull(bitmap.copy(Bitmap.Config.ARGB_8888, false)).asImageBitmap()
     } else {

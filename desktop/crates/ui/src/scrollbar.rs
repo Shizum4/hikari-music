@@ -25,7 +25,6 @@ const ACTIVE: f32 = 0.55;
 const MIDDLE_SCROLL_DEADZONE: Pixels = px(8.);
 const MIDDLE_SCROLL_SPEED: f32 = 16.;
 const MIDDLE_SCROLL_MAX_SPEED: f32 = 200000.;
-/// The glyph drawn where a middle-button auto-scroll was pressed, as browsers do.
 const MIDDLE_SCROLL_MARKER: &str = "icons/scroll.svg";
 
 type HoverGuard = Rc<dyn Fn(bool, AnyWindowHandle, &mut App)>;
@@ -100,10 +99,6 @@ struct Grab {
     offset: Slot<Pixels>,
 }
 
-/// One middle-button auto-scroll: `origin` is where the button went down and
-/// `current` where the pointer is now. `dragged` remembers that the pointer once
-/// left the deadzone while the button was held, which is what makes the release
-/// end the mode.
 #[derive(Clone, Copy)]
 struct MiddleScroll {
     origin: Point<Pixels>,
@@ -209,15 +204,11 @@ impl Scrollbar {
         self
     }
 
-    /// Pins the track's top below a floating header, so the bar never slides under
-    /// a blur. Unlike the inset this only moves the top, never the bottom.
     pub fn track_top(mut self, top: Pixels) -> Self {
         self.track_top = top.max(Pixels::ZERO);
         self
     }
 
-    /// The [`Self::track_top`] counterpart for a bar that already exists. Notifies only
-    /// when the offset actually moved.
     pub fn set_track_top(&mut self, top: Pixels, cx: &mut Context<Self>) -> bool {
         let top = top.max(Pixels::ZERO);
         if self.track_top == top {
@@ -236,15 +227,10 @@ impl Scrollbar {
         self.nudges
     }
 
-    /// Whether the pointer is parked on the bar. Fullscreen reads this to keep
-    /// its chrome awake while the reader holds the scrollbar.
     pub fn hovered(&self) -> bool {
         self.hovered
     }
 
-    /// Records that the reader moved the view themselves. A precise scroll needs
-    /// no smoothing, but it is still theirs, and anything following the view has
-    /// to know to stop.
     pub fn stirred(&mut self) {
         if let Some(list) = &self.list {
             self.glide.jump(list, list.scroll_px_offset_for_scrollbar());
@@ -307,12 +293,10 @@ impl Scrollbar {
         }
     }
 
-    /// How far down the region is scrolled, whichever kind of scrolling it does.
     pub fn offset(&self) -> Pixels {
         self.target().offset()
     }
 
-    /// The height of the part on screen.
     pub fn viewport(&self) -> Pixels {
         self.target().viewport()
     }
@@ -321,7 +305,6 @@ impl Scrollbar {
         &self.scroll
     }
 
-    /// Starts middle-button auto-scrolling at the pointer's current vertical position.
     pub fn middle_scroll_start(
         &mut self,
         position: Point<Pixels>,
@@ -344,7 +327,6 @@ impl Scrollbar {
         true
     }
 
-    /// Updates the pointer position while middle-button auto-scrolling is active.
     pub fn middle_scroll_move(
         &mut self,
         position: Point<Pixels>,
@@ -365,10 +347,6 @@ impl Scrollbar {
         self.middle_scroll = None;
     }
 
-    /// Answers a middle-button release at `position` the way a browser does. A press
-    /// that was held and dragged ends with the release, while a plain click leaves the
-    /// mode on until the next press. The release position counts as a drag too, since
-    /// a pointer that left the window sends no moves. Returns whether the mode ended.
     pub fn middle_scroll_release(&mut self, position: Point<Pixels>) -> bool {
         let Some(middle) = self.middle_scroll else {
             return false;
@@ -492,7 +470,6 @@ impl Scrollbar {
     }
 }
 
-/// Makes `scrollbar` the only active middle-button auto-scroll target.
 pub fn activate_middle_scroll(scrollbar: &gpui::Entity<Scrollbar>, cx: &mut App) {
     let previous = cx.default_global::<ActiveMiddleScroll>().0.take();
     if let Some(previous) = previous.filter(|previous| previous != scrollbar) {
@@ -503,7 +480,6 @@ pub fn activate_middle_scroll(scrollbar: &gpui::Entity<Scrollbar>, cx: &mut App)
     cx.default_global::<ActiveMiddleScroll>().0 = Some(scrollbar.downgrade());
 }
 
-/// Stops the active middle-button auto-scroll, if any.
 pub fn cancel_middle_scroll(cx: &mut App) -> bool {
     let Some(active) = cx.default_global::<ActiveMiddleScroll>().0.take() else {
         return false;
@@ -514,8 +490,6 @@ pub fn cancel_middle_scroll(cx: &mut App) -> bool {
     true
 }
 
-/// Hands a middle-button release at `position` to the active auto-scroll, if any.
-/// Returns whether the release ended it, which only a held-and-dragged press does.
 pub fn release_middle_scroll(position: Point<Pixels>, cx: &mut App) -> bool {
     let Some(active) = cx.default_global::<ActiveMiddleScroll>().0.clone() else {
         return false;
@@ -529,7 +503,6 @@ pub fn release_middle_scroll(position: Point<Pixels>, cx: &mut App) -> bool {
     ended
 }
 
-/// Updates the active middle-button auto-scroll target from a window-level mouse move.
 pub fn update_middle_scroll(position: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let Some(active) = cx.default_global::<ActiveMiddleScroll>().0.clone() else {
         return;

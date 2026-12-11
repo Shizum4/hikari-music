@@ -37,7 +37,6 @@ internal class DiscordPresenceSender(
                 val request = attempt.request
                 if (!attempt.ready || request == null) continue
                 val success = send(request.frame)
-                // Leave margin under Discord's five presence updates per twenty seconds, including retries.
                 nextSendAt = nowMs() + 5_000L
                 if (success) {
                     if (state.compareAndSet(attempt, attempt.copy(request = null))) request.onSuccess()

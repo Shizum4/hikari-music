@@ -400,7 +400,6 @@ suspend fun removeStoredPlaylistCover(
             } else {
                 null
             }
-        // Upload can store the same custom image in both thumbnail fields.
         val removedCover = entity.customThumbnailUrl.takeIf { removeRemoteCover }
         database.withDatabaseTransaction {
             val current = database.dao().findPlaylistEntity(entity.id) ?: entity.takeIf { stored == null } ?: throw NoSuchElementException()
@@ -483,7 +482,6 @@ private suspend fun updateLocalPlaylist(
     }
 }
 
-// shortcut: Serialize membership checks and additions; use per-playlist locks if imports need parallelism.
 private val playlistAddMutex = Mutex()
 
 data class PlaylistAddBatchResult(

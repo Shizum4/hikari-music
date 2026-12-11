@@ -6,13 +6,9 @@ use ui::Card;
 
 use crate::shared::cards;
 
-/// YouTube Music's grids: 24 px between items, which stretch to fill the row. A 1148 px
-/// column (a 1600 px window) holds six 171 px items, an 828 px one five 146 px items.
 pub(crate) const CARD_MIN: Pixels = px(160.);
 pub(crate) const CARD_MAX: Pixels = px(240.);
 const CARD_GAP: Pixels = px(24.);
-/// The narrowest item a carousel shelf keeps before it drops a column, and the most columns
-/// it shows at once.
 pub(crate) const ROOMY_CARD: Pixels = px(140.);
 pub(crate) const ROOMY_GAP: Pixels = px(24.);
 const ROOMY_COLUMNS: usize = 8;
@@ -30,7 +26,6 @@ impl CardLayout {
         Self::packed(available, CARD_MIN, CARD_MAX)
     }
 
-    /// A carousel shelf uses the available width while capping artwork on large windows.
     pub(crate) fn roomy(available: Pixels) -> Self {
         let columns = (((available + ROOMY_GAP) / (ROOMY_CARD + ROOMY_GAP))
             .floor()
@@ -189,7 +184,6 @@ mod tests {
 
     #[test]
     fn slack_goes_to_the_gaps_once_the_cards_are_capped() {
-        // two columns that would each be wider than the cap, short of room for a third
         let layout = CardLayout::new(CARD_MAX * 2. + CARD_GAP + px(16.));
 
         assert_eq!(layout.card, CARD_MAX);

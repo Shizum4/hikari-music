@@ -4,29 +4,21 @@ use tokio::sync::watch;
 
 use crate::{AppSettings, Io, Playback, PlaybackState};
 
-/// How long the Linux inhibitor waits before it asks the portal again after a failed request.
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 const RETRY: std::time::Duration = std::time::Duration::from_secs(30);
 
-/// What the platform is asked to keep awake. The display is only wanted along with the system.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 struct Want {
     system: bool,
     display: bool,
 }
 
-/// Why the Linux portal holds no inhibitor after a request.
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 enum NotHeld {
-    /// The backend refused the flags, as a GNOME portal without gnome-session does for anything
-    /// but idle. Asking again for the same `Want` gets the same answer.
     Refused,
-    /// The portal could not be reached or the call failed, which may pass.
     Failed,
 }
 
-/// Keeps the system awake while music plays, and the display on while it plays in the focused
-/// fullscreen view. Linux asks the desktop portal from tokio, so the lock lands a moment later.
 pub struct Wake {
     settings: Entity<AppSettings>,
     playback: Entity<Playback>,
@@ -85,26 +77,20 @@ impl Wake {
         }
     }
 
-    /// Records whether the window shows the fullscreen view, which the display lock needs.
     pub fn set_fullscreen(&mut self, on: bool, cx: &mut Context<Self>) {
         self.fullscreen = on;
         self.apply(cx);
     }
 
-    /// Records whether the window has focus, which the display lock needs.
     pub fn set_focused(&mut self, on: bool, cx: &mut Context<Self>) {
         self.focused = on;
         self.apply(cx);
     }
 
-    /// Whether someone is likely watching the window, because it has focus or shows the
-    /// fullscreen view.
     pub fn watched(&self) -> bool {
         self.focused || self.fullscreen
     }
 
-    /// Works out what should be held now and hands it to the platform when it changed. Loading
-    /// counts as playing so a track change or a rebuffer does not drop the lock.
     fn apply(&mut self, cx: &mut Context<Self>) {
         let state = self.playback.read(cx).state();
         let playing = self.settings.read(cx).stay_awake()
@@ -120,8 +106,6 @@ impl Wake {
         self.hold(want);
     }
 
-    /// Hands `want` to the platform. Windows ties the execution state to the calling thread, so
-    /// this runs on the main thread.
     fn hold(&mut self, want: Want) {
         #[cfg(target_os = "windows")]
         {
@@ -136,7 +120,6 @@ impl Wake {
             if want.display {
                 flags |= ES_DISPLAY_REQUIRED;
             }
-            // SAFETY: called only on the main thread and only the documented request flags are passed.
             if unsafe { SetThreadExecutionState(flags) } == 0 {
                 log::warn!("wake: cannot set the execution state");
             }
@@ -158,7 +141,6 @@ impl Wake {
     }
 }
 
-/// The two power assertions on macOS, each held by its id while it is on.
 #[cfg(target_os = "macos")]
 #[derive(Default)]
 struct Assertions {
@@ -178,7 +160,6 @@ impl Assertions {
     }
 }
 
-/// Creates or releases one assertion of `kind` so that it is held exactly when `on` is true.
 #[cfg(target_os = "macos")]
 fn hold_one(held: &mut Option<objc2_io_kit::IOPMAssertionID>, on: bool, kind: &str) {
     use objc2_core_foundation::CFString;
@@ -193,7 +174,6 @@ fn hold_one(held: &mut Option<objc2_io_kit::IOPMAssertionID>, on: bool, kind: &s
         let kind = CFString::from_str(kind);
         let name = CFString::from_str(&i18n::t!("wake-reason"));
         let mut id = 0;
-        // SAFETY: both strings outlive the call and `id` is a valid out pointer.
         let result = unsafe {
             IOPMAssertionCreateWithName(Some(&kind), kIOPMAssertionLevelOn, Some(&name), &mut id)
         };
@@ -206,9 +186,6 @@ fn hold_one(held: &mut Option<objc2_io_kit::IOPMAssertionID>, on: bool, kind: &s
     }
 }
 
-/// Holds the portal inhibitor that matches the latest `Want` until the sender drops. The new
-/// inhibitor is taken before the old one is released. A failed request is retried every `RETRY`
-/// while the old one stays held, and a refused one waits for the next `Want`.
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 async fn inhibit(mut receiver: watch::Receiver<Want>) {
     let mut proxy = None;
@@ -238,9 +215,6 @@ async fn inhibit(mut receiver: watch::Receiver<Want>) {
     release(held).await;
 }
 
-/// Asks the portal for an inhibitor matching `want`, reaching the portal first if `proxy` is
-/// empty. A failed call clears `proxy` so the next attempt reconnects. The portal reports a
-/// refusal in the response signal rather than as a call error, so the response is checked too.
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 async fn acquire(
     proxy: &mut Option<ashpd::desktop::inhibit::InhibitProxy>,

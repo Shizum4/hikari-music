@@ -84,7 +84,6 @@ interface PlaybackController {
 
     fun currentPositionMs(): Long = state.value.positionMs
 
-    // An empty queue marks a lone song, which Android follows with its radio.
     fun play(
         song: SongItem,
         queue: List<SongItem> = emptyList(),

@@ -96,8 +96,6 @@ impl Database {
     }
 }
 
-/// Opens `path`, applying `schema` the first time this process opens it. `what` names the
-/// database in the errors a caller sees.
 pub(crate) fn connect(
     path: &Path,
     schema: &str,

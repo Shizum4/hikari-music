@@ -70,7 +70,6 @@ object AndroidListenTogetherManager {
     val playbackRequired: StateFlow<Boolean> = _playbackRequired.asStateFlow()
     private val _foregroundRequired = MutableStateFlow(false)
 
-    // A room needs foreground ownership even when the local player is paused or idle.
     val foregroundRequired: StateFlow<Boolean> = _foregroundRequired.asStateFlow()
 
     private var managerObserverJob: Job? = null

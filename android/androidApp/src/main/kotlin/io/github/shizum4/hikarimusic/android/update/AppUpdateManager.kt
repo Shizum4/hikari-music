@@ -71,7 +71,6 @@ internal enum class UpdateFailure { CHECK, DOWNLOAD, DIGEST }
 internal object AppUpdateManager {
     const val CHANNEL_ID = "updates"
     private const val NOTIFICATION_ID = 1400
-    // the gist CDN caches latest.json for about 5 minutes, so checking sooner learns nothing
     private const val CHECK_INTERVAL_MILLIS = 5 * 60 * 1_000L
     private const val PREVIOUS_DOWNLOAD_MAX_AGE = 24 * 60 * 60 * 1_000L
     private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
@@ -104,7 +103,6 @@ internal object AppUpdateManager {
         val due =
             Settings.shared.updateCacheSource != CACHE_SOURCE ||
                 lastAttempt !in 1..now || now - lastAttempt >= CHECK_INTERVAL_MILLIS ||
-                // the first launch of a new version fetches its own release for Home's What's new card
                 Settings.shared.lastRunAppVersion != currentVersion
         if (networkEnabled && due) {
             check(context, notify = Settings.shared.updateNotifications)
@@ -296,7 +294,6 @@ internal object AppUpdateManager {
         activeDownload?.cancel()
     }
 
-    // Before Android 8, the system installer checks the global unknown-sources setting.
     fun canInstallPackages(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
@@ -334,7 +331,6 @@ internal object AppUpdateManager {
                     Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, APK_MIME_TYPE)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                // Only the system installer receives the verified APK and its one-time read grant.
                 val installer =
                     context.packageManager.queryIntentActivities(
                         intent,
@@ -416,7 +412,6 @@ internal object AppUpdateManager {
             val packageManager = context.packageManager
             val flags =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    // Android 9 and 10 only read archive signers when GET_SIGNATURES is set.
                     PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
                 } else {
                     @Suppress("DEPRECATION")
@@ -444,7 +439,6 @@ internal object AppUpdateManager {
             signatures.orEmpty().map { it.toByteArray() }
         }
 
-    // Signing key rotation history only exists from Android 9.
     private fun PackageInfo.signerHistoryBytes(): List<ByteArray> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             signingInfo?.signingCertificateHistory.orEmpty().map { it.toByteArray() }

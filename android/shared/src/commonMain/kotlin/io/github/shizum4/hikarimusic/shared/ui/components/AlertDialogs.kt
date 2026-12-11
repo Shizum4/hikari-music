@@ -15,7 +15,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.AlertDialog as MaterialAlertDialog
 import androidx.compose.material3.BasicAlertDialog as MaterialBasicAlertDialog
 
-// Android dialog windows replace LocalDensity, so restore the app appearance scale inside them.
 
 @Composable
 fun BasicAlertDialog(
@@ -54,7 +53,6 @@ fun AlertDialog(
 ) {
     val density = LocalDensity.current
     val scaled = { slot: @Composable () -> Unit -> @Composable { WithDensity(density, slot) } }
-    // Material buttons only draw a faint focus layer; outline the focused action for remotes and keyboards.
     val action = { slot: @Composable () -> Unit ->
         @Composable {
             Box(if (outlineActions) Modifier.focusOutline(CircleShape) else Modifier) { WithDensity(density, slot) }

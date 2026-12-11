@@ -104,8 +104,6 @@ object DirectPlaybackCache {
         directory?.let(::reconcileDirectory)
     }
 
-    // Keeps the captures that fit a new cache limit, so a limit change does not cut the song that plays off from the
-    // cache. Captures no stream reads go first, and one that alone exceeds the limit goes as well.
     fun retainWithin(budgetBytes: Long) {
         val dropped = mutableListOf<Capture>()
         synchronized(this) {
@@ -133,14 +131,12 @@ object DirectPlaybackCache {
             find(resource)?.copyTo(destination) == true
         }
 
-    // Fetches only the ranges playback has not read yet, without waiting for the track to end.
     suspend fun complete(
         resource: PlaybackResource,
         httpClient: OkHttpClient = directMediaHttpClient,
         awaitReady: suspend () -> Unit = {},
     ): Boolean = resource.isDirectFile && find(resource)?.complete(resource, httpClient, awaitReady) == true
 
-    // Share of the track's bytes captured so far, or null when no capture exists for the resource.
     fun coverage(resource: PlaybackResource): Flow<Float>? = find(resource)?.coverage()
 
     @Synchronized
@@ -326,13 +322,11 @@ object DirectPlaybackCache {
 
                             complete -> 1f
 
-                            // Float rounding can reach 1 for a large file with bytes still missing, so a partial capture stays below it.
                             else -> minOf((ranges.sumOf { it.last - it.first + 1L }.toDouble() / size).toFloat(), 1f.nextDown())
                         }
                     }
                 }.distinctUntilChanged()
 
-        // One fill at a time, so a caller that waited finds the ranges already fetched.
         private suspend fun fillGaps(
             resource: PlaybackResource,
             httpClient: OkHttpClient,
@@ -391,8 +385,6 @@ object DirectPlaybackCache {
                         .header("Range", "bytes=$start-$end")
                         .build()
                 val call = httpClient.newCall(request)
-                // Cancelling the fill, playback completing the capture or clearing the cache must also stop a request that
-                // is blocked on the network.
                 val cancelCall =
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
@@ -403,7 +395,6 @@ object DirectPlaybackCache {
                     }
                 try {
                     call.execute().use { response ->
-                        // Only the requested bytes of this exact file may fill the capture.
                         val matches =
                             when (response.code) {
                                 206 -> {
@@ -417,7 +408,6 @@ object DirectPlaybackCache {
                                         } == true
                                 }
 
-                                // Without a known length a full response cannot show that it is this file.
                                 200 -> {
                                     start == 0L && response.body.contentLength() == size
                                 }
@@ -433,7 +423,6 @@ object DirectPlaybackCache {
                         while (current <= end) {
                             currentCoroutineContext().ensureActive()
                             awaitReady()
-                            // Playback can complete the capture meanwhile, and clearing the cache discards it.
                             if (synchronized(this@Capture) { complete || discarded }) break
                             val toRead = minOf(buffer.size.toLong(), end - current + 1L).toInt()
                             val count = stream.read(buffer, 0, toRead)

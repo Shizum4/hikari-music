@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.listentogether.network
 
@@ -18,7 +15,6 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/** A Listen Together frame from the hub (docs/SYNC.md, protocol/schema/together.json). */
 sealed interface HubFrame {
     data class State(
         val track: TrackInfo,
@@ -58,7 +54,6 @@ sealed interface HubFrame {
     ) : HubFrame
 }
 
-/** A frame the phone sends to the hub. */
 sealed interface HubClientFrame {
     data class Join(
         val room: String,
@@ -84,10 +79,6 @@ sealed interface HubClientFrame {
     data object Leave : HubClientFrame
 }
 
-/**
- * JSON text frames of the Hikari Music hub's Listen Together room. Tracks travel as protocol
- * tracks (`source` + id, duration in seconds); [TrackInfo] keeps the app's song id and milliseconds.
- */
 object HubTogetherCodec {
     const val MAX_NAME = 30
     const val MAX_CHAT = 300
@@ -104,7 +95,6 @@ object HubTogetherCodec {
 
     fun isRoomCode(code: String): Boolean = ROOM.matches(code)
 
-    /** Whether a song id can travel to the hub (YouTube or SoundCloud). */
     fun isShareable(songId: String): Boolean = protocolId(songId) != null
 
     fun encode(frame: HubClientFrame): String {
@@ -154,7 +144,6 @@ object HubTogetherCodec {
         return value.toString()
     }
 
-    /** A hub frame, or null for anything that does not match the schema. */
     fun decode(text: String): HubFrame? =
         runCatching {
             val value = json.parseToJsonElement(text) as? JsonObject ?: return null
@@ -200,7 +189,6 @@ object HubTogetherCodec {
             }
         }.getOrNull()
 
-    /** A client frame as the hub would accept it, or null (the hub's `decode`, used to check what the phone sends). */
     fun decodeClient(text: String): HubClientFrame? =
         runCatching {
             val value = json.parseToJsonElement(text) as? JsonObject ?: return null
@@ -248,7 +236,6 @@ object HubTogetherCodec {
             }
         }.getOrNull()
 
-    /** Display names as the hub makes them: at most 30 chars, no control chars or `<>`, "Guest" when empty. */
     fun cleanName(name: String): String =
         name
             .filterNot { it.isISOControl() || it == '<' || it == '>' }

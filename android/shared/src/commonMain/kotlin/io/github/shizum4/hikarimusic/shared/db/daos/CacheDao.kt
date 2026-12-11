@@ -54,7 +54,6 @@ interface CacheDao {
         ) {
             return current
         }
-        // An offset-only row may appear while the first lyrics fetch is in flight.
         val previous = expected ?: LyricsEntity(id = lyrics.id, lyrics = "")
         if (current != expected &&
             (
@@ -87,7 +86,6 @@ interface CacheDao {
     )
     suspend fun deleteFetchedLyricsRows(): Int
 
-    // Rows with a per-song offset keep it as an offset-only row, which the next fetch fills again.
     @Query(
         """UPDATE lyrics SET lyrics = '', provider = 'Unknown', translatedLyrics = '', translationLanguage = '',
         translationMode = '', translationSourceHash = '', translationConfigKey = '', translationNotNeeded = 0,
@@ -97,7 +95,6 @@ interface CacheDao {
     )
     suspend fun resetFetchedLyricsWithOffset(): Int
 
-    /** Drops lyrics fetched from providers so they are fetched again, keeping user lyrics, picks and offsets. */
     @Transaction
     suspend fun clearFetchedLyrics(): Int = deleteFetchedLyricsRows() + resetFetchedLyricsWithOffset()
 
@@ -125,7 +122,6 @@ interface CacheDao {
         )
     }
 
-    /** Sets the active User fork aside so an explicit provider choice can show, keeping it restorable. */
     @Transaction
     suspend fun stashUserLyrics(id: String) {
         val current = cachedLyrics(id) ?: return
@@ -208,7 +204,6 @@ interface CacheDao {
 
     fun downloadedCollectionKeys(songIds: List<String>): Flow<List<String>> {
         if (songIds.isEmpty()) return flowOf(emptyList())
-        // Hex literals keep external IDs out of SQL syntax without SQLite's bound-parameter limit.
         val available = songIds.joinToString(",") { "CAST(X'${it.encodeToByteArray().toHexString()}' AS TEXT)" }
         return downloadedCollectionKeys(
             RoomRawQuery(

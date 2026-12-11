@@ -28,7 +28,6 @@ object TidalPlaylistImporter {
     private const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     private const val MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 
-    // The public embed server caps collections at 50 without exposing the original total.
     private const val EMBED_TRACK_LIMIT = 50
 
     private val defaultHttpClient: HttpClient by lazy { createHttpClient() }
@@ -405,7 +404,6 @@ object TidalPlaylistImporter {
         var depth = 0
         var quoted = false
         var escaped = false
-        // Read JSON only, never execute the embed's JavaScript. Braces inside titles are ordinary text.
         for (index in start until html.length) {
             val char = html[index]
             if (quoted) {

@@ -37,7 +37,6 @@ class PoTokenService : Service() {
         sessions.clear()
         super.onDestroy()
         liveInstances--
-        // Chromium cannot unload; exit this bound-only process instead of retaining roughly 130 MB idle.
         Handler(Looper.getMainLooper()).post { if (liveInstances == 0) Process.killProcess(Process.myPid()) }
     }
 

@@ -220,6 +220,7 @@ import io.github.shizum4.hikarimusic.android.ui.screens.RecognitionHistoryScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.RecognitionScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.SearchScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.SettingsScreen
+import io.github.shizum4.hikarimusic.android.ui.screens.SpotifyLibraryScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAboutScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidAutoScreen
 import io.github.shizum4.hikarimusic.android.ui.screens.settings.AndroidWrappedScreen
@@ -711,7 +712,6 @@ fun HikariApp(
         val hasDesktopCaption = shouldUseDesktopCaption(Build.VERSION.SDK_INT, captionHeight, useDesktopLayout, statusBarHeight)
         val shouldShowNavigationBar =
             (useDesktopUi || currentRoute in topLevelRoutes) &&
-                // YT Music: search covers the screen on a phone
                 !(currentRoute == Screen.Search && (searchResultsVisible || !useDesktopUi))
         val usesDirectionalNavigation = isAndroidTv || isAutomotive
         val navigationSuiteType =
@@ -730,7 +730,6 @@ fun HikariApp(
                 }
             }
         val useNavigationRail = !navigationSuiteType.isNavigationBar
-        // Hiding navigation must not move the retained lookahead tree between scaffolds.
         val useFloatingNavBar =
             Settings.shared.floatingNavBar && !useDesktopUi && !usesDirectionalNavigation &&
                 navigationSuiteType.isNavigationBar
@@ -762,7 +761,6 @@ fun HikariApp(
             }
         }
 
-        // Tab reselection bypasses nested scroll, so it must also reveal the collapsed top bar.
         LaunchedEffect(scrollToTopSequence) {
             if (scrollToTopSequence > 0L) {
                 topAppBarScrollBehavior.state.contentOffset = 0f
@@ -770,7 +768,6 @@ fun HikariApp(
             }
         }
 
-        // Reserve navigation space while system bars return from immersive playback.
         val navigationBarBottomPadding = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         val density = LocalDensity.current
         var navigationBarContentInset by remember(navigationSuiteType, useFloatingNavBar) { mutableStateOf(0.dp) }
@@ -864,7 +861,6 @@ fun HikariApp(
         val menuState = remember { MenuState() }
         val menuAnchor = rememberCursorContextMenuState()
         val navigationMotion = rememberNavigationMotion()
-        // Stretch overscroll re-renders the whole list into an offscreen layer every frame at the edges.
         val overscrollFactory = LocalOverscrollFactory.current
 
         var tvAppHasFocus by remember { mutableStateOf(false) }
@@ -1023,8 +1019,6 @@ fun HikariApp(
                             miniPlayerContentInset()
                         }
                     }
-                    // Nav entries retain this State; keep its identity stable while updating the inputs.
-                    // Read the sheet offset lazily so animation frames do not recompose the app root.
                     val floatingActionsBottomInset = remember { derivedStateOf { calculateFloatingActionsBottomInset() } }
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
@@ -1412,7 +1406,6 @@ fun HikariApp(
                                             onEnter = { if (isPlayerExpandedOrExpanding) cancelFocusChange() }
                                         }.focusGroup()
                                         .graphicsLayer {
-                                            // Cache the static content as a texture during sheet motion to avoid redrawing it each frame.
                                             compositingStrategy =
                                                 if (playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
                                                     CompositingStrategy.Offscreen
@@ -1434,7 +1427,6 @@ fun HikariApp(
                                         ),
                             ) {
                                 Column(
-                                    // Measure the full content slot before the import card and top inset reduce the scaffold.
                                     Modifier
                                         .fillMaxSize()
                                         .onSizeChanged { size ->
@@ -1491,7 +1483,6 @@ fun HikariApp(
                                                     }
                                                 }
                                                 val topBarActions: @Composable RowScope.() -> Unit = {
-                                                    // YT Music: search in the top bar, the profile picture at the end
                                                     TopBarIconButton(
                                                         floating = useFloatingTopBar,
                                                         onClick = { navigator.navigateToRoot(Screen.Search) },
@@ -2091,7 +2082,6 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
 @Composable
 private fun TopBarProfileAvatar(hasPendingUpdate: Boolean) {
     Box(modifier = Modifier.size(30.dp)) {
-        // Hikari's profile picture: the current profile's photo or initial
         val profile =
             Profiles.decode(Settings.shared.hikariProfilesJson).orEmpty().let { list ->
                 list.firstOrNull { it.id == Settings.shared.currentProfileId } ?: list.firstOrNull()
@@ -2347,7 +2337,6 @@ fun getEntryProvider(
     authManager: AuthManager,
     context: Context,
     scope: CoroutineScope,
-    // Getters: nav3 keeps a retained entry's content across provider changes, so entries must read the current value.
     pendingSearchQuery: () -> String?,
     onSearchQueryConsumed: () -> Unit,
     pendingRoomCode: () -> String?,
@@ -2385,7 +2374,6 @@ fun getEntryProvider(
         }
 
         entry<Screen.Explore>(metadata = navTabMetadata) {
-            // YT Music's Explore page (new releases, charts, moods and genres) under the shared top bar
             BrowseScreen(
                 browseId = "FEmusic_explore",
                 onBackClick = null,
@@ -2449,12 +2437,16 @@ fun getEntryProvider(
                 onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
                 onNavigateToPlaylistImport = { navigator.navigate(Screen.PlaylistImport) },
+                onNavigateToSpotifyLibrary = { navigator.navigate(Screen.SpotifyLibrary) },
                 onNavigateToAutoPlaylist = { type ->
-                    // Keep podcast auto playlists on the Library stack so Back returns to the podcast library.
                     navigator.navigate(Screen.Library)
                     navigator.navigate(Screen.AutoPlaylist(type))
                 },
             )
+        }
+
+        entry<Screen.SpotifyLibrary>(metadata = navTabMetadata) {
+            SpotifyLibraryScreen(koinInject(), onBack = { navigator.goBack() })
         }
 
         entry<Screen.Search>(metadata = navTabMetadata) {

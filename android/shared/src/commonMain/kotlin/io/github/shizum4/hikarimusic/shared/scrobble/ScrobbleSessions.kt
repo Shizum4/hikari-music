@@ -25,7 +25,6 @@ object ScrobbleSessions {
     var showLastFmExpiredNotice by mutableStateOf(Settings.shared.lastFmSessionExpired)
         private set
 
-    /** Shows (true) or clears (false) a system notification for an expired Last.fm session; platforms set it at startup. */
     var onLastFmSessionExpiredChanged: ((Boolean) -> Unit)? = null
 
     fun current(provider: ScrobbleProvider): ScrobbleAccount? =
@@ -69,7 +68,6 @@ object ScrobbleSessions {
         credential: String,
     ) = mutex.withLock {
         require(account.isNotBlank() && credential.isNotBlank())
-        // Plays held while the session was expired belong to this account, so signing back in sends them.
         val resumesExpiredAccount = Settings.shared.lastFmSessionExpired && account == Settings.shared.lastFmUsername
         if (!resumesExpiredAccount) PendingScrobbleStore.clear(ScrobbleProvider.LAST_FM)
         Settings.shared.lastFmSessionExpired = false

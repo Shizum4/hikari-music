@@ -35,8 +35,6 @@ pub(crate) use sort::initial;
 
 use sort::hits;
 
-/// The current track and its `Playback::control`. A screen keeps the last one and redraws only
-/// when it changes.
 pub(crate) type PlaybackStatus = (Option<String>, Option<bool>);
 
 pub(crate) fn playback_status(playback: &Entity<Playback>, cx: &App) -> PlaybackStatus {
@@ -48,8 +46,6 @@ pub(crate) trait Tracks: 'static {
     fn tracks<'a>(&self, cx: &'a App) -> &'a [Track];
     fn is_loading(&self, cx: &App) -> bool;
 
-    /// The skeleton rows the table draws before the first tracks arrive. A list that
-    /// leaves the default shows nothing while it loads.
     fn pending(&self, _cx: &App) -> Option<Pending> {
         None
     }
@@ -154,7 +150,6 @@ fn forget(
     });
 }
 
-/// The download ring tracks bytes when the stream advertises a length and spins otherwise.
 pub(crate) fn download_ring(
     progress: Option<std::sync::Arc<std::sync::atomic::AtomicU32>>,
     large: bool,
@@ -239,7 +234,6 @@ fn download_ring_phase() -> f32 {
 
 type Whence = Rc<dyn Fn(&App) -> Option<Origin>>;
 
-/// The status mark beside a standard row, and beside a tall one.
 const MARK: f32 = 16.;
 const MARK_LARGE: f32 = 20.;
 
@@ -267,19 +261,13 @@ struct Spread {
     extent: Option<(f32, f32)>,
 }
 
-/// What the number at the head of a row counts.
 #[derive(Clone, Copy, PartialEq)]
 enum Numbering {
-    /// The row's place in the list, for anything that is not an album in order.
     Listing,
-    /// The track's own number on the album.
     Track,
-    /// The track's number behind its disc, for an album that spans more than one.
     Disc,
 }
 
-/// The disc a track sits on. Providers disagree on what an absent disc tag means, so a
-/// single-disc album reads as disc one either way.
 fn disc(track: &Track) -> u32 {
     track.disc_number.max(1)
 }
@@ -318,9 +306,6 @@ impl TrackSource {
         changed
     }
 
-    /// The shortest and longest track in the whole list, `None` only when the list is empty.
-    /// The span deliberately ignores the sieve and the search, so narrowing the table can never
-    /// shrink the slider that did the narrowing and leave the user with no way back.
     pub(crate) fn extent(&self, cx: &App) -> Option<(f32, f32)> {
         let tracks = self.provider.tracks(cx);
         let stamp = tracks.len();
@@ -343,7 +328,6 @@ impl TrackSource {
         extent
     }
 
-    // resolved when play starts
     pub(crate) fn from(mut self, whence: impl Fn(&App) -> Option<Origin> + 'static) -> Self {
         self.whence = Some(Rc::new(whence));
         self
@@ -363,14 +347,11 @@ impl TrackSource {
         self
     }
 
-    /// Shows the download state at the end of each row: nothing, a pulsing mark, or
-    /// the download mark.
     pub(crate) fn with_downloads(mut self, downloads: Entity<Downloads>) -> Self {
         self.downloads = Some(downloads);
         self
     }
 
-    /// Tall two-line rows with no header, for listings read like a playlist.
     pub(crate) fn with_download_labels(mut self) -> Self {
         self.download_labels = true;
         self
@@ -381,8 +362,6 @@ impl TrackSource {
         self
     }
 
-    /// Offers a favorites filter, and hearts on the rows, only when the shelf lists more than the
-    /// favorites. Needs `with_liked`, which supplies the library both ask.
     pub(crate) fn starrable(mut self, shelf: Shelf) -> Self {
         self.starrable = Some(shelf);
         self
@@ -395,9 +374,6 @@ impl TrackSource {
         }
     }
 
-    /// How the rows of this table are numbered. A catalog shelf holds only the files it was
-    /// given, so an album there is numbered by each track's own place in it and a missing file
-    /// leaves a gap.
     fn numbering(&self, cx: &App) -> Numbering {
         let Some(id) = self.album.as_ref().and_then(|album| album.read(cx).id()) else {
             return Numbering::Listing;
@@ -414,7 +390,6 @@ impl TrackSource {
         }
     }
 
-    /// The label a row rests at, or `None` to let the cell count the rows.
     fn number(&self, track: &Track, cx: &App) -> Option<SharedString> {
         if track.track_number == 0 {
             return None;
@@ -527,8 +502,6 @@ impl TrackSource {
         }
     }
 
-    /// The liked heart with the download state beside it, the one slot a standard title
-    /// cell carries.
     fn liked_trailing(
         &self,
         cell: &Cell<TrackField>,
@@ -551,7 +524,6 @@ impl TrackSource {
         }
     }
 
-    /// A two-line title: the name with its buttons, then artists and album under it.
     fn roomy_title(
         &self,
         cell: &Cell<TrackField>,
@@ -561,7 +533,6 @@ impl TrackSource {
     ) -> AnyElement {
         let theme = *cx.theme();
         let artists = track.artists.trim();
-        // an album page names its album already
         let album = match self.album.is_some() {
             true => "",
             false => track.album.trim(),
@@ -573,8 +544,6 @@ impl TrackSource {
             (false, false) => Some(format!("{artists} · {album}")),
         };
 
-        // YouTube Music: a 16 px title over a 16 px byline, the like and menu buttons at the
-        // row's end showing on hover
         div()
             .flex()
             .flex_1()
@@ -627,7 +596,6 @@ impl TrackSource {
             .into_any_element()
     }
 
-    /// The row's menu, where its `⋯` button was pressed.
     fn menu_button(&self, cell: &Cell<TrackField>, cx: &App) -> Option<AnyElement> {
         let table = self.table.clone()?;
         let at = cell.row;
@@ -658,9 +626,6 @@ impl TrackSource {
         )
     }
 
-    /// The download state at the end of a row: nothing when the track is neither kept
-    /// nor under way, a pulsing mark while it downloads, and the download mark once it
-    /// is on the device. A status is never interactive; downloads start from the menus.
     fn download_status(&self, track: &Track, cx: &App) -> Option<AnyElement> {
         let downloads = self.downloads.as_ref()?;
         if !Sonora::global(cx).session.read(cx).capabilities().downloads {
@@ -698,7 +663,6 @@ impl TrackSource {
 
     fn liked_button(&self, cell: &Cell<TrackField>, track: &Track, cx: &App) -> Option<AnyElement> {
         let library = self.is_liked.as_ref()?;
-        // on a saved shelf every listed track is a favorite, so the heart would say nothing
         if self.starrable.is_some() && !self.catalog(cx) {
             return None;
         }
@@ -740,8 +704,6 @@ impl TrackSource {
         )
     }
 
-    /// The row's `Playback::control` when it holds the current track. A track listed twice
-    /// counts only at its first row.
     pub(crate) fn now_playing(&self, row: usize, cx: &App) -> Option<bool> {
         let playback = self.playback.read(cx);
         let current = playback.track()?.id.as_deref()?;

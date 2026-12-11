@@ -137,11 +137,9 @@ internal fun discordExamplePlayback(): IntegrationPlaybackState {
     )
 }
 
-/** Snapshot of the current song used to render template previews next to the editor. */
 internal data class DiscordTemplateContext(
     val title: String = "",
     val artist: String = "",
-    // Kept nullable so {album.name} renders the unknown-album text like the builder does.
     val album: String? = null,
     val songId: String = "",
     val artistId: String = "",
@@ -181,7 +179,6 @@ internal fun DiscordTemplateContext(
 private fun DiscordTemplateContext.render(template: String): String =
     DiscordTemplateRenderer.render(template, title, artist, album, songId, artistId, albumId, unknownAlbum)
 
-/** Renders a template the way the presence builder resolves it, including its defaults. */
 internal fun DiscordTemplateContext.renderDiscordTemplate(
     target: DiscordEditTarget,
     template: String,
@@ -189,7 +186,6 @@ internal fun DiscordTemplateContext.renderDiscordTemplate(
     button2Default: String,
 ): String =
     when (target) {
-        // The builder sends the raw song title for a cleared activity name without rendering it.
         DiscordEditTarget.ACTIVITY_NAME -> {
             if (template.isEmpty()) title else render(template)
         }
@@ -215,7 +211,6 @@ internal fun DiscordTemplateContext.renderDiscordTemplate(
         }
     }
 
-/** Renders a button URL the way the presence builder resolves it. */
 internal fun DiscordTemplateContext.renderDiscordButtonUrl(
     target: DiscordEditTarget,
     url: String,
@@ -229,7 +224,6 @@ internal fun DiscordTemplateContext.renderDiscordButtonUrl(
 private val TEMPLATE_TOKEN_REGEX = Regex("\\{[^{}]*\\}")
 private val TEMPLATE_OPEN_TOKEN_REGEX = Regex("\\{[^{}]*$")
 
-/** Highlights {placeholder} tokens; an unclosed opening brace is tinted as an error. */
 private fun highlightDiscordTemplate(
     text: String,
     tokenColor: Color,
@@ -512,7 +506,6 @@ internal fun DiscordPresenceCard(
                 )
             }
         }
-        // Validate each configured button separately so its editor slot survives label truncation.
         val configuredButtons =
             listOfNotNull(
                 activity.button1Label?.let { label -> activity.button1Url?.let { url -> DiscordEditTarget.BUTTON1 to (label to url) } },
@@ -610,7 +603,6 @@ private fun DiscordEditableLine(
     }
 }
 
-/** Settings row whose description shows what the template currently renders to. */
 @Composable
 internal fun DiscordTemplateEditorRow(
     title: String,

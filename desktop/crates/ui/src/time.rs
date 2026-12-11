@@ -15,8 +15,6 @@ pub fn clock(value: Duration) -> SharedString {
     }
 }
 
-/// A total running time in words, such as "46m 15s", or "1h 2m" once it passes an hour. It
-/// is for the length of a whole collection, where a clock reading would look like a track.
 pub fn runtime(value: Duration) -> SharedString {
     let total = value.as_secs();
     let hours = total / 3600;
@@ -29,8 +27,6 @@ pub fn runtime(value: Duration) -> SharedString {
     }
 }
 
-/// Font features that give every digit the same width, so a column of clock
-/// values lines up like monospace text while staying in the UI font.
 pub fn tabular() -> FontFeatures {
     FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
 }

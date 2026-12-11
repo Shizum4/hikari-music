@@ -126,7 +126,6 @@ internal fun parseAnimatedArtworkMediaPlaylist(
         }
     if (declaredTotalBytes > MAX_ANIMATED_ARTWORK_VIDEO_BYTES) return null
 
-    // Apple Music motion covers commonly pack init + fragments contiguously in one MP4 starting at byte 0.
     val firstUrl = allParts.first().url
     if (allParts.all { it.url == firstUrl && it.byteRange != null }) {
         var expectedOffset = 0L

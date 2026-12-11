@@ -13,11 +13,9 @@ use crate::{AppSettings, Io};
 
 const VERSION: &str = include_str!("../../../../scripts/VERSION");
 
-/// How often an open window asks the feed again, like the Android app.
 #[cfg(target_os = "linux")]
 const POLL: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
-/// One "What's new" line of a release, as `scripts/publish.sh -H icon|title|text` wrote it.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Highlight {
     #[serde(default)]
@@ -55,12 +53,10 @@ impl UpdateState {
     }
 }
 
-/// Owns the check and installation across navigation, including the restart prompt.
 pub struct Updates {
     state: UpdateState,
     notice: bool,
     settings: Entity<AppSettings>,
-    /// The running release's highlights, from the feed while it still describes it.
     whats_new: Vec<Highlight>,
     #[cfg(target_os = "linux")]
     _poll: Task<()>,
@@ -73,7 +69,6 @@ pub struct Updates {
 }
 
 impl Updates {
-    /// The release version shared by the publisher and both clients.
     pub fn version() -> &'static str {
         VERSION.trim()
     }
@@ -84,7 +79,6 @@ impl Updates {
         #[cfg(target_os = "linux")]
         let (installation, state) = match linux::Installation::running() {
             Some(installation) => (Some(installation), UpdateState::Quiet),
-            // A newer build was installed under the open window: offer the restart into it.
             None => match linux::Installation::replaced() {
                 Some(installation) => (
                     Some(installation),
@@ -162,7 +156,6 @@ impl Updates {
         false
     }
 
-    /// The offered release while its prompt has not been answered yet: once per version.
     pub fn prompt(&self, cx: &gpui::App) -> Option<&Release> {
         match &self.state {
             UpdateState::Offered(release)
@@ -174,7 +167,6 @@ impl Updates {
         }
     }
 
-    /// Later on the prompt: the release stays offered on Home and in Settings.
     pub fn later(&mut self, cx: &mut Context<Self>) {
         if let UpdateState::Offered(release) = &self.state {
             let version = release.version.clone();
@@ -185,7 +177,6 @@ impl Updates {
         cx.notify();
     }
 
-    /// The running release's What's new lines until the card is closed.
     pub fn whats_new(&self, cx: &gpui::App) -> &[Highlight] {
         match self.settings.read(cx).whats_new_closed() == Self::version() {
             true => &[],
@@ -233,7 +224,6 @@ impl Updates {
                             UpdateState::Failed
                         }
                     };
-                    // a failed background check is shown in Settings, not over the page
                     this.notice = matches!(this.state, UpdateState::Offered(_));
                     cx.notify();
                 })

@@ -30,7 +30,6 @@ internal fun needsTopWidgetSong(
     capacity: Int,
 ): Boolean = precedingPicks < playlistWidgetDisplayCount(precedingPicks + 1, capacity)
 
-// A Speed Dial pin may use YouTube's VL browse wrapper while a saved playlist uses its unwrapped ID.
 internal fun playlistWidgetPickKey(
     key: String,
     remoteId: String?,

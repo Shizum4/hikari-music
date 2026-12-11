@@ -57,7 +57,6 @@ class PlaylistDeleteConfirmation(
                     }
                 }
             }
-        // A canceled mutation can finish without delivering a result.
         scope.launch {
             job.join()
             clearSubmission(expected)

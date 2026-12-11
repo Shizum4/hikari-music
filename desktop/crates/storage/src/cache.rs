@@ -30,10 +30,6 @@ const SCHEMA: &str = "
         value TEXT NOT NULL
     );";
 
-/// A key to text store for data the app can always fetch again. It lives in the cache directory
-/// rather than in [`crate::Database`], so deleting it costs a reload and never a favorite, a play
-/// or a playlist. Every call opens its own connection, which is what makes it safe to use from a
-/// blocking thread.
 #[derive(Clone)]
 pub struct Cache {
     path: PathBuf,
@@ -41,7 +37,6 @@ pub struct Cache {
 }
 
 impl Cache {
-    /// `$XDG_CACHE_HOME/hikari-music/cache.sqlite` and equivalent on Windows.
     pub fn standard() -> Self {
         let dir = dirs::cache_dir()
             .unwrap_or_else(std::env::temp_dir)
@@ -80,7 +75,6 @@ impl Cache {
         Ok(())
     }
 
-    /// Drops every key under `prefix`, which is how a whole provider is forgotten at once.
     pub fn forget(&self, prefix: &str) -> Result<()> {
         let connection = self.open()?;
         connection
@@ -92,7 +86,6 @@ impl Cache {
         Ok(())
     }
 
-    /// The lyrics stored under `key` by format `version`, as the json they were written in.
     pub fn lyrics(&self, key: &str, version: u32) -> Result<Option<String>> {
         let connection = self.open()?;
         connection
@@ -105,9 +98,6 @@ impl Cache {
             .context("cannot read cached lyrics")
     }
 
-    /// Stores `entries` as `(key, stored_at, json)` in one transaction, then drops all but the
-    /// `keep` most recently stored. An entry never replaces one stored after it, so an old
-    /// answer moved in late cannot overwrite a newer one.
     pub fn keep_lyrics(
         &self,
         version: u32,
@@ -142,8 +132,6 @@ impl Cache {
             .context("cannot trim cached lyrics")?;
         transaction.commit().context("cannot save cached lyrics")
     }
-    /// A connection with every cache table in place. The local scan index reaches for this
-    /// directly, the way local playlists do with [`crate::Database`].
     pub fn open(&self) -> Result<rusqlite::Connection> {
         crate::connect(&self.path, SCHEMA, &self.ready, "the cache")
     }

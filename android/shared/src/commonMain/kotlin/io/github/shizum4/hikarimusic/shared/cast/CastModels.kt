@@ -57,7 +57,6 @@ data class CastState(
 fun castVolumePercent(volume: Float): Int {
     val normalized = volume.coerceIn(0f, 1f)
     val truncated = (normalized * 100).toInt()
-    // Recover an integer percentage converted to Float without rounding genuinely fractional levels.
     val nextPercent = truncated + 1
     return if (normalized == nextPercent / 100f) nextPercent else truncated
 }

@@ -67,7 +67,6 @@ private fun ApplyPlayerImmersiveMode() {
     val view = LocalView.current
 
     DisposableEffect(view, hideSystemBars) {
-        // Use the dialog window explicitly, including on Android versions before API 30.
         val window = (view.parent as? DialogWindowProvider)?.window ?: return@DisposableEffect onDispose {}
         val updateSystemBars =
             Runnable {
@@ -319,10 +318,6 @@ fun BottomSheetMenu(
     }
 }
 
-/**
- * Long-pressing OK opens menus while the key is still held. Its repeats and release belong to that long press,
- * so they must not activate the menu's first item; a fresh press inside the menu works normally.
- */
 @Composable
 private fun Modifier.ignoreHeldActivationRelease(): Modifier {
     val pressStarted = remember { BooleanArray(1) }

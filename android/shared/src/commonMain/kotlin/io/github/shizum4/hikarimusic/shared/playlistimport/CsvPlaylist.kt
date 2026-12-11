@@ -96,7 +96,6 @@ class CsvPlaylist(
 
             fun endRow() {
                 endCell()
-                // Expose the same first nonblank row to header detection, preview and track mapping.
                 if (rows.isNotEmpty() || row.any(String::isNotBlank)) rows += row
                 row = mutableListOf()
             }
@@ -184,7 +183,6 @@ class CsvPlaylist(
                             .values
                             .maxOrNull() ?: 0
                     }.thenBy { candidate ->
-                        // When both delimiters look equally consistent, prefer the declared TSV format.
                         preferTabs && candidate == tabIndex && counts.any { it[tabIndex] > 0 }
                     }.thenBy { candidate -> counts.firstOrNull()?.get(candidate) ?: 0 },
                 ) ?: 0

@@ -171,7 +171,6 @@ import io.github.shizum4.hikarimusic.shared.viewmodels.PlayerViewModel
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.max
 
-// Header, metadata, actions, playback controls, fixed bottom row and outer padding.
 private val TabletPlayerChromeHeight = 574.dp
 private val TabletPlayerCompactChromeHeight = 460.dp
 
@@ -317,8 +316,6 @@ internal fun TabletPlayerContent(
                                         onClose()
                                     },
                                 )
-                                // Beside the queue the row spans the player, so close stays at the start and cast
-                                // at the end like the portrait player instead of pairing up in the middle.
                                 if (compactWidth) Spacer(Modifier.weight(1f))
                                 if (showVideoButton) {
                                     if (playerType == PlayerType.CLASSIC) {
@@ -660,7 +657,6 @@ internal fun TabletPlayerContent(
     }
 }
 
-/** Mandatory gesture insets persist with hidden system bars and would shift centered content upward. */
 @Composable
 private fun Modifier.landscapePlayerInsets(): Modifier = windowInsetsPadding(WindowInsets.safeDrawing)
 
@@ -906,9 +902,7 @@ internal fun LandscapePlayerContent(
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val topButtonSize = if (compactHeight) 36.dp else 40.dp
-        // Phones keep cast and the audio/video switch in the player menu; only TV has room for the switch on top.
         val showTopVideoSwitch = showVideoButton && isTv
-        // Only the TV audio/video switcher and the classic header sit above the controls.
         val controlsTopPadding =
             if (showTopVideoSwitch || playerType == PlayerType.CLASSIC) {
                 topButtonSize + if (compactHeight) 4.dp else 16.dp
@@ -1692,7 +1686,6 @@ internal fun PlayerActionRow(
             if (LocalIsTv.current) {
                 FilledTonalToggleButtonDefaults.colors()
             } else {
-                // Match the share button these replace while lyrics are visible.
                 FilledTonalToggleButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -1926,7 +1919,6 @@ internal fun ActiveLyricsLine(
                 MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     textAlign = LyricsUtils.textAlignment(Settings.shared.activeLyricsTextPosition),
-                    // Keeps the boxless line readable over bright artwork.
                     shadow = if (hasBackground) Shadow(Color.Black.copy(alpha = 0.85f), Offset(0f, 2f), blurRadius = 12f) else null,
                 )
             val reservedLineHeight = with(LocalDensity.current) { style.lineHeight.toDp() * 2 }

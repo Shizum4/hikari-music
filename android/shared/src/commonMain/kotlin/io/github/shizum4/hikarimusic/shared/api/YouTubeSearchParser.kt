@@ -49,7 +49,6 @@ internal object YouTubeSearchParser {
         val typeRuns = if (separator < 0) runs else runs.take(separator + 1)
         if (typeRuns.any { it.jsonObject["navigationEndpoint"] != null }) return this
         if (separator < 0) return JsonObject(this + ("runs" to JsonArray(emptyList())))
-        // Card subtitles start with a localized row type before the first bullet.
         val boundary = runs[separator].jsonObject
         val remainingText =
             boundary["text"]

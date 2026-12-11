@@ -93,7 +93,6 @@ class LrcLibLyricsProviderTest {
     @Test
     fun convertsWordSyncedLyricsfile() =
         runTest {
-            // Reduced from LRCLIB record 8277104; words carry no end_ms, so ends come from the next word or line.
             val lyricsfile =
                 """
                 version: '1.0'

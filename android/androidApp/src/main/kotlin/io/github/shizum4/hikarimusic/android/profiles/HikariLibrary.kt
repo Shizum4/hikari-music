@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.profiles
 
@@ -37,10 +34,6 @@ import org.koin.core.context.GlobalContext
 import timber.log.Timber
 import java.util.concurrent.TimeUnit
 
-/**
- * The download-first core: keeps the app's live tables owned by the current profile (swapping on a switch),
- * downloads what the profile wants and deletes a file only after an explicit unlike/removal left no profile holding it.
- */
 class HikariLibrary(
     private val database: MusicDatabase,
     private val downloads: SongDownloadManager,
@@ -93,19 +86,16 @@ class HikariLibrary(
         }
     }
 
-    /** Brings the live tables to [current]: finishes a swap interrupted after its commit, or runs a new one. */
     private suspend fun settle(current: String) {
         applyPendingSettings()
         val owner = ProfileLibrary.owner(database)
         if (owner == null) {
             ProfileLibrary.claim(database, current)
-            // Downloads made before profiles existed belong to the first profile.
             val now = System.currentTimeMillis()
             if (database.dao().hikariDownloadRowCount() == 0) database.dao().hold(current, database.dao().downloadedSongIds(), now)
             return
         }
         if (owner == current) return
-        // The like store writes asynchronously; let it land in the outgoing profile's keys before they are stashed.
         SongLikeState.awaitPersistence()
         ProfileLibrary.swap(database, owner, current, ProfileSettings.read())
         applyPendingSettings()
@@ -149,7 +139,6 @@ class HikariLibrary(
     }
 }
 
-/** "Keep in sync" playlists: fetch songs added to them remotely, every few hours (plus at app start, in App). */
 class KeepInSyncWorker(
     context: Context,
     parameters: WorkerParameters,
@@ -158,7 +147,6 @@ class KeepInSyncWorker(
         if (GlobalContext.get().get<HikariLibrary>().syncTrackedPlaylists()) Result.success() else Result.retry()
 
     companion object {
-        /** [replace] swaps out a job stored under an older worker class name, which WorkManager can no longer create. */
         fun schedule(
             context: Context,
             replace: Boolean = false,

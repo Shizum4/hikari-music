@@ -45,7 +45,6 @@ enum class CollectionExportFormat(
                         val label = (if (artists.isEmpty()) song.title else "$artists$separator${song.title}").replace(m3uLineBreaks, " ")
                         val trimmedLabel = label.trim()
                         if (artists.isEmpty() && UniversalPlaylistParser.splitM3uDisplayLabel(trimmedLabel) != ("" to trimmedLabel)) {
-                            // Keep the ordinary display label for other players; our importer can skip guessing.
                             appendLine(M3U_LITERAL_TITLE_COMMENT)
                         } else if (song.title.isNotBlank()) {
                             val artistLength = artists.replace(m3uLineBreaks, " ").trimStart().length

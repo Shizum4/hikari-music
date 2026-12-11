@@ -214,7 +214,6 @@ fun HistoryContent(
 
     NavigationBackHandler(enabled = isSelectMode) {
         isSelectMode = false
-        // A Select All request can still be pending while the displayed count is zero.
         onSelectAll(emptySet())
     }
 

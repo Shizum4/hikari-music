@@ -51,7 +51,6 @@ internal suspend fun fetchDlnaDescriptor(location: String): DlnaDescriptor =
         val document = parseXml(response.body)
         val device = document.elements("device").firstOrNull() ?: error("Missing DLNA device")
         val isSonos = device.text("manufacturer")?.contains("Sonos", ignoreCase = true) == true
-        // Sonos friendlyName is "<ip> - <model> - RINCON_…"; roomName is what users recognize.
         val name =
             device.text("roomName")?.trim()?.takeIf { isSonos && it.isNotEmpty() }
                 ?: device.text("friendlyName")?.trim()?.takeIf(String::isNotEmpty)
@@ -121,7 +120,6 @@ internal class DlnaSession(
         lastPlayingTrackUri = null
         stopRequested = false
         val mimeType = requireNotNull(media.resource.mimeType).substringBefore(';').trim()
-        // Sonos reports 0:00:00 for a zero duration and then never ends the track, so the attribute is omitted when unknown.
         val durationAttribute = if (media.durationMs > 0L) " duration=\"${formatDlnaTime(media.durationMs)}\"" else ""
         val didl =
             """<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="0" parentID="0" restricted="1"><dc:title>${xmlEscape(
@@ -616,7 +614,6 @@ internal expect fun disallowDlnaDoctype(
 private fun parseXml(bytes: ByteArray): Document {
     require(!bytes.toString(Charsets.UTF_8).contains("<!DOCTYPE", ignoreCase = true))
     val factory = DocumentBuilderFactory.newInstance()
-    // XInclude is off by default; Android's factory throws on setXIncludeAware, even when disabling it.
     factory.isNamespaceAware = true
     factory.isExpandEntityReferences = false
     disallowDlnaDoctype(factory, bytes)
@@ -670,10 +667,6 @@ internal data class SonosZone(
     val location: String,
 )
 
-/**
- * Lists each visible Sonos group once, at its coordinator. Every grouped, bonded or satellite speaker answers SSDP,
- * but only the coordinator accepts transport commands; the others fail with UPnP error 800.
- */
 internal fun parseSonosZoneGroups(zoneGroupState: String): List<SonosZone> =
     parseXml(zoneGroupState.toByteArray(Charsets.UTF_8)).elements("ZoneGroup").mapNotNull { group ->
         val coordinator = group.getAttribute("Coordinator").takeIf(String::isNotEmpty) ?: return@mapNotNull null
@@ -689,7 +682,6 @@ internal fun parseSonosZoneGroups(zoneGroupState: String): List<SonosZone> =
         SonosZone("uuid:$coordinator", names.joinToString(" + ").ifEmpty { coordinator }, leader.getAttribute("Location"))
     }
 
-/** Replaces discovered Sonos speakers with their group coordinators, or returns null when the topology is unavailable. */
 internal suspend fun sonosGroupDevices(speakers: List<CastDevice>): List<CastDevice>? =
     withContext(Dispatchers.IO) {
         speakers.firstNotNullOfOrNull { speaker ->

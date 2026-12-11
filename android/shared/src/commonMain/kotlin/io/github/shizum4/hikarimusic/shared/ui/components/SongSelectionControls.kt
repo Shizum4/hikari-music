@@ -13,10 +13,6 @@ import io.github.shizum4.hikarimusic.shared.ui.menu.songSelectionMenuModel
 import io.github.shizum4.hikarimusic.shared.ui.navigation.NavigationBackHandler
 import io.github.shizum4.hikarimusic.shared.ui.selection.SelectionTopBar
 
-/**
- * Selection top bar shown while selecting songs: close (X), "N selected", select-all checkbox and a
- * three-dots button that opens the dedicated selection menu ([songSelectionMenuModel]).
- */
 @Composable
 fun SongSelectionControls(
     selectedCount: Int,
@@ -36,7 +32,6 @@ fun SongSelectionControls(
     removeLabel: String? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    // Back leaves selection mode first instead of leaving the screen.
     NavigationBackHandler(enabled = true, onBack = onDone)
     SelectionTopBar(
         count = selectedCount,

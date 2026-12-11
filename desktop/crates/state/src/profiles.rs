@@ -1,6 +1,3 @@
-//! Hikari Music's local profiles: a name and a photo each, like Hikari's. Kept in
-//! `~/.local/state/hikari-music/profiles.json`; photos are copied next to it into `avatars/`.
-//! Per-profile library data arrives in Phase 2 and keys on `Profiles::current_id`.
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +13,6 @@ const DEFAULT_NAME: &str = "Me";
 pub struct ProfileEntry {
     pub id: String,
     pub name: String,
-    /// A copy of the chosen photo inside the state directory, never the user's original.
     #[serde(default)]
     pub photo: Option<PathBuf>,
 }
@@ -46,7 +42,6 @@ pub struct Profiles {
 }
 
 impl Profiles {
-    /// The standard place: `~/.local/state/hikari-music`.
     pub fn standard() -> Self {
         let dir = dirs::state_dir()
             .unwrap_or_else(std::env::temp_dir)
@@ -54,8 +49,6 @@ impl Profiles {
         Self::load(dir)
     }
 
-    /// Reads `dir/profiles.json`. A missing or unreadable file starts with one default profile,
-    /// which is written straight away so the id stays stable.
     pub fn load(dir: PathBuf) -> Self {
         let read = std::fs::read_to_string(dir.join(FILE))
             .ok()
@@ -73,7 +66,6 @@ impl Profiles {
         this
     }
 
-    /// The id every per-profile store keys on.
     pub fn current_id(&self) -> &str {
         &self.stored.current
     }
@@ -97,7 +89,6 @@ impl Profiles {
         self.changed(cx);
     }
 
-    /// Adds a profile, makes it current and returns its id.
     pub fn add(&mut self, name: &str, photo: Option<&Path>, cx: &mut Context<Self>) -> String {
         let id = self.insert(name);
         self.set_photo(&id, photo);
@@ -106,7 +97,6 @@ impl Profiles {
         id
     }
 
-    /// Renames a profile, and replaces its photo when `photo` is given.
     pub fn edit(&mut self, id: &str, name: &str, photo: Option<&Path>, cx: &mut Context<Self>) {
         let name = name.trim();
         if let Some(entry) = self.stored.profiles.iter_mut().find(|p| p.id == id)
@@ -135,7 +125,6 @@ impl Profiles {
         id
     }
 
-    /// Copies `photo` to `avatars/<id>.<ext>`. A failed copy keeps the old photo.
     fn set_photo(&mut self, id: &str, photo: Option<&Path>) {
         let Some(source) = photo else {
             return;
@@ -163,7 +152,6 @@ impl Profiles {
         cx.notify();
     }
 
-    /// Writes through a temp file and a rename, so a crash never leaves half a file.
     fn save(&self) {
         let write = || -> std::io::Result<()> {
             std::fs::create_dir_all(&self.dir)?;

@@ -588,7 +588,6 @@ fun AlbumContent(
                             }
 
                             item {
-                                // Keep the search row at the top even when results do not fill the viewport.
                                 Spacer(if (isSearchOpen) Modifier.fillParentMaxHeight() else Modifier.height(32.dp))
                             }
                         }

@@ -8,7 +8,6 @@ use crate::{Lyrics, LyricsHit, LyricsProvider, LyricsQuery};
 
 const SOURCE: &str = "YouTube Music";
 
-/// Public lyrics lookup has its own guest client and does not need a playback account.
 pub struct YouTubeLyrics {
     api: YtMusic,
 }
@@ -66,7 +65,6 @@ impl LyricsProvider for YouTubeLyrics {
         {
             return Ok(vec![catalog::hit(SOURCE, query, sheet)]);
         }
-        // Videos can lack lyrics even when the corresponding album recording has them.
         let tracks = self
             .api
             .search_songs(&format!("{} {}", query.title, query.artist))

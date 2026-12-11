@@ -930,7 +930,6 @@ private fun SettingsPullToRefreshPageList(
         },
         state = pullToRefreshState,
         indicator = {
-            // Keep the indicator below the top bar, which overlays the box on compact screens.
             RefreshIndicator(
                 state = pullToRefreshState,
                 isRefreshing = refreshing,

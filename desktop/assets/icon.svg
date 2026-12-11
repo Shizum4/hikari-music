@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#28201e"/>
-  <!-- The Android launcher icon (ic_launcher_foreground.xml): Hikari's sparkle with a music note -->
   <g transform="scale(8) translate(-22 -22)" fill="#ffbb80">
     <path d="M41,59 a8,8 0,1 0,0 16 a8,8 0,1 0,0 -16 Z"/>
     <path d="M46,36 L50,36 L50,67 L46,67 Z"/>

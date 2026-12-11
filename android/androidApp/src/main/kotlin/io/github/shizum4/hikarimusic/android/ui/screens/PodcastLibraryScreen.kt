@@ -145,7 +145,6 @@ fun PodcastLibraryScreen(
             val subscribed =
                 subscribedPodcasts.map { podcast ->
                     ArtistItem(
-                        // Older saved shows may lack channelId; use the show route so they remain reachable.
                         id = podcast.channelId ?: podcast.id,
                         title = podcast.author ?: podcast.title,
                         thumbnail = podcast.thumbnailUrl,

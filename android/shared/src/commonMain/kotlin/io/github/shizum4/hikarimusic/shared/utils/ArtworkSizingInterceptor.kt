@@ -195,7 +195,6 @@ class ArtworkSizingInterceptor(
                     val response = cache.fileSystem.read(snapshot.metadata) { CacheNetworkResponse.readFrom(this) }
                     val editor = snapshot.closeAndOpenEditor() ?: return@use
                     try {
-                        // Keep verification with the encoded entry so eviction and replacement remove it too.
                         val headers =
                             response.headers
                                 .newBuilder()
@@ -223,7 +222,6 @@ class ArtworkSizingInterceptor(
                 continue
             }
             try {
-                // A previous refresh may have repaired this entry while this request waited.
                 val cached =
                     withRequest(
                         request
@@ -262,7 +260,6 @@ class ArtworkSizingInterceptor(
         var previous: DiskCache.Snapshot? = null
         try {
             withContext(Dispatchers.IO) { previous = cache.openSnapshot(key) }
-            // Coil commits response bytes before decoding, so refresh a separate entry first.
             val result =
                 withRequest(
                     refresh
@@ -290,7 +287,6 @@ class ArtworkSizingInterceptor(
                 }
             val refreshed = result.copy(request = request, diskCacheKey = key.takeIf { committed })
             if (!committed || !request.memoryCachePolicy.writeEnabled || imageLoader().memoryCache == null) return refreshed
-            // Populate memory through Coil so it keeps the canonical disk key and sampling metadata.
             val cached =
                 withRequest(
                     refresh

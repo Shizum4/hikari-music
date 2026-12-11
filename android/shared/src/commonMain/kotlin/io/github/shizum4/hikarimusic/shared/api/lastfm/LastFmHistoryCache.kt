@@ -8,7 +8,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
-/** Keeps the connected account's scrobbles in memory so statistics period changes only fetch what is missing. */
 object LastFmHistoryCache {
     private val mutex = Mutex()
     private var user: String? = null
@@ -17,7 +16,6 @@ object LastFmHistoryCache {
     private var listens: List<LastFmListen> = emptyList()
     private var refreshedAtMs = Long.MIN_VALUE
 
-    /** Returns an empty list when Last.fm is not connected or the history cannot be loaded. */
     suspend fun listens(
         sinceMs: Long,
         untilMs: Long,
@@ -29,7 +27,6 @@ object LastFmHistoryCache {
         return mutex.withLock {
             try {
                 val now = Clock.System.now().toEpochMilliseconds()
-                // A range starting after the cached one ends would otherwise download everything in between.
                 if (connected != user || sinceMs < this.sinceMs || sinceMs > this.untilMs) {
                     user = null
                     listens = fetch(connected, sinceMs, untilMs)
@@ -40,8 +37,6 @@ object LastFmHistoryCache {
                 } else if (untilMs > this.untilMs &&
                     (this.untilMs < refreshedAtMs - REFRESH_INTERVAL_MS || now - refreshedAtMs >= REFRESH_INTERVAL_MS)
                 ) {
-                    // Throttle only caches that reached their last refresh time; older uncovered ranges are always fetched.
-                    // Last.fm accepts scrobbles up to two weeks late, so replace that window instead of only appending.
                     val from = maxOf(this.sinceMs, this.untilMs - LATE_SCROBBLE_WINDOW_MS)
                     listens = listens.filter { it.timestampMs < from } + fetch(connected, from, untilMs)
                     this.untilMs = minOf(untilMs, now)

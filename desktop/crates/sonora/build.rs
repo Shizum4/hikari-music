@@ -34,8 +34,6 @@ fn fonts() {
     println!("cargo:rerun-if-changed=build.rs");
 }
 
-/// The workspace root, taken from the crate's own manifest directory without touching the
-/// filesystem, since `canonicalize` fails on a shared drive inside a Windows VM.
 fn workspace() -> PathBuf {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo names the crate"));
     manifest

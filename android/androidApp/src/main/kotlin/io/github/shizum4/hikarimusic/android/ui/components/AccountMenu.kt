@@ -48,7 +48,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
-/** The top bar's profile menu: the profiles on this device first (like Hikari), then History, Statistics, Integrations, Settings. */
 @Composable
 fun AccountMenu(
     onClose: () -> Unit,
@@ -57,7 +56,6 @@ fun AccountMenu(
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToListenTogether: (() -> Unit)? = null,
-    // (profile, isNew); the caller shows ProfileEditDialog, which outlives this menu
     onEditProfile: (Profile, Boolean) -> Unit,
 ) {
     val initialFocusRequester = remember { FocusRequester() }
@@ -101,7 +99,6 @@ fun ProfileEditDialog(
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(profile.name) }
     var photo by remember { mutableStateOf(profile.photo) }
-    // photos written in this dialog; the ones not kept are deleted when it closes
     val written = remember { mutableListOf<String>() }
     val picker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

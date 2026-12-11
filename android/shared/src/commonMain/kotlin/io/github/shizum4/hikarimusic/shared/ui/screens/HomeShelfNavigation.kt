@@ -16,7 +16,6 @@ internal fun HomeShelf.headerNavigationAction(hasSectionPage: Boolean): HomeShel
 
 fun HomeShelf.toHomeSection(): HomeSection {
     val filteredFeed = feedChip?.let { it.params != null || (it.browseId != null && it.browseId != "FEmusic_home") } == true
-    // Chip parameters belong to the feed and cannot be reused with an unrelated shelf endpoint.
     val pageBrowseId = browseId?.takeUnless { it.startsWith("UC") || (filteredFeed && params.isNullOrBlank() && continuation == null) }
     return HomeSection(
         title = title,

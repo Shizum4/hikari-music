@@ -39,7 +39,6 @@ val GridRowSpacing = 12.dp
 
 val GridScreenPadding = 16.dp
 
-/** Prevents clipped Arabic glyphs and Latin descenders from extending beyond grid cells. */
 val GridCaptionSafeSpace = 8.dp
 
 @Composable

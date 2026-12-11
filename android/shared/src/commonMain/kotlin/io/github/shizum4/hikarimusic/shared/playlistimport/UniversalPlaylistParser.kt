@@ -19,7 +19,6 @@ object UniversalPlaylistParser {
             isLenient = true
         }
 
-    // A separator between two digits is part of titles like 4:44, not a list marker.
     private val numberingRegex = Regex("""^\s*(?:\[\d+]|\d+(?![.\-:]\d)[\.\-\):\s]+)\s*""")
     private val pathFileExtensionRegex = Regex("""\.[A-Za-z0-9]+$""")
     private val bareYoutubeIdRegex = Regex("[A-Za-z0-9_-]{11}")
@@ -121,7 +120,6 @@ object UniversalPlaylistParser {
                             (element as? JsonObject)?.let { extractTrackFromJsonObject(it, resolveLocalReference) }
                         }.take(PlaylistImportManager.MAX_PLAYLIST_TRACKS + 1)
                         .toList()
-                // Lenient JSON also accepts plain titles such as [Intro], which are not track objects.
                 if (tracks.isEmpty() && items.any { it !is JsonObject && it != JsonNull }) return null
                 tracks
             } catch (_: Exception) {
@@ -198,7 +196,6 @@ object UniversalPlaylistParser {
         var literalNextLabel = false
         var nextArtistLength: Int? = null
         for (line in text.lineSequence()) {
-            // Artist length belongs to the immediately following EXTINF, not later tracks.
             val artistLength = nextArtistLength
             nextArtistLength = null
             val trimmed = line.trim()
@@ -288,7 +285,6 @@ object UniversalPlaylistParser {
             .toList()
             .checkTrackLimit()
 
-    // An artist or title can contain a slash; only favor the label if the reference has no stronger path signal.
     private fun isAmbiguousSlashLabel(value: String): Boolean =
         '/' in value && '\\' !in value && !value.startsWith('/') && !value.startsWith('.') &&
             uriScheme(value) == null && !pathFileExtensionRegex.containsMatchIn(value.substringAfterLast('/'))

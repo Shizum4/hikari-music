@@ -1,14 +1,3 @@
-//! The optional YouTube Music account, kept apart from the app's own (virtual, synced) Library.
-//!
-//! Three uses, picked by the user:
-//! - `Import`: read the account's library once into the Library, then forget the cookies.
-//! - `Downloads`: the cookies sign only stream and download requests, which YouTube bot-checks
-//!   less when signed in. Nothing is ever written to the account.
-//! - `Full`: the account also serves Home and search, and likes or playlist edits made in this
-//!   app go to it.
-//!
-//! The cookie header lives only in `account.json` (mode 0600) in the provider's cache folder,
-//! never in a log, the sync documents or settings.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
@@ -21,10 +10,8 @@ use ytmusic::YtMusic;
 use super::{Minter, YouTubeClient, auth};
 use crate::{Album, MusicApi as _, Playlist, SavedArtist, Track, credentials};
 
-/// How often a signed-in client asks Google for fresh cookies, like an open YouTube tab.
 const ROTATION: Duration = Duration::from_secs(10 * 60);
 const ROTATION_CHECK: Duration = Duration::from_secs(60);
-/// The likes list and the podcast episodes list are not playlists to copy.
 const NOT_PLAYLISTS: [&str; 2] = ["LM", "SE"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,7 +43,6 @@ pub struct Account {
 }
 
 impl std::fmt::Debug for Account {
-    // never print the cookies
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Account")
             .field("mode", &self.mode)
@@ -65,10 +51,8 @@ impl std::fmt::Debug for Account {
     }
 }
 
-/// The account's library as read for an import.
 #[derive(Default)]
 pub struct AccountLibrary {
-    /// Newest like first, as YouTube Music lists them.
     pub likes: Vec<Track>,
     pub albums: Vec<Album>,
     pub artists: Vec<SavedArtist>,
@@ -87,7 +71,6 @@ fn rotated() -> PathBuf {
     dir().join("account-cookies.json")
 }
 
-/// The stored account, if one is connected.
 pub fn load() -> Option<Account> {
     let body = std::fs::read(file()).ok()?;
     serde_json::from_slice(&body)
@@ -95,7 +78,6 @@ pub fn load() -> Option<Account> {
         .ok()
 }
 
-/// Forgets the account: its cookies and the rotated copy ytmusic keeps.
 pub fn forget() {
     credentials::remove(&file());
     credentials::remove(&rotated());
@@ -105,7 +87,6 @@ fn save(account: &Account) -> Result<()> {
     credentials::write(&file(), &serde_json::to_vec(account)?)
 }
 
-/// Checks a pasted Cookie header against Google and stores the first account it signs in.
 pub async fn connect(raw: &str, mode: AccountMode) -> Result<Account> {
     let cookies = auth::header(raw)?;
     let identities = YtMusic::with_cookies(&cookies)
@@ -113,7 +94,6 @@ pub async fn connect(raw: &str, mode: AccountMode) -> Result<Account> {
         .identities()
         .await
         .context("Google did not accept these cookies")?;
-    // shortcut: the first identity of authuser 0; a brand-account picker is for when someone asks
     let identity = identities
         .into_iter()
         .next()
@@ -130,7 +110,6 @@ pub async fn connect(raw: &str, mode: AccountMode) -> Result<Account> {
     Ok(account)
 }
 
-/// Changes what the stored account is used for.
 pub fn set_mode(mode: AccountMode) -> Result<()> {
     let mut account = load().context("no YouTube account is connected")?;
     account.mode = mode;
@@ -138,8 +117,6 @@ pub fn set_mode(mode: AccountMode) -> Result<()> {
 }
 
 impl Account {
-    /// A signed-in ytmusic client. Google rotates the cookies; ytmusic writes them back to its
-    /// own store, which wins over the pasted header from then on.
     pub(super) fn api(&self, player: PathBuf) -> Arc<YtMusic> {
         let api = YtMusic::with_cookies(self.cookies.as_str()).as_user(self.authuser);
         let api = match &self.page_id {
@@ -155,8 +132,6 @@ impl Account {
         api
     }
 
-    /// Reads the account's likes, saved albums, subscriptions and playlists with their songs.
-    /// Parts that fail are logged and left empty, so one refused list does not stop the rest.
     pub async fn library(&self) -> Result<AccountLibrary> {
         let player = dir().join("player.json");
         let client = YouTubeClient::new(self.api(player)).owned_by(self.name.clone());
@@ -198,7 +173,6 @@ impl Account {
     }
 }
 
-/// Rotates the session cookies every `ROTATION` of wall-clock time while the client lives.
 fn keep_fresh(api: Weak<YtMusic>) {
     let Ok(runtime) = tokio::runtime::Handle::try_current() else {
         return;

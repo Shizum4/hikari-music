@@ -58,9 +58,6 @@ data class VintagePlayerControlsText(
     val next: String,
 )
 
-/**
- * Vintage player controls inspired by Navidrome/Navic player UI.
- */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun VintagePlayerControls(

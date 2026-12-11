@@ -36,7 +36,6 @@ interface StreamResolver {
 
     suspend fun invalidateNetworkScope(state: PlaybackNetworkState) {}
 
-    /** Drops outage backoff tripped while the platform restricted background network access. */
     suspend fun resetExtractionBackoff() {}
 
     suspend fun invalidateAttestation() {}

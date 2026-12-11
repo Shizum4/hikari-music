@@ -1,6 +1,3 @@
-/*
- * Some UI stuff inside of this file are using YouLyPlus code under MIT code
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.components.lyrics
 
@@ -33,7 +30,6 @@ private const val LAST_LINE_HOLD_MS = 800L
 private const val BACKWARD_SEEK_THRESHOLD_MS = 80L
 private const val FORWARD_SEEK_THRESHOLD_MS = 1000L
 
-// Matches the engine's minimum overlap look-ahead; shorter overlaps are timing noise, not shared vocals.
 private const val LINE_OVERLAP_MIN_MS = 250L
 
 internal fun calculateScrollDuration(scrollLookAheadMs: Long): Long = minOf(SCROLL_ANIMATION_MAX_DURATION_MS, scrollLookAheadMs)
@@ -257,7 +253,6 @@ internal fun buildLineLyricsDeadlines(
                 add(item.endTimeMs - overlapLookAhead)
                 add(item.endTimeMs)
                 add(item.sourceEndTimeMs)
-                // The final overlapping group's latest end can belong to an earlier line.
                 add(item.endTimeMs + LAST_LINE_HOLD_MS)
                 add(item.endTimeMs + POST_LINE_HOLD_MS)
             }

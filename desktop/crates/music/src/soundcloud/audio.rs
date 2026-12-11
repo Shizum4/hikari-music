@@ -86,7 +86,6 @@ impl SoundCloudClient {
         let track = raw
             .track()
             .context("SoundCloud track has no full public stream")?;
-        // Audio endpoints may need a per-track, signed-out token returned in the public metadata.
         let auth = raw.track_authorization.as_deref();
         let params = auth.map(|value| [("track_authorization", value)]);
         let mut last_error = None;
@@ -165,7 +164,6 @@ impl SoundCloudClient {
     }
 }
 
-// The web service's unencrypted AAC VOD uses one fMP4 init followed by ordered fMP4 fragments.
 fn segments(base: &Url, playlist: &str, expected: Duration) -> Result<VecDeque<Url>> {
     let mut lines = playlist
         .lines()

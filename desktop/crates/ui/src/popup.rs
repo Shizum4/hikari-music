@@ -6,8 +6,6 @@ use gpui::{App, MouseButton, Pixels, Point, StyleRefinement, Window, anchored, p
 use crate::menu::{self, Menu};
 
 const MARGIN: Pixels = px(8.);
-/// How far the panel sits from the pointer. Opening it right under the cursor puts an item
-/// beneath the button that is still down, so letting go without moving would pick it.
 const NUDGE: Pixels = px(4.);
 
 type Close = Box<dyn Fn(&(), &mut Window, &mut App) + 'static>;

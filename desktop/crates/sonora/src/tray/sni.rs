@@ -9,13 +9,10 @@ use super::{Art, Event, Shown};
 const ID: &str = "hikari-music";
 const ICON_NAME: &str = "hikari-music";
 const PNG: &[u8] = include_bytes!("../../../../assets/tray/hikari-music.png");
-/// Flatpak writes this file into every sandbox it starts.
 const FLATPAK_INFO: &str = "/.flatpak-info";
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 
 pub struct Icon {
-    /// What a fresh service is spawned from when the icon goes into the tray. It only follows
-    /// `show` while the icon is out, since `Tray::place` publishes again right after the spawn.
     item: Item,
     handle: Option<Handle<Item>>,
 }
@@ -50,8 +47,6 @@ impl Icon {
         Some(Self { item, handle: None })
     }
 
-    /// Whether a status notifier watcher is on the session bus, so there is a tray to bring Sonora
-    /// back from. It asks the bus, not the watcher, so it works while the icon is out.
     pub fn hosted() -> bool {
         match watched() {
             Ok(hosted) => hosted,
@@ -62,11 +57,8 @@ impl Icon {
         }
     }
 
-    /// Puts the icon in the tray, or takes it out. A host draws every item that is registered, so
-    /// leaving the bus is the only way out.
     pub fn place(&mut self, placed: bool) -> Result<()> {
         match (self.handle.take(), placed) {
-            // the request is sent, not awaited: the item leaves the bus either way
             (Some(handle), false) => drop(handle.shutdown()),
             (None, true) => self.handle = Some(spawn(self.item.clone())?),
             (handle, _) => self.handle = handle,
@@ -86,9 +78,6 @@ impl Icon {
 }
 
 fn spawn(item: Item) -> Result<Handle<Item>> {
-    // A sandbox cannot own `org.kde.StatusNotifierItem-<pid>-<n>`, and a manifest cannot
-    // grant it: flatpak's own-name wildcard only matches a `.*` suffix. The watcher
-    // accepts the unique bus name instead.
     item.disable_dbus_name(sandboxed())
         .spawn()
         .context("cannot reach the status notifier host")
@@ -208,9 +197,6 @@ fn sandboxed() -> bool {
     std::path::Path::new(FLATPAK_INFO).exists()
 }
 
-/// The themed icon to ask the host for, or none when the host's theme cannot be counted on to
-/// have it. A Flatpak or AppImage install puts no `sonora` icon where the host looks, and hosts
-/// such as Quickshell draw a placeholder for a name they cannot find rather than the pixmap.
 fn icon_name(sandboxed: bool) -> String {
     let packaged = sandboxed || std::env::var_os("APPIMAGE").is_some();
     match packaged {
@@ -219,8 +205,6 @@ fn icon_name(sandboxed: bool) -> String {
     }
 }
 
-/// The cover as the png a menu item carries. A cover that cannot be encoded is simply left off
-/// the row.
 fn cover(art: Option<&Art>) -> Option<Vec<u8>> {
     let art = art?;
     let image = image::RgbaImage::from_raw(art.width, art.height, art.data.clone())?;

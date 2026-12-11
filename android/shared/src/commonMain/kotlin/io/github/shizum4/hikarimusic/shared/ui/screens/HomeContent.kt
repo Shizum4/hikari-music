@@ -310,7 +310,6 @@ private fun rememberHomePagination(
             }
         }
 
-    // Desktop mouse dragging and arrow keys scroll the list directly, without nested scroll events.
     LaunchedEffect(listState) {
         if (!isDesktop) return@LaunchedEffect
         var previous = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
@@ -753,7 +752,6 @@ private fun HomeCarouselShelf(
     val imageSize = CarouselItemSize
     val state = rememberCarouselState { shelf.items.size }
     DesktopHorizontalScrollControls(state) {
-        // Material 3 1.13 defaults to one item per fling; keep momentum with snapping.
         val carouselFling = CarouselDefaults.multiBrowseFlingBehavior(state)
         HorizontalMultiBrowseCarousel(
             state = state,

@@ -810,11 +810,6 @@ private fun periodLabel(period: StatisticsPeriod): String =
         StatisticsPeriod.ALL -> stringResource(Res.string.statistics_lifetime)
     }
 
-/**
- * Statistics know a play duration only when this app measured it. Plays synced from YouTube
- * history and history imported from the old desktop app carry no duration, so a zero total
- * means nothing was measured, not that nothing was listened to.
- */
 internal fun hasMeasuredPlayTime(playTimeMs: Long): Boolean = playTimeMs > 0
 
 @Composable

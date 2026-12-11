@@ -19,9 +19,7 @@ data class VideoVotes(
     val deleted: Boolean = false,
 )
 
-/** Third-party vote counts from returnyoutubedislikeapi.com; dislikes are the service's estimates. */
 object ReturnYouTubeDislike {
-    // A vote response is a few hundred bytes; anything larger is not one.
     private const val MAX_RESPONSE_BYTES = 16 * 1024
     private val mutex = Mutex()
     private val cache = LinkedHashMap<String, VideoVotes>()
@@ -43,7 +41,6 @@ object ReturnYouTubeDislike {
             } catch (_: Exception) {
                 return null
             }
-        // The service answers unknown IDs with all-zero counts.
         if (votes.deleted || votes.viewCount <= 0) return null
         mutex.withLock {
             if (cache.size >= 64) cache.remove(cache.keys.first())

@@ -1,6 +1,3 @@
-//! Hikari Connect over the hub (docs/SYNC.md): this PC shows up as a device of the current
-//! profile, publishes its playback while it plays, obeys commands from the other devices, and
-//! lets a view list them, steer whichever one plays, or move playback anywhere.
 
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -18,57 +15,45 @@ use crate::vault::doc::DocTrack;
 use crate::vault::store::{app_track, doc_track};
 use crate::{Io, Playback, PlaybackState, Profiles, Queue, Repeat, Vault};
 
-/// The pauses before each reconnect; the last one repeats for as long as the hub is away.
 const RETRY: [Duration; 4] = [
     Duration::from_secs(2),
     Duration::from_secs(5),
     Duration::from_secs(10),
     Duration::from_secs(30),
 ];
-/// The most tracks a queue frame may carry, the hub's limit.
 const MAX_TRACKS: usize = 500;
 
-/// Whether this PC is connected to the hub.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum ConnectLink {
     #[default]
     Connecting,
     Online,
-    /// The last try failed, in English; it is retried on its own.
     Failed(String),
 }
 
-/// One device signed in to this profile on the hub, this PC included.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ConnectDevice {
     pub id: String,
     pub name: String,
-    /// `pc`, `phone`, `quest` or `tv`.
     pub kind: String,
     pub version: String,
     #[serde(rename = "canPlay")]
     pub can_play: bool,
-    /// Hub ms of its last frame.
     pub seen: u64,
 }
 
-/// What the playing device last reported, stamped by the hub: `position` was true at hub
-/// time `at`. Use `Connect::position` for where it is now.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct RemoteState {
     pub track: DocTrack,
     pub position: u64,
     pub playing: bool,
-    /// 0 to 100.
     pub volume: u8,
     pub shuffle: bool,
     pub repeat: Repeat,
     pub at: u64,
-    /// The device that plays it.
     pub from: String,
 }
 
-/// What a view can ask a device to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ConnectCommand {
     Play,
@@ -76,9 +61,7 @@ pub enum ConnectCommand {
     Seek(Duration),
     Next,
     Previous,
-    /// 0.0 to 1.0, like `Playback::set_volume`.
     Volume(f32),
-    /// An entry of that device's queue, as `Connect::remote_queue` lists it.
     Index(usize),
     Track(DocTrack),
     Start { tracks: Vec<DocTrack>, index: usize },
@@ -172,7 +155,6 @@ struct Hello<'a> {
     can_play: bool,
 }
 
-/// What this PC last published, so an unchanged playback is not sent again.
 #[derive(Clone, PartialEq)]
 struct Published {
     key: String,
@@ -182,7 +164,6 @@ struct Published {
     repeat: Repeat,
 }
 
-/// Where an entry of the published queue sits in the local one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Slot {
     Past(usize),
@@ -190,14 +171,11 @@ enum Slot {
     Upcoming(usize),
 }
 
-/// What the socket task tells the entity.
 enum Wire {
     Text(String),
     Closed,
 }
 
-/// The Hikari Connect client: always connected while the app runs, re-said hello on a profile
-/// switch. Read it in a view and call `command` or `transfer`; it notifies on every change.
 pub struct Connect {
     playback: Entity<Playback>,
     queue: Entity<Queue>,
@@ -212,16 +190,13 @@ pub struct Connect {
     state: Option<RemoteState>,
     remote_queue: Option<(String, Vec<DocTrack>, usize)>,
     error: Option<String>,
-    /// Hub clock minus this clock, in ms, from the last welcome.
     skew: i64,
     profile: String,
     send: Option<UnboundedSender<String>>,
     task: Option<Task<()>>,
     tries: usize,
     published: Option<Published>,
-    /// The `Queue::revision` last published.
     published_queue: Option<u64>,
-    /// A transferred state whose track is still loading; it is seeked to once it starts.
     pending: Option<RemoteState>,
 }
 
@@ -277,43 +252,34 @@ impl Connect {
         &self.link
     }
 
-    /// Every device of this profile that is online, this PC included, in the order they came.
     pub fn devices(&self) -> &[ConnectDevice] {
         &self.devices
     }
 
-    /// This PC's device id, to tell it apart in `devices`.
     pub fn this_device(&self) -> &str {
         &self.device
     }
 
-    /// The device that plays for this profile, if any.
     pub fn active(&self) -> Option<&ConnectDevice> {
         let active = self.active.as_deref()?;
         self.devices.iter().find(|device| device.id == active)
     }
 
-    /// Whether this PC is the one playing. Then `Playback` itself is the state to show.
     pub fn active_here(&self) -> bool {
         self.active.as_deref() == Some(self.device.as_str())
     }
 
-    /// The last state another device published. Kept, paused, after that device vanished, so
-    /// its song can still be pulled over with `transfer(this_device())`. None while this PC
-    /// plays.
     pub fn state(&self) -> Option<&RemoteState> {
         self.state
             .as_ref()
             .filter(|_| !self.active_here() && !self.separate)
     }
 
-    /// Where the remote state's track is now, by the hub clock.
     pub fn position(&self) -> Option<Duration> {
         self.state()
             .map(|state| Duration::from_millis(due(state, self.hub_now())))
     }
 
-    /// The playing device's queue and the index of its current track.
     pub fn remote_queue(&self) -> Option<(&[DocTrack], usize)> {
         let (from, tracks, index) = self
             .remote_queue
@@ -325,12 +291,10 @@ impl Connect {
         Some((tracks, *index))
     }
 
-    /// The hub's last refusal, such as "That device is not connected", in English.
     pub fn error(&self) -> Option<&str> {
         self.error.as_deref()
     }
 
-    /// Asks device `to` to act. A command for this PC is applied straight away.
     pub fn command(&mut self, to: &str, command: ConnectCommand, cx: &mut Context<Self>) {
         if to == self.device {
             return self.apply(command, cx);
@@ -338,8 +302,6 @@ impl Connect {
         self.say(command_frame(to, &command));
     }
 
-    /// Moves playback to device `to`, this PC included: it starts the playing device's queue
-    /// where it is, and the old device pauses once the new one plays.
     pub fn transfer(&mut self, to: &str, cx: &mut Context<Self>) {
         self.error = None;
         if self.separate {
@@ -456,7 +418,6 @@ impl Connect {
         }));
     }
 
-    /// The socket closed: try again after a pause, for as long as the app runs.
     fn closed(&mut self, cx: &mut Context<Self>) {
         self.send = None;
         if self.link == ConnectLink::Online || self.link == ConnectLink::Connecting {
@@ -512,7 +473,6 @@ impl Connect {
                 self.devices = devices;
                 self.active = active;
                 self.route_queue(cx);
-                // a pause made while the claim was in flight was skipped, so resend now
                 if claimed {
                     self.publish(true, cx);
                 }
@@ -599,7 +559,6 @@ impl Connect {
         }
     }
 
-    /// Plays a transferred state here: its queue from its track, at its position once loaded.
     fn take_over(
         &mut self,
         state: RemoteState,
@@ -670,8 +629,6 @@ impl Connect {
         }
     }
 
-    /// Sends this PC's queue and state while it plays or is the active device. `force` resends
-    /// an unchanged state, after a seek or a reconnect.
     fn publish(&mut self, force: bool, cx: &mut Context<Self>) {
         self.publish_local(force, self.separate, cx);
     }
@@ -692,7 +649,6 @@ impl Connect {
             shuffle: queue.shuffle(),
             repeat: playback.repeat(),
         };
-        // During a transfer the hub pauses the source as soon as it sees the target playing.
         if !for_move
             && !self.active_here()
             && (!now.playing || *playback.state() != PlaybackState::Playing)
@@ -740,7 +696,6 @@ impl Connect {
     }
 }
 
-/// The frame that asks device `to` for `command`.
 fn command_frame(to: &str, command: &ConnectCommand) -> Value {
     if let ConnectCommand::Start { tracks, index } = command {
         return json!({"type": "command", "to": to, "action": "track",
@@ -791,7 +746,6 @@ fn shared_slots(queue: &Queue) -> Vec<Slot> {
     )
 }
 
-/// Maps the published queue (only tracks with a protocol form) back to the local one.
 fn slots(past: &[bool], current: Option<bool>, upcoming: &[bool]) -> Vec<Slot> {
     let past = past
         .iter()
@@ -814,7 +768,6 @@ fn slots(past: &[bool], current: Option<bool>, upcoming: &[bool]) -> Vec<Slot> {
         .collect()
 }
 
-/// Where a state says the track is at hub time `now`, in ms.
 fn due(state: &RemoteState, now: u64) -> u64 {
     match state.playing {
         true => state.position + now.saturating_sub(state.at),
@@ -828,7 +781,6 @@ fn unix_ms() -> u64 {
         .map_or(0, |since| since.as_millis() as u64)
 }
 
-/// This install's device id, made once and kept in `~/.local/state/hikari-music/connect-device`.
 fn device_id() -> String {
     let path = device_file();
     let valid = |id: &str| {
@@ -861,7 +813,6 @@ fn device_file() -> PathBuf {
         .join("connect-device")
 }
 
-/// The machine's host name, which is what Shizu calls the PC.
 fn device_name() -> String {
     let name = std::fs::read_to_string("/etc/hostname")
         .ok()
@@ -871,7 +822,6 @@ fn device_name() -> String {
     name.chars().take(30).collect()
 }
 
-/// The socket itself, on tokio: sends what `outgoing` hands it and forwards every text frame.
 async fn run(url: String, mut outgoing: UnboundedReceiver<String>, wire: UnboundedSender<Wire>) {
     let socket = match tokio_tungstenite::connect_async(url.as_str()).await {
         Ok((socket, _)) => socket,
@@ -995,7 +945,6 @@ mod tests {
 
     #[test]
     fn published_queue_indices_map_back_to_the_local_queue() {
-        // a local file (false) has no protocol form, so it is left out of the published queue
         let slots = slots(&[true, false, true], Some(true), &[false, true]);
         assert_eq!(
             slots,

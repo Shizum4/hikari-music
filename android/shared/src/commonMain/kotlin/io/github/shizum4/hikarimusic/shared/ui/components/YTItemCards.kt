@@ -1051,7 +1051,6 @@ private fun SuffixedSubtitle(
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val full = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
-        // Lookahead and the final measure pass can select different suffixes, so both must be measured.
         val compact = measurables[2].measure(loose)
         val artistWidth = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
         val suffix = if (artistWidth.toLong() + full.width <= constraints.maxWidth) full else compact
@@ -1261,7 +1260,6 @@ fun Artwork(
 fun carouselArtworkShape(item: YTItem): Shape =
     if (item is ArtistItem) artistArtworkShape(item.id) else RoundedCornerShape(CarouselItemCornerRadius)
 
-/** Hikari Music: likes are on every song row (the song menu's like action, one tap) */
 @Composable
 fun SongLikeButton(
     song: SongItem,

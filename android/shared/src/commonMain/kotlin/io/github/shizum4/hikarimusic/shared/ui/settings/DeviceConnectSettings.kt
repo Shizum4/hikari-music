@@ -40,7 +40,6 @@ data class DeviceConnectSettingsHost(
 @Composable
 @NonRestartableComposable
 internal fun SettingsUiRegistryBuilder.deviceConnectPage(host: DeviceConnectSettingsHost) {
-    // State changes must rebuild the registry that owns these rows.
     val state by host.state.collectAsState()
     val playbackState by host.playbackState.collectAsState()
     val enabled = Settings.shared.deviceConnectEnabled

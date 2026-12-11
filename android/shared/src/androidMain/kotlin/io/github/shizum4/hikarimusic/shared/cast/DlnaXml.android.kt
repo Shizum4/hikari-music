@@ -10,8 +10,6 @@ internal actual fun disallowDlnaDoctype(
     factory: DocumentBuilderFactory,
     bytes: ByteArray,
 ) {
-    // Android's DOM factory has no disallow-doctype feature. Check tokens before
-    // building the DOM, retaining the parser's XML encoding detection.
     val parser = Xml.newPullParser()
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
     parser.setInput(ByteArrayInputStream(bytes), null)

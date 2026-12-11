@@ -4,11 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{Account, Link, Play, Secret, Service};
 
-/// Where the native API lives under a Maloja server's root.
 const API: &str = "/apis/mlj_1";
 
-/// Maloja has no now-playing concept, so it keeps the default and only submits finished listens,
-/// one request each.
 pub struct Maloja;
 
 #[async_trait]
@@ -110,7 +107,6 @@ struct Info {
     name: Option<String>,
 }
 
-/// What the instance calls itself, which is friendlier in the settings row than its host.
 async fn name(url: &str) -> Option<String> {
     let info: Info = super::http()
         .get(format!("{url}{API}/serverinfo"))
@@ -123,7 +119,6 @@ async fn name(url: &str) -> Option<String> {
     info.name.filter(|name| !name.is_empty())
 }
 
-/// The server url without its trailing slash, with a scheme added when the user left it out.
 fn root(url: &str) -> String {
     let url = url.trim().trim_end_matches('/');
     match url.is_empty() || url.contains("://") {

@@ -11,11 +11,7 @@ use crate::tooltip::{Perch, Tipped as _};
 
 const FADED: f32 = 0.55;
 const ICON: f32 = 16.;
-/// The icon of a taller row, where the standard one reads small.
 const LARGE_ICON: f32 = 20.;
-/// How much of a white tint a frosted ghost or outline button shows when hovered
-/// and when pressed, so the fill lightens the content under the glass blur rather than
-/// laying a themed slab over it.
 const TINT_HOVER: f32 = 0.14;
 const TINT_ACTIVE: f32 = 0.24;
 
@@ -88,13 +84,11 @@ impl Button {
         self
     }
 
-    /// A 20px icon for a taller row, where the standard 16px reads small.
     pub fn icon_large(mut self) -> Self {
         self.large_icon = true;
         self
     }
 
-    /// An icon of any size, for YouTube Music's player controls.
     pub fn icon_size(mut self, size: Pixels) -> Self {
         self.icon_size = Some(size);
         self
@@ -105,14 +99,11 @@ impl Button {
         self
     }
 
-    /// What a button is without asking, kept for a call site that wants to say so.
     pub fn ghost(mut self) -> Self {
         self.variant = Variant::Ghost;
         self
     }
 
-    /// A filled neutral button, for one that floats over content and would go unseen
-    /// without a surface of its own.
     pub fn secondary(mut self) -> Self {
         self.variant = Variant::Secondary;
         self
@@ -128,7 +119,6 @@ impl Button {
         self
     }
 
-    /// Filled in the danger colour, for an action that takes something away.
     pub fn destructive(mut self) -> Self {
         self.variant = Variant::Destructive;
         self
@@ -149,9 +139,6 @@ impl Button {
         self
     }
 
-    /// Replaces the variant's fill and the colour it lifts to on hover, for a
-    /// button that carries a colour of its own rather than the theme's. The
-    /// press state follows the hover.
     pub fn fill(mut self, background: Hsla, hover: Hsla) -> Self {
         self.fill = Some((background, hover));
         self
@@ -172,10 +159,6 @@ impl Button {
         self
     }
 
-    /// Blurs whatever the hover and press fills float over. Only for buttons
-    /// that sit on real content, like the fullscreen transport over the ambient
-    /// background. Anywhere else the backdrop is flat paint and the blur buys
-    /// nothing.
     pub fn frosted(mut self) -> Self {
         self.frosted = true;
         self
@@ -257,12 +240,6 @@ impl RenderOnce for Button {
         } = self;
 
         let theme = cx.theme();
-        // A plain ghost floats over flat paint, so it hovers with the themed
-        // secondary fill that stays visible on both dark and light surfaces. A
-        // frosted ghost floats over real content under blur, so it hovers with
-        // a white tint instead: a themed fill would read as a solid slab over
-        // the blur, and a black tint would vanish into dark artwork. Only
-        // frosted buttons use the tint.
         let subtle = |border| Palette {
             background: None,
             hover: Some(match frosted {
@@ -322,8 +299,6 @@ impl RenderOnce for Button {
         let selected_background = theme.secondary_active;
         let radius = theme.radius;
         let interactive = !disabled;
-        // The white hover tint follows `frosted` whatever the setting says, since it is
-        // there for a button floating over artwork; only the blur itself is optional.
         let frosting = frosted && interactive && blurring(cx);
         let foreground = match disabled {
             true => palette.foreground,

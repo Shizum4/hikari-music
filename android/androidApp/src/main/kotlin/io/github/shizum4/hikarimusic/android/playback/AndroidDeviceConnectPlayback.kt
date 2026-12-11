@@ -38,8 +38,6 @@ internal fun shouldClearPersistedPlaybackForControllerState(
     provisionalClearPending: Boolean,
 ): Boolean {
     if (next == null || provisional || next.queue.displayedItems.isNotEmpty()) return false
-    // The first confirmed empty state can arrive without a provisional callback, such as when a port
-    // reattaches to an already empty canonical queue and replaces the restored local queue.
     return provisionalClearPending || previous == null || previous.queue.displayedItems.isNotEmpty()
 }
 
@@ -184,7 +182,6 @@ internal class AndroidDeviceConnectPlayback(
                                 positionMs = targetPosition(),
                                 resumePlayback = desired.playing,
                                 shouldCommit = { !playbackReleased && shouldCommit() },
-                                // A paused source cannot catch a moving target; remote drift correction seeks after the swap.
                                 playWhenReadyProvider = { desired.playing },
                             )
                         }
@@ -225,7 +222,6 @@ internal class AndroidDeviceConnectPlayback(
                     explicitRadioBootstrapPending = queue.recommendationBootstrapJob == null
                 }
                 onSave()
-                // A committed empty snapshot is an explicit clear even if the local queue was already empty.
                 if (shouldClearPersistedPlaybackForAppliedQueue(desiredQueue)) onQueueCleared()
             }
 
@@ -260,8 +256,6 @@ internal class AndroidDeviceConnectPlayback(
                         provisional = provisional,
                         provisionalClearPending = provisionalControllerClearPending,
                     )
-                // A provisional empty state is meaningful even when the local queue is already empty:
-                // persisted playback can still hold a queue from an earlier session.
                 provisionalControllerClearPending =
                     provisional && playback?.queue?.displayedItems?.isEmpty() == true
                 if (playback != null && controllerPlayback?.queue != playback.queue) {

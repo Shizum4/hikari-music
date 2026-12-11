@@ -836,7 +836,6 @@ class PlaylistViewModel(
         }
     }
 
-    /** Update order and keys synchronously during dragging to avoid jitter from background rebuilds. */
     private fun applyMoveToPresentation(
         previousSongs: List<SongItem>,
         reorderedSongs: List<SongItem>,

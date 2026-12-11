@@ -1,9 +1,3 @@
-//! Importing a folder of the user's own files: a real move into the music root's
-//! `Artist/Album/NN - Title.ext` layout, done so that nothing can be lost.
-//!
-//! Every file is copied first, then every copy is read back from disk and checked against its
-//! source (size and SHA-256). Once verified, the originals are staged for deletion so a
-//! failed move can be rolled back. Covers, cue sheets and other unselected files stay put.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -11,7 +5,6 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as _, Result, bail};
 use sha2::{Digest as _, Sha256};
 
-/// One file that was moved.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Moved {
     pub from: PathBuf,
@@ -19,7 +12,6 @@ pub struct Moved {
     pub removed_source: bool,
 }
 
-/// The exact folder and files shown in the confirmation dialog.
 pub struct ImportPlan {
     pub source: PathBuf,
     files: Vec<PathBuf>,
@@ -50,7 +42,6 @@ impl ImportPlan {
     }
 }
 
-/// The audio files under `source`, sorted, for the confirm dialog's count and the import.
 fn scan(source: &Path) -> Result<Vec<PathBuf>> {
     let mut found = Vec::new();
     let mut stack = vec![source.to_owned()];
@@ -80,7 +71,6 @@ fn scan(source: &Path) -> Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-/// Runs a confirmed plan, with a hook to simulate corruption in tests.
 fn run(plan: ImportPlan, root: &Path, after_copy: &dyn Fn(&Path)) -> Result<Vec<Moved>> {
     let ImportPlan { source, files } = plan;
     if source.canonicalize()? != source || scan(&source)? != files {
@@ -97,7 +87,6 @@ fn run(plan: ImportPlan, root: &Path, after_copy: &dyn Fn(&Path)) -> Result<Vec<
         bail!("the folder overlaps the music folder, nothing was moved");
     }
 
-    // Copy. `made` lists the copies this run created, so a failure can take them back.
     let mut planned = Vec::new();
     let mut made: Vec<PathBuf> = Vec::new();
     let undo = |made: &[PathBuf]| {
@@ -142,7 +131,6 @@ fn run(plan: ImportPlan, root: &Path, after_copy: &dyn Fn(&Path)) -> Result<Vec<
         planned.push((from.clone(), to, hash));
     }
 
-    // Verify every copy, read back from disk.
     for (from, to, wanted) in &planned {
         let size_ok = std::fs::metadata(from)
             .and_then(|source| Ok(source.len() == std::fs::metadata(to)?.len()))
@@ -161,7 +149,6 @@ fn run(plan: ImportPlan, root: &Path, after_copy: &dyn Fn(&Path)) -> Result<Vec<
         bail!("the source folder changed during import");
     }
 
-    // Stage originals on the source filesystem, so a failure can put back files already moved.
     let stash = match tempfile::Builder::new()
         .prefix(".hikari-import-")
         .tempdir_in(&source)
@@ -233,8 +220,6 @@ fn stage_sources<'a>(
     Ok(())
 }
 
-/// Where a file goes, from its tags: `Artist/Album/NN - Title.ext`. A file already there with
-/// the same bytes is reused; a different one makes this name ` (2)`, ` (3)` and so on.
 fn destination(root: &Path, from: &Path, hash: &[u8]) -> Result<PathBuf> {
     let extension = from
         .extension()
@@ -270,7 +255,6 @@ fn destination(root: &Path, from: &Path, hash: &[u8]) -> Result<PathBuf> {
     unreachable!()
 }
 
-/// A track carrying a file's tags, falling back to the file name for the title.
 fn tagged(path: &Path) -> crate::Track {
     use lofty::file::TaggedFileExt as _;
     use lofty::prelude::Accessor as _;
@@ -329,7 +313,6 @@ fn hash_of(path: &Path) -> Option<Vec<u8>> {
     hash(path).ok()
 }
 
-/// Removes empty folders from `from` up to and including `source`.
 fn prune_source(source: &Path, mut from: Option<&Path>) {
     while let Some(dir) = from {
         if !dir.starts_with(source) || std::fs::remove_dir(dir).is_err() {
@@ -346,7 +329,6 @@ fn prune_source(source: &Path, mut from: Option<&Path>) {
 mod tests {
     use super::*;
 
-    /// A folder of three tagged sine files made by ffmpeg, or `None` without ffmpeg.
     fn sample() -> Option<tempfile::TempDir> {
         let dir = tempfile::tempdir().unwrap();
         let source = dir.path().join("old/Some Album");
@@ -390,7 +372,6 @@ mod tests {
         assert_eq!(moved.len(), 3);
         assert!(root.join("Tester/Sines/02 - Two.mp3").is_file());
         assert!(!dir.path().join("old/Some Album/1.mp3").exists());
-        // The cover is not audio, so it and its folder stay.
         assert!(dir.path().join("old/Some Album/cover.jpg").exists());
     }
 

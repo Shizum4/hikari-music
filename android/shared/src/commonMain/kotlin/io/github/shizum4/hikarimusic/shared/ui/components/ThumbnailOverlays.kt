@@ -136,8 +136,6 @@ internal fun rememberArtworkShapeRotation(
         }
         visualWork.collectLatest { visible ->
             if (!visible) return@collectLatest
-            // Stepped on the shared playback clock: a display-rate spin repaints the whole queue
-            // list, including its shader blur, on every frame.
             val origin = withFrameMillis { it } - (angle.value % 360f / 360f * CURRENT_SONG_ARTWORK_ROTATION_CYCLE_MILLIS).toLong()
             var frameMillis = 0L
             while (true) {

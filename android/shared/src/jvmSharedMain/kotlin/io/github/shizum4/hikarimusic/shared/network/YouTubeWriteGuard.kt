@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.network
 
@@ -10,7 +7,6 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 
-/** InnerTube and stats paths that change a Google account: likes, playlists, subscriptions, library, watch history. */
 private val WRITE_PATHS =
     listOf(
         "/youtubei/v1/like/",
@@ -30,10 +26,6 @@ internal fun isYouTubeAccountWrite(
     path: String,
 ): Boolean = (host == "youtube.com" || host.endsWith(".youtube.com")) && WRITE_PATHS.any { path.startsWith(it) }
 
-/**
- * Import and downloads accounts never write to Google (Shizu 2026-11-30). Every other check sits
- * where the write starts; this one catches any path that slips past them, at the shared client.
- */
 internal object YouTubeWriteGuard : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()

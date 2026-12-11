@@ -67,7 +67,6 @@ object AppLocale {
         val saved = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(LANGUAGE, SYSTEM)
         val locale = resolveSelectedLocale(saved, BuildConfig.BUNDLED_LANGUAGE_TAGS) ?: return context
         Locale.setDefault(locale)
-        // Inherit display and font settings from the launching window.
         val configuration = Configuration().apply { fontScale = 0f }
         configuration.setLocales(LocaleList(locale))
         return context.createConfigurationContext(configuration)

@@ -78,10 +78,8 @@ class MediaArtworkProvider : ContentProvider() {
     private val artworkUpgrade = CurrentArtworkUpgradeCooldown()
 
     companion object {
-        // Cached artwork reveals listening history, so only trusted connected media controllers may read it.
         internal val allowedPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-        // Queue and Auto browsing can evict approvals while the current metadata still holds its URI.
         @Volatile
         internal var currentArtwork: Pair<String, String>? = null
         private val approvedArtwork =
@@ -106,7 +104,6 @@ class MediaArtworkProvider : ContentProvider() {
     ): ParcelFileDescriptor {
         if (mode != "r" || uri.path != "/artwork") throw FileNotFoundException()
         val caller = callingPackage
-        // A null caller is an in-process call, not a binder request from another app.
         if (caller != null && caller != context?.packageName && caller !in allowedPackages && !isSystemMediaUi()) {
             throw SecurityException()
         }
@@ -218,7 +215,6 @@ class MediaArtworkProvider : ContentProvider() {
         )
     }
 
-    // System UI reads session metadata artwork without connecting as a Media3 controller.
     private fun isSystemMediaUi(): Boolean =
         context?.checkCallingPermission(Manifest.permission.MEDIA_CONTENT_CONTROL) == PackageManager.PERMISSION_GRANTED
 
@@ -259,7 +255,6 @@ internal fun openMediaArtwork(
         cache?.openSnapshot(key)?.use {
             val file = it.data.toFile()
             if (file.length() > 0) {
-                // Open the descriptor before releasing the snapshot so eviction cannot race the open.
                 return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             }
         }
@@ -301,7 +296,6 @@ private data class SizedArtwork(
     val detail: Int,
 )
 
-// A long, thin bitmap does not have the same usable detail as a normal square or landscape cover.
 private fun artworkDetail(
     width: Int,
     height: Int,
@@ -335,7 +329,6 @@ private fun findCurrentArtwork(
             val bestDetail = best?.detail ?: 0
             if (bestDetail >= maxOf(CURRENT_ARTWORK_TARGET_PX, minimumDetail)) break
             cache?.openSnapshot(key)?.use {
-                // Open the descriptor before releasing the snapshot so eviction cannot race the open.
                 val candidate = it.data.toFile().openSizedArtwork(maxOf(minimumDetail, bestDetail + 1))
                 if (candidate != null) {
                     best?.let { runCatching { it.descriptor.close() } }
@@ -354,7 +347,6 @@ private fun findCurrentArtwork(
     }
 }
 
-// Both the session and System UI can ask for the same cover. Do not repeatedly refresh a small source.
 private class CurrentArtworkUpgradeCooldown {
     private var lastAttempt: Pair<String, Long>? = null
 
@@ -384,7 +376,6 @@ private suspend fun preferCurrentArtwork(
         runCatching { fallback.close() }
         throw error
     } catch (_: Exception) {
-        // A failed quality upgrade must not hide an already readable cover.
         return fallback
     }
 }

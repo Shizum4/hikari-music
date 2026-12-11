@@ -25,7 +25,6 @@ object MusicVideoMatcher {
                 .filter { it.isNotBlank() }
                 .toSet()
         val title = cleanCoreTitle(stripArtistPrefix(video.title, artistNames))
-        // Search cannot identify which live performance, remix or other edition the user selected.
         if (isLiveType(video.musicVideoType) || title.isBlank() || NON_OFFICIAL_VARIANT_PATTERN.containsMatchIn(title) ||
             video.canonicalAudioVariants().isNotEmpty()
         ) {
@@ -255,13 +254,11 @@ object MusicVideoMatcher {
     ): Boolean {
         val videoVariants = audioVariants(video.title, video.artists)
         val canonicalVideoVariants = video.canonicalAudioVariants()
-        // The source can be labeled live without either title identifying the recording.
         if (isLiveType(video.musicVideoType) && "live" !in videoVariants && "live" !in canonicalVideoVariants) return false
         return videoVariants == audioVariants(track.title, track.artists) &&
             canonicalVideoVariants == track.canonicalAudioVariants()
     }
 
-    // Editing a display title does not change the underlying recording.
     private fun SongItem.canonicalAudioVariants(): Set<String> = audioVariants(canonicalTitle ?: title, canonicalArtists ?: artists)
 
     private fun audioVariants(

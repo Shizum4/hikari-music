@@ -159,7 +159,6 @@ pub struct History {
     pending: Vec<Track>,
     active: Option<(String, String)>,
     task: Option<Task<()>>,
-    /// The scope the rows were loaded under.
     loaded: Option<String>,
 }
 
@@ -172,7 +171,6 @@ impl History {
         io: Io,
         cx: &mut Context<Self>,
     ) -> Self {
-        // Each profile has its own history: a switch reloads it under the new scope.
         cx.observe(&profiles, |this, _, cx| {
             if this.scope(cx) != this.loaded {
                 this.reset(cx);
@@ -272,9 +270,7 @@ impl History {
         self.loaded = Some(scope.clone());
         let store = self.store.clone();
         let io = self.io.clone();
-        // The provider's own cross-device recently played folds in here.
         let client = self.session.read(cx).client();
-        // A refresh with something to show must not blank the list back to a skeleton.
         if self.tracks.is_empty() {
             self.state = HistoryState::Loading;
             cx.notify();
@@ -358,8 +354,6 @@ impl History {
         });
     }
 
-    /// Reports the play to the provider that owns the track, fire-and-forget. A failure is
-    /// logged and dropped, never touching what the listener hears.
     fn report(&self, track_id: &str, cx: &Context<Self>) {
         if music::is_local_id(track_id) {
             return;
@@ -403,9 +397,6 @@ fn now() -> i64 {
         .min(i64::MAX as u128) as i64
 }
 
-/// Folds the provider's cross-device recently played into the local play log. The timestamped
-/// local log leads, so whatever just played here stays on top; played-elsewhere tracks fold in
-/// after, deduped, in the provider's newest-first order. A failed fetch folds in nothing.
 fn merge_recent(recent: Result<Vec<Track>>, local: Vec<Track>) -> Vec<Track> {
     let recent = recent.unwrap_or_else(|error| {
         log::warn!("history: cannot load the provider's recently played: {error:#}");

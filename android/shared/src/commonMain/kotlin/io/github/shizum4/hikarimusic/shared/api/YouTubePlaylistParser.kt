@@ -101,7 +101,6 @@ internal object YouTubePlaylistParser {
                 ?: strapline.textContent()
                 ?: linkedAuthor?.asObject()?.get("text").primitiveText()
                 ?: subtitle.metadataParts().let { parts ->
-                    // Legacy detail headers put the creator between the type and year, or in the only run.
                     if (!isDetailHeader) {
                         null
                     } else {
@@ -139,7 +138,6 @@ internal object YouTubePlaylistParser {
             ).metadataParts().filter { part ->
                 part != authorName && part.any(Char::isDigit) && !part.all(Char::isDigit)
             }
-        // Both header versions order statistics as optional views, track count, then duration.
         return (subtitle + header["secondSubtitle"].metadataParts()).filter { it != authorName }
     }
 

@@ -169,7 +169,6 @@ fun ModalBottomSheet(
                             },
                         ),
                 )
-                // Insets are independent of the sheet offset, so expanding cannot remeasure its anchors.
                 Layout(
                     modifier =
                         Modifier.fillMaxSize().clipToBounds().windowInsetsPadding(
@@ -192,7 +191,6 @@ fun ModalBottomSheet(
                                                 }.draggable(
                                                     state = sheetState,
                                                     orientation = Orientation.Vertical,
-                                                    // An immediate drag would steal taps after the sheet is visually ready.
                                                     startDragImmediately = sheetState.isAnimationRunning && !sheetState.acceptsInput,
                                                     onDragStopped = { velocity ->
                                                         sheetState.settle(velocity)

@@ -16,7 +16,6 @@ object ShareUrls {
         }
     private const val MUSIC_DOMAIN = "https://music.youtube.com"
 
-    /** Link for sharing a song in the format chosen in settings. song.link has no timestamps, so those stay on YouTube Music. */
     fun song(
         videoId: String,
         startSeconds: Long? = null,

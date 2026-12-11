@@ -87,7 +87,6 @@ abstract class GenerateAndroidStringsTask : DefaultTask() {
 
         fun escapeAndroidText(node: Node) {
             if (node.nodeType == Node.TEXT_NODE || node.nodeType == Node.CDATA_SECTION_NODE) {
-                // Android resources drop bare quotes; the shared catalogs store plain ' and " for Compose.
                 node.nodeValue = node.nodeValue.replace("'", "\\u0027").replace("\"", "\\u0022")
             }
             for (index in 0 until node.childNodes.length) {
@@ -137,8 +136,6 @@ abstract class VerifyComposeResourcesTask : DefaultTask() {
     }
 }
 
-// navigation3-ui 1.3.0-alpha04 drops z-indices of settled scenes that AnimatedContent can still build
-// transitions for, so NavDisplay's zIndices[key] throws NoSuchElementException. A missing z-index reads as 0.
 abstract class NavDisplayZIndexFallback : AsmClassVisitorFactory<InstrumentationParameters.None> {
     override fun createClassVisitor(
         classContext: ClassContext,
@@ -309,7 +306,6 @@ android {
             isProfileable = true
             matchingFallbacks += "release"
         }
-        // IzzyOnDroid ships updates itself and must not carry Sentry or Lyprio credentials.
         create("izzy") {
             initWith(getByName("release"))
             buildConfigField("Boolean", "UPDATER_ENABLED", "false")
@@ -346,8 +342,6 @@ android {
             kotlin.directories += "src/debug/kotlin"
             manifest.srcFile("src/benchmark/AndroidManifest.xml")
         }
-        // The debug source set holds the no-op crash reporters. Hikari Music never sends reports
-        // (the inherited Sentry project is not ours), so every shipped build uses them.
         getByName("release").kotlin.directories += "src/debug/kotlin"
         getByName("izzy").kotlin.directories += "src/debug/kotlin"
     }
@@ -378,9 +372,7 @@ android {
 
     lint {
         baseline = file("lint-baseline.xml")
-        // Test sources are not shipped; analyzing them doubled lint time in CI.
         ignoreTestSources = true
-        // Android lint cannot resolve Compose Multiplatform variants or generated resource accessors from :shared.
         disable += "MissingTranslation"
         disable += "MissingQuantity"
         disable += "PluralsCandidate"
@@ -427,7 +419,6 @@ listOf("debug", "release", "benchmark", "izzy").forEach { variant ->
     }
 }
 
-// BuildType.initWith does not inherit variant-specific dependencies.
 configurations["benchmarkImplementation"].extendsFrom(configurations["releaseImplementation"])
 
 configurations

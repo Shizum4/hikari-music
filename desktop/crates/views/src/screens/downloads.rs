@@ -15,7 +15,6 @@ use crate::shared::hero::{HeroMetaStrip, PageHero};
 use crate::shared::page;
 use crate::shared::tracks::{DOWNLOAD_COLUMNS, TrackSource, Tracks};
 
-/// The download queue: what is waiting or under way, then what finished this run.
 struct DownloadTracks(Entity<Downloads>);
 
 impl Tracks for DownloadTracks {

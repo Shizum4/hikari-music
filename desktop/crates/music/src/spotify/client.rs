@@ -41,8 +41,6 @@ impl LibrespotClient {
         &self.session
     }
 
-    /// The account's own display name, or `None` when the lookup fails. Signing in calls this,
-    /// so a profile Spotify will not hand over must not take the session down with it.
     async fn display_name(&self, username: &str) -> Option<String> {
         let body = self
             .session
@@ -162,9 +160,6 @@ impl MusicApi for LibrespotClient {
         albums::album_tracks(&self.session, album_id).await
     }
 
-    /// The artist's own releases without the album the page is already showing. Similar
-    /// artists stay out: the internal queries are persisted by hash, so nothing here can
-    /// ask for a relationship the official client never registered.
     async fn album_catalogue(
         &self,
         album_id: &str,
@@ -237,9 +232,6 @@ impl MusicApi for LibrespotClient {
         pathfinder::search_playlists(&self.session, query).await
     }
 
-    /// Spotify's own home feed followed by the Made For You shelves it leaves out, such as On
-    /// Repeat and Blends. Either half alone still makes a page, and the call fails only when
-    /// both do.
     async fn home(&self) -> Result<HomeFeed> {
         let (home, made) = tokio::join!(
             pathfinder::home(&self.session),
@@ -355,8 +347,6 @@ impl MusicApi for LibrespotClient {
     }
 }
 
-/// Puts `sections` after the feed's own shelves, leaving out every item a shelf already shows
-/// and every shelf whose title is already on the page or that ends up empty.
 fn appended(feed: &mut HomeFeed, sections: Vec<GenreSection>) {
     let mut titles: HashSet<String> = feed
         .sections
@@ -383,7 +373,6 @@ fn appended(feed: &mut HomeFeed, sections: Vec<GenreSection>) {
     }
 }
 
-/// What tells two shelf items apart, unique across kinds.
 fn shelf_key(item: &GenreItem) -> Option<String> {
     match item {
         GenreItem::Playlist(playlist) => Some(format!("playlist:{}", playlist.id)),

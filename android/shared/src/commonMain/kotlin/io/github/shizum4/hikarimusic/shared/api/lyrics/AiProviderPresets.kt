@@ -8,7 +8,6 @@ data class AiProviderPreset(
     val id: String,
     val group: AiProviderGroup,
     val protocol: AiProtocol = AiProtocol.OPENAI,
-    /** Full request endpoint; Gemini endpoints may include a model or {model} placeholder. */
     val endpoint: String = "",
     val defaultModel: String = "",
     val modelsDevId: String? = null,
@@ -16,7 +15,6 @@ data class AiProviderPreset(
     val supportsOAuth: Boolean = false,
     val publicModelList: Boolean = false,
     val mixedProtocols: Boolean = false,
-    /** Free models work without an API key; a key stays optional for paid ones. */
     val keyless: Boolean = false,
 ) {
     val isAi: Boolean get() = group != AiProviderGroup.SERVICE
@@ -39,7 +37,6 @@ object AiProviderPresets {
     const val DEFAULT_LYRICS_AI_MODEL = "qwen/qwen3.7-flash"
     const val FREE_LYRICS_AI_MODEL = "google/gemma-4-26b-a4b-it:free"
 
-    // OpenRouter public catalog, checked 2026-11-13. Prices are USD per million tokens.
     val openRouterOfflineModels =
         listOf(
             AiModelInfo(FREE_LYRICS_AI_MODEL, inputUsdPerMTok = 0.0, outputUsdPerMTok = 0.0),

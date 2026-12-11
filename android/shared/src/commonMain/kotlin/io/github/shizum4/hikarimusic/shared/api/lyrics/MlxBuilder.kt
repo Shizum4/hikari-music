@@ -139,7 +139,6 @@ class MlxBuilder {
         return this
     }
 
-    /** The last word end becomes the trailing timestamp; background words use inline [bg:...] syntax. */
     fun line(
         startMs: Long,
         endMs: Long,

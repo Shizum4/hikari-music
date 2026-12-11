@@ -10,7 +10,6 @@ expect fun Image.toImageBitmap(): ImageBitmap
 
 internal expect fun ImageBitmap.markPixelsImmutable()
 
-/** Wraps non-premultiplied ARGB pixels in a bitmap so shared code can draw pixel work it computed itself. */
 internal expect fun pixelsToImageBitmap(
     pixels: IntArray,
     width: Int,

@@ -46,7 +46,6 @@ class LyricsClient(
     private val youtubeLyricsProvider = YouTubeLyricsProvider(youtubeLyricsApi)
     private val youtubeSubtitleLyricsProvider = YouTubeSubtitleLyricsProvider(youtubeLyricsApi)
 
-    // Lyrics sources fail for many outside reasons; their errors and timeouts are not worth logging.
     override suspend fun getLyrics(
         title: String,
         artist: String,

@@ -355,7 +355,6 @@ impl RenderOnce for RangeScrubber {
     }
 }
 
-/// A range handle centred on `share` of the rail it sits in.
 fn handle(share: f32, line: Pixels, pin: Pixels, thumb: Hsla) -> impl IntoElement {
     div()
         .absolute()

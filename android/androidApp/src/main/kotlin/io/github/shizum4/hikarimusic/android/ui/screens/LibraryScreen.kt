@@ -76,6 +76,7 @@ import io.github.shizum4.hikarimusic.android.LocalMiniPlayerBottomInset
 import io.github.shizum4.hikarimusic.android.extensions.isInternetConnected
 import io.github.shizum4.hikarimusic.android.listentogether.AndroidListenTogetherManager
 import io.github.shizum4.hikarimusic.android.playback.LocalPlayerConnection
+import io.github.shizum4.hikarimusic.android.spotify.SpotifyPlayback
 import io.github.shizum4.hikarimusic.android.ui.component.AdaptiveModalBottomSheet
 import io.github.shizum4.hikarimusic.android.ui.component.SwipeGestureHandler
 import io.github.shizum4.hikarimusic.android.ui.component.tabContentTopPadding
@@ -118,6 +119,7 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.share_artist
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_playlist
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_podcast
 import io.github.shizum4.hikarimusic.shared.generated.resources.share_song
+import io.github.shizum4.hikarimusic.shared.generated.resources.spotify_library
 import io.github.shizum4.hikarimusic.shared.model.AlbumItem
 import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.ArtistItem
@@ -183,10 +185,13 @@ fun LibraryScreen(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
     onNavigateToPlaylistImport: () -> Unit = {},
+    onNavigateToSpotifyLibrary: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: LibraryViewModel = koinViewModel(),
 ) {
+    val spotify: SpotifyPlayback = koinInject()
+    val fullSpotifyAccount by spotify.fullAccountEnabled.collectAsStateWithLifecycle()
     val shareAlbumText = stringResource(Res.string.share_album)
     val shareArtistText = stringResource(Res.string.share_artist)
     val sharePlaylistText = stringResource(Res.string.share_playlist)
@@ -211,7 +216,6 @@ fun LibraryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val profileId = Settings.shared.currentProfileId
     val diskSongs by key(profileId) {
-        // virtual library: likes list without a file and stream when played
         remember(database, profileId) { database.dao().hikariLibrarySongs(profileId) }
             .collectAsStateWithLifecycle(initialValue = emptyList())
     }
@@ -238,8 +242,6 @@ fun LibraryScreen(
                 song.copy(libraryAddedAt = song.downloadedAt ?: added?.toInstant(TimeZone.UTC)?.toEpochMilliseconds())
             }
         }
-        // likes live in SongLikeState, not in the song table: list them too, the stored row (with
-        // its file) wins, and the likes list is newest first, which gives undated likes their order
         val byId = stored.associateBy { it.id }
         val newest = System.currentTimeMillis()
         val liked = likedSongs.mapIndexed { at, song ->
@@ -300,7 +302,6 @@ fun LibraryScreen(
                         LibraryFilter.ALBUMS
                     }
 
-                    // podcasts have no chip in Hikari Music: a stored Podcasts filter opens the whole Library
                     LibraryFilterType.PODCASTS -> {
                         null
                     }
@@ -535,6 +536,11 @@ fun LibraryScreen(
                     label = { text.filterLabels.getValue(it) },
                     modifier = Modifier.padding(top = 1.dp),
                 )
+                if (fullSpotifyAccount) {
+                    TextButton(onClick = onNavigateToSpotifyLibrary) {
+                        Text(stringResource(Res.string.spotify_library))
+                    }
+                }
                 PodcastLibraryScreen(
                     onNavigateToPodcast = onNavigateToPodcast,
                     onNavigateToArtist = onNavigateToArtist,
@@ -544,6 +550,16 @@ fun LibraryScreen(
         } else {
             LibraryContent(
                 presentation = viewModel.presentation,
+                headerAction =
+                    if (fullSpotifyAccount) {
+                        {
+                            TextButton(onClick = onNavigateToSpotifyLibrary) {
+                                Text(stringResource(Res.string.spotify_library))
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 text = libraryContentText(),
                 items = diskItems,
                 autoPlaylists = autoPlaylists,

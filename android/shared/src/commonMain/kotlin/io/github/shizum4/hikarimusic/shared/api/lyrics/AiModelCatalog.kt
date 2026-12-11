@@ -108,7 +108,6 @@ class AiModelCatalog(
             }
         if (!preset.isAi || preset.editableEndpoint || effectiveBaseUrl != preset.endpoint) return savedModel
         val models = models(preset, apiKey, effectiveBaseUrl).getOrNull() ?: return savedModel
-        // Only a successful provider response can prove a saved model has disappeared.
         val ids = lock.withLock { availableIds[cacheKey(preset, apiKey, effectiveBaseUrl)] } ?: return savedModel
         if (ids.isEmpty()) return savedModel
         val candidates = models.filter { it.id in ids }
@@ -118,7 +117,6 @@ class AiModelCatalog(
         return defaultModel(preset, candidates, freeOnly = freeOnly || savedModel.endsWith(":free")) ?: savedModel
     }
 
-    /** Median output speed over the last 30 minutes for the fastest OpenRouter endpoint; null when unknown. */
     suspend fun throughput(modelId: String): Double? {
         lock.withLock { if (throughputCache.containsKey(modelId)) return throughputCache[modelId] }
         val value =
@@ -226,7 +224,6 @@ class AiModelCatalog(
                         }.readTextLimited(MODEL_RESPONSE_LIMIT_BYTES)
                 if (!response.status.isSuccess()) return null
                 val text = response.body ?: return null
-                // Decode only model metadata, without retaining the full catalog's JSON tree.
                 modelsDevJson.decodeFromString<Map<String, ModelsDevProvider>>(text).also { modelsDev = it }
             } catch (e: CancellationException) {
                 throw e

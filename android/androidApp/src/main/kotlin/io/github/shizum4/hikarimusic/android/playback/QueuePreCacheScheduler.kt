@@ -24,7 +24,6 @@ internal class QueuePreCacheScheduler(
     private fun startCache() {
         val request = cacheRequest ?: return
         cacheRequest = null
-        // Install ownership and cleanup even when cancellation happens before the worker starts.
         val job = scope.launch(start = CoroutineStart.LAZY) { request() }
         cacheJob = job
         job.invokeOnCompletion {

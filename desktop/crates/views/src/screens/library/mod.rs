@@ -50,8 +50,6 @@ impl From<LibraryTab> for Section {
     }
 }
 
-/// One page of a shelf. Songs lists the favorites on a `Shape::Saved` shelf and every song on a
-/// `Shape::Catalog` one; the other three follow the same rule for their kind.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     Songs,
@@ -84,8 +82,6 @@ enum DeckKey {
 impl Section {
     const ALL: [Self; 4] = [Self::Songs, Self::Albums, Self::Playlists, Self::Artists];
 
-    /// The settings key a section's layout is stored under. The names predate the shelves and
-    /// stay so stored layouts survive.
     fn key(self, shelf: Shelf) -> &'static str {
         match (shelf, self) {
             (Shelf::Streaming, Section::Songs) => "songs",
@@ -343,7 +339,6 @@ impl LibraryView {
                 let table = this.tracks().clone();
                 page::play_or_toggle(&table, &this.playback, *display, cx)
             }
-            // on a saved shelf the list is the favorites, so removing a row unstars it
             TableEvent::Removed => {
                 if this.shape(cx) == Shape::Saved {
                     tracks::drop_picked(&this.songs, cx);
@@ -487,9 +482,6 @@ impl LibraryView {
         page::store(&self.settings.clone(), self.table(section), key, key, cx);
     }
 
-    /// Fills filter axes the storage names but the tables have not narrowed yet. This runs at
-    /// construction and whenever the library reloads, so a range saved before its rows arrived
-    /// still lands once the bounds are known.
     fn restore(&mut self, cx: &mut Context<Self>) {
         for section in Section::ALL {
             let key = section.key(self.shelf);
@@ -497,17 +489,12 @@ impl LibraryView {
         }
     }
 
-    /// Whether the shelf has no folder to list. A scan in flight is not that: a folder is only
-    /// recorded once its scan lands, so the setup screen would otherwise cover the whole of the
-    /// first import, which is the longest one there is.
     fn unconfigured(&self, cx: &App) -> bool {
         self.shelf.local()
             && Sonora::global(cx).session.read(cx).local_paths().is_empty()
             && Scan::global(cx).read(cx).progress().is_none()
     }
 
-    /// What an empty local page says while a scan is filling it. The page is not empty, it is
-    /// early, so it counts the files read instead of offering the vacancy's caption.
     fn scanning(&self, cx: &App) -> Option<Vacancy> {
         if !self.shelf.local() || self.table(self.section).row_count(cx) > 0 {
             return None;
@@ -558,7 +545,6 @@ impl LibraryView {
         })
     }
 
-    /// The state a shelf that did not load shows, with a button that loads it again.
     fn lost(&self, id: &'static str, label: SharedString, reason: &str) -> Vacancy {
         let library = self.library.clone();
         let shelf = self.shelf;
@@ -600,8 +586,6 @@ impl LibraryView {
         let state = self.tracks().read(cx);
         let delegate = state.delegate();
         let listed = delegate.row_count();
-        // While the songs are still arriving, the provider's own total is the count to show,
-        // so it does not climb a page at a time. A filter counts what it kept.
         let count = match self.table(Section::Songs).filtering(cx) {
             true => listed,
             false => self
@@ -657,7 +641,6 @@ impl LibraryView {
             .into_any_element()
     }
 
-    /// Playlists, Songs, Albums and Artists share the Library's filter chips.
     fn tabs(&self, cx: &App) -> AnyElement {
         const TABS: [(Section, LibraryTab, &str, &str); 4] = [
             (
@@ -788,7 +771,6 @@ impl LibraryView {
     }
 
     fn drop_artists(&mut self, cx: &mut Context<Self>) {
-        // Nothing to unfollow where following is not a thing the provider has.
         if !Sonora::global(cx)
             .session
             .read(cx)
@@ -1282,8 +1264,6 @@ impl Tooled for LibraryView {
         let mut tools = Vec::new();
         tools.extend(create);
         tools.extend(columns);
-        // A section keeps its funnel while anything is narrowed, even once the axes have gone
-        // with the rows, or an empty result would lock the filter that emptied it in place.
         let table = self.table(self.section);
         let filters = table.filters(cx);
         if !filters.is_empty() || table.narrowed(cx) {

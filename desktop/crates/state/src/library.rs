@@ -18,8 +18,6 @@ const FATAL: [LibraryPart; 3] = [
 ];
 const FATAL_LOCAL: [LibraryPart; 2] = [LibraryPart::Tracks, LibraryPart::Albums];
 
-/// Which provider a library page, an id or a playlist belongs to. The streaming shelf follows
-/// the signed-in provider; the local shelf follows the imported folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shelf {
     Streaming,
@@ -27,7 +25,6 @@ pub enum Shelf {
 }
 
 impl Shelf {
-    /// The shelf an id belongs to, by its prefix.
     pub fn of(id: &str) -> Self {
         match music::is_local_id(id) {
             true => Self::Local,
@@ -39,7 +36,6 @@ impl Shelf {
         self == Self::Local
     }
 
-    /// What a log line calls the shelf.
     fn name(self) -> &'static str {
         match self {
             Self::Streaming => "streaming",
@@ -54,7 +50,6 @@ impl Shelf {
         }
     }
 
-    /// The parts whose joint failure marks the whole shelf failed, rather than one problem.
     fn fatal(self) -> &'static [LibraryPart] {
         match self {
             Self::Streaming => &FATAL,
@@ -63,18 +58,11 @@ impl Shelf {
     }
 }
 
-/// Everything the library holds for one shelf. On a `Shape::Saved` shelf the lists in `state`
-/// are the favorites; on a `Shape::Catalog` shelf they are the whole catalog and `starred`
-/// carries the favorites beside them.
 struct Held {
     shape: Shape,
     state: LibraryState,
     awaited: Vec<LibraryPart>,
-    /// How many rows each part will have once it has all arrived, for the parts whose
-    /// provider said so on the first page. Absent, the rows so far are the count.
     expected: HashMap<LibraryPart, usize>,
-    /// The parts whose rows come from the last run's snapshot rather than from this run's
-    /// provider. The part's real rows replace them once they have all arrived.
     stale: HashSet<LibraryPart>,
     starred: Starred,
     tasks: Vec<Task<()>>,
@@ -111,7 +99,6 @@ impl Held {
         }
     }
 
-    /// The favorites of each kind, wherever the shape keeps them.
     fn favorites(&self) -> Option<Favorites<'_>> {
         match self.shape {
             Shape::Saved => {
@@ -168,8 +155,6 @@ struct FavoritesMut<'a> {
     artists: &'a mut Vec<SavedArtist>,
 }
 
-/// The rows of one part on their way to a snapshot, owned so the write can happen off the main
-/// thread.
 enum Kept {
     Tracks(Vec<Track>),
     Playlists(Vec<Playlist>),
@@ -187,8 +172,6 @@ impl Kept {
         }
     }
 
-    /// The favorites of one part. Playlists have none, so they answer an empty list that the
-    /// caller never asks for.
     fn starred(starred: &Starred, part: LibraryPart) -> Self {
         match part {
             LibraryPart::Tracks => Self::Tracks(starred.tracks.clone()),
@@ -207,8 +190,6 @@ enum Landed {
 }
 
 impl Landed {
-    /// Whether the provider answered at all. A part that failed keeps whatever the snapshot
-    /// put there, so a launch without a network still shows the library it saw last time.
     fn arrived(&self) -> bool {
         match self {
             Self::Tracks(result) => result.is_ok(),
@@ -227,7 +208,6 @@ impl Landed {
         }
     }
 
-    /// Why the part failed, flattened, when it did.
     fn reason(&self) -> Option<String> {
         let error = match self {
             Self::Tracks(result) => result.as_ref().err()?,
@@ -239,8 +219,6 @@ impl Landed {
     }
 }
 
-/// What a playlist change puts in: tracks already named, or every track of an album, which
-/// the provider is asked for only once the change runs.
 #[derive(Clone, Debug)]
 pub enum Addition {
     Tracks(Vec<Track>),
@@ -248,13 +226,10 @@ pub enum Addition {
 }
 
 impl Addition {
-    /// Whether there is nothing to add. An album always counts as something, since its
-    /// tracks are not known until it is read.
     pub fn is_empty(&self) -> bool {
         matches!(self, Self::Tracks(tracks) if tracks.is_empty())
     }
 
-    /// The track ids to add, reading an album's tracks from `client` first.
     async fn resolve(self, client: &Arc<dyn MusicApi>) -> anyhow::Result<Vec<String>> {
         match self {
             Self::Tracks(tracks) => Ok(tracks.into_iter().filter_map(|track| track.id).collect()),
@@ -277,7 +252,6 @@ struct PlaylistMutation {
     shelf: Shelf,
 }
 
-/// Puts one part onto the shelf whole: its rows, then the word that it is complete.
 fn place(
     state: &mut LibraryState,
     awaited: &mut Vec<LibraryPart>,
@@ -289,9 +263,6 @@ fn place(
     settle(state, awaited, part, fatal);
 }
 
-/// Puts one part's rows, or its failure, onto the shelf. A part arriving in pages passes here
-/// once per page, so the rows already there stay and the new ones go behind them. A track the
-/// provider cannot play is left out, so the songs list and its count hold only what plays.
 fn extend(state: &mut LibraryState, landed: Landed) {
     if !matches!(state, LibraryState::Ready(_)) {
         *state = LibraryState::Ready(Ready::default());
@@ -319,15 +290,12 @@ fn extend(state: &mut LibraryState, landed: Landed) {
     }
 }
 
-/// Drops the rows a snapshot put on one part, the first time that part's own rows arrive. A
-/// part that was never primed passes through untouched.
 fn shed(state: &mut LibraryState, stale: &mut HashSet<LibraryPart>, part: LibraryPart) {
     if stale.remove(&part) {
         empty(state, part);
     }
 }
 
-/// Takes one part's rows off the shelf, leaving the others where they are.
 fn empty(state: &mut LibraryState, part: LibraryPart) {
     let LibraryState::Ready(ready) = state else {
         return;
@@ -340,8 +308,6 @@ fn empty(state: &mut LibraryState, part: LibraryPart) {
     }
 }
 
-/// Marks one part as fully arrived. Once every part has, a shelf whose fatal parts all failed
-/// is failed as a whole.
 fn settle(
     state: &mut LibraryState,
     awaited: &mut Vec<LibraryPart>,
@@ -368,14 +334,6 @@ fn settle(
     }
 }
 
-/// Puts one loaded favorites set onto a catalog shelf and says whether it arrived. A failure
-/// only logs and leaves the set alone, since the catalog is still there to show and a snapshot
-/// may have filled it.
-///
-/// Playlists never arrive here. The favorites sets exist because a catalog shelf lists
-/// everything the provider has and needs the starred ones beside it; a shelf's playlists are
-/// the listener's own whatever its shape, so there is no second set to load and no
-/// `saved_playlists` on `MusicApi` to load it from.
 fn star(held: &mut Held, landed: Landed) -> bool {
     match landed {
         Landed::Tracks(result) => hold("tracks", result, &mut held.starred.tracks),
@@ -420,8 +378,6 @@ fn take<T>(
     })
 }
 
-/// Whether the provider lists `uri` as pinned. A provider may leave unpinned items out
-/// entirely, so a missing item reads as unpinned.
 fn holds_pin(items: &[music::PinTarget], uri: &str) -> bool {
     items.iter().any(|item| item.uri == uri && item.pinned)
 }
@@ -502,14 +458,10 @@ fn disk_collections(tracks: &[Track]) -> (Vec<Album>, Vec<SavedArtist>) {
 }
 
 impl Library {
-    /// Whether `shelf` is the guest streaming shelf, which the vault owns.
     fn guest(&self, shelf: Shelf, cx: &App) -> bool {
         !shelf.local() && !self.session.read(cx).authenticated()
     }
 
-    /// Rebuilds the guest streaming shelf from the current profile's library on disk: the
-    /// songs held there as the catalog, the likes as its favorites, the own playlists with
-    /// their contents.
     fn refill(&mut self, cx: &mut Context<Self>) {
         if self.session.read(cx).authenticated() {
             return;
@@ -541,7 +493,6 @@ impl Library {
         self.contents.retain(|id, _| !is_own_playlist(id));
         self.contents.extend(contents);
         let mut playlists = playlists;
-        // The likes as the first playlist, like YouTube Music's Liked Music tile.
         playlists.insert(
             0,
             Playlist {
@@ -579,7 +530,6 @@ impl Library {
         cx.notify();
     }
 
-    /// Tracks from an album already present in this profile's file-backed library.
     pub(crate) fn disk_album(&self, id: &str) -> Option<music::AlbumDetail> {
         let shelf = &self.held(Shelf::Streaming).state;
         let album = shelf.albums().iter().find(|album| album.id == id)?.clone();
@@ -637,7 +587,6 @@ impl Library {
             let saved = S::saved_now(self, &id).is_none();
             self.vault
                 .update(cx, |vault, cx| S::keep(vault, item, saved, cx));
-            // a like made here also goes to the account in Full mode, never in the others
             if crate::vault::account_mode() == Some(music::youtube::account::AccountMode::Full)
                 && !music::soundcloud::is_track_id(&id)
                 && let Some(client) = self.session.read(cx).client()
@@ -708,15 +657,12 @@ trait Savable: Clone + Send + Sized + 'static {
     fn saved_now(library: &Library, id: &str) -> Option<Self>;
     fn requests(library: &mut Library) -> &mut HashMap<String, Task<()>>;
     fn hold(library: &mut Library, item: Self, saved: bool);
-    /// What else the shelf does once the provider has agreed to the favorite. Nothing for
-    /// most kinds.
     fn admit(_library: &mut Library, _item: Self, _cx: &mut Context<Library>) {}
     fn ask(
         client: Arc<dyn MusicApi>,
         id: String,
         saved: bool,
     ) -> impl Future<Output = anyhow::Result<()>> + Send;
-    /// Likes or unlikes the item in the current profile's own library.
     fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>);
 }
 
@@ -756,9 +702,6 @@ impl Savable for Track {
         library.set_saved(item, saved);
     }
 
-    /// Puts the track onto the shelf's own pages where the library is a set apart from the
-    /// favorites. Apple Music, the one such provider, adds a favorited song to the library
-    /// itself, so the Songs page lists it without a reload.
     fn admit(library: &mut Library, track: Self, cx: &mut Context<Library>) {
         let Some(id) = track.id.clone() else {
             return;
@@ -783,7 +726,6 @@ impl Savable for Track {
     fn keep(vault: &mut Vault, item: Self, saved: bool, cx: &mut Context<Vault>) {
         match (saved, item.id.clone()) {
             (true, _) => {
-                // a like made here, from now on: synced likes and imports never come this way
                 let download = cx
                     .try_global::<crate::Sonora>()
                     .is_some_and(|app| app.settings.read(cx).download_likes());
@@ -912,7 +854,6 @@ pub enum LibraryPart {
 impl LibraryPart {
     const ALL: [Self; 4] = [Self::Tracks, Self::Playlists, Self::Albums, Self::Artists];
 
-    /// How the part names itself in a snapshot key, which is also how a log line calls it.
     pub(crate) fn key(self) -> &'static str {
         self.label()
     }
@@ -932,7 +873,6 @@ pub struct Problem {
     pub reason: String,
 }
 
-/// What a shelf shows once loaded. A part that failed is empty and named in `problems`.
 #[derive(Default)]
 pub struct Ready {
     pub tracks: Vec<Track>,
@@ -979,7 +919,6 @@ impl gpui::EventEmitter<LibraryEvent> for Library {}
 pub struct Library {
     shelves: [Held; 2],
     session: Entity<Session>,
-    /// The guest streaming shelf is the current profile's library on disk, read from here.
     vault: Entity<Vault>,
     io: Io,
     playlist_task: Option<Task<()>>,
@@ -989,7 +928,6 @@ pub struct Library {
     pending: HashMap<String, Task<()>>,
     pending_albums: HashMap<String, Task<()>>,
     pending_artists: HashMap<String, Task<()>>,
-    /// Tracks and albums on their way into or out of the provider's own library, by id.
     pending_library: HashMap<String, Task<()>>,
     contents: HashMap<String, HashSet<String>>,
     hidden_local_tracks: HashSet<String>,
@@ -1085,11 +1023,6 @@ impl Library {
         library
     }
 
-    /// Puts the last run's rows on a shelf while this run's are still on their way, so a launch
-    /// shows a library before the provider has answered. Every part stays awaited, so the page
-    /// still reads as loading, and each part's primed rows stay until the provider has sent all
-    /// of that part.
-    /// A shelf that has already heard from its provider is left alone.
     fn prime(&mut self, shelf: Shelf, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
         let provider = match shelf {
@@ -1155,8 +1088,6 @@ impl Library {
         }));
     }
 
-    /// Remembers a list that has just arrived in full, for the next launch to show. A part that
-    /// failed keeps whatever was remembered before it.
     fn keep(&self, shelf: Shelf, kind: Kind, part: LibraryPart, cx: &App) {
         let Some(provider) = self.provider_of(shelf, cx) else {
             return;
@@ -1185,7 +1116,6 @@ impl Library {
         }));
     }
 
-    /// Drops what a shelf remembered, so signing out of a provider takes its library with it.
     fn forget(&mut self, shelf: Shelf, cx: &App) {
         let Some(provider) = self.provider_of(shelf, cx) else {
             return;
@@ -1195,7 +1125,6 @@ impl Library {
         drop(self.io.spawn_blocking(move || snapshots.forget(provider)));
     }
 
-    /// The provider whose name a shelf's snapshots are filed under.
     fn provider_of(&self, shelf: Shelf, cx: &App) -> Option<&'static str> {
         let session = self.session.read(cx);
         match shelf {
@@ -1212,10 +1141,6 @@ impl Library {
         self.pin_task.is_some()
     }
 
-    /// Changes the provider's own pin for `uri` and calls `done` with whether it stuck. A second
-    /// change replaces the one in flight, so the last one wins and only its `done` runs. A pin
-    /// the provider turns away for being past its limit or outside the library counts as stuck
-    /// too, since Sonora keeps the pin itself and the sidebar has no limit of its own.
     pub fn set_pinned(
         &mut self,
         uri: String,
@@ -1233,7 +1158,6 @@ impl Library {
         let Some(client) = self.session.read(cx).client_of(Shelf::Streaming) else {
             return;
         };
-        // Keep a polling response from overwriting the result of this mutation.
         self.pin_targets_task = None;
         let io = self.io.clone();
         self.pin_task = Some(cx.spawn(async move |this, cx| {
@@ -1331,21 +1255,14 @@ impl Library {
         &self.held(shelf).state
     }
 
-    /// Whether the shelf has rows to show, this run's or a snapshot's. The sidebar asks, so
-    /// Your Library is there from the first frame a snapshot is read rather than from the
-    /// moment the session finishes restoring.
     pub fn stocked(&self, shelf: Shelf) -> bool {
         self.held(shelf).ready().is_some()
     }
 
-    /// What the shelf's pages list: favorites on a `Saved` shelf, everything on a `Catalog` one.
     pub fn shape(&self, shelf: Shelf) -> Shape {
         self.held(shelf).shape
     }
 
-    /// How many rows a part will have once it has all arrived, when the provider said on the
-    /// first page. Nothing while nothing is known and nothing once the part has arrived, since
-    /// the rows kept are then the count and the provider's total may have counted unplayable ones.
     pub fn expected(&self, shelf: Shelf, part: LibraryPart) -> Option<usize> {
         self.held(shelf).expected.get(&part).copied()
     }
@@ -1354,7 +1271,6 @@ impl Library {
         self.part_problem(shelf, part).is_some()
     }
 
-    /// Why a part of a shelf is empty, when it failed rather than arrived empty.
     pub fn part_problem(&self, shelf: Shelf, part: LibraryPart) -> Option<&str> {
         self.held(shelf)
             .ready()?
@@ -1379,8 +1295,6 @@ impl Library {
             .update(cx, |session, cx| session.remove_local_folder(&path, cx));
     }
 
-    /// Reads the local folders again. `thorough` is the Rescan button: it distrusts the scan
-    /// index, so nothing is taken on the word of a folder's modification time.
     pub fn rescan_local(&mut self, thorough: bool, cx: &mut Context<Self>) {
         self.session
             .update(cx, |session, cx| session.rescan_local(thorough, cx));
@@ -1455,9 +1369,6 @@ impl Library {
         }
     }
 
-    /// Whether a track or album is in the shelf's own library, apart from its favorites. Only
-    /// a `Capabilities::library` provider draws the distinction, and there the pages list the
-    /// library, so this is what they list.
     pub fn in_library(&self, id: &str) -> bool {
         let state = &self.held(Shelf::of(id)).state;
         state
@@ -1507,9 +1418,6 @@ impl Library {
         });
     }
 
-    /// Asks the provider to put one item into its library or take it out, and applies
-    /// `place` to the shelf's pages once it agrees, so they follow without a reload. A second
-    /// ask about the same item while the first is out is dropped.
     fn set_in_library(
         &mut self,
         id: String,
@@ -1600,7 +1508,6 @@ impl Library {
         self.pending_artists.contains_key(artist_id)
     }
 
-    /// A listed artist, from the shelf's pages or its favorites.
     pub fn artist(&self, id: &str) -> Option<&SavedArtist> {
         let held = self.held(Shelf::of(id));
         held.state
@@ -1626,7 +1533,6 @@ impl Library {
         }
     }
 
-    /// Creates a playlist called `name` and fills it with `addition`, which may be empty.
     pub fn create_playlist(
         &mut self,
         name: String,
@@ -1733,9 +1639,6 @@ impl Library {
         self.add_tracks_to_playlist(playlist_id, Addition::Tracks(vec![track]), cx);
     }
 
-    /// Adds `addition` to a playlist. An album leaves out the tracks the playlist is known to
-    /// hold already, so adding it a second time adds only what it was missing. Named tracks
-    /// always go in, since adding one again is how a listener asks for a second copy.
     pub fn add_tracks_to_playlist(
         &mut self,
         playlist_id: String,
@@ -1945,7 +1848,6 @@ impl Library {
         );
     }
 
-    /// A listed album, from the shelf's pages or its favorites.
     pub fn album(&self, id: &str) -> Option<&Album> {
         let held = self.held(Shelf::of(id));
         held.state
@@ -2066,8 +1968,6 @@ impl Library {
         self.amend_playlist_quietly(id, |playlist| playlist.cover = Some(cover));
     }
 
-    /// Reads the contents of every editable playlist on a shelf that is not known yet. A local
-    /// playlist is always re-read, since its contents change without a mutation here.
     pub fn read_playlists(&mut self, shelf: Shelf, cx: &mut Context<Self>) {
         let wanted: Vec<String> = self
             .state(shelf)
@@ -2208,7 +2108,6 @@ impl Library {
         cx.notify();
     }
 
-    /// Forgets a playlist on the shelf and in the pin snapshot, notifying listeners of its removal.
     fn forget_playlist(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(targets) = self.pin_targets.as_mut() {
             targets.retain(|target| {
@@ -2276,12 +2175,6 @@ impl Library {
         self.load(shelf, cx);
     }
 
-    /// Loads a shelf from its provider. A `Saved` shape reads the `saved_*` lists; a `Catalog`
-    /// shape reads the `all_*` lists and the `saved_*` ones beside them for hearts and filters.
-    /// Rows a snapshot primed stay on screen while this runs, each part until all of its own rows
-    /// arrive; a shelf with nothing primed goes back to loading, as a refresh does. The
-    /// favorites stay up either way until the new ones land, so a Favorites only filter shows
-    /// what it showed before rather than nothing.
     fn load(&mut self, shelf: Shelf, cx: &mut Context<Self>) {
         if self.guest(shelf, cx) {
             return self.refill(cx);
@@ -2401,11 +2294,6 @@ impl Library {
         })
     }
 
-    /// Loads one part a page at a time. A part with nothing primed shows each page as it lands
-    /// and learns how many rows to expect from the first, so a long library reads from its first
-    /// hundred rows rather than its last. A part a snapshot primed holds its pages back and swaps
-    /// them in together once the last one lands, so the snapshot never shrinks to one page. A
-    /// page that fails ends the part with that failure, and a primed part keeps its snapshot.
     fn stream<T, R>(
         &self,
         shelf: Shelf,

@@ -23,13 +23,11 @@ use crate::shared::transport::{
 };
 
 const SEEK_MAX: f32 = 560.;
-/// The width of YouTube Music's left and right control blocks.
 const BLOCK: f32 = 250.;
 const VOLUME_WIDTH: f32 = 110.;
 const VOLUME_TIGHT: f32 = 72.;
 const CLOCK_SHORT: f32 = 3.4;
 const CLOCK_LONG: f32 = 5.4;
-/// How far the progress line sits above the bar, so its middle lands on the bar's top edge.
 const LINE_LIFT: Pixels = px(8.);
 
 pub(crate) struct PlayerBar {
@@ -98,7 +96,6 @@ impl PlayerBar {
             .icon("icons/link.svg")
             .tooltip_above("connect-title")
             .selected(self.devices_at.is_some())
-            // orange while another device plays and this bar mirrors it, white otherwise
             .when(self.remote(cx).is_some(), |button| {
                 button.tint(CONNECT_ORANGE)
             })
@@ -271,7 +268,6 @@ impl PlayerBar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // A zoom holds the wheel, so it passes through to the root.
         if event.modifiers.control {
             return;
         }
@@ -410,7 +406,6 @@ impl PlayerBar {
             .into_any_element()
     }
 
-    /// Opens YouTube Music's now playing page, or goes back from it.
     fn fullscreen_button(&self, cx: &Context<Self>) -> Button {
         let open = router::trail(cx).read(cx).current() == Destination::NowPlaying;
         Button::new("toggle-fullscreen")
@@ -431,7 +426,6 @@ impl PlayerBar {
             })
     }
 
-    /// Opens the Listen Together dialog, lit while this window is in a room.
     fn together_button(&self, cx: &Context<Self>) -> Button {
         let theme = cx.theme();
         let joined = matches!(
@@ -485,7 +479,6 @@ impl PlayerBar {
     fn now_playing(&self, room: bool, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
-        // YouTube Music: a 40 px thumbnail, then a 16 px title over a 16 px byline
         let artwork = ui::snapped(theme.zoomed(40.), window);
         let artists = theme.zoomed(16.);
         let track = self.playback.read(cx).track().cloned();
@@ -610,7 +603,6 @@ impl Render for PlayerBar {
         let clock_text = theme.text(ui::Text::Tiny);
 
         let show_track = span.fits(Room::Snug);
-        // Queue/lyrics toggles live in the now-playing panel, so they don't need bar buttons.
         let sides: Option<AnyElement> = None;
 
         let playback = self.playback.read(cx);
@@ -699,8 +691,6 @@ impl Render for PlayerBar {
                 .when_else(align_end, |this| this.text_right(), |this| this.text_left())
         };
 
-        // YouTube Music's thin progress line across the whole top edge of the bar.
-        // the knob shows only while the line is hovered or dragged, as in YouTube Music
         let knob = match self.over_seek.is_some() || self.pending.is_some() {
             true => theme.foreground,
             false => gpui::transparent_black(),
@@ -809,9 +799,6 @@ impl Render for PlayerBar {
                         .child(self.together_button(cx))
                         .child(self.fullscreen_button(cx)),
                 ),
-            // YouTube Music: progress line on top, a 328 px left block with the transport and
-            // the time, the track in the middle, then volume, panels, repeat, shuffle and expand.
-            // The room after the volume is kept for the device picker.
             false => base
                 .relative()
                 .items_center()
@@ -880,8 +867,6 @@ impl Render for PlayerBar {
     }
 }
 
-/// One of the bar's right-hand toggles at YouTube Music's 40 px with a 24 px glyph.
-/// The Connect button's colour while another device is the one playing.
 const CONNECT_ORANGE: gpui::Hsla = gpui::Hsla {
     h: 30. / 360.,
     s: 0.95,

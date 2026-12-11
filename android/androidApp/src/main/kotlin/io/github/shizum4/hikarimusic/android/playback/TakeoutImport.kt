@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.playback
 
@@ -24,11 +21,6 @@ import kotlinx.datetime.toLocalDateTime
 import java.util.zip.ZipInputStream
 import kotlin.time.Instant
 
-/**
- * Settings > Backup & import > YouTube Music Takeout: reads a Takeout zip and puts its library
- * songs in as likes, its playlists as own playlists and its YouTube Music plays in history.
- * Nothing downloads: the library is metadata, and only an explicit download fetches files.
- */
 class TakeoutImport(
     private val context: Context,
     private val database: MusicDatabase,
@@ -73,7 +65,6 @@ class TakeoutImport(
                         playTime = 0,
                         playTimeKnown = false,
                         source = "TAKEOUT",
-                        // Unique per play, so importing the same Takeout twice adds nothing.
                         remoteFeedbackToken = "takeout:${play.song.id}:${play.at}",
                     ),
                 )
@@ -81,7 +72,6 @@ class TakeoutImport(
             Result(liked.size, data.playlists.size, data.plays.size)
         }
 
-    /** The Takeout's CSV, HTML and JSON files by path (photos and videos are skipped). */
     private fun read(zip: Uri): Map<String, String> {
         val files = mutableMapOf<String, String>()
         val input = checkNotNull(context.contentResolver.openInputStream(zip)) { "Cannot open the file" }

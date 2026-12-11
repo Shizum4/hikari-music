@@ -47,12 +47,10 @@ expect class VideoPlayer(
 ) {
     val hasOwnAudio: Boolean
 
-    /** Optional provider for the master audio stream's broadcast PTS in milliseconds (for live streams). */
     var audioPtsProvider: (() -> Long?)?
 
     fun getStats(): VideoPlayerStats
 
-    /** The master position provider returns milliseconds; true means the stream is prepared. */
     fun load(
         url: String,
         headers: Map<String, String> = emptyMap(),
@@ -64,7 +62,6 @@ expect class VideoPlayer(
         positionProvider: () -> Long,
     ): Boolean
 
-    /** startPaused still decodes the first frame before pausing. */
     fun play(startPaused: Boolean = false)
 
     fun pause()

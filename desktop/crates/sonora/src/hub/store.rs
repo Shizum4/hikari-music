@@ -1,4 +1,3 @@
-//! Map sync UUIDs to the vault's local profile documents.
 
 use std::{collections::BTreeMap, io, path::PathBuf, sync::Arc};
 
@@ -18,7 +17,6 @@ pub(super) struct ProfileSummary {
     rev: String,
 }
 
-/// Blocking interface. HTTP handlers call it off the async executor.
 pub(super) trait ProfileStore: Send + Sync + 'static {
     fn profiles(&self) -> Result<Vec<ProfileSummary>>;
     fn document(&self, id: &str) -> Result<Option<Value>>;
@@ -31,7 +29,6 @@ pub(super) struct VaultStore {
 }
 
 impl VaultStore {
-    /// Hold the same write lock the GUI takes, from UUID lookup through replacement.
     fn documents(&self, tx: &Transaction<'_>) -> Result<BTreeMap<String, (String, Value)>> {
         let mut docs = BTreeMap::new();
         for local in tx.ids()? {
@@ -92,7 +89,6 @@ impl ProfileStore for VaultStore {
             return Ok(merged);
         }
 
-        // Never replace an unrelated profile occupying the proposed local ID.
         if tx.read::<Value>(id)?.is_some() {
             return Err(
                 io::Error::new(io::ErrorKind::AlreadyExists, "local profile ID collision").into(),

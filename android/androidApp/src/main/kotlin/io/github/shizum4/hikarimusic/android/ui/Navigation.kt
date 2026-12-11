@@ -258,7 +258,6 @@ fun HikariNavigationScaffold(
     )
 }
 
-// YT Music's tabs, fixed: search lives in the top bar and the downloads are the Library.
 private fun floatingNavigationItems(): List<Screen> = visibleNavigationItems()
 
 private fun visibleNavigationItems(): List<Screen> = listOf(Screen.Home, Screen.Explore, Screen.Library)

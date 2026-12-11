@@ -460,7 +460,6 @@ fun PlayerScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToListenTogether: () -> Unit = {},
     onNavigateToIntegrations: () -> Unit = {},
-    // the current song's id; opens YT Music's Related page
     onNavigateToRelated: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
     requestPlayPauseFocus: Boolean = false,
@@ -502,7 +501,6 @@ fun PlayerScreen(
     val queueItems = uiState.queueItems
     val currentQueueIndex = uiState.currentQueueIndex
     val isLiked = currentSong?.isLiked == true
-    // While the previous track stays on screen during an artwork load, song actions would target the next track.
     val displaysPlayingSong = currentSong?.id == uiState.currentSong?.id
     val toggleDisplayedLike = { if (displaysPlayingSong) viewModel.toggleLike() }
     val shareDisplayedSong = { if (displaysPlayingSong) viewModel.shareSong() }
@@ -684,7 +682,6 @@ fun PlayerScreen(
             )
         }
     }
-    // Move the same video renderer with the shared artwork so lyrics toggles keep its frame.
     val artworkOverlay =
         remember {
             movableContentOf<Modifier> { artworkModifier -> artworkOverlayContent(artworkModifier) }
@@ -730,7 +727,6 @@ fun PlayerScreen(
 
     val gradientColors = if (currentSong?.displayThumbnail != null) uiState.gradientColors else emptyList()
 
-    // Show video throughout visible sheet motion so reopening does not briefly expose static artwork.
     val shouldPresentMusicVideo =
         shouldShowMusicVideoSurface(
             isVideoModeActive = isVideoModeActive,
@@ -825,7 +821,6 @@ fun PlayerScreen(
             PlayerBackgroundStyle.ANIMATED_GRADIENT,
             PlayerBackgroundStyle.SOLID,
             PlayerBackgroundStyle.LIQUID,
-            // AMOLED: the now playing page sits on pure black like every other page
             -> MaterialTheme.colorScheme.background
         }
 
@@ -887,7 +882,6 @@ fun PlayerScreen(
                 }
             val useTabletLayout = isTv && useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
             val compactPortraitHeight = !useLandscapeLayout && maxHeight < 560.dp
-            // Short split-screen windows shrink the centred artwork to a sliver; show it beside the title as lyrics do.
             val artworkBesideTitle = !useLandscapeLayout && !isTv && !usesFullscreenThumbnail && maxHeight < ArtworkBesideTitleMaxHeight
             val primaryControlSize = if (compactPortraitHeight) 64.dp else 72.dp
             val showFullscreenThumbnailBackground = usesFullscreenThumbnail
@@ -954,7 +948,6 @@ fun PlayerScreen(
                 derivedStateOf { !useLandscapeLayout && queueSheetState.progress > 0.2f }
             }
             val landscapeQueueVisible = useLandscapeLayout && !queueSheetState.isCollapsed
-            // Phone landscape has no room above the controls, so cast and the audio/video switch move into the player menu.
             val landscapeMenuActions =
                 if (useLandscapeLayout && !isTv && !landscapeQueueVisible) {
                     buildList {
@@ -1248,8 +1241,6 @@ fun PlayerScreen(
                                     },
                                 ).graphicsLayer {
                                     alpha = if (queueCoversPlayer) 0f else 1f
-                                    // The player is measured for its final narrow slot, so slide it in from the
-                                    // screen centre as the queue panel rises instead of snapping it aside.
                                     if (landscapeQueueVisible) {
                                         translationX =
                                             (1f - queueSheetState.progress.coerceIn(0f, 1f)) *
@@ -1377,10 +1368,8 @@ fun PlayerScreen(
                                 )
                             }
                         } else {
-                            // Split-screen windows can be shorter than the controls; scroll instead of overlapping them.
                             val portraitScroll = rememberScrollState()
                             val scrollsPortrait = maxHeight < MinPortraitPlayerHeight
-                            // Open on the playback controls; the bottom bar would otherwise cover them.
                             LaunchedEffect(scrollsPortrait) {
                                 if (scrollsPortrait) {
                                     portraitScroll.scrollTo(snapshotFlow { portraitScroll.maxValue }.first { it > 0 })
@@ -1392,7 +1381,6 @@ fun PlayerScreen(
                                         .fillMaxWidth()
                                         .then(
                                             if (scrollsPortrait) {
-                                                // Pulling down past the top still collapses the player.
                                                 Modifier
                                                     .nestedScroll(bottomSheetState.preUpPostDownNestedScrollConnection)
                                                     .verticalScroll(portraitScroll)
@@ -1976,7 +1964,6 @@ fun PlayerScreen(
                                                     if (usesFullscreenThumbnail) {
                                                         Modifier.onGloballyPositioned { coordinates ->
                                                             playerRootCoordinates?.let { root ->
-                                                                // Exclude the sheet translation from the artwork crop bounds.
                                                                 songTitleTopPx = root.localPositionOf(coordinates, Offset.Zero).y
                                                             }
                                                         }

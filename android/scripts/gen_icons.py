@@ -32,7 +32,7 @@ ICON_COLOR = (0x00, 0x00, 0x00, 255)
 
 ICO_SIZES = [16, 32, 48, 64, 128, 256]
 
-# Cache the source logo before generated icons overwrite it.
+
 _original_png_bytes: bytes = (RESOURCES / "logo.png").read_bytes()
 
 
@@ -101,7 +101,6 @@ def write_macos_icns():
         iconset = Path(td) / "icon.iconset"
         iconset.mkdir()
 
-        # macOS standard iconset requires both 1× and 2× variants
         for base_size in [16, 32, 128, 256, 512]:
             make_icon(base_size).save(
                 str(iconset / f"icon_{base_size}x{base_size}.png")

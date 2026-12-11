@@ -56,7 +56,6 @@ class AppBarScrollBehavior(
                 state.contentOffset += consumed.y
                 if (state.heightOffset == 0f || state.heightOffset == state.heightOffsetLimit) {
                     if (consumed.y == 0f && available.y > 0f) {
-                        // Reset the offset at the scroll boundary to avoid floating-point drift.
                         state.contentOffset = 0f
                     }
                 }

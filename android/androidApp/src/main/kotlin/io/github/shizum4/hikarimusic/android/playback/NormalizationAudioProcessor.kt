@@ -37,7 +37,6 @@ internal class NormalizationAudioProcessor(
 
     @Synchronized
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
-        // The next item's PCM can reach the sink before the playlist transition reaches the app.
         val nextStreamResource =
             streamMetadata.periodUid?.takeUnless { streamMetadata.timeline.isEmpty }?.let { uid ->
                 val windowIndex = streamMetadata.timeline.getPeriodByUid(uid, Timeline.Period()).windowIndex
@@ -53,13 +52,11 @@ internal class NormalizationAudioProcessor(
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        // Bypass non-PCM16 output instead of failing sink configuration.
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
         return inputAudioFormat
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
-        // An empty replaceOutputBuffer() can return the shared EMPTY_BUFFER that is also our input.
         if (!inputBuffer.hasRemaining()) return
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val gain = streamGain

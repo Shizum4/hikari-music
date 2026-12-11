@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.luminance
 import kotlin.math.max
 import kotlin.math.min
 
-// Allow rounding and contrast-level variation around WCAG text and control thresholds.
 private const val MIN_TEXT_CONTRAST = 4.0
 private const val MIN_CONTROL_CONTRAST = 2.5
 

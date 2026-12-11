@@ -448,7 +448,6 @@ private fun ArtistScreenContent(
     ) {
         val isWide = maxWidth >= 960.dp
         val isMedium = maxWidth >= 600.dp && !isWide
-        // Phones show the whole square profile picture; wider layouts keep the banner strip.
         val squareHeader = !isWide && !isMedium
         val headerImageHeight =
             if (squareHeader) {
@@ -466,7 +465,6 @@ private fun ArtistScreenContent(
         val titleBottom = remember { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
         val surface = MaterialTheme.colorScheme.surface
         val headerTop = contentPadding.calculateTopPadding()
-        // The picture stays put while the list scrolls; the page content slides up over it.
         ArtistHeaderImage(
             imageUrl = if (squareHeader) artist.thumbnail ?: artist.banner else artist.banner ?: artist.thumbnail,
             square = squareHeader,
@@ -486,7 +484,6 @@ private fun ArtistScreenContent(
                 Modifier
                     .fillMaxSize()
                     .drawBehind {
-                        // Items below the header gap are transparent, so paint the page behind them.
                         val coverTop =
                             if (listState.firstVisibleItemIndex == 0) {
                                 (headerTop + headerImageHeight).toPx() - listState.firstVisibleItemScrollOffset
@@ -494,7 +491,6 @@ private fun ArtistScreenContent(
                                 0f
                             }
                         val top = coverTop.coerceAtLeast(0f)
-                        // Rounded like a sheet over the picture, flattening as it reaches the top edge.
                         val radius = minOf(28.dp.toPx(), top)
                         drawRoundRect(
                             color = surface,
@@ -858,7 +854,6 @@ private fun ArtistHeader(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Leaves the pinned picture behind the list visible until the content scrolls over it.
         Spacer(Modifier.fillMaxWidth().height(imageHeight))
         Column(Modifier.widthIn(max = 1400.dp).fillMaxWidth()) {
             ArtistHeaderDetails(
@@ -956,7 +951,6 @@ private fun ArtistHeaderImage(
                 .fillMaxSize()
                 .background(
                     if (square) {
-                        // Only the lower edge blends into the page so the whole picture stays visible.
                         Brush.verticalGradient(
                             0f to Color.Black.copy(alpha = 0.25f),
                             0.18f to Color.Transparent,
@@ -1112,7 +1106,6 @@ private fun ArtistActionRow(
         if (isSubscribed) MaterialTheme.colorScheme.onPrimary else tonalColors.contentColor,
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
-    // BoxWithConstraints composes at the lookahead width; keep ButtonGroup and its menu at that width in both passes.
     val actionSizing = LocalNavSharedTransitionScope.current?.run { Modifier.skipToLookaheadSize { true } } ?: Modifier
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -1394,7 +1387,6 @@ private fun ArtistSectionContent(
         )
     } else if (isLibrary) {
         val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
-        // Material 3 1.13 defaults to one item per fling; keep momentum with snapping.
         val carouselFling = CarouselDefaults.multiBrowseFlingBehavior(carouselState)
         HorizontalMultiBrowseCarousel(
             state = carouselState,
@@ -1490,7 +1482,6 @@ private fun ArtistSectionContent(
                 CarouselItemSize
             }
         val carouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 }
-        // Material 3 1.13 defaults to one item per fling; keep momentum with snapping.
         val carouselFling = CarouselDefaults.multiBrowseFlingBehavior(carouselState)
         HorizontalMultiBrowseCarousel(
             state = carouselState,

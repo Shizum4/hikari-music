@@ -22,16 +22,13 @@ enum Loaded {
 
 pub struct Header {
     pub kind: Collection,
-    /// What kind of release an album is, `None` for a playlist.
     pub release: Option<ReleaseType>,
     pub title: String,
     pub artist: Option<String>,
     pub artist_refs: Vec<ArtistRef>,
     pub owner: Option<Contributor>,
     pub release_date: Option<String>,
-    /// The owner's name when the provider gives no id to link it to.
     pub owner_name: Option<String>,
-    /// Zero when the provider does not report a count.
     pub track_count: u32,
     pub cover: Option<String>,
 }
@@ -200,21 +197,14 @@ impl Detail {
         &self.tracks
     }
 
-    /// What the provider lists as related to the page's album, with more from the same
-    /// artist first and similar artists' releases topping the rail up, filled in behind
-    /// the tracks.
     pub fn also_like(&self) -> &[Album] {
         &self.also_like
     }
 
-    /// The artists the provider lists as similar to the page's artist, filling the
-    /// rail's artists tab.
     pub fn similar(&self) -> &[SavedArtist] {
         &self.similar
     }
 
-    /// Whether the recommendations are still on their way, after the tracks have already
-    /// put the page up.
     pub fn is_filling(&self) -> bool {
         self.filling
     }
@@ -227,7 +217,6 @@ impl Detail {
         self.loading || self.loading_more
     }
 
-    /// Appends provider pages in sequence while keeping the first page immediately usable.
     fn load_more(&mut self, cx: &mut Context<Self>) {
         if self.loading_more {
             return;
@@ -298,7 +287,6 @@ impl Detail {
         self.error.as_deref()
     }
 
-    /// Loads what the page already shows again, which is how a screen retries after a failure.
     pub fn reload(&mut self, cx: &mut Context<Self>) {
         let (Some(kind), Some(id)) = (self.kind, self.id.clone()) else {
             return;
@@ -437,7 +425,6 @@ impl Detail {
         }));
     }
 
-    /// Shows one of the profile's own playlists, read from the vault rather than a provider.
     fn load_own(&mut self, id: String, cx: &mut Context<Self>) {
         let vault = crate::Sonora::global(cx).vault.clone();
         let playlist = self.library.read(cx).playlist(&id).cloned();
@@ -563,10 +550,6 @@ impl Detail {
         self.error = None;
     }
 
-    /// Asks the provider for the rest of an album page once its tracks are up: related
-    /// releases, with more from the same artist and similar artists beside them. A provider
-    /// that answers
-    /// everything in `album` has nothing to add here and the page stays as it is.
     fn fill(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.id.clone() else {
             return;
@@ -611,8 +594,6 @@ impl Detail {
         }));
     }
 
-    /// Puts the catalogue over the tracks. Every list replaces what the page held, and
-    /// an empty one leaves that part of the page alone.
     fn absorb(&mut self, catalogue: &AlbumCatalogue) {
         if catalogue.is_empty() {
             return;

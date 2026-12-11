@@ -4,7 +4,6 @@ package io.github.shizum4.hikarimusic.shared.ui.icons
 
 import androidx.compose.ui.graphics.vector.ImageVector
 
-/** Material Symbols used throughout the Android, shared, and desktop UI. */
 object HikariIcons {
     val Filled: HikariIconsFilled = HikariIconsFilled
     val Default: HikariIconsFilled = HikariIconsFilled

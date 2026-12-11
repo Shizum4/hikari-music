@@ -10,7 +10,6 @@ use super::wire::{self, Tagged};
 
 const SEPARATORS: [char; 8] = ['-', '–', '—', '.', '_', '·', ':', ' '];
 
-/// How many threads read tags at once. Past this a spinning disk seeks more than it reads.
 const MAX_READERS: usize = 8;
 
 const AUDIO_EXTENSIONS: &[&str] = &[
@@ -26,36 +25,27 @@ pub struct Scanned {
     pub portraits: HashMap<String, String>,
 }
 
-/// One file the walk turned up. A file in a folder whose time has not moved is taken on trust:
-/// its time and size come from the index and it is never stat'd, let alone opened.
 pub(super) struct Found {
     pub path: PathBuf,
     pub mtime: i64,
     pub size: u64,
-    /// Whether the index already holds the tags for exactly this time and size.
     pub known: bool,
 }
 
-/// One folder the walk entered, with the time it was listed at.
 pub(super) struct Folder {
     pub path: PathBuf,
     pub mtime: i64,
-    /// Whether the index was trusted for its contents, which also settles its portrait.
     pub known: bool,
 }
 
-/// One track as this scan has it, beside what the index should record for its file.
 pub(super) struct Reading {
     pub path: PathBuf,
     pub mtime: i64,
     pub size: u64,
-    /// The track and album tags, kept so dating and labelling an album never reopens a file.
     pub tagged: Tagged,
-    /// Whether the file was opened this time round, so its row has to be written back.
     pub fresh: bool,
 }
 
-/// What a folder answered about an artist portrait.
 pub(super) struct Look {
     pub path: PathBuf,
     pub mtime: i64,
@@ -63,15 +53,6 @@ pub(super) struct Look {
     pub fresh: bool,
 }
 
-/// Scans every root and merges the results into one library: tracks are collected from all
-/// roots before albums/artists are grouped, so the same artist or album spread across more
-/// than one folder still merges into a single entry, seamlessly.
-///
-/// Only what changed is read. The index holds every file's time, size and tags, and every
-/// folder's time, so a folder that has not been touched is listed from memory and the files in
-/// it are never opened. A folder's time moves when an entry is added, removed or renamed, so an
-/// edit in place hides from it: Sonora's own tag editor drops the file it wrote from the index,
-/// and the Rescan button drops every folder, which is what makes it thorough.
 pub fn scan(roots: &[PathBuf], cache_dir: &Path, index: &Index) -> Scanned {
     let started = std::time::Instant::now();
     let progress = progress::start();
@@ -88,8 +69,6 @@ pub fn scan(roots: &[PathBuf], cache_dir: &Path, index: &Index) -> Scanned {
         }
     }
     let found = files.len();
-    // Every folder is looked at again for an artist portrait, so the count covers both passes
-    // and the percentage does not sit at full while the second one runs.
     progress.found(found + folders.len());
     let walked = started.elapsed();
     if !progress.live() {
@@ -131,8 +110,6 @@ pub fn scan(roots: &[PathBuf], cache_dir: &Path, index: &Index) -> Scanned {
     scanned
 }
 
-/// Reads the tags of every file the index does not already hold. Each one is a file open and a
-/// tag parse, as much waiting on the disk as parsing, which is why it is spread over threads.
 fn read_tags(
     files: &[Found],
     remembered: &Remembered,
@@ -162,7 +139,6 @@ fn read_tags(
     })
 }
 
-/// One file's tags, with the folders above it standing in for whatever the tag does not say.
 fn read_one(path: &Path, roots: &[PathBuf], cache_dir: &Path) -> Option<Tagged> {
     let artist_hint = path
         .parent()
@@ -183,9 +159,6 @@ fn read_one(path: &Path, roots: &[PathBuf], cache_dir: &Path) -> Option<Tagged> 
     )
 }
 
-/// Runs `work` over every item, a contiguous chunk to a thread, and returns what it kept in the
-/// order it was given. Order is what the album grouping, the songs list and the first portrait
-/// found all go by, so the chunks are joined in turn rather than raced together.
 fn spread<T, R>(
     items: &[T],
     progress: &progress::Scan,
@@ -222,10 +195,6 @@ where
     })
 }
 
-/// Asks every folder named after an artist whether it holds a portrait. A folder the index was
-/// trusted for answers from the index; the rest are stats on disk, so they are spread over
-/// threads like the tag reads. A folder matching no artist is recorded without one, so a folder
-/// that only becomes an artist's later needs a thorough Rescan to be looked at again.
 fn look_for_portraits(
     folders: &[Folder],
     remembered: &Remembered,
@@ -260,7 +229,6 @@ fn look_for_portraits(
     })
 }
 
-/// Files each portrait under the artist its folder is named after, first one in walk order.
 fn name_portraits(looks: &[Look], readings: &[Reading]) -> HashMap<String, String> {
     let artists: HashSet<String> = readings
         .iter()
@@ -284,9 +252,6 @@ fn name_portraits(looks: &[Look], readings: &[Reading]) -> HashMap<String, Strin
     portraits
 }
 
-/// Groups tracks into albums by the id each one carries, in scan order. An album is credited to
-/// the first album artist its tags name, or to the artists all of its tracks share, and takes the
-/// first release type any of its tracks names.
 fn group_albums(parsed: &[Tagged]) -> Vec<Album> {
     let mut order: Vec<String> = Vec::new();
     let mut groups: HashMap<String, Vec<usize>> = HashMap::new();
@@ -333,9 +298,6 @@ fn group_albums(parsed: &[Tagged]) -> Vec<Album> {
         .collect()
 }
 
-/// The year an album is dated by: the first year any of its tracks carries, and the year in its
-/// folder's name when none of them does. The years come from the scan's own reads, so dating an
-/// album of a hundred tracks costs nothing on top.
 fn album_year(indices: &[usize], parsed: &[Tagged]) -> i32 {
     indices
         .iter()
@@ -352,7 +314,6 @@ fn album_year(indices: &[usize], parsed: &[Tagged]) -> i32 {
         .unwrap_or(0)
 }
 
-/// Groups track credits by artist id, keeping the first spelling and best available cover.
 fn group_artists(
     parsed: &[Tagged],
     portraits: &HashMap<String, String>,
@@ -412,10 +373,6 @@ fn group_artists(
         .collect()
 }
 
-/// One pass over a folder tree, collecting the audio files to read and the folders to look for
-/// portraits in. A folder whose time matches the index is listed from memory: no listing of it,
-/// and no stat for any file in it but one whose stored row no longer parses. Children come out
-/// sorted either way, so the library holds the same order whichever path a folder took.
 fn walk(
     dir: &Path,
     remembered: &Remembered,
@@ -507,9 +464,6 @@ fn walk(
     progress.walking(files.len() + folders.len());
 }
 
-/// Whether a listed entry is a folder, without a stat where the listing already said so. A
-/// share charges for every stat, and a big library has one entry per track; a symlink is the one
-/// case that still has to be followed to find out.
 fn is_folder(entry: &std::fs::DirEntry, path: &Path) -> bool {
     match entry.file_type() {
         Ok(kind) if !kind.is_symlink() => kind.is_dir(),
@@ -517,8 +471,6 @@ fn is_folder(entry: &std::fs::DirEntry, path: &Path) -> bool {
     }
 }
 
-/// When a path was last written, as whole seconds since the epoch, and how big it is. Seconds
-/// are enough: a file written twice inside one second is rare, and its size moves with it.
 fn stat(path: &Path) -> Option<(i64, u64)> {
     let metadata = std::fs::metadata(path).ok()?;
     let mtime = metadata
@@ -612,11 +564,8 @@ mod tests {
     use std::fs;
     use std::sync::{Mutex, MutexGuard};
 
-    /// The scan generation is process-wide: whichever test starts a scan last cancels every other
-    /// one in flight, so the tests that start one take this in turn.
     static SCANNING: Mutex<()> = Mutex::new(());
 
-    /// The lock without the poisoning, so one failing test does not take the rest with it.
     fn alone() -> MutexGuard<'static, ()> {
         SCANNING.lock().unwrap_or_else(|held| held.into_inner())
     }
@@ -626,7 +575,6 @@ mod tests {
         fs::write(path, []).unwrap();
     }
 
-    /// An empty folder and an index of its own, so one test never sees another's rows.
     fn scratch(name: &str) -> (PathBuf, Index) {
         let dir = std::env::temp_dir().join(name);
         let database = std::env::temp_dir().join(format!("{name}-index.sqlite"));

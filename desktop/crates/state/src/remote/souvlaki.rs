@@ -15,8 +15,6 @@ use crate::{PlaybackState, Repeat};
 
 const SEEK_STEP: Duration = Duration::from_secs(5);
 
-/// The macOS Now Playing center or the Windows transport controls, through `souvlaki`, which
-/// has no shuffle, repeat or volume there.
 pub struct Controls {
     controls: MediaControls,
 }

@@ -1,40 +1,26 @@
-//! The segment index of a YouTube Music audio file, which is what lets a seek start reading at
-//! the right byte instead of decoding its way there.
-//!
-//! The stream host serves DASH files: `ftyp` and `moov`, then a `sidx` listing every
-//! `moof`/`mdat` pair with its size and duration, then the pairs themselves. The index sits in
-//! the first kilobyte, so it has arrived long before the decoder opens.
 
 use std::time::Duration;
 
-/// One `moof`/`mdat` pair: where it starts in the file, and where in the media timeline.
 #[derive(Clone, Copy, Debug)]
 struct Segment {
     at: usize,
     start: Duration,
 }
 
-/// Where every segment of a track starts, and where the header in front of them ends.
 #[derive(Clone, Debug)]
 pub struct Segments {
     head: usize,
     segments: Vec<Segment>,
 }
 
-/// Where to start reading a track to land on a position.
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {
-    /// The end of `ftyp` and `moov`, which is what gets spliced in front of the segment.
     pub head: usize,
-    /// The byte the segment starts at.
     pub graft: usize,
-    /// How far into that segment the position is.
     pub into: Duration,
 }
 
 impl Segments {
-    /// Reads the index from the head of a file. `None` when no `sidx` follows the `moov`, as in
-    /// a file that is not DASH, or when the head has not fully arrived.
     pub fn read(data: &[u8]) -> Option<Self> {
         let mut at = 0;
         let mut head = None;
@@ -50,7 +36,6 @@ impl Segments {
         None
     }
 
-    /// Where to start reading to land on `at` in the media timeline.
     pub fn entry(&self, at: Duration) -> Option<Entry> {
         let found = self
             .segments
@@ -64,14 +49,11 @@ impl Segments {
         })
     }
 
-    /// How many segments the index lists.
     pub fn count(&self) -> usize {
         self.segments.len()
     }
 }
 
-/// The box that starts at `at`: its four-letter type, its body, and the byte after it. `None`
-/// when the box runs past what has arrived.
 fn next_box(data: &[u8], at: usize) -> Option<([u8; 4], &[u8], usize)> {
     let size = u32::from_be_bytes(data.get(at..at + 4)?.try_into().ok()?) as u64;
     let kind: [u8; 4] = data.get(at + 4..at + 8)?.try_into().ok()?;
@@ -91,8 +73,6 @@ fn next_box(data: &[u8], at: usize) -> Option<([u8; 4], &[u8], usize)> {
     Some((kind, body, end))
 }
 
-/// Reads the segment list out of a `sidx` body. `end` is the byte after the box, which the
-/// segment offsets count from.
 fn index(sidx: &[u8], end: usize, head: usize) -> Option<Segments> {
     let version = *sidx.first()?;
     let timescale = u64::from(read_u32(sidx, 8)?);
@@ -116,8 +96,6 @@ fn index(sidx: &[u8], end: usize, head: usize) -> Option<Segments> {
         let reference = read_u32(sidx, at)?;
         let duration = read_u32(sidx, at + 4)?;
         at += 12;
-        // A reference to another index rather than to media: YouTube never nests them, and
-        // following one is not worth the code.
         if reference >> 31 == 1 {
             return None;
         }

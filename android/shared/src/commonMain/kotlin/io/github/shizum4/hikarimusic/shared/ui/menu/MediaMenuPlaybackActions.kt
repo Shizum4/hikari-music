@@ -17,7 +17,6 @@ class MediaMenuPlaybackActions(
 
     fun shuffle() = withSongs { songs -> play(songs.filterNot { it.isUnavailable }, shuffle = true) }
 
-    // Podcast episodes load newest first.
     fun playOldestFirst() = withSongs { songs -> play(songs.filterNot { it.isUnavailable }.asReversed(), shuffle = false) }
 
     fun playNext() = withSongs { songs -> songs.filterNot { it.isUnavailable }.takeIf { it.isNotEmpty() }?.let(playback::playNext) }

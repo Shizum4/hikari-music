@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.profiles
 
@@ -19,7 +16,6 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** The profile's settings that live in [Settings]: its likes (SongLikeState's store), dislikes, kept playlists, unlike action. */
 @Serializable
 data class ProfileSettings(
     val likedSongsJson: String = "[]",
@@ -57,10 +53,6 @@ data class ProfileSettings(
     }
 }
 
-/**
- * A profile's whole library while it is not the active one. Field names follow protocol/schema/profile-doc.json
- * (likes, playlists, history) so the Phase 3 sync maps it without guessing.
- */
 @Serializable
 data class ProfileStash(
     val settings: ProfileSettings = ProfileSettings(),
@@ -75,30 +67,19 @@ data class ProfileStash(
     val songMarks: List<LibraryMark> = emptyList(),
 )
 
-/**
- * Per-profile library by swapping: the app's tables always hold only the active profile's likes, playlists and
- * history (so none of its queries need a profile filter); every other profile waits in `hikari_profile_stash`.
- * Shared rows (songs, albums, artists, lyrics, files) are never deleted, only their per-profile flags move.
- */
 object ProfileLibrary {
     const val OWNER_KEY = "owner"
 
-    // Settings are not part of the DB transaction: the incoming profile's settings wait here until applied.
     const val PENDING_SETTINGS_KEY = "pendingSettings"
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun owner(database: MusicDatabase): String? = database.dao().meta(OWNER_KEY)
 
-    /** First run: the live tables already belong to whoever is current. */
     suspend fun claim(
         database: MusicDatabase,
         profileId: String,
     ) = database.dao().upsertMeta(HikariMeta(OWNER_KEY, profileId))
 
-    /**
-     * Moves the live library of [from] (with [fromSettings]) into the stash and [to]'s stash into the live tables, in
-     * one transaction. The caller then applies [pendingSettings] and clears them with [settingsApplied].
-     */
     suspend fun swap(
         database: MusicDatabase,
         from: String,
@@ -133,10 +114,8 @@ object ProfileLibrary {
 
             val incoming = dao.stash(to)?.let { json.decodeFromString<ProfileStash>(it.json) } ?: ProfileStash()
             val incomingPlaylistIds = incoming.playlists.map(PlaylistEntity::id)
-            // A remote playlist the other profile only cached is replaced by this profile's saved copy.
             incomingPlaylistIds.chunked(CHUNK).forEach { dao.deletePlaylists(it) }
             dao.insertPlaylistEntities(incoming.playlists)
-            // Events and playlist rows reference song rows; never restore one whose song is gone.
             val songIds =
                 (incoming.playlistSongs.map(PlaylistSongMap::songId) + incoming.history.map(Event::songId))
                     .distinct()

@@ -193,8 +193,6 @@ internal class AndroidQueueCoordinator(
             isRadioQueue = state.radioQueue || restoredMix
             isExplicitRadioQueue = state.explicitRadioQueue ?: false
             radioQueueContinuation = null
-            // A persisted continuation's recommendations mode is not stored, so after a
-            // restart its mode is unknown: discard it and let autoplay fetch a fresh page.
             radioQueuePlaylistId = state.radioQueuePlaylistId
             radioQueueParams = state.radioQueueParams
             radioQueueExplicitFeed = state.radioQueueExplicitFeed ?: (
@@ -448,7 +446,6 @@ internal class AndroidQueueCoordinator(
                         val additions = BlockedContent.filterPlayableSongs(next.songs.drop(previous.songs.size))
                         appendPlaylistSongs(additions)
                     } while (playlistPage?.hasMore == true &&
-                        // Shuffle can only mix songs that are already loaded, so it loads the whole playlist.
                         (player.isShuffleEnabled || shouldLoadPlaylistPage(player.currentMediaItemIndex.value, player.songQueue.value.size))
                     )
                 } catch (e: CancellationException) {
@@ -479,7 +476,6 @@ internal class AndroidQueueCoordinator(
                 ),
             )
         ) {
-            // The target keeps a retained seed's play state, so send the play intent separately.
             if (startPlaying) AndroidDeviceConnect.intercept(DcPlaybackCommand(DcPlaybackAction.PLAY))
             return
         }
@@ -512,7 +508,6 @@ internal class AndroidQueueCoordinator(
         onSave()
     }
 
-    // A single song starts its own radio so repeat mode or the similar-songs setting cannot leave it alone in the queue.
     fun playSongRadio(
         song: SongItem,
         startPositionMs: Long,
@@ -600,7 +595,6 @@ internal class AndroidQueueCoordinator(
             }
     }
 
-    // Continuations belong to the recommendations mode that fetched them.
     private suspend fun startCurrentRadioPage(seedSongId: String): RadioQueuePage =
         if (radioQueueExplicitFeed) {
             GlobalYouTubeRepository.instance.startRadioQueue(seedSongId, playlistId = radioQueuePlaylistId, params = radioQueueParams)
@@ -769,7 +763,6 @@ internal class AndroidQueueCoordinator(
             combine(repeatMode, player.songQueue) { mode, _ -> mode }.collect { mode ->
                 if (mode == Player.REPEAT_MODE_ALL) {
                     autoLoadMoreJob?.cancel()
-                    // Repeat All removes generated tracks; allow the same song to refill once repeat is off.
                     lastAutoLoadedSongId = null
                     transitions.cancelNextTrackPreload()
                     if (!isExplicitRadioQueue) {

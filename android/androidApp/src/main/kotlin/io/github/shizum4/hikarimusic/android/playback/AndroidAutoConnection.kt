@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-// Public CarConnection provider contract: https://developer.android.com/reference/androidx/car/app/connection/CarConnection
 internal const val ACTION_CAR_CONNECTION_UPDATED = "androidx.car.app.connection.action.CAR_CONNECTION_UPDATED"
 internal const val CAR_CONNECTION_STATE = "CarConnectionState"
 internal const val CAR_CONNECTION_AUTHORITY = "androidx.car.app.connection"
@@ -37,7 +36,6 @@ internal class AndroidAutoDisconnectState {
 
 internal fun androidAutoConnectionTypes(context: Context): Flow<Int?> =
     flow {
-        // Service teardown can remove its receivers before coroutine cleanup resumes.
         val applicationContext = context.applicationContext
         val updates = Channel<Unit>(Channel.CONFLATED)
         val receiver =

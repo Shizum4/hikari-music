@@ -18,6 +18,5 @@ internal fun queuePlaybackResolveBudget(
     clientOverrideId: String?,
 ): PlaybackRecoveryBudget {
     val budget = PlaybackRecoveryBudget.starting(nowMs)
-    // Samsung can spend 30 seconds waiting for pre-roll before preparation starts.
     return if (clientOverrideId == "TVHTML5_SAMSUNG") budget.copy(deadlineAtMs = nowMs + 55_000L) else budget
 }

@@ -98,7 +98,6 @@ val MIGRATION_45_46 =
 val MIGRATION_46_47 =
     object : Migration(46, 47) {
         override suspend fun migrate(connection: SQLiteConnection) {
-            // Some version-46 databases in the field already have this column.
             if ("musicVideoType" in tableColumns(connection, "speed_dial")) return
             MIGRATION_46_47_SQL.forEach { connection.execSQL(it) }
         }
@@ -231,7 +230,6 @@ val MIGRATION_38_39 =
         override suspend fun migrate(connection: SQLiteConnection) {
             normalizeLegacySpeedDial(connection)
             val columns = tableColumns(connection, "speed_dial")
-            // Legacy imports can already contain these columns at version 38.
             for (column in listOf("subtitleIds", "albumId", "albumName")) {
                 if (column !in columns) connection.execSQL("ALTER TABLE speed_dial ADD COLUMN `$column` TEXT")
             }
@@ -253,7 +251,6 @@ private fun normalizeLegacySpeedDial(connection: SQLiteConnection) {
         connection.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = '$name'").use { it.step() }
     if (tableExists("speed_dial_item")) {
         if (tableExists("speed_dial")) {
-            // Some upgraded databases have both tables; keep current pins and add legacy ones that are missing.
             val shared =
                 (tableColumns(connection, "speed_dial_item") intersect tableColumns(connection, "speed_dial"))
                     .joinToString { "`$it`" }

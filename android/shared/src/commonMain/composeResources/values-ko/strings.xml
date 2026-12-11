@@ -234,7 +234,6 @@
     <string name="play_music_videos_description">동영상이 있는 노래는 동영상을 보여 줘요(데이터를 더 사용해요)</string>
     <string name="cast_description">같은 Wi-Fi에 연결된 TV, Chromecast 또는 Sonos 스피커에서 음악을 재생해요</string>
     <string name="app_language">앱 언어</string>
-    <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">재생 횟수</string>
     <string name="statistics_chart_less">적음</string>
     <string name="statistics_chart_more">많음</string>

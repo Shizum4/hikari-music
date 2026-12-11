@@ -61,8 +61,6 @@ impl Picker {
         }
     }
 
-    /// A labelled trigger without the chevron, for a popover that holds a control rather than a
-    /// list of choices.
     pub fn plain(key: &'static str, group: &Popovers, label: impl Into<SharedString>) -> Self {
         Self {
             face: Face::Plain(label.into()),

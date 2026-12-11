@@ -2,11 +2,9 @@ package io.github.shizum4.hikarimusic.shared.ui.wrapped
 
 import io.github.shizum4.hikarimusic.shared.model.SongItem
 
-// Files belong only to this recap session and never become library downloads or playback history.
 internal interface WrappedAudioLibrary {
     suspend fun prepare(song: SongItem): String
 
-    /** Claims audio output once regular playback is saved and paused; downloads run before this. */
     fun activate() {}
 
     fun close()

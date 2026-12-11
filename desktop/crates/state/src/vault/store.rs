@@ -1,11 +1,3 @@
-//! The per-profile library and the device's file table, without gpui so it can be tested.
-//!
-//! Each profile has one protocol profile document (`library/<local id>.json`). The file table
-//! (`library/files.json`) is device-local: one entry per song in a profile's Library, with the
-//! full track, the file's path under the music root (absent while the song is only virtual), and
-//! per profile the reasons it is held (`like`, `kept`, `dl`, `pl:<own playlist>`, `album:<key>`,
-//! `playlist:<key>`, `import`). A song is in a profile's Library while that profile holds it for
-//! any reason, downloaded or not; only `dl` and `import` put a file on disk.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -19,25 +11,19 @@ use super::doc::{
 };
 
 const FILES: &str = "files.json";
-/// The settings key and values the protocol defines for what unliking does.
 pub const UNLIKE_ACTION: &str = "unlikeAction";
-/// The prefix of the profile's own playlists, so routes can tell them from YouTube's.
 pub const OWN_PLAYLIST: &str = "hm-";
-/// The Liked songs tile: an own-playlist id the store never generates (those are `hm-` + 12 hex).
 pub const LIKED_PLAYLIST: &str = "hm-liked";
 
 pub const LIKE: &str = "like";
 pub const KEPT: &str = "kept";
 pub const DOWNLOADED: &str = "dl";
 pub const IMPORTED: &str = "import";
-/// The app's SoundCloud track ids are `soundcloud:<number>`, the protocol's `sc:<number>`.
 const SOUNDCLOUD: &str = "soundcloud:";
 
-/// One song on disk, or on its way there.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FileEntry {
     pub track: Track,
-    /// Relative to the music root. `None` while the download has not finished.
     #[serde(default)]
     pub path: Option<PathBuf>,
     #[serde(default)]
@@ -53,15 +39,12 @@ pub struct Store {
     dir: PathBuf,
     root: PathBuf,
     docs: HashMap<String, ProfileDoc>,
-    /// What this window last wrote per profile: a disk copy equal to it has no hub edits.
     written: HashMap<String, serde_json::Value>,
     files: Files,
-    /// While set, saves are held back and done once by `flush` (a big import).
     deferred: Option<BTreeSet<String>>,
 }
 
 impl Store {
-    /// Reads the file table under `dir`. Profile documents are read when first asked for.
     pub fn load(dir: PathBuf, root: PathBuf) -> Self {
         let files = std::fs::read_to_string(dir.join(FILES))
             .ok()
@@ -85,12 +68,10 @@ impl Store {
         &self.root
     }
 
-    /// Points the store at a new music root (after `music::downloads::relocate`).
     pub fn set_root(&mut self, root: PathBuf) {
         self.root = root;
     }
 
-    /// Every finished download's path, relative to the root.
     pub fn placed_paths(&self) -> Vec<PathBuf> {
         self.files
             .entries
@@ -99,7 +80,6 @@ impl Store {
             .collect()
     }
 
-    /// The document of local profile `profile`, read or created on first use.
     pub fn doc(&mut self, profile: &str) -> &mut ProfileDoc {
         let path = self.dir.join(format!("{profile}.json"));
         self.docs.entry(profile.to_owned()).or_insert_with(|| {
@@ -116,12 +96,10 @@ impl Store {
         })
     }
 
-    /// The document of `profile` when it has been read already.
     pub fn peek(&self, profile: &str) -> Option<&ProfileDoc> {
         self.docs.get(profile)
     }
 
-    /// Keeps the document's profile name in step with `profiles.json`.
     pub fn name_profile(&mut self, profile: &str, name: &str) {
         let doc = self.doc(profile);
         if doc.profile.name != name && !name.trim().is_empty() {
@@ -131,7 +109,6 @@ impl Store {
         }
     }
 
-    /// Whether unliking or removing keeps the song in the Library (`false` = delete, default).
     pub fn keeps_on_unlike(&mut self, profile: &str) -> bool {
         self.doc(profile)
             .settings
@@ -154,7 +131,6 @@ impl Store {
         self.save(profile);
     }
 
-    // Likes.
 
     pub fn liked(&mut self, profile: &str, track_id: &str) -> bool {
         let key = key_of(track_id);
@@ -165,8 +141,6 @@ impl Store {
             .is_some_and(|entry| entry.live().is_some())
     }
 
-    /// Likes `track` and puts it in the Library, without downloading it. Returns whether its
-    /// file is still missing (the caller decides whether that matters).
     pub fn like_track(&mut self, profile: &str, track: &Track) -> bool {
         let Some(item) = doc_track(track) else {
             return false;
@@ -183,7 +157,6 @@ impl Store {
         self.hold(profile, track, LIKE)
     }
 
-    /// Unlikes the song; returns the files that were deleted.
     pub fn unlike_track(&mut self, profile: &str, track_id: &str) -> Vec<PathBuf> {
         let key = key_of(track_id);
         self.doc(profile)
@@ -193,8 +166,6 @@ impl Store {
         self.let_go(profile, &key, LIKE)
     }
 
-    /// Likes an album or remote playlist (`kind` is `album` or `playlist`). The caller holds its
-    /// tracks with `hold(profile, track, &collection_reason(kind, key))`.
     pub fn like_collection(&mut self, profile: &str, kind: &str, item: DocRef) {
         let key = item.key();
         let likes = &mut self.doc(profile).likes;
@@ -237,9 +208,7 @@ impl Store {
         map.get(key).is_some_and(|entry| entry.live().is_some())
     }
 
-    // Own playlists.
 
-    /// Creates a playlist and returns its id.
     pub fn create_playlist(&mut self, profile: &str, name: &str, source: Option<String>) -> String {
         let id = format!(
             "{OWN_PLAYLIST}{:012x}",
@@ -268,7 +237,6 @@ impl Store {
         self.doc(profile).playlists.get(id)?.live().cloned()
     }
 
-    /// The profile's live playlists, by id.
     pub fn playlists(&mut self, profile: &str) -> Vec<(String, DocPlaylist)> {
         self.doc(profile)
             .playlists
@@ -287,7 +255,6 @@ impl Store {
         self.edit_playlist(profile, id, |playlist| playlist.keep_in_sync = keep);
     }
 
-    /// Adds `tracks` to a playlist and holds them. Returns the tracks still to download.
     pub fn add_to_playlist(&mut self, profile: &str, id: &str, tracks: &[Track]) -> Vec<Track> {
         let items: Vec<DocTrack> = tracks.iter().filter_map(doc_track).collect();
         if !self.edit_playlist(profile, id, |playlist| playlist.items.extend(items)) {
@@ -301,7 +268,6 @@ impl Store {
             .collect()
     }
 
-    /// Removes the songs with `track_ids` from a playlist; returns the files deleted.
     pub fn remove_from_playlist(
         &mut self,
         profile: &str,
@@ -323,7 +289,6 @@ impl Store {
             .collect()
     }
 
-    /// Moves the item at `from` to `to`.
     pub fn move_in_playlist(&mut self, profile: &str, id: &str, from: usize, to: usize) {
         self.edit_playlist(profile, id, |playlist| {
             if from < playlist.items.len() && to < playlist.items.len() {
@@ -369,9 +334,7 @@ impl Store {
         true
     }
 
-    // History.
 
-    /// Records a play of `track`, newest first.
     pub fn played(&mut self, profile: &str, track: &Track) {
         let Some(item) = doc_track(track) else {
             return;
@@ -389,7 +352,6 @@ impl Store {
         self.save(profile);
     }
 
-    /// Adds plays from elsewhere (an import). `id` makes a repeated import a no-op.
     pub fn add_plays(&mut self, profile: &str, plays: Vec<(String, u64, Track)>) {
         let history = &mut self.doc(profile).history;
         let known: BTreeSet<String> = history.iter().map(|play| play.id.clone()).collect();
@@ -413,11 +375,7 @@ impl Store {
         self.doc(profile).history.clone()
     }
 
-    // The file table.
 
-    /// Holds `track` for `profile` for `reason`. Returns whether its file is missing: a file
-    /// another profile already has is reused silently. Only `DOWNLOADED` records the song in the
-    /// profile's `downloads` list, which is the explicit "keep a copy on disk" request.
     pub fn hold(&mut self, profile: &str, track: &Track, reason: &str) -> bool {
         let Some(id) = track.id.as_deref() else {
             return false;
@@ -457,7 +415,6 @@ impl Store {
         missing
     }
 
-    /// Records where a downloaded or imported song now lives.
     pub fn placed(&mut self, track_id: &str, path: &Path) {
         let key = key_of(track_id);
         let relative = path
@@ -480,20 +437,15 @@ impl Store {
             .values()
             .any(|entry| entry.path.as_ref() == Some(&relative))
         {
-            // The last holder was removed while the download was still in flight.
             self.delete_file(&relative);
         }
     }
 
-    /// Drops `reason` from what `profile` holds `key` for. With the profile's "Keep" setting a
-    /// like, playlist or album reason turns into `kept` instead. Returns the files deleted.
     fn let_go(&mut self, profile: &str, key: &str, reason: &str) -> Vec<PathBuf> {
         let keep = self.keeps_on_unlike(profile);
         self.release(profile, key, reason, keep)
     }
 
-    /// Drops `reason` for `profile`; the song leaves the profile's Library once no reason is
-    /// left, and its file is deleted once no profile holds it and no other entry shares it.
     pub fn release(&mut self, profile: &str, key: &str, reason: &str, keep: bool) -> Vec<PathBuf> {
         let Some(entry) = self.files.entries.get_mut(key) else {
             self.save(profile);
@@ -547,7 +499,6 @@ impl Store {
             })
     }
 
-    /// Releases direct holds. A playlist or album still using this file keeps it.
     pub fn forget(&mut self, profile: &str, key: &str) -> Vec<PathBuf> {
         if self
             .files
@@ -567,7 +518,6 @@ impl Store {
             .collect()
     }
 
-    /// The keys `profile` holds for `reason`.
     pub fn held_for(&self, profile: &str, reason: &str) -> Vec<String> {
         self.files
             .entries
@@ -582,7 +532,6 @@ impl Store {
             .collect()
     }
 
-    /// Everything in `profile`'s Library, newest table order.
     pub fn library(&self, profile: &str) -> Vec<&FileEntry> {
         self.files
             .entries
@@ -591,8 +540,6 @@ impl Store {
             .collect()
     }
 
-    /// Songs a profile explicitly asked to keep on disk whose file is not there yet, to resume
-    /// after a restart. Virtual Library entries (likes, playlists) are never resumed.
     pub fn unfinished(&self) -> Vec<Track> {
         self.files
             .entries
@@ -618,7 +565,6 @@ impl Store {
         path.symlink_metadata().ok()?.is_file().then_some(path)
     }
 
-    /// Deletes a file under the root, its `.lrc`, and the folders that leaves empty.
     fn delete_file(&self, relative: &Path) -> Vec<PathBuf> {
         let path = self.root.join(relative);
         if music::downloads::check_parent(&self.root, &path).is_err() || relative.is_absolute() {
@@ -640,12 +586,10 @@ impl Store {
         deleted
     }
 
-    /// Holds saves back until `flush`, so a bulk change writes each file once.
     pub fn defer(&mut self) {
         self.deferred.get_or_insert_default();
     }
 
-    /// Writes what `defer` held back.
     pub fn flush(&mut self) {
         for profile in self.deferred.take().unwrap_or_default() {
             self.save(&profile);
@@ -663,15 +607,12 @@ impl Store {
         self.save_files();
     }
 
-    /// Merges the in-memory document with the one on disk, which the hub (`--hub`) may have
-    /// changed, under the hub's lock, and writes the result. Returns whether memory changed.
     fn merge_disk(&mut self, profile: &str) -> anyhow::Result<bool> {
         let Some(doc) = self.docs.get(profile) else {
             return Ok(false);
         };
         let mine = serde_json::to_value(doc)?;
         let tx = profile_vault::Transaction::open(&self.dir)?;
-        // Typed read first, so a damaged file is overwritten instead of merged.
         let disk = tx
             .read::<ProfileDoc>(profile)
             .inspect_err(|error| log::warn!("vault: {profile}.json unreadable: {error}"))
@@ -698,8 +639,6 @@ impl Store {
         Ok(changed)
     }
 
-    /// Picks up what other devices changed through the hub, then makes the file table follow
-    /// the document. Library entries are virtual: this never downloads a file.
     pub fn refresh(&mut self, profile: &str) -> bool {
         self.doc(profile);
         let merged = self.merge_disk(profile).unwrap_or_else(|error| {
@@ -734,8 +673,6 @@ impl Store {
                 self.hold(profile, &app_track(&item), &reason);
             }
         }
-        // Undo holds whose like or playlist item was removed on another device. Downloads are
-        // per device, so a download another device removed never deletes a local file.
         let mut releases = Vec::new();
         for (key, entry) in &self.files.entries {
             for reason in entry.holders.get(profile).into_iter().flatten() {
@@ -767,7 +704,6 @@ impl Store {
     }
 }
 
-/// The table key of a track id: `yt:<id>` for YouTube, the id itself for local files.
 pub fn key_of(track_id: &str) -> String {
     if let Some(number) = track_id.strip_prefix("soundcloud:album:") {
         return format!("sc:album-{number}");
@@ -781,17 +717,14 @@ pub fn key_of(track_id: &str) -> String {
     }
 }
 
-/// The reason an album or remote playlist like holds its songs for.
 pub fn collection_reason(kind: &str, key: &str) -> String {
     format!("{kind}:{key}")
 }
 
-/// The reason an own playlist holds its songs for.
 pub fn own_reason(id: &str) -> String {
     format!("pl:{id}")
 }
 
-/// The protocol track for a YouTube track; local files have none.
 pub fn doc_track(track: &Track) -> Option<DocTrack> {
     let id = track.id.as_deref()?;
     let (source, id) = match id.strip_prefix(SOUNDCLOUD) {
@@ -812,7 +745,6 @@ pub fn doc_track(track: &Track) -> Option<DocTrack> {
     })
 }
 
-/// The app's track for a protocol track.
 pub fn app_track(item: &DocTrack) -> Track {
     let id = match item.source.as_str() {
         "sc" => format!("{SOUNDCLOUD}{}", item.id),
@@ -848,7 +780,6 @@ pub fn now() -> u64 {
         .as_millis() as u64
 }
 
-/// Writes through a temp file and a rename, so a crash never leaves half a file.
 fn write_json<T: Serialize>(path: &Path, value: &T) {
     let write = || -> std::io::Result<()> {
         if let Some(parent) = path.parent() {
@@ -872,7 +803,6 @@ pub(crate) mod tests {
         let (_dir, mut store) = fixture();
         let made = store.create_playlist("a", "Mix", None);
         assert!(made.starts_with(OWN_PLAYLIST) && LIKED_PLAYLIST.starts_with(OWN_PLAYLIST));
-        // generated ids are hex after the prefix, and "liked" is not hex
         assert!(made[OWN_PLAYLIST.len()..].chars().all(|c| c.is_ascii_hexdigit()));
         assert!(!LIKED_PLAYLIST[OWN_PLAYLIST.len()..].chars().all(|c| c.is_ascii_hexdigit()));
     }
@@ -891,7 +821,6 @@ pub(crate) mod tests {
         track
     }
 
-    /// Stands in for a finished download: writes the file and records it.
     fn download(store: &mut Store, track: &Track) -> PathBuf {
         let path = music::downloads::path_in(store.root(), track, "opus");
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1069,7 +998,6 @@ pub(crate) mod tests {
         assert!(store.library("a").is_empty());
     }
 
-    /// What the store writes is still a valid protocol document and survives a reload.
     #[test]
     fn saved_documents_reload() {
         let (dir, mut store) = fixture();
@@ -1087,7 +1015,6 @@ pub(crate) mod tests {
     fn hub_edits_on_disk_are_merged_and_followed() {
         let (dir, mut store) = fixture();
         store.like_track("a", &track("aaaaaaaaaaa", "Mine"));
-        // The hub merges a phone like into the file on disk.
         let file = dir.path().join("state/a.json");
         let mut disk: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
@@ -1103,7 +1030,6 @@ pub(crate) mod tests {
         assert_eq!(store.held_for("a", LIKE).len(), 2);
         assert!(!store.refresh("a"), "a second refresh is quiet");
 
-        // The phone unlikes it later.
         let mut disk: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         disk["likes"]["songs"]["yt:bbbbbbbbbbb"] =

@@ -1,6 +1,3 @@
-/**
- * Interactive Search Screen - Complete stuff/app implementation with navigation and actions
- */
 
 package io.github.shizum4.hikarimusic.android.ui.screens
 
@@ -179,7 +176,6 @@ fun SearchScreen(
     val query = searchUiState.query
     val isQuerySubmitted = searchUiState.isQuerySubmitted
     var isResultsPage by rememberSaveable { mutableStateOf(isQuerySubmitted) }
-    // Editing a submitted query clears isQuerySubmitted; only explicit Back leaves the results page.
     LaunchedEffect(isQuerySubmitted) { if (isQuerySubmitted) isResultsPage = true }
     val selectedFilterState = searchUiState.selectedFilter
 
@@ -393,7 +389,6 @@ fun SearchScreen(
         if (queryFromIntent.isNotEmpty() && queryFromIntent != query) {
             submitSearch(queryFromIntent)
         }
-        // Clearing the request lets the same link search again after the query changes.
         if (initialQuery != null) onInitialQueryConsumed()
     }
 

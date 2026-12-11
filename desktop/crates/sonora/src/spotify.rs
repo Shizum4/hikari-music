@@ -222,8 +222,6 @@ fn extract(kind: Kind, html: &str) -> Result<Metadata> {
     })
 }
 
-/// The `content` of `<meta property="{name}">`. Spotify's server HTML puts one tag per
-/// property with double-quoted attributes, so a scan is enough.
 fn meta(html: &str, name: &str) -> Option<String> {
     let needle = format!("property=\"{name}\"");
     html.split("<meta").skip(1).find_map(|tag| {

@@ -97,7 +97,7 @@ data class TrackInfo(
     val title: String,
     val artist: String,
     val album: String? = null,
-    val duration: Long, // milliseconds
+    val duration: Long,
     val thumbnail: String? = null,
     @SerialName("suggested_by") val suggestedBy: String? = null,
 )
@@ -117,8 +117,8 @@ data class RoomState(
     val users: List<UserInfo>,
     @SerialName("current_track") val currentTrack: TrackInfo? = null,
     @SerialName("is_playing") val isPlaying: Boolean,
-    val position: Long, // milliseconds
-    @SerialName("last_update") val lastUpdate: Long, // unix timestamp ms
+    val position: Long,
+    @SerialName("last_update") val lastUpdate: Long,
     val volume: Float = 1f,
     val queue: List<TrackInfo> = emptyList(),
     val revision: Long = 0L,
@@ -151,7 +151,7 @@ data class RejectJoinPayload(
 data class PlaybackActionPayload(
     val action: String,
     @SerialName("track_id") val trackId: String? = null,
-    val position: Long? = null, // milliseconds
+    val position: Long? = null,
     @SerialName("track_info") val trackInfo: TrackInfo? = null,
     @SerialName("insert_next") val insertNext: Boolean? = null,
     val queue: List<TrackInfo>? = null,
@@ -373,7 +373,6 @@ data class SuggestionSubmittedPayload(
     @SerialName("track_info") val trackInfo: TrackInfo,
 )
 
-/** Server-compatible CRC-32 IEEE over the current and upcoming track IDs, each followed by a newline. */
 fun roomStateHash(
     currentTrackId: String?,
     queue: List<TrackInfo>,

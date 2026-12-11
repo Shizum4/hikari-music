@@ -101,7 +101,6 @@ fun LyricsSearchDialog(
         }
     AlertDialog(
         onDismissRequest = onDismiss,
-        // The online actions share one row, so each button draws its own focus outline.
         outlineActions = onSearchOnline == null,
         icon = { Icon(HikariIcons.Default.Search, contentDescription = null) },
         title = { Text(stringResource(Res.string.search_lyrics)) },
@@ -159,7 +158,6 @@ internal enum class LyricsSearchActionLayout {
     ICON_CANCEL,
 }
 
-// Prefer a full Cancel label over a full Search online label; collapse Cancel to an icon last.
 internal fun Density.lyricsSearchActionLayout(
     availableWidth: Int,
     cancelLabelWidth: Int,

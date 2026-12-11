@@ -1,6 +1,3 @@
-/**
- * Device Connect controls and paired devices.
- */
 
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 

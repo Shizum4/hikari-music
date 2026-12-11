@@ -18,9 +18,6 @@ const TRACK_PREFIX: &str = "spotify:track:";
 const LARGE_PORTRAIT: i32 = 300;
 const UNKNOWN: &str = "Unknown";
 const TOP_TRACKS: usize = 30;
-/// How many releases the ranking reads the tracks of. A release holds ten or so tracks, so
-/// this hands the sort well over the thirty it keeps, and every release past that is a read
-/// of an album nothing will show.
 const MINED_RELEASES: usize = 12;
 
 pub async fn artist(session: &Session, artist_id: &str) -> Result<Artist> {
@@ -32,11 +29,6 @@ pub async fn artist(session: &Session, artist_id: &str) -> Result<Artist> {
     legacy_artist(session, artist_id).await
 }
 
-/// The whole discography and the popular tracks mined from it, which the page fills in once
-/// the overview is already up. Neither can hold up the first frame: a prolific artist has
-/// well over a thousand releases, and ranking the rest of the catalogue reads the tracks of
-/// forty of them. `known` is what the overview already ranked, so nothing on the page is
-/// listed twice.
 pub async fn catalogue(
     session: &Session,
     artist_id: &str,
@@ -59,8 +51,6 @@ pub async fn profile(session: &Session, artist_id: &str) -> Result<ArtistProfile
     Ok(profile_from(&metadata(session, artist_id).await?))
 }
 
-/// The artist as the overview alone describes it: the profile, the tracks it ranked and the
-/// releases it happened to carry. The rest of the discography is `catalogue`'s job.
 async fn overview_artist(session: &Session, overview: pathfinder::Overview) -> Result<Artist> {
     let track_uris: Vec<_> = overview.tracks.iter().map(|(uri, _)| uri.clone()).collect();
     let mut known_tracks = match track_uris.is_empty() {
@@ -90,8 +80,6 @@ async fn overview_artist(session: &Session, overview: pathfinder::Overview) -> R
     })
 }
 
-/// What the artist protobuf alone says, for when Pathfinder cannot answer. The releases are
-/// left to `catalogue` here too, so a failed overview still draws a page at the same speed.
 async fn legacy_artist(session: &Session, artist_id: &str) -> Result<Artist> {
     let message = metadata(session, artist_id).await?;
 
@@ -160,8 +148,6 @@ async fn popular(session: &Session, releases: &[Album], known: &[Track]) -> Resu
     Ok(rest)
 }
 
-/// Every release of an artist, newest first: the albums tab of an album page reads its
-/// more-from-the-artist half off this.
 pub(crate) async fn discography(session: &Session, artist_id: &str) -> Result<Vec<Album>> {
     let message = metadata(session, artist_id).await?;
     releases(session, &message).await

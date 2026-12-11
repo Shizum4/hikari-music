@@ -1,6 +1,3 @@
-/**
- * JVM local WebSocket server for DeviceConnect.
- */
 
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 

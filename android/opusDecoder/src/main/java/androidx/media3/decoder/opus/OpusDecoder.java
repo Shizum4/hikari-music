@@ -34,14 +34,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.List;
 
-/** Opus decoder. */
 @VisibleForTesting(otherwise = PACKAGE_PRIVATE)
 @UnstableApi
 public final class OpusDecoder
     extends SimpleDecoder<DecoderInputBuffer, SimpleDecoderOutputBuffer, OpusDecoderException> {
 
-  /** Opus streams are always 48000 Hz. */
-  /* package */ static final int SAMPLE_RATE = 48_000;
+   static final int SAMPLE_RATE = 48_000;
 
   private static final int DEFAULT_SEEK_PRE_ROLL_SAMPLES = 3840;
   private static final int FULL_CODEC_INITIALIZATION_DATA_BUFFER_COUNT = 3;
@@ -60,20 +58,6 @@ public final class OpusDecoder
 
   private int skipSamples;
 
-  /**
-   * Creates an Opus decoder.
-   *
-   * @param numInputBuffers The number of input buffers.
-   * @param numOutputBuffers The number of output buffers.
-   * @param initialInputBufferSize The initial size of each input buffer.
-   * @param initializationData Codec-specific initialization data. The first element must contain an
-   *     opus header. Optionally, the list may contain two additional buffers, which must contain
-   *     the encoder delay and seek pre roll values in nanoseconds, encoded as longs.
-   * @param cryptoConfig The {@link CryptoConfig} object required for decoding encrypted content.
-   *     May be null and can be ignored if decoder does not handle encrypted content.
-   * @param outputFloat Forces the decoder to output float PCM samples when set
-   * @throws OpusDecoderException Thrown if an exception occurs when initializing the decoder.
-   */
   public OpusDecoder(
       int numInputBuffers,
       int numOutputBuffers,
@@ -114,9 +98,8 @@ public final class OpusDecoder
       byte[] streamMap = new byte[max(channelCount, 8)];
       int numStreams;
       int numCoupled;
-      if (headerBytes[18] == 0) { // Channel mapping
-        // If there is no channel mapping, use the defaults.
-        if (channelCount > 2) { // Maximum channel count with default layout.
+      if (headerBytes[18] == 0) {
+        if (channelCount > 2) {
           throw new OpusDecoderException("Invalid header, missing stream map");
         }
         numStreams = 1;
@@ -127,7 +110,6 @@ public final class OpusDecoder
         if (headerBytes.length < 21 + channelCount) {
           throw new OpusDecoderException("Invalid header length");
         }
-        // Read the channel mapping.
         numStreams = headerBytes[19] & 0xFF;
         numCoupled = headerBytes[20] & 0xFF;
         System.arraycopy(headerBytes, 21, streamMap, 0, channelCount);
@@ -178,8 +160,6 @@ public final class OpusDecoder
       DecoderInputBuffer inputBuffer, SimpleDecoderOutputBuffer outputBuffer, boolean reset) {
     if (reset) {
       opusReset(nativeDecoderContext);
-      // When seeking to 0, skip number of samples as specified in opus header. When seeking to
-      // any other time, skip number of samples as specified by seek preroll.
       skipSamples = (inputBuffer.timeUs == 0) ? preSkipSamples : seekPreRollSamples;
     }
     ByteBuffer inputData = Util.castNonNull(inputBuffer.data);
@@ -236,8 +216,6 @@ public final class OpusDecoder
       int discardPaddingSamples = getDiscardPaddingSamples(inputBuffer.supplementalData);
       if (discardPaddingSamples > 0) {
         int discardBytes = samplesToBytes(discardPaddingSamples, channelCount, outputFloat);
-        // Skip the buffer if the remaining output (after any pre-skip) is completely covered by
-        // discard padding.
         if (outputData.remaining() <= discardBytes) {
           outputBuffer.shouldBeSkipped = true;
           outputData.limit(outputData.position());
@@ -255,62 +233,34 @@ public final class OpusDecoder
     opusClose(nativeDecoderContext);
   }
 
-  /**
-   * Parses the channel count from an Opus Identification Header.
-   *
-   * @param header An Opus Identification Header, as defined by RFC 7845.
-   * @return The parsed channel count.
-   */
   @VisibleForTesting
-  /* package */ static int getChannelCount(byte[] header) {
+   static int getChannelCount(byte[] header) {
     return header[9] & 0xFF;
   }
 
-  /**
-   * Returns the number of pre-skip samples specified by the given Opus codec initialization data.
-   *
-   * @param initializationData The codec initialization data.
-   * @return The number of pre-skip samples.
-   */
   @VisibleForTesting
-  /* package */ static int getPreSkipSamples(List<byte[]> initializationData) {
+   static int getPreSkipSamples(List<byte[]> initializationData) {
     if (initializationData.size() == FULL_CODEC_INITIALIZATION_DATA_BUFFER_COUNT) {
       long codecDelayNs =
           ByteBuffer.wrap(initializationData.get(1)).order(ByteOrder.nativeOrder()).getLong();
       return (int) ((codecDelayNs * SAMPLE_RATE) / C.NANOS_PER_SECOND);
     }
-    // Fall back to parsing directly from the Opus Identification header.
     byte[] headerData = initializationData.get(0);
     return ((headerData[11] & 0xFF) << 8) | (headerData[10] & 0xFF);
   }
 
-  /**
-   * Returns the number of seek per-roll samples specified by the given Opus codec initialization
-   * data.
-   *
-   * @param initializationData The codec initialization data.
-   * @return The number of seek pre-roll samples.
-   */
   @VisibleForTesting
-  /* package */ static int getSeekPreRollSamples(List<byte[]> initializationData) {
+   static int getSeekPreRollSamples(List<byte[]> initializationData) {
     if (initializationData.size() == FULL_CODEC_INITIALIZATION_DATA_BUFFER_COUNT) {
       long seekPreRollNs =
           ByteBuffer.wrap(initializationData.get(2)).order(ByteOrder.nativeOrder()).getLong();
       return (int) ((seekPreRollNs * SAMPLE_RATE) / C.NANOS_PER_SECOND);
     }
-    // Fall back to returning the default seek pre-roll.
     return DEFAULT_SEEK_PRE_ROLL_SAMPLES;
   }
 
-  /**
-   * Returns the number of discard padding samples specified by the supplemental data attached to an
-   * input buffer.
-   *
-   * @param supplementalData Supplemental data related to the an input buffer.
-   * @return The number of discard padding samples to remove from the decoder output.
-   */
   @VisibleForTesting
-  /* package */ static int getDiscardPaddingSamples(@Nullable ByteBuffer supplementalData) {
+   static int getDiscardPaddingSamples(@Nullable ByteBuffer supplementalData) {
     if (supplementalData == null || supplementalData.remaining() != 8) {
       return 0;
     }
@@ -321,7 +271,6 @@ public final class OpusDecoder
     return (int) ((discardPaddingNs * SAMPLE_RATE) / C.NANOS_PER_SECOND);
   }
 
-  /** Returns number of bytes to represent {@code samples}. */
   private static int samplesToBytes(int samples, int channelCount, boolean outputFloat) {
     int bytesPerChannel = outputFloat ? 4 : 2;
     return samples * channelCount * bytesPerChannel;

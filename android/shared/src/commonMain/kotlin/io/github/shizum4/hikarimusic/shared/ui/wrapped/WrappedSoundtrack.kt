@@ -63,7 +63,6 @@ fun rememberWrappedSoundtrack(
     return soundtrack
 }
 
-/** Plays one song per chapter: [songs] holds each chapter's song, in chapter order. */
 class WrappedSoundtrack internal constructor(
     private val controller: PlaybackController,
     private val songs: () -> List<SongItem>,
@@ -157,7 +156,6 @@ class WrappedSoundtrack internal constructor(
                 if (!pending.isCancelled) changeSong(index) else onChapterDownloadFailed()
                 return
             }
-            // Keep the current song while the chapter's own song downloads, then switch if the chapter is still showing.
             val session = sessionId
             pendingSelection =
                 scope.launch {
@@ -195,7 +193,6 @@ class WrappedSoundtrack internal constructor(
         enabled = true
         loading = true
         songIndex = if (cycleExcerpts) 0 else songIndexFor(chapter) ?: 0
-        // Commands on regular playback cancel the soundtrack from now on, including during the opening download.
         normalCommandGeneration = controller.playbackCommandGeneration
         job =
             scope.launch {
@@ -206,7 +203,6 @@ class WrappedSoundtrack internal constructor(
                         }
                     library = files
                     supervisorScope {
-                        // Normal playback keeps going while the opening song downloads alone, so the switch is immediate.
                         var first = async { files.prepare(sessionSongs[songIndex]) }
                         first.join()
                         if (!enabled || session != sessionId) return@supervisorScope
@@ -249,7 +245,6 @@ class WrappedSoundtrack internal constructor(
                                 }
                             }
                         changeSong(songIndex)
-                        // The reader may have moved on while the opening song downloaded.
                         if (!cycleExcerpts) selectChapter(chapter, false)
                         prepared.forEach { pending ->
                             try {
@@ -399,7 +394,6 @@ class WrappedSoundtrack internal constructor(
             }
     }
 
-    // Read the report's current chapter songs, so chapters added by a later refresh map to their own song.
     private fun songIndexFor(chapter: Int): Int? {
         val id = songs().getOrNull(chapter)?.id ?: return null
         return sessionSongs.indexOfFirst { it.id == id }.takeIf { it >= 0 }
@@ -407,7 +401,6 @@ class WrappedSoundtrack internal constructor(
 
     private fun playNext() {
         if (sessionSongs.isEmpty()) return
-        // Skip songs whose download failed; one pass at most.
         val next =
             (1..sessionSongs.size)
                 .map { (songIndex + it) % sessionSongs.size }
@@ -462,7 +455,6 @@ class WrappedSoundtrack internal constructor(
         normalPlayback = null
         normalCommandGeneration = null
         pausedPositionMs = null
-        // The normal player stays loaded, preserving duplicate queue entries, radio state and shuffle order.
         if (resumeNormalPlayback) controller.togglePlayPause()
     }
 }

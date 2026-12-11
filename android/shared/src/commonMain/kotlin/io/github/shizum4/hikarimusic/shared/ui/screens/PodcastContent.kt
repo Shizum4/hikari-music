@@ -180,7 +180,6 @@ fun PodcastContent(
             val term = searchQuery.trim()
             page?.episodes.orEmpty().let { all -> if (term.isEmpty()) all else all.filter { it.title.contains(term, ignoreCase = true) } }
         }
-    // Searching covers the whole podcast, so keep loading pages until none remain.
     LaunchedEffect(searchQuery.isNotBlank(), page?.continuation, isLoading, error) {
         if (searchQuery.isNotBlank() && page?.continuation != null && !isLoading && error == null) onLoadMore?.invoke()
     }

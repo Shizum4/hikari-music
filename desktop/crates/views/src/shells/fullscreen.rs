@@ -38,8 +38,6 @@ const COVER_MIN: f32 = 96.;
 const COVER_MAX: f32 = 520.;
 const COVER_MAX_REST: f32 = 560.;
 const COVER_LAYER_PAD: f32 = 2.;
-/// The page's own `gap_5`, `pb_6` and the meta block's `gap_1`, in rems, so the cover can be
-/// fitted against the room actually left over. GPUI's spacing scale is a quarter rem a step.
 const COLUMN_GAP: f32 = 1.25;
 const PAGE_PAD: f32 = 1.5;
 const META_GAP: f32 = 0.25;
@@ -54,17 +52,8 @@ const VOLUME_ZONE: f32 = 14.;
 const CLOCK_SHORT: f32 = 3.4;
 const CLOCK_LONG: f32 = 5.4;
 const VISUALIZER_MIN: f32 = 160.;
-/// How tall the band under the controls is, as a share of the window. It carries the seek bar,
-/// the transport and the meta line over a visualizer that reaches the bottom edge, so it runs
-/// a good deal taller than the chrome itself and fades out well above it.
 const VEIL: f32 = 0.34;
-/// How hard that band blurs what passes under it. The settings header has flat page under it
-/// and gets by on a pixel; a bar of the visualizer is a hard edge and needs a real radius
-/// before it stops reading through the text over it.
 const VEIL_BLUR: Pixels = px(12.);
-/// The blur of each shadow stacked under the title and the artist line. A single blurred shadow
-/// spreads the glyphs too thin to show, so a tight one gives it a core and wider ones soften its
-/// edge.
 const TEXT_SHADOW: [f32; 3] = [1.5, 4., 10.];
 const REST: Duration = Duration::from_millis(1500);
 const WAKE_DEBOUNCE: Duration = Duration::from_millis(400);
@@ -196,8 +185,6 @@ impl FullscreenView {
                     return;
                 }
                 this.flip(false);
-                // The pointer going idle takes the cursor with it; any motion
-                // brings it back on its own.
                 cx.hide_cursor();
                 cx.notify();
             })
@@ -229,9 +216,6 @@ impl FullscreenView {
         self.stir(cx);
     }
 
-    /// Whether anything under the pointer should hold the chrome awake. A hover flag only counts
-    /// while the pointer is over the window: one set when it left stays set, and a stale flag
-    /// would keep the controls up for good.
     fn busy(&self, cx: &App) -> bool {
         let parked = self.over_volume
             || self.over_zone
@@ -247,9 +231,6 @@ impl FullscreenView {
             || self.context_menu.is_some()
     }
 
-    /// Follows the pointer in and out of the window, once a frame. A hover flag clears on an
-    /// event the pointer has to be present for, so the ones still set when it left the window are
-    /// dropped here instead. Crossing the window edge repaints on its own, so this is never late.
     fn watch(&mut self, window: &Window, cx: &mut Context<Self>) {
         let inside = window.is_window_hovered();
         if inside == self.inside {
@@ -263,9 +244,6 @@ impl FullscreenView {
         }
     }
 
-    /// Whether the pointer is parked on the lyrics panel's scrollbar. Read at
-    /// rest-expiry time, so no subscription is needed: a parked pointer simply
-    /// re-arms the timer instead of letting the chrome go idle under it.
     fn scrollbar_held(&self, cx: &App) -> bool {
         self.panel.is_some() && self.aside.read(cx).scrollbar_active(cx)
     }
@@ -278,9 +256,6 @@ impl FullscreenView {
         self.spring_beat = Instant::now();
     }
 
-    /// Steps the idle spring and answers how far the view has sunk toward rest, 0 awake to
-    /// 1 asleep. It follows the pointer alone and never the visibility setting, so the leave
-    /// button can ride it whatever the setting says about the controls.
     fn hidden(&mut self, window: &mut Window, cx: &App) -> f32 {
         let target = match self.awake {
             true => 0.,
@@ -321,7 +296,6 @@ impl FullscreenView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // A zoom holds the wheel, so it passes through to the root.
         if event.modifiers.control {
             return;
         }
@@ -368,9 +342,6 @@ impl FullscreenView {
             .and_then(|track| track.id.as_deref())
             .is_some_and(music::is_local_id)
             || small.as_ref().is_some_and(|url| url.starts_with("file://"));
-        // Only upgrade resolution for non-local tracks, since a local cover is always
-        // the full resolution picture. The track's own embedded cover is prioritized
-        // over the cover of its album.
         let large = cover_large
             .filter(|url| !local && small.is_some() && Some(*url) != small.as_deref())
             .map(SharedString::from);
@@ -448,9 +419,6 @@ impl FullscreenView {
         let explicit = track.as_ref().is_some_and(|track| track.explicit);
         let held = track.clone();
         let meta_bounds = self.meta_bounds.clone();
-        // Both lines carry a shadow in the page colour, so they stay legible where a visualizer
-        // peak or bright ambient art passes behind them. The title ellipsizes without
-        // `truncate`, whose `overflow_hidden` would clip the shadow to the line box.
         let effects = shared::effects();
         let shadow = TEXT_SHADOW.map(|blur| TextShadow::new(theme.background).blur(px(blur)));
         let trailing = |track: Option<music::Track>, cx: &App| {
@@ -487,12 +455,6 @@ impl FullscreenView {
                     .size_full(),
             )
             .child(
-                // Three-part row with equal flex sides, so the title stays truly centred:
-                // the heart and the explicit badge live in the right cell and never shift it.
-                // The left cell holds an invisible copy of the right one, so both sides floor
-                // at the same width and a long title truncates instead of pushing the heart out
-                // of the row. The room around the title comes from the row gap, since padding
-                // on a side would make that side the wider one.
                 div()
                     .flex()
                     .items_center()
@@ -712,9 +674,6 @@ impl FullscreenView {
             .child(label(total, false))
     }
 
-    /// The pill, the seek bar and the transport row. Below `Room::Roomy` the row spans the
-    /// whole window, so the volume button steps one control in from the right edge to leave the
-    /// corner to the leave button.
     fn controls(&self, room: Room, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let inline = self.panel.is_none();
@@ -909,9 +868,6 @@ impl FullscreenView {
                             cx.notify();
                         }))
                         .child(
-                            // Over the ambient field the panel is glass; over flat paint a
-                            // blur shows nothing, so there it keeps the popover fill, and so
-                            // does a run with the blur turned off.
                             match hazy {
                                 true => glass(div(), cx),
                                 false => div().bg(theme.popover),
@@ -988,11 +944,6 @@ impl FullscreenView {
         )
     }
 
-    /// The leave button in the bottom right corner, centred on a player bar's height at every
-    /// width, so the breakpoint that stacks the chrome player bar cannot move it, and nudged
-    /// down by `LEAVE_DROP` to sit level with the volume button's glyph. It sinks and
-    /// fades with the idle spring rather than with the controls, so a pointer move still brings
-    /// it back when the controls are set to stay hidden.
     fn leave(&self, idle: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let frosted = ambient::shown(cx);
@@ -1076,17 +1027,10 @@ impl Render for FullscreenView {
                 viewport.width,
             ),
         };
-        // Everything the cover shares the column with, measured rather than guessed: the title
-        // bar above it, the gap down to the meta line, the meta itself, the gap under it and
-        // the page's bottom padding. Neither meta row sets a line height, so both stand at
-        // GPUI's own leading. A window too short for all of it has to shrink the cover, since
-        // the column centres what it cannot fit and the top edge is what goes.
         let rem = window.rem_size();
         let line = |step: Text| phi().to_pixels(theme.text(step).into(), rem).round();
         let meta = line(Text::Title) + rem * META_GAP + line(Text::Body);
         let stack = theme.metrics.title_bar + rem * (COLUMN_GAP * 2. + PAGE_PAD) + meta;
-        // The dock reserves the cap it clamps itself to while fading, and nothing at all once
-        // it is hidden, which is the whole difference between the awake and the resting fit.
         let dock = theme.metrics.player_bar
             * match split {
                 true => DOCK,
@@ -1100,20 +1044,12 @@ impl Render for FullscreenView {
                 .max(px(COVER_MIN))
         };
         let near = fit(tall, wide, stack + dock, ceiling);
-        // The resting cover is the raster, scaled down while the controls are up, so the layer
-        // the compositor scales is that much wider than the cover on screen and reaches well
-        // past it on every side. A layer is clipped to the window before it is scaled, so one
-        // that overhangs the top edge loses a strip off the cover itself, which is the whole
-        // reason the resting size can never reach further up than the room above the cover.
         let slack = (viewport.height - stack - dock - near).max(Pixels::ZERO);
         let above = theme.metrics.title_bar + slack / 2. - px(COVER_LAYER_PAD);
         let far = fit(tall_rest, wide_rest, stack, ceiling_rest)
             .min(near + above * 2.)
             .max(near);
         let presented_side = near + (far - near) * hide;
-        // The flex item must never change size when the idle state flips: even a one-frame
-        // near/far swap makes the centred column relayout. Keep its awake footprint forever and
-        // animate only the fixed large raster surface in the compositor.
         let side = snapped(near, window);
         let raster_side = snapped(far, window);
         let cover_scale = presentation_scale(presented_side, raster_side);
@@ -1130,12 +1066,10 @@ impl Render for FullscreenView {
             None => self.visualizer.hide(),
         }
         let bottom = |bounds: Bounds<Pixels>| bounds.origin.y + bounds.size.height;
-        // The peaks stop an inset short of the artist line, so the glow never reaches the text.
         let visualizer_max =
             (bottom(self.root_bounds.get()) - bottom(self.meta_bounds.get()) - theme.metrics.inset)
                 .max(px(VISUALIZER_MIN));
         let root_bounds = self.root_bounds.clone();
-        // The visualizer and its veil sit flush with the window's bottom corners.
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         let corner = crate::chrome::window_radius(self.settings.read(cx), cx, window);
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
@@ -1160,8 +1094,6 @@ impl Render for FullscreenView {
                 }
             })
             .on_mouse_move(cx.listener(Self::hover))
-            // Capture phase: every click stirs the idle timer, even one a
-            // control underneath swallows for itself.
             .capture_any_mouse_down(cx.listener(|this, _: &MouseDownEvent, _, cx| this.poke(cx)))
             .on_scroll_wheel(cx.listener(|this, _: &ScrollWheelEvent, _, cx| this.poke(cx)))
             .on_key_down(cx.listener(|this, _: &KeyDownEvent, _, cx| this.poke(cx)))
@@ -1181,10 +1113,6 @@ impl Render for FullscreenView {
                         .bottom_0(),
                 )
             })
-            // Straight over the visualizer and under everything else: a backdrop blurs only
-            // what is painted before it, so the bars stop reading through the transport while
-            // the title and the artist line keep their own edges. The band fades with the
-            // controls, so a hidden set takes it along.
             .when(visualizer_on && shown && shared::effects(), |this| {
                 let band = viewport.height * VEIL;
                 this.child(

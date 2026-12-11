@@ -5,7 +5,6 @@ pub(crate) struct TrackSieve {
     pub duration: Option<(f32, f32)>,
     pub explicit: bool,
     pub playable: bool,
-    /// Keep only starred tracks. `keeps` cannot see the library, so the source applies it.
     pub favorites: bool,
 }
 

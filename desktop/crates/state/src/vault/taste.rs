@@ -1,28 +1,19 @@
-//! The Home sections drawn from one profile's own likes and history, with no provider involved.
 
 use std::collections::HashMap;
 
 use super::doc::{DocTrack, Entry, ProfileDoc};
 
-/// How many songs one local Home section holds at most.
 const SECTION: usize = 20;
-/// A liked song played within this long is not "back in rotation".
 const ROTATION: u64 = 30 * 24 * 60 * 60 * 1000;
 
-/// A profile's own taste, as three short lists of songs, best first.
 #[derive(Debug, Default, PartialEq)]
 pub struct Taste {
-    /// The newest likes, each a seed for a radio.
     pub from_likes: Vec<DocTrack>,
-    /// The songs played most often.
     pub played_most: Vec<DocTrack>,
-    /// Liked songs not played for a while, the ones played most before first.
     pub back_in_rotation: Vec<DocTrack>,
 }
 
-/// Builds the lists from `doc` as of `now` (epoch ms).
 pub fn taste(doc: &ProfileDoc, now: u64) -> Taste {
-    // plays and the newest play per song key
     let mut plays: HashMap<String, (usize, u64, &DocTrack)> = HashMap::new();
     for play in &doc.history {
         let slot = plays
@@ -150,9 +141,7 @@ mod tests {
         );
         let taste = taste(&doc, now);
         assert_eq!(ids(&taste.from_likes), ["new", "dusty", "old"]);
-        // a song played once is not "most"
         assert_eq!(ids(&taste.played_most), ["hit", "dusty"]);
-        // liked, not heard for 30 days: played before first, then never-played likes
         assert_eq!(ids(&taste.back_in_rotation), ["dusty", "old"]);
     }
 }

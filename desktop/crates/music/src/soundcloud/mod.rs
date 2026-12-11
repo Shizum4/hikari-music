@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Signed-out SoundCloud search and audio using the public web client.
 
 mod audio;
 mod http;
@@ -252,7 +251,6 @@ impl SoundCloudClient {
     pub async fn resolve(&self, link: &str) -> Result<LinkDestination> {
         tokio::time::timeout(Duration::from_secs(40), async {
             let mut url = self.http.canonical_link(link).await?;
-            // Set links can carry title words past the stored slug; retry with trailing words dropped.
             let resolved: Resolved = loop {
                 match self.http.api("resolve", &[("url", url.as_str())]).await {
                     Ok(resolved) => break resolved,
@@ -365,11 +363,6 @@ impl Default for SoundCloudClient {
     }
 }
 
-/// One result list from both catalogs: a SoundCloud upload of a song YouTube also has is
-/// dropped (YouTube streams it at its own quality and has its album and artist pages), unless
-/// YouTube marks its copy unplayable, then the SoundCloud one takes its place. The rest of
-/// SoundCloud is woven in after every second YouTube result, so it is not all at the bottom.
-/// Previews (30 s snippets) never get here: `wire` refuses tracks without a full stream.
 pub fn blend(youtube: Vec<Track>, soundcloud: Vec<Track>) -> Vec<Track> {
     let mut youtube = youtube;
     let mut extra = Vec::new();
@@ -392,9 +385,6 @@ pub fn blend(youtube: Vec<Track>, soundcloud: Vec<Track>) -> Vec<Track> {
     out
 }
 
-/// The same recording: titles equal once case, punctuation and bracketed extras like
-/// "(Official Video)" are gone, and a SoundCloud title may lead with "Artist - ". Artists
-/// overlap one way or the other, and lengths are within 3 s.
 fn same_song(tube: &Track, cloud: &Track) -> bool {
     if tube.duration.abs_diff(cloud.duration) > Duration::from_secs(3) {
         return false;
@@ -421,7 +411,6 @@ fn same_song(tube: &Track, cloud: &Track) -> bool {
     !tube_title.is_empty() && tube_title == cloud_title && artists_meet
 }
 
-/// Lowercase words without brackets and their contents, or punctuation.
 fn plain(text: &str) -> String {
     let mut depth = 0u32;
     let mut out = String::new();

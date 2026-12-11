@@ -290,7 +290,6 @@ fun AboutArtistContent(
                     }
                 }
             } else {
-                // Carousel masks are invisible to shared elements; an invisible hero stand-in supplies the resting bounds.
                 var galleryCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 val heroBounds = remember { mutableStateOf<Rect?>(null) }
                 BoxWithConstraints(
@@ -301,7 +300,6 @@ fun AboutArtistContent(
                             .onPlaced { galleryCoordinates = it },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // Cap the carousel width rather than item width to preserve currentItem tracking.
                     val peekWidth = 32.dp + (CAROUSEL_SMALL_ITEM + CAROUSEL_SPACING) * 2
                     val focusedWidth = minOf(minOf(maxWidth, GALLERY_MAX_WIDTH) - peekWidth, heightLimit * GALLERY_RATIO)
                     val carouselWidth = focusedWidth + peekWidth

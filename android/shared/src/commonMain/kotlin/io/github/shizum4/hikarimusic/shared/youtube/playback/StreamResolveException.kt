@@ -43,9 +43,7 @@ fun Throwable.shouldReportPlaybackFailure(context: PlaybackErrorContext): Boolea
     var current: Throwable? = this
     while (current != null) {
         if (current is CancellationException) return false
-        // Type checks survive Android release obfuscation.
         if (current is HttpRequestTimeoutException || current is ConnectTimeoutException || current is SocketTimeoutException) return false
-        // Platform connectivity exceptions are not available in common code.
         if (current::class.simpleName in TRANSIENT_CONNECTIVITY_FAILURES) return false
         if (current is StreamResolveException &&
             current.reason in

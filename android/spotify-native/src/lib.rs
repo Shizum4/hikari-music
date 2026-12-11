@@ -196,7 +196,6 @@ impl Sink for PcmSink {
 }
 
 struct Reader {
-    // Drop the receiver before Player joins its worker, which may be pacing on a full queue.
     pcm: Arc<Mutex<Receiver<Chunk>>>,
     _player: Arc<Player>,
 }
@@ -391,3 +390,5 @@ extern "system" fn Java_io_github_shizum4_hikarimusic_android_spotify_SpotifyNat
     let stream = STREAMS.lock().unwrap().remove(&handle);
     drop(stream);
 }
+
+mod library;

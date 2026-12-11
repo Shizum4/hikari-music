@@ -102,7 +102,6 @@ internal fun PlayerProgressSlider(
                 }
             }
         }
-    // Read the rendered clock when the slider requests it, including the frame that acknowledges a seek.
     val progress = {
         if (isLive) {
             1f
@@ -154,7 +153,6 @@ internal fun PlayerProgressSlider(
                         contentDescription = positionLabel
                         stateDescription = timeDescription
                     },
-            // Only seed in composition; subsequent samples update SliderState through the provider.
             value = if (isLive) 1f else remember { progress() },
             valueProvider = {
                 if (isLive) {

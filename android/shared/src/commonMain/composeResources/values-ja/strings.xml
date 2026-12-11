@@ -234,7 +234,6 @@
     <string name="play_music_videos_description">動画のある曲では動画を表示します（データ通信量が増えます）</string>
     <string name="cast_description">同じ Wi-Fi に接続したテレビ、Chromecast、Sonos スピーカーで音楽を再生します</string>
     <string name="app_language">アプリの言語</string>
-    <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">再生回数</string>
     <string name="statistics_chart_less">少ない</string>
     <string name="statistics_chart_more">多い</string>

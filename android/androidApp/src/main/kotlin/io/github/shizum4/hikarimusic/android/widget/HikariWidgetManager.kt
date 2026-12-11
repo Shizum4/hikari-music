@@ -108,7 +108,6 @@ class HikariWidgetManager(
             if (previous == bucket) return@forEach
             val snapshot = musicWidgetViews[id] ?: return@forEach
             if (snapshot.sizes != widgetSizes(manager.getAppWidgetOptions(id))) return@forEach
-            // Android merges only top-level actions, so wrapped layouts need their complete tree.
             if (safeUpdateAppWidget(manager, id, snapshot.create(duration, position))) {
                 progressBuckets[id] = bucket
             }
@@ -426,7 +425,6 @@ class HikariWidgetManager(
             MusicWidgetLayout.COMPACT,
             MusicWidgetLayout.WIDE,
             -> {
-                // Keep 1-row pill widgets a sleek capsule vertically centered inside tall launcher rows.
                 val targetPillHeight =
                     maxOf(if (layout == MusicWidgetLayout.WIDE) 74f else 68f, 20f + 34f * context.resources.configuration.fontScale)
                 val verticalDp = ((height - targetPillHeight) / 2f).coerceAtLeast(0f)
@@ -435,7 +433,6 @@ class HikariWidgetManager(
             }
 
             MusicWidgetLayout.SQUARE -> {
-                // Keep 2x2 cards close to expressive squircle proportions on extra-tall 5x5 grids.
                 val maxCardHeight = maxOf(width * 1.28f, 196f)
                 val verticalDp = ((height - maxCardHeight) / 2f).coerceAtLeast(0f)
                 val verticalPx = (verticalDp * density).roundToInt()
@@ -443,7 +440,6 @@ class HikariWidgetManager(
             }
 
             MusicWidgetLayout.PLAYER -> {
-                // Prevent extra-tall 2-row cells from creating empty space above the player content.
                 val maxPlayerHeight = maxOf(204f, 110f + 45f * context.resources.configuration.fontScale)
                 val verticalDp = ((height - maxPlayerHeight) / 2f).coerceAtLeast(0f)
                 val verticalPx = (verticalDp * density).roundToInt()

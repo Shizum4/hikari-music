@@ -180,7 +180,6 @@ fun LyricsEditorScreen(
             busy = false
         }
     }
-    // Reading revision makes model changes observable without putting Compose state in the parser.
     val current = remember(editor, revision) { editor.current }
     if (ready) {
         LaunchedEffect(textFieldState) {

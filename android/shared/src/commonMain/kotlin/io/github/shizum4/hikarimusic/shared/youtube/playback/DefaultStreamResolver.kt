@@ -763,7 +763,6 @@ class DefaultStreamResolver(
             }
         }
 
-        // No live manifest means the live flag was stale or wrong, so resolve the track as a recording with the normal clients.
         val liveOverride =
             isLive && hints.playbackClientOverrideId == YouTubeClient.ANDROID.clientName &&
                 Settings.shared.devtoolsPlaybackClient != YouTubeClient.ANDROID.clientName
@@ -867,7 +866,6 @@ class DefaultStreamResolver(
                 }
             }
         var preferredTimedOut = deferredProfiles.isNotEmpty()
-        // Prefer tokenless audio after rejected web tokens without bypassing video-capable clients.
         val tokenlessStream =
             if (WebPoTokenHealth.tokensRejected() && !extractHints.wantVideo && !isLive && !extractHints.sabrFirst &&
                 extractHints.playbackClientOverrideId == null &&
@@ -1008,7 +1006,6 @@ class DefaultStreamResolver(
                 "profile=${stream.profileId} itag=${stream.itag} videoItag=${stream.videoItag ?: "none"} elapsed=${elapsed}ms",
         )
 
-        // Keep the queue audio ID as the resource identity even when extracting its music-video counterpart.
         val resourceSessionFingerprint = playbackSessionFingerprint()
         val resource =
             stream.toPlaybackResource(videoId, sourceSong?.duration, confirmedLive = false, hints.isLive != false).copy(
@@ -1221,7 +1218,6 @@ class DefaultStreamResolver(
                 audioUrl.contains("/hls_playlist/", ignoreCase = true) ||
                 audioUrl.contains("/hls_variant/", ignoreCase = true) ||
                 audioUrl.substringBefore('?').endsWith(".m3u8", ignoreCase = true)
-        // isLiveContent=false proves a recording even when an HLS fallback carries no duration.
         val isLive =
             confirmedLive ||
                 (allowLiveHls && mediaMetadata?.isLive != false && durationSeconds == null && sabrBootstrap == null && isHls)
@@ -1268,10 +1264,6 @@ private val ExtractedStream.finiteDurationSeconds: Long?
         mediaMetadata?.durationSeconds?.takeIf { it > 0L }
             ?: sabrBootstrap?.durationMs?.div(1000L)?.takeIf { it > 0L }
 
-/**
- * The last-resort stage only asks tokenless visionOS, so its verdict must not hide what the full client set
- * reported: a track visionOS calls unplayable can still play through WEB_REMIX.
- */
 private fun StreamResolveException.afterPreferredClients(
     preferred: StreamResolveException?,
     preferredTimedOut: Boolean,

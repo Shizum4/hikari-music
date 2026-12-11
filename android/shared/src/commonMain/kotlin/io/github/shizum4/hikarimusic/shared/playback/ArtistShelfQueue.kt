@@ -7,7 +7,6 @@ import io.github.shizum4.hikarimusic.shared.state.GlobalYouTubeRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** Queues the whole playlist behind an artist shelf, falling back to the loaded rows when it cannot load quickly. */
 suspend fun fullArtistShelfQueue(
     song: SongItem,
     sectionTitle: String,

@@ -21,7 +21,6 @@ class AndroidMdnsCastDiscovery(
 ) : MdnsCastDiscovery {
     private val nsdManager = context.getSystemService(NsdManager::class.java)
 
-    // Foreground NSD manages multicast reception from T extension 7 onward.
     private val multicastLock =
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             SdkExtensions.getExtensionVersion(Build.VERSION_CODES.TIRAMISU) < 7
@@ -262,7 +261,6 @@ class AndroidMdnsCastDiscovery(
         retries.clear()
         pendingResolutions.clear()
         presentServices.clear()
-        // Keep the slot until a terminal callback, even across discovery generations.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             (
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

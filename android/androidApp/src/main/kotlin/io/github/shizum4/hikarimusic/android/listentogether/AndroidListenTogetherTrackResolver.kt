@@ -10,7 +10,6 @@ internal fun androidListenTogetherTrackResolver(
     fallbackArtist: suspend () -> String,
 ): ListenTogetherTrackResolver =
     ListenTogetherTrackResolver { track ->
-        // SoundCloud tracks have no YouTube metadata: the room's own fields are all there is.
         (if (isSoundCloudId(track.id)) null else metadata(track.id)) ?: track.toSongItem(
             fallbackArtist = fallbackArtist(),
             omitNonPositiveDuration = true,

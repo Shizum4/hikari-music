@@ -17,7 +17,6 @@ const WORKER: &str = "https://billowing-resonance-da83.johnwatson.workers.dev/ha
 const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 const FILE: &str = "pathfinder.json";
 
-/// Operations the shared hash service does not list, read from the web player bundle instead.
 const DESKTOP_OPERATIONS: [(&str, &str); 4] = [
     ("home", "query"),
     ("libraryV3", "query"),
@@ -220,10 +219,7 @@ fn path() -> PathBuf {
     crate::credentials::root().join(FILE)
 }
 
-// Discover the operations missing from the shared hash service.
 async fn desktop_hash(operation: &str) -> Result<String> {
-    // librespot overwrites User-Agent on every request, which makes this page serve
-    // the mobile bundle. This unauthenticated client reads only public web assets.
     let public = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
         .timeout(Duration::from_secs(20)).build()?;

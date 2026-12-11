@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import io.github.shizum4.hikarimusic.android.extensions.findActivity
 
-// A fullscreen tablet's app handle reports a caption inset no taller than the status bar, which then covers the caption.
 internal fun shouldUseDesktopCaption(
     sdkInt: Int,
     captionHeight: Int,

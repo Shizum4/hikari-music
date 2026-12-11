@@ -12,11 +12,6 @@ use crate::table::Viewport;
 type Draw = Box<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 type Measure = Box<dyn Fn(Pixels, &mut Window, &mut App)>;
 
-/// A run of rows of known heights inside a scrolling region, of which only the ones in view are
-/// built. The element takes the extent of the whole run, so the region scrolls and its
-/// scrollbar measures as if every row were there, and it finds the rows on screen from its own
-/// bounds and the region's clip while it is laid out, so it is never a frame behind the scroll
-/// and needs nothing measured by its caller. `across` turns the run sideways for a rail.
 pub struct Deck {
     id: ElementId,
     style: StyleRefinement,
@@ -56,7 +51,6 @@ impl Deck {
         self
     }
 
-    /// Builds the row at an index. Asked only for the rows in view, every frame they are.
     pub fn draw(
         mut self,
         draw: impl Fn(usize, &mut Window, &mut App) -> AnyElement + 'static,
@@ -65,9 +59,6 @@ impl Deck {
         self
     }
 
-    /// Reports where the run's leading edge landed, in window coordinates, once it is laid
-    /// out. A caller that aims a scroll at one of the rows needs that to know how far down the
-    /// region the run begins.
     pub fn on_measure(mut self, measure: impl Fn(Pixels, &mut Window, &mut App) + 'static) -> Self {
         self.measure = Some(Box::new(measure));
         self
@@ -160,7 +151,6 @@ impl Element for Deck {
             return Vec::new();
         };
 
-        // The region clips to its own bounds, so the mask is the part of the run on screen.
         let view = window.content_mask().bounds;
         let viewport = match across {
             true => Viewport {
@@ -244,7 +234,6 @@ fn extent(rows: &[Pixels], gap: Pixels) -> Pixels {
     }
 }
 
-/// The rows that overlap the viewport, `top` being how far into the run the viewport starts.
 fn span(tops: &[Pixels], rows: &[Pixels], viewport: Viewport) -> Range<usize> {
     if tops.is_empty() {
         return 0..0;

@@ -27,7 +27,6 @@ class InnerTubeLyricsApi(
     override suspend fun player(videoId: String): JsonObject {
         val web = innerTube.player(YouTubeClient.WEB, videoId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
         if (web.hasCaptionTracks()) return web
-        // Signed out, WEB answers UNPLAYABLE without captions; IOS still lists the caption tracks.
         val ios = innerTube.player(YouTubeClient.IOS, videoId).bodyAsJsonObjectLimited(MAX_JSON_RESPONSE_BYTES)
         return if (ios.hasCaptionTracks()) ios else web
     }

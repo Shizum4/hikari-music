@@ -31,7 +31,6 @@ fun getAppTypography(): Typography {
     return remember(font) { hikariTypography(font) }
 }
 
-/** Hikari's type face: Roboto, one variable font file for every weight (assets/fonts, OFL) */
 private fun hikariFontFamily(context: Context): FontFamily =
     runCatching {
         FontFamily(

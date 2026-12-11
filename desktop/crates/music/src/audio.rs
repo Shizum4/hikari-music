@@ -14,9 +14,6 @@ use crate::spectrum::{Spectrum, Tap};
 pub const RAMP: Duration = Duration::from_millis(25);
 const BUFFER: Duration = Duration::from_millis(50);
 
-/// The device stream every output in the process mixes into, so the sound server sees Sonora as
-/// one client however many engines are running. It runs at the rate of whatever played last and
-/// closes when the last output on it drops.
 static SHARED: Mutex<Weak<Device>> = Mutex::new(Weak::new());
 
 #[derive(Clone)]
@@ -36,31 +33,21 @@ impl Volume {
     }
 }
 
-/// What sits between the queue and the device: the equalizer, then the volume ramp, with the
-/// spectrum tap listening at the end. Every engine builds one and hands it to the output.
 pub struct Chain {
     pub volume: Volume,
     pub equalizer: Equalizer,
     pub spectrum: Spectrum,
 }
 
-/// One open stream on an output device, with the mixer the engines' chains play into.
 struct Device {
     id: String,
-    /// The rate the stream was opened for, whether or not the device could honour it.
     wanted: Option<u32>,
     rate: u32,
     failed: Arc<AtomicBool>,
-    /// Taken when an output reopens the device at another rate, which closes the stream under
-    /// every output still on it.
     stream: Mutex<Option<MixerDeviceSink>>,
 }
 
 impl Device {
-    /// The shared stream on the default device, at `rate` when one is given. It opens a new
-    /// stream when no output holds a healthy one there at that rate, closing the old stream on
-    /// the same device first. A stream left on a device that is no longer the default stays with
-    /// the outputs still using it until they reopen.
     fn shared(rate: Option<u32>) -> Result<Arc<Self>> {
         let device = cpal::default_host()
             .default_output_device()
@@ -84,7 +71,6 @@ impl Device {
         Ok(open)
     }
 
-    /// Opens the device at `rate` when it offers that rate and at its default otherwise.
     fn open(device: cpal::Device, id: String, rate: Option<u32>) -> Result<Self> {
         let default = device
             .default_output_config()
@@ -135,13 +121,10 @@ impl Device {
         })
     }
 
-    /// Whether a track at `rate` can play on this stream without a reopen. A rate the device
-    /// turned down counts as fitting, so the output does not retry it on every track.
     fn fits(&self, rate: u32) -> bool {
         rate == self.rate || self.wanted == Some(rate)
     }
 
-    /// Whether the stream is still open and has reported no error.
     fn live(&self) -> bool {
         !self.failed.load(Ordering::Acquire) && self.stream().is_some()
     }
@@ -150,7 +133,6 @@ impl Device {
         self.stream().take();
     }
 
-    /// Puts one engine's chain into the mixer. A stream that has closed drops it.
     fn add(&self, source: impl Source + Send + 'static) {
         if let Some(stream) = self.stream().as_ref() {
             stream.mixer().add(source);
@@ -162,19 +144,14 @@ impl Device {
     }
 }
 
-/// One engine's player on the shared device stream. Dropping it ends the player's source in the
-/// mixer, and the stream closes once no output is left on it.
 pub struct Output {
     chain: Chain,
     sink: Arc<rodio::Player>,
     device: Arc<Device>,
-    /// Set when `fit` could not reopen the device, so the engine reports the output gone.
     broken: bool,
 }
 
 impl Output {
-    /// Joins the stream on the default output device at whatever rate it runs and runs every
-    /// sample through the equalizer and then the volume ramp before it reaches the mixer.
     pub fn open(chain: Chain) -> Result<Self> {
         let device = Device::shared(None)?;
         let sink = attach(&chain, &device);
@@ -190,16 +167,10 @@ impl Output {
         &self.sink
     }
 
-    /// Whether a track at `rate` can go out as the output stands, without `fit` reopening it.
     pub fn fits(&self, rate: u32) -> bool {
         self.device.live() && self.device.fits(rate)
     }
 
-    /// Moves this output onto a shared stream at `rate` unless it `fits` already, keeping the
-    /// player paused if it was. The stream reopens when it runs at another rate, which closes
-    /// it under the other engines. Whatever this output had queued is dropped and any clone of
-    /// `sink` goes stale, so callers do this before a track and take `sink` again when it
-    /// returns true.
     pub fn fit(&mut self, rate: u32) -> Result<bool> {
         if self.fits(rate) {
             return Ok(false);
@@ -226,14 +197,10 @@ impl Output {
         self.chain.volume.set(gain);
     }
 
-    /// Whether what this output holds can no longer be heard: the stream reported an error,
-    /// another engine reopened it at another rate, or `fit` failed. Every output on the stream
-    /// sees an error. A fresh track recovers through `fit`, a paused one has to be reloaded.
     pub fn failed(&self) -> bool {
         self.broken || !self.device.live()
     }
 
-    /// Whether the system's default device is no longer the one this output plays on.
     pub fn changed(&self) -> bool {
         cpal::default_host()
             .default_output_device()
@@ -246,8 +213,6 @@ pub struct SmoothGain<I> {
     input: I,
     volume: Volume,
     tap: Option<Tap>,
-    /// Whether the tap hears the samples from before the gain. It is read once per frame so
-    /// every channel of a frame agrees.
     unscaled: bool,
 
     current: f32,
@@ -450,8 +415,6 @@ impl<I: Source> Source for Trimmed<I> {
     }
 }
 
-/// Whether the system has a default output device to play on. A device can be missing for as
-/// long as it takes a headset to reconnect, so the engines ask again rather than give up.
 pub fn available() -> bool {
     cpal::default_host().default_output_device().is_some()
 }
@@ -463,7 +426,6 @@ fn ident(device: &cpal::Device) -> String {
         .unwrap_or_else(|_| "unknown".to_owned())
 }
 
-/// A fresh player whose chain plays into `device`.
 fn attach(chain: &Chain, device: &Device) -> rodio::Player {
     let applied = chain.volume.get();
     let tap = chain.spectrum.attach();
@@ -473,8 +435,6 @@ fn attach(chain: &Chain, device: &Device) -> rodio::Player {
     sink
 }
 
-/// The device's config at `rate` in the default's channels and sample format, if the device
-/// offers that combination.
 fn at_rate(
     device: &cpal::Device,
     default: &cpal::SupportedStreamConfig,

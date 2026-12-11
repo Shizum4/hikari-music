@@ -596,7 +596,6 @@ fun QueueScreen(
                         val fromTrack = allTracks.firstOrNull { it.uniqueKey == from.key }
                         val toTrack = state.tracks.firstOrNull { it.uniqueKey == to.key }
                         if (fromTrack != null && toTrack != null) {
-                            // Keep the viewport at its current index and offset while row keys move.
                             lazyListState.requestScrollToItem(
                                 lazyListState.firstVisibleItemIndex,
                                 lazyListState.firstVisibleItemScrollOffset,
@@ -692,10 +691,8 @@ fun QueueScreen(
                             ReorderableItem(
                                 state = reorderableState,
                                 key = track.uniqueKey,
-                                // A no-op drop inside the selection leaves the drag library waiting for a move.
                                 enabled = track.isReorderTarget(draggingEntryKey, state.selectedEntryKeys),
                             ) {
-                                // Keep the handle composed while the committed move awaits the player so the row does not shift.
                                 val dragModifier =
                                     if (isUnlocked && canControlPlayback && track.canRemove) {
                                         Modifier
@@ -1700,7 +1697,6 @@ fun QueueScreen(
     val latestTracks by rememberUpdatedState(tracks)
     LaunchedEffect(awaitingReorder) {
         if (awaitingReorder) {
-            // shortcut: Remote moves have no acknowledgement; roll back after 3 seconds without a matching queue.
             delay(3_000)
             reorderableTracks = latestTracks
             pendingReorder = null

@@ -133,7 +133,6 @@ internal fun ActivityHeatmap(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ChartDetail(formatter.date(selectedDate), selectedDay.count, formatter)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // Round down once so individually rounded cells never overflow a fitted grid.
             val fittedCellSize = with(LocalDensity.current) { ((maxWidth - weekdayWidth - 8.dp).toPx() / weeks.size).toInt().toDp() }
             val cellSize = fittedCellSize.coerceIn(minimumCellSize, minimumCellSize.coerceAtLeast(32.dp))
             Row(

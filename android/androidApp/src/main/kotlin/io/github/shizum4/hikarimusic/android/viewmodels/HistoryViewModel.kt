@@ -80,7 +80,6 @@ class HistoryViewModel internal constructor(
         entries: List<HistoryEntry>,
         hasMore: Boolean,
     ) {
-        // Offset pages can overlap when playback inserts a newer history row.
         val uniqueEntries = entries.distinctBy(HistoryEntry::id)
         val rows =
             withContext(Dispatchers.Default) {

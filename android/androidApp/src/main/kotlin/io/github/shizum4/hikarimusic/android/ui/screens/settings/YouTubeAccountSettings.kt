@@ -1,6 +1,6 @@
-/**
- * Hikari Music, GPL-3.0
- */
+
+
+
 
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
@@ -67,10 +67,10 @@ import kotlinx.serialization.json.contentOrNull
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
-/**
- * Settings > YouTube Music account (Shizu 2026-11-30): off, import once, downloads only, or the
- * full account. Only "full" ever writes to Google; the other two keep likes and playlists local.
- */
+
+
+
+
 @Composable
 internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
     val settings = Settings.shared
@@ -85,7 +85,6 @@ internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
     val importingText = stringResource(Res.string.ytm_account_importing)
     val doneTemplate = stringResource(Res.string.ytm_account_import_done)
 
-    /** Leaving FULL hands the likes list back to this device, so the account's likes stay listed. */
     fun applyMode(next: String) {
         if (next == mode) return
         scope.launch {
@@ -140,7 +139,6 @@ internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
                             description = stringResource(description),
                             trailingContent = { RadioButton(selected = mode == id, onClick = null) },
                             wrapTitle = true,
-                            // Full pushes every local like to Google (Metrolist's merge), so ask first.
                             onClick = { if (id == YouTubeAccountMode.FULL && mode != id) confirmFull = true else applyMode(id) },
                         ),
                     isFirst = index == 0,
@@ -198,13 +196,11 @@ internal fun YouTubeAccountSettingsScreen(onNavigateBack: () -> Unit) {
         YouTubeLoginDialog(onDismiss = { login = false }) {
             login = false
             signedIn = settings.hasYouTubeAccount
-            // Import mode exists to read the account once: start it right after signing in.
             if (signedIn && mode == YouTubeAccountMode.IMPORT) runImport()
         }
     }
 }
 
-/** Google's own sign-in page in a WebView; the YouTube Music cookie is read once it lands on music.youtube.com. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun YouTubeLoginDialog(

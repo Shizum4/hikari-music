@@ -255,7 +255,6 @@ class AuthManager {
         authUser: String,
     ): YouTubeRepository = YouTubeRepository(candidateInnerTube(cookie, visitorData, dataSyncId, authUser))
 
-    // account_menu rejects raw system locale extensions with HTTP 400; use the resolved content locale.
     internal fun candidateInnerTube(
         cookie: String,
         visitorData: String,

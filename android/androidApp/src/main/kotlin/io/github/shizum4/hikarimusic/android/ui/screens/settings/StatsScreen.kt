@@ -58,7 +58,6 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
-/** Wrapped on Android, shown edge to edge with the mini player moved behind it. */
 @Composable
 fun AndroidWrappedScreen(onBack: () -> Unit) {
     val context = LocalContext.current

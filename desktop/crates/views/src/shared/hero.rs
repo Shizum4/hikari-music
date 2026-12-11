@@ -168,7 +168,6 @@ pub(crate) struct HeroPlayButton {
 }
 
 impl HeroPlayButton {
-    /// YouTube Music's header buttons: play as a 64 px filled circle, shuffle as a 40 px one.
     pub(crate) fn round(mut self) -> Self {
         self.round = true;
         self
@@ -196,8 +195,6 @@ impl HeroPlayButton {
         self
     }
 
-    /// The Shuffle button beside Play: an icon-only outline button that turns shuffle on and
-    /// starts the tracks from a random one, never mirroring the transport state.
     pub(crate) fn shuffle(
         id: impl Into<ElementId>,
         tracks: Vec<Track>,
@@ -209,7 +206,6 @@ impl HeroPlayButton {
         }
     }
 
-    /// `shuffle` over a table's rows, in their displayed order.
     pub(crate) fn shuffle_listed(
         id: impl Into<ElementId>,
         table: &Entity<TableState<TrackSource>>,
@@ -356,15 +352,11 @@ impl PageHero {
         }
     }
 
-    /// YouTube Music's artist header: the picture across the page fading into the background,
-    /// with the name, facts and actions over its foot at the page's gutter.
     pub(crate) fn immersive(mut self, gutter: gpui::Pixels) -> Self {
         self.immersive = Some(gutter);
         self
     }
 
-    /// YouTube Music's album and playlist column: the 264 px cover over a centred 28 px title,
-    /// the kind, the facts and the actions.
     pub(crate) fn stacked(mut self) -> Self {
         self.stacked = true;
         self
@@ -635,7 +627,6 @@ fn eyebrow_label(label: SharedString, cx: &App) -> Div {
         .child(upper(label))
 }
 
-/// A 40 px round header button, like YouTube Music's save and menu buttons.
 pub(crate) fn round_button(button: Button, theme: &ui::Theme) -> Button {
     button
         .size(theme.zoomed(40.))

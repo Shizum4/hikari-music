@@ -1,6 +1,5 @@
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 
-/** Discovery candidates are untrusted until the connection authenticates. Access under stateMutex. */
 internal class DeviceConnectEndpoints {
     private val candidates = mutableMapOf<String, MutableList<DiscoveredDevice>>()
     private val authenticatedIds = mutableSetOf<String>()
@@ -11,8 +10,6 @@ internal class DeviceConnectEndpoints {
         if (index >= 0) {
             endpoints[index] = device
         } else if (endpoints.size < 8) {
-            // Prefer IPv4 on discovery: link-local IPv6 records can be unreachable without the right interface scope.
-            // An authenticated endpoint keeps the head; failed() still rotates candidates afterwards.
             val firstIpv6 = endpoints.indexOfFirst { ':' in it.host }
             val minIndex = if (device.deviceId in authenticatedIds) 1 else 0
             if (':' !in device.host && firstIpv6 >= 0) {

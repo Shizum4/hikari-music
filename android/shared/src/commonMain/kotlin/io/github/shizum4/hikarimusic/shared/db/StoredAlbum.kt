@@ -71,7 +71,6 @@ suspend fun MusicDatabase.storeAlbumPage(
                 explicit = album.isExplicit,
                 songCount = songCount,
                 duration = duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                // Continuation pages carry no header; keep what the last album browse stored.
                 description = if (hasHeaderMetadata) page.description else existing?.description,
                 otherVersions = if (hasHeaderMetadata) page.otherVersions else existing?.otherVersions,
                 tracksComplete = complete,

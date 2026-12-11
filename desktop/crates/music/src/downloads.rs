@@ -1,27 +1,21 @@
-//! Keeping streamed tracks under Hikari Music's music folder, using the
-//! `Artist/Album/NN - Title.ext` layout and embedding tags and cover art.
 
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Context as _, Result};
 
-/// Called when another part of the audio has arrived. The length can be unknown.
 pub type Progress<'a> = dyn Fn(u64, Option<u64>) + Send + Sync + 'a;
 
-/// A track's bytes fetched to keep, with the file extension they are stored under.
 pub struct Download {
     pub bytes: Vec<u8>,
     pub extension: &'static str,
 }
 
-/// Keeps import and download destination assignment from racing across file extensions.
 pub(crate) static FILE_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(crate) const AUDIO_EXTENSIONS: &[&str] = &[
     "mp3", "m4a", "flac", "ogg", "opus", "wav", "webm", "aac", "wma",
 ];
 
-/// Other files using the same lyric sidecar name.
 pub(crate) fn sidecar_in_use(path: &Path, extension: &str) -> bool {
     ["lrc", "LRC"]
         .into_iter()
@@ -30,12 +24,8 @@ pub(crate) fn sidecar_in_use(path: &Path, extension: &str) -> bool {
         .any(|other| path.with_extension(other).symlink_metadata().is_ok())
 }
 
-/// The longest one file or folder name may be, in bytes. ext4 allows 255 and some
-/// encrypted homes less; this leaves room for the extension and a track prefix.
 const NAME_BUDGET: usize = 200;
 
-/// The download folder: `HIKARI_MUSIC_MUSIC_DIR` when set (tests and trial runs that must not
-/// touch the real folder), else the folder chosen in Settings, else `~/Music/Hikari/`.
 pub fn music_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("HIKARI_MUSIC_MUSIC_DIR").filter(|dir| !dir.is_empty()) {
         return PathBuf::from(dir);
@@ -60,7 +50,6 @@ pub fn default_music_dir() -> PathBuf {
         .join("Hikari")
 }
 
-/// A plain file, so the window, the hub unit and the CLI all read the same choice.
 fn music_dir_setting() -> PathBuf {
     dirs::config_dir()
         .unwrap_or_else(std::env::temp_dir)
@@ -68,7 +57,6 @@ fn music_dir_setting() -> PathBuf {
         .join("music-dir")
 }
 
-/// Saves `dir` as the music folder for every later `music_dir()` call.
 fn set_music_dir(dir: &Path) -> Result<()> {
     let setting = music_dir_setting();
     if let Some(parent) = setting.parent() {
@@ -90,10 +78,6 @@ fn set_music_dir(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Moves `files` (relative paths, plus their `.lrc` sidecars) from `from` to the same place under
-/// `to`. A hard link avoids copying on the same filesystem. Other files are copied and
-/// verified before the settings change is committed and originals are removed.
-/// Returns how many files moved.
 pub fn relocate_music_dir(from: &Path, to: &Path, files: &[PathBuf]) -> Result<usize> {
     let _writes = FILE_WRITES
         .lock()
@@ -194,7 +178,6 @@ fn relocate_with(
     Ok(jobs.len())
 }
 
-/// Removes what a file name cannot hold and caps the length, falling back to `Unknown`.
 fn sanitize(name: &str) -> String {
     let mut cleaned: String = name
         .chars()
@@ -220,7 +203,6 @@ fn sanitize(name: &str) -> String {
     }
 }
 
-/// The `Artist/Album/NN - Title.ext` layout under `root`.
 pub fn path_in(root: &std::path::Path, track: &crate::Track, extension: &str) -> PathBuf {
     let artist = track.artists.split(',').next().unwrap_or("").trim();
     let mut path = root.join(sanitize(artist));
@@ -235,7 +217,6 @@ pub fn path_in(root: &std::path::Path, track: &crate::Track, extension: &str) ->
     path.join(file)
 }
 
-/// Requires ordinary subdirectories under the chosen music root.
 pub fn check_parent(root: &Path, file: &Path) -> Result<()> {
     let relative = file
         .strip_prefix(root)
@@ -264,7 +245,6 @@ pub fn check_parent(root: &Path, file: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Removes `from` and its parents while they are empty, stopping below `root`.
 pub fn prune_empty(root: &std::path::Path, mut from: Option<&std::path::Path>) {
     while let Some(dir) = from {
         if dir == root || !dir.starts_with(root) || std::fs::remove_dir(dir).is_err() {
@@ -274,8 +254,6 @@ pub fn prune_empty(root: &std::path::Path, mut from: Option<&std::path::Path>) {
     }
 }
 
-/// Fetches the cover art at `url`. Tiny responses are placeholders rather than art, the
-/// way YouTube's 120x90 fallback is, so they are skipped.
 pub async fn fetch_cover(url: &str) -> Option<Vec<u8>> {
     let body = reqwest::Client::new()
         .get(url)
@@ -291,14 +269,10 @@ pub async fn fetch_cover(url: &str) -> Option<Vec<u8>> {
     (body.len() > 5000).then(|| body.to_vec())
 }
 
-/// Writes and tags a new download. A different recording with the same filename gets its own
-/// file. The vault handles reuse by track id.
 pub fn store(track: &crate::Track, download: &Download, cover: Option<&[u8]>) -> Result<PathBuf> {
     store_in(&music_dir(), track, download, cover)
 }
 
-/// `store` under an explicit `root`. A WebM download is remuxed to Ogg Opus first; a remux
-/// that fails keeps the WebM as served rather than losing the download.
 pub fn store_in(
     root: &std::path::Path,
     track: &crate::Track,
@@ -339,7 +313,6 @@ pub fn store_in(
         } else {
             final_path.with_file_name(format!("{stem} ({number}).{extension}"))
         };
-        // The stem is shared with its lyrics sidecar, even across audio formats.
         if sidecar_in_use(&candidate, extension) {
             continue;
         }
@@ -356,8 +329,6 @@ pub fn store_in(
     unreachable!()
 }
 
-/// Writes `lyrics` as an `.lrc` file next to the audio file at `audio`: timed lines when the
-/// lyrics are synced, the plain text otherwise.
 pub fn write_lrc(audio: &std::path::Path, lyrics: &crate::Lyrics) -> Result<PathBuf> {
     let path = audio.with_extension("lrc");
     let text = match lyrics {
@@ -382,8 +353,6 @@ pub fn write_lrc(audio: &std::path::Path, lyrics: &crate::Lyrics) -> Result<Path
     Ok(path)
 }
 
-/// Tags `path` from the library metadata and `cover`. A file lofty cannot describe keeps
-/// its bytes untagged; only a warning is logged.
 fn tag(path: &std::path::Path, track: &crate::Track, cover: Option<&[u8]>) {
     use lofty::config::WriteOptions;
     use lofty::file::{AudioFile as _, TaggedFileExt as _};
@@ -441,7 +410,6 @@ fn tag(path: &std::path::Path, track: &crate::Track, cover: Option<&[u8]>) {
     }
 }
 
-/// The image kind of `cover`, from its magic bytes. Anything else is not embedded.
 fn cover_mime(cover: &[u8]) -> Option<lofty::picture::MimeType> {
     use lofty::picture::MimeType;
     if cover.starts_with(&[0xFF, 0xD8, 0xFF]) {

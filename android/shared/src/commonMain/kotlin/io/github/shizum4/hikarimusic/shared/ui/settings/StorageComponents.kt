@@ -112,7 +112,6 @@ fun StorageSummary(
                             addStyle(
                                 SpanStyle(fontSize = MaterialTheme.typography.displayLarge.fontSize),
                                 start,
-                                // Formatters may put a non-breaking space before the unit; keep the unit small.
                                 start + (size.indexOfLast(Char::isWhitespace).takeIf { it > 0 } ?: size.length),
                             )
                         }

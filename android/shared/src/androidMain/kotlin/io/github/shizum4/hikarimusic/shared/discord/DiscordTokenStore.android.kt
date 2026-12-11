@@ -54,7 +54,6 @@ actual object DiscordTokenStore {
                 try {
                     decrypt(encrypted)
                 } catch (error: AEADBadTagException) {
-                    // The keystore key no longer matches this ciphertext, so the old login can never be read again.
                     Logger.e(TAG, "Dropping undecryptable legacy Discord credentials", error)
                     null
                 }

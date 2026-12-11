@@ -58,7 +58,6 @@ impl Navigation {
         self.arrive(cx);
     }
 
-    /// Replaces the current page without leaving its stale destination in navigation history.
     pub fn replace(&mut self, destination: Destination, cx: &mut Context<Self>) {
         if self.current() == destination {
             return;

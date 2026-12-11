@@ -15,11 +15,9 @@ internal actual fun closestContentCountry(locale: Locale): String {
     val region = locale.country.ifEmpty { target.country }
     if (region in contentCountryCodes) return region
     val sameLanguage = servedRegionLocales.filter { it.language == target.language }
-    // Same script first, so zh-CN gets a region with a Simplified Chinese locale (HK) and zh-MO a Traditional one (HK).
     return sameLanguage
         .filter { it.script == target.script }
         .ifEmpty { sameLanguage }
         .minOfOrNull(ULocale::getCountry)
-        // Maintainer decision (#5150): with no served region for the language, send US instead of an unserved gl.
         ?: "US"
 }

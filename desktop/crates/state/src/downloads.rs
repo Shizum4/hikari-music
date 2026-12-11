@@ -9,13 +9,10 @@ use music::{LyricsProvider, LyricsQuery, MusicApi, Track};
 
 use crate::{Io, Outcome, Session, Toasts, join};
 
-/// How many finished downloads the queue page remembers. The files themselves stay on
-/// disk; this is only the session's own feedback.
 const RECENT: usize = 30;
 const RETRY_DELAYS: [u64; 4] = [0, 1, 2, 4];
 const DOWNLOAD_DEADLINE: std::time::Duration = std::time::Duration::from_secs(45);
 
-/// What the vault hears about a finished download.
 pub enum DownloadEvent {
     Finished { id: String, path: PathBuf },
 }
@@ -36,10 +33,6 @@ struct DownloadBatch {
     single: bool,
 }
 
-/// Keeps streamed tracks as files under `~/Music/Hikari`, one background download per track
-/// picked from a menu. A track that is already on disk or already downloading is skipped, so
-/// picking it twice costs nothing. Completion is announced with a toast; the queue page
-/// lists what is waiting, what is under way and what finished.
 pub struct Downloads {
     session: Entity<Session>,
     downloading: HashMap<String, Arc<AtomicU32>>,
@@ -90,25 +83,20 @@ impl Downloads {
         }
     }
 
-    /// Whether `id` is being downloaded right now.
     pub fn is_downloading(&self, id: &str) -> bool {
         self.downloading.contains_key(id)
     }
 
-    /// Updated directly by the transfer. A negative value means the size is too early to know.
     pub fn progress(&self, id: &str) -> Option<Arc<AtomicU32>> {
         (self.current.as_ref()?.id.as_deref()? == id)
             .then(|| self.downloading.get(id).cloned())
             .flatten()
     }
 
-    /// Whether anything is waiting or under way, which the player bar shows as a progress icon.
     pub fn active(&self) -> bool {
         !self.downloading.is_empty() || !self.queue.is_empty()
     }
 
-    /// What the queue page lists: the tracks still waiting or under way, then the ones
-    /// finished this run.
     pub fn listing(&self) -> &[Track] {
         &self.listing
     }
@@ -125,12 +113,10 @@ impl Downloads {
             .is_some_and(|count| *count >= RETRY_DELAYS.len())
     }
 
-    /// Keeps failed and canceled jobs out of automatic startup recovery.
     pub fn can_resume(&self, id: &str) -> bool {
         !self.failures.contains_key(id) && !self.canceled.contains(id)
     }
 
-    /// Restores failed rows from the vault without restarting their transfers.
     pub fn restore_failed(&mut self, tracks: &[Track], cx: &mut Context<Self>) {
         let mut changed = false;
         for track in tracks {
@@ -156,7 +142,6 @@ impl Downloads {
             .any(|track| track.id.as_deref() == Some(id))
     }
 
-    /// Cancels the selected transfers. Completed files and library membership are kept.
     pub fn cancel(&mut self, ids: &[String], cx: &mut Context<Self>) {
         let mut retained = VecDeque::new();
         while let Some(job) = self.queue.pop_front() {
@@ -211,7 +196,6 @@ impl Downloads {
         }
     }
 
-    /// Direct track requests are moved to the front of the waiting queue.
     pub fn download(&mut self, tracks: Vec<Track>, priority: bool, cx: &mut Context<Self>) {
         let Some(client) = self.session.read(cx).client() else {
             Toasts::show(Outcome::Failed, "toast-download-failed-many", cx);
@@ -313,7 +297,6 @@ impl Downloads {
         .detach();
     }
 
-    /// Remembers a finished download for the queue page, newest first.
     fn remember(&mut self, track: &Track) {
         self.recent.retain(|kept| kept.id != track.id);
         self.recent.insert(0, track.clone());
@@ -321,7 +304,6 @@ impl Downloads {
         self.relist();
     }
 
-    /// Rebuilds what the queue page lists after the queue or the recent runs change.
     fn relist(&mut self) {
         self.listing = self
             .current
@@ -481,8 +463,6 @@ impl std::fmt::Display for AudioAttemptsExhausted {
 
 impl std::error::Error for AudioAttemptsExhausted {}
 
-/// Fetches `track` whole and files it with its `.lrc`, on the tokio runtime. The write and the
-/// tagging run on a blocking thread, since lofty does synchronous file IO.
 async fn fetch(
     client: Arc<dyn MusicApi>,
     lyrics: Vec<Arc<dyn LyricsProvider>>,
@@ -521,7 +501,6 @@ async fn fetch(
     Ok(Some(path))
 }
 
-/// Re-resolves the source after transient resolver or transfer errors.
 async fn download_audio(
     client: &dyn MusicApi,
     id: &str,
@@ -568,7 +547,6 @@ async fn download_audio(
     Err(last.context("no download attempt was made")?.into())
 }
 
-/// Writes the best lyrics the providers find next to `path`. Missing lyrics are not an error.
 async fn save_lyrics(
     providers: Vec<Arc<dyn LyricsProvider>>,
     track: &Track,

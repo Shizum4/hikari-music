@@ -150,7 +150,6 @@ internal class AudioTimestampClock(
         val positionUs = timestampPositionUs(previousFrames, previousTimeNs, nowNs, speed)
         val writtenUs = Util.sampleCountToDurationUs(writtenFrames, sampleRate)
         if (positionUs >= writtenUs) {
-            // Underruns and drained streams need a fresh timestamp before extrapolating again.
             reset()
             return writtenUs
         }

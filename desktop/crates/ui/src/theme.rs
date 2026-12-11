@@ -27,17 +27,10 @@ const TEXT_TINT: f32 = 0.12;
 const MAX_WASH_SATURATION: f32 = 0.7;
 const MIN_ACCENT_SATURATION: f32 = 0.6;
 const MAX_ACCENT_SATURATION: f32 = 0.85;
-/// Art lighter than this wears a dark control and art darker than it a light
-/// one, which is the whole of what tells a white sleeve from a black one.
 const NEUTRAL_PIVOT: f32 = 0.5;
 const SYSTEM_FILLS: bool = cfg!(target_os = "windows");
-/// Whether the platform can blur the desktop behind a see-through window. Linux and FreeBSD
-/// compositors ignore the request, so the setting is not offered there at all.
 pub const WINDOW_BLUR: bool = !cfg!(any(target_os = "linux", target_os = "freebsd"));
 
-/// The window background a look asks the platform for. Blur needs something to show through,
-/// so only a see-through window on a platform that can blur gets it, and only an opaque one
-/// can take the platform's own fill.
 pub fn backdrop(blur_window: bool, transparent: bool) -> WindowBackgroundAppearance {
     match WINDOW_BLUR && blur_window && transparent {
         true => WindowBackgroundAppearance::Blurred,
@@ -55,9 +48,7 @@ pub struct Look {
     pub font: f32,
     pub transparent: bool,
     pub transparency: f32,
-    /// Whether the frosted treatments are painted. See `ui::blurring`.
     pub blur: bool,
-    /// Whether a see-through window asks the platform to blur the desktop behind it.
     pub blur_window: bool,
     pub tint: Option<Hsla>,
     pub tint_secondary: Option<Hsla>,
@@ -71,8 +62,6 @@ pub enum ThemeKind {
 }
 
 impl ThemeKind {
-    /// Hikari Music has one look, pure black. System and Light remain only to read what the
-    /// platform reports.
     pub const ALL: [Self; 1] = [Self::Dark];
 
     pub fn id(self) -> &'static str {
@@ -111,7 +100,6 @@ impl ThemeKind {
         }
     }
 
-    // what system means meanwhile
     pub fn assume(kind: Self) {
         ASSUMED.store(
             match kind {
@@ -174,7 +162,6 @@ pub struct ThemeOverrides {
 }
 
 impl ThemeOverrides {
-    /// Applies valid values from `overlay` and keeps the remaining values.
     pub fn merged(mut self, overlay: &Self) -> Self {
         macro_rules! apply_color {
             ($($field:ident),+ $(,)?) => {
@@ -223,8 +210,6 @@ impl ThemeOverrides {
         self
     }
 
-    /// Reports whether a field is one of the color tokens a theme file may set. Radius and font
-    /// size are left out because the Appearance pickers own them.
     pub fn is_color(field: &str) -> bool {
         matches!(
             field,
@@ -261,7 +246,6 @@ impl ThemeOverrides {
         )
     }
 
-    /// Returns the first color field whose value is not hexadecimal RGB or RGBA.
     pub fn invalid_color(&self) -> Option<&'static str> {
         macro_rules! check {
             ($($field:ident),+ $(,)?) => {
@@ -309,9 +293,6 @@ impl ThemeOverrides {
     }
 }
 
-/// What a control wears when it takes its colours from a cover rather than
-/// from the theme: the fill, the fill it lifts to on hover, and the glyph on
-/// top of both.
 #[derive(Clone, Copy)]
 pub struct CoverFill {
     pub background: Hsla,
@@ -329,10 +310,6 @@ pub struct Theme {
     pub overlay_foreground: Hsla,
     pub muted_foreground: Hsla,
     pub secondary: Hsla,
-    /// The hover and press fills. A hover shades the surface under it rather than replacing
-    /// it, so a frosted menu or a table over artwork still reads through the row the pointer
-    /// is on. Each colour is lifted to land where the old near-solid one did over the page it
-    /// usually covers, so only what shows through a hover moved, not its contrast.
     pub secondary_hover: Hsla,
     pub secondary_active: Hsla,
     pub primary: Hsla,
@@ -346,8 +323,6 @@ pub struct Theme {
     pub progress_bar: Hsla,
     pub selection: Hsla,
     pub sidebar: Hsla,
-    /// The fill under a hovered or selected sidebar entry, thinned the way `secondary_hover`
-    /// is and for the same reason.
     pub sidebar_accent: Hsla,
     pub sidebar_border: Hsla,
     pub title_bar_border: Hsla,
@@ -361,15 +336,9 @@ pub struct Theme {
     pub font_size: Pixels,
     pub metrics: Metrics,
     pub transparent: bool,
-    /// Whether the frosted treatments are painted. Read it through `ui::blurring` rather
-    /// than reaching for the field, so every site asks the same question.
     pub blur: bool,
-    /// Whether a see-through window asks the platform to blur the desktop behind it. Only
-    /// `ui::backdrop` reads it.
     pub blur_window: bool,
     pub tint: Option<Hsla>,
-    /// The cover's runner-up hue, carried beside the lead tint for two-colour
-    /// surfaces like the fullscreen ambient background. The selection itself stays single.
     pub tint_secondary: Option<Hsla>,
 }
 
@@ -383,43 +352,29 @@ struct Transition {
 impl Global for Transition {}
 
 impl Theme {
-    /// Hikari's AMOLED "black" scheme (Hikari android/common/.../ui/Theme.kt `black` = `dark`
-    /// with black surfaces), accent "ember" dark, selected pill = accent at 18 %.
     pub fn dark() -> Self {
         Self {
-            // background, surface, surfaceContainerLowest
             background: rgb(0x000000).into(),
-            // onSurface
             foreground: rgb(0xf1f1f1).into(),
-            // outline
             border: rgb(0x2a2c30).into(),
-            // surfaceVariant: chips, pills, picture placeholders
             muted: rgb(0x1c1d20).into(),
             overlay: rgba(0x000000b3).into(),
             overlay_foreground: rgb(0xf1f1f1).into(),
-            // onSurfaceVariant
             muted_foreground: rgb(0xa7abb2).into(),
-            // surfaceContainer: the boxes that hold rows
             secondary: rgb(0x141517).into(),
-            // surfaceContainerHigh: what sits on a box
             secondary_hover: rgb(0x232428).into(),
             secondary_active: rgb(0x303237).into(),
-            // primary / onPrimary
             primary: rgb(0xf1f1f1).into(),
             primary_foreground: rgb(0x171413).into(),
             primary_hover: rgba(0xf1f1f1d9).into(),
-            // error
             danger: rgb(0xff4e45).into(),
             danger_foreground: rgb(0x171413).into(),
             danger_hover: rgba(0xff4e45d9).into(),
-            // menus and dialogs are drawn with surfaceContainer
             popover: rgb(0x141517).into(),
             popover_foreground: rgb(0xf1f1f1).into(),
-            // secondary = accent "ember" dark
             progress_bar: rgb(0xffbb80).into(),
             selection: rgb(0xffbb80).into(),
             sidebar: rgb(0x000000).into(),
-            // secondaryContainer: ember at 18 %
             sidebar_accent: rgba(0xffbb802e).into(),
             sidebar_border: rgb(0x2a2c30).into(),
             title_bar_border: rgb(0x000000).into(),
@@ -429,7 +384,6 @@ impl Theme {
             table_hover: rgb(0x141517).into(),
             table_active: rgba(0xffbb802e).into(),
             table_active_border: rgb(0xffbb80).into(),
-            // shapes.extraSmall
             radius: px(12.),
             font_size: px(14.),
             metrics: Metrics::default(),
@@ -441,8 +395,6 @@ impl Theme {
         }
     }
 
-    /// Every kind lands on Hikari's pure black, so an old settings file asking for another
-    /// theme still opens black.
     pub fn for_kind(_kind: ThemeKind) -> Self {
         Self::dark()
     }
@@ -511,10 +463,6 @@ impl Theme {
         self
     }
 
-    /// The primary fill for a hue the theme is not wearing, so an element can
-    /// carry a colour of its own while the theme stays put. Saturation and
-    /// lightness are pinned the way `tinted` pins them, so every cover reads at
-    /// the same weight and `primary_foreground` still sits on it.
     pub fn primary_of(&self, tint: Hsla) -> Hsla {
         Hsla {
             h: tint.h,
@@ -527,11 +475,6 @@ impl Theme {
         }
     }
 
-    /// The colours a control wears over `cover`, or the theme's own primary when
-    /// the art has not been sampled yet. Art that names a hue keeps the accent
-    /// weights, so every cover reads at the same strength; art that names none
-    /// goes neutral against its own lightness, since a black sleeve and a white
-    /// one both want a control the theme's colour would only hide.
     pub fn cover_fill(&self, cover: Option<CoverPalette>) -> CoverFill {
         let Some(cover) = cover else {
             return CoverFill {
@@ -570,9 +513,6 @@ impl Theme {
         }
     }
 
-    /// The fill `primary_of` lifts to on hover, for the same hue. Follows the
-    /// theme's own polarity: lighter than the base on a dark theme, darker on a
-    /// light one, and less transparent either way.
     pub fn primary_hover_of(&self, tint: Hsla) -> Hsla {
         Hsla {
             a: 0.7,
@@ -584,9 +524,6 @@ impl Theme {
         }
     }
 
-    /// The accent this theme carries once `tint` has washed through it, which
-    /// is what `tinted` stores in `selection`. Exposed so a caller can resolve
-    /// a cover hue the theme's own fade has not arrived at yet.
     pub fn accent(&self, tint: Hsla) -> Hsla {
         Hsla {
             h: tint.h,
@@ -691,7 +628,6 @@ impl Theme {
 
     pub fn for_look(look: Look, _overrides: &ThemeOverrides) -> Self {
         let base = px(look.font.clamp(MIN_FONT, MAX_FONT));
-        // Keep the pure-black UI palette. The player reads the cover colors for its backdrop.
         let mut theme = Self::for_kind(look.kind);
         theme.font_size = base;
         theme.metrics = Metrics::new(base);
@@ -705,7 +641,6 @@ impl Theme {
         px((self.font_size / px(1.) * step.ratio()).round())
     }
 
-    /// A design size given at the default 14 px body, scaled with the zoom like every metric.
     pub fn zoomed(&self, value: f32) -> Pixels {
         px((value * (self.font_size / px(14.))).round())
     }

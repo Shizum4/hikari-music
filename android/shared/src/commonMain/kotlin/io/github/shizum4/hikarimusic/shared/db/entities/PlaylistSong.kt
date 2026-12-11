@@ -13,7 +13,6 @@ data class PlaylistSong(
     )
     val songs: List<Song>,
 ) {
-    // A list avoids Room's iOS ConcurrentModificationException for single-value relations above 999 rows.
     val song: Song
         get() = songs.last()
 }

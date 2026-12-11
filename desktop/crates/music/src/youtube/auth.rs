@@ -1,10 +1,7 @@
 use anyhow::{Result, bail};
 
-/// The cookies that tell a signed-in header from a guest one.
 pub(crate) const PROOF: &[&str] = &["SAPISID", "__Secure-3PAPISID"];
 
-/// Normalizes a `Cookie` header value to `name=value` pairs joined by `; ` and refuses one that
-/// carries no proof of a signed-in account.
 pub fn header(input: &str) -> Result<String> {
     let input = input.trim();
     let input = match input.split_once(':') {

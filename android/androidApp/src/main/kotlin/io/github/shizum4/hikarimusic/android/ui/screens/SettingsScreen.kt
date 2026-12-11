@@ -357,7 +357,6 @@ fun SettingsScreen(
                     return
                 } catch (_: ActivityNotFoundException) {
                 } catch (_: SecurityException) {
-                    // Some vendor settings apps do not export this screen.
                 }
             }
         }

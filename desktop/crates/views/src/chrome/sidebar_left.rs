@@ -11,7 +11,6 @@ use router::{Destination, LibraryTab, NavEntry, Navigation, NavigationEvent, nav
 use state::{Addition, AppSettings, Library, Shelf, Sonora};
 use ui::{ActiveTheme as _, Button, Panel, SNUG, Scroller, Shield, Side};
 
-/// Main navigation, including the live download queue.
 const NAV: [(NavEntry, &str, Destination); 4] = [
     (NavEntry::Home, "icons/house.svg", Destination::Home),
     (NavEntry::Explore, "icons/compass.svg", Destination::Search),
@@ -22,7 +21,6 @@ const NAV: [(NavEntry, &str, Destination); 4] = [
     ),
     (NavEntry::Downloads, "icons/download.svg", Destination::Downloading),
 ];
-/// Wide enough for the menu button and the logo in the top bar above it.
 const MIN_WIDTH: Pixels = px(204.);
 const MAX_WIDTH: Pixels = px(440.);
 
@@ -131,10 +129,6 @@ impl SidebarLeft {
         super::cap(MIN_WIDTH, MAX_WIDTH, reserved, window)
     }
 
-    /// Flips into or out of the cramped state from the room the window leaves
-    /// once `right` pixels are held back for the right sidebar. This runs inside
-    /// a render, where a notify schedules nothing, so a flip asks for a full
-    /// window refresh instead. That effect lands once the draw is over.
     pub fn adapt(&mut self, right: Pixels, window: &Window, cx: &mut App) {
         self.width = ui::snapped(self.width, window);
 
@@ -147,7 +141,6 @@ impl SidebarLeft {
         }
     }
 
-    /// The navigation entries.
     fn navigation(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut rows = Vec::new();
         for (index, (entry, _, _)) in NAV.iter().enumerate() {
@@ -158,7 +151,6 @@ impl SidebarLeft {
         rows
     }
 
-    /// The "New playlist" pill and every playlist of the profile, local shelf first.
     fn playlists(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = *cx.theme();
         let library = self.library.read(cx);
@@ -197,8 +189,6 @@ impl SidebarLeft {
         rows
     }
 
-    /// One of the profile's playlists, two lines like YouTube Music's guide: the name, then the
-    /// owner, or the song count where there is none.
     fn playlist_row(&self, playlist: &Playlist, cx: &mut Context<Self>) -> AnyElement {
         let theme = *cx.theme();
         let accent = theme.sidebar_accent;
@@ -276,7 +266,6 @@ impl SidebarLeft {
             .into_any_element()
     }
 
-    /// One navigation entry, lit while its section is current.
     fn nav(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = *cx.theme();
         let accent = theme.sidebar_accent;
@@ -296,7 +285,6 @@ impl SidebarLeft {
             .gap_3()
             .when(active, |button| button.bg(accent))
             .on_click(move |_, _, cx| {
-                // Explore is the search page with nothing asked, so it drops a leftover query.
                 if destination == Destination::Search
                     && let Some(field) = crate::screens::search::SearchField::get(cx)
                 {
@@ -359,8 +347,6 @@ impl Render for SidebarLeft {
                                     .flex_col()
                                     .w_full()
                                     .p_2()
-                                    // Leave the last row somewhere to go, clear of the
-                                    // button that floats over the bottom.
                                     .pb(ui::perch_room(cx))
                                     .children(rows),
                             ),
@@ -394,7 +380,6 @@ impl Render for SidebarLeft {
     }
 }
 
-/// A hairline between the navigation, the services and the settings.
 fn separator(cx: &App) -> AnyElement {
     div()
         .flex_none()

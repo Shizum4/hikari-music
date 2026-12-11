@@ -364,7 +364,6 @@ private fun SleepTimerDialogWindow(
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             val backProgress = rememberSheetBackProgress(LocalPopupSession.current?.state?.acceptsInput != false) { onDismiss() }
-            // Keep the window fixed while the options animate inside it.
             Box(
                 modifier =
                     Modifier

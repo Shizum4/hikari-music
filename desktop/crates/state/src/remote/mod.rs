@@ -22,8 +22,6 @@ use mpris::Controls;
 
 const BUS_NAME: &str = "hikari-music";
 const DISPLAY_NAME: &str = "Hikari Music";
-/// How far the position may stray from where steady playback would have put it before the
-/// widget is told the track was seeked.
 const SEEK_SLACK: Duration = Duration::from_secs(2);
 const ARTWORK: &str = "artwork";
 
@@ -33,8 +31,6 @@ struct Attached {
 
 impl Global for Attached {}
 
-/// A request from the desktop's media widget or media keys, in the terms `Playback` and
-/// `Queue` understand.
 enum Command {
     Play,
     Pause,
@@ -45,18 +41,14 @@ enum Command {
     Forward(Duration),
     Back(Duration),
     Volume(f64),
-    /// Only MPRIS carries shuffle and repeat, souvlaki has neither.
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     Shuffle(bool),
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     Repeat(Repeat),
-    /// MPRIS `OpenUri` with a YouTube or YouTube Music link: plays that song (as a radio).
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     Open(String),
 }
 
-/// Publishes what plays to the system media controls and carries their requests back. The
-/// window handle is only read on Windows, where the controls hang off the window.
 pub fn attach(hwnd: Option<*mut c_void>, cx: &mut App) {
     if cx.has_global::<Attached>() {
         return;
@@ -89,7 +81,6 @@ pub struct Remote {
     source: Option<String>,
     reported: Option<PlaybackState>,
     at: Duration,
-    /// When `at` was published, so the next position can be checked against steady playback.
     stamp: Instant,
     volume: Option<f32>,
     shuffle: Option<bool>,
@@ -119,7 +110,6 @@ impl Remote {
         cx.observe(&playback, |this, _, cx| this.publish(cx))
             .detach();
         cx.observe(&queue, |this, _, cx| this.publish(cx)).detach();
-        // the album art resolves after the track it belongs to, so republish when it lands
         cx.observe(&cover, |this, _, cx| this.publish(cx)).detach();
 
         Self {
@@ -200,10 +190,7 @@ impl Remote {
             self.artwork = None;
             let remote = cover.as_deref().is_some_and(is_remote);
             match (moved, remote) {
-                // a remote cover follows once it sits in the cache, and a sharper one for the
-                // track already on show leaves the published thumbnail up until the file lands
                 (false, true) => {}
-                // anything else is a file already
                 _ => self
                     .controls
                     .describe(track.as_ref(), cover.as_deref().filter(|_| !remote)),
@@ -233,9 +220,6 @@ impl Remote {
 }
 
 impl Remote {
-    /// The cover to publish: the album art `Cover` resolves once it arrives, the thumbnail the
-    /// track carries until then. Spotify ships a 64px thumbnail with a track, which is plenty
-    /// for a list row and blurry in a desktop widget that draws it several times that size.
     fn artwork_url(&self, track: &Track, cx: &App) -> Option<String> {
         track
             .album_id
@@ -245,9 +229,6 @@ impl Remote {
             .or_else(|| track.cover.clone())
     }
 
-    /// Brings a remote cover into the cache and republishes the track with the file. The
-    /// platform widget would otherwise download it itself, on its own thread, and on macOS a
-    /// download that fails there takes the process down.
     fn fetch_artwork(&self, track: Track, url: String, cx: &mut Context<Self>) -> Task<()> {
         let io = self.io.clone();
         cx.spawn(async move |this, cx| {
@@ -271,8 +252,6 @@ fn is_remote(cover: &str) -> bool {
     cover.starts_with("http://") || cover.starts_with("https://")
 }
 
-/// The cached file for a cover url, downloaded on first sight. The bytes have to decode as an
-/// image before they are kept, so the widget never opens something it cannot draw.
 async fn artwork(url: &str) -> Result<PathBuf> {
     let dir = dirs::cache_dir()
         .unwrap_or_else(std::env::temp_dir)
@@ -313,7 +292,6 @@ fn extension(format: image::ImageFormat) -> &'static str {
     format.extensions_str().first().copied().unwrap_or("img")
 }
 
-/// Seeks to `target`, held inside the current track.
 fn shift(playback: &mut Playback, target: Duration, cx: &mut Context<Playback>) {
     let end = playback
         .track()
@@ -322,8 +300,6 @@ fn shift(playback: &mut Playback, target: Duration, cx: &mut Context<Playback>) 
     playback.seek(target.min(end), cx);
 }
 
-/// The video id of a YouTube Music or YouTube song link (`music.youtube.com/watch?v=`,
-/// `youtube.com/watch?v=`, `youtu.be/`), which is what `OpenUri` accepts.
 pub fn video_id(uri: &str) -> Option<String> {
     let (scheme, rest) = uri.trim().split_once("://")?;
     if !matches!(scheme, "https" | "http") {

@@ -15,7 +15,6 @@ data class EventWithSong(
     @Relation(parentColumns = ["id"], entityColumns = ["eventId"])
     val snapshots: List<HistorySnapshot> = emptyList(),
 ) {
-    // Lists avoid Room's iOS ConcurrentModificationException for single-value relations above 999 rows.
     val song: Song
         get() = songs.last()
     val snapshot: HistorySnapshot?

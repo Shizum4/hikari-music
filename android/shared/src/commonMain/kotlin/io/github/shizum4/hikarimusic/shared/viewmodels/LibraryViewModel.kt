@@ -74,7 +74,6 @@ const val LIBRARY_REFRESH_TTL_MILLIS = 5 * 60 * 1000L
 const val LIBRARY_SEARCH_DEBOUNCE_MILLIS = 300L
 internal const val LIBRARY_SEARCH_PAGE_SIZE = 200
 
-// A refresh makes ~100 requests; retry the whole sync quietly before reporting a blip as a failure.
 private val LIBRARY_SYNC_RETRY_DELAYS = listOf(5.seconds, 15.seconds, 45.seconds)
 private val OFFLINE_SYNC_RETRY_INTERVAL = 5.minutes
 
@@ -223,7 +222,6 @@ class LibraryViewModel(
         searchRequest.value = request.copy(revision = request.revision + 1L)
     }
 
-    // Desktop keeps download dates outside Room, so search pages need the same hydration as library rows.
     private suspend fun List<SongItem>.withDownloadDates(): List<SongItem> {
         val dates = downloadedSongDates?.first() ?: return this
         return map { it.copy(downloadedAt = dates[it.id]) }
@@ -593,7 +591,6 @@ class LibraryViewModel(
         networkFailure: Boolean,
     ) {
         val retryDelay = syncRetryDelays.getOrNull(retryAttempt)
-        // Without a connection the library is not out of sync, so wait for the network instead of reporting a failure.
         val offline = networkFailure || !PlaybackNetworkStateStore.current.connected
         _uiState.update {
             it.copy(

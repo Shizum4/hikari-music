@@ -1,5 +1,3 @@
-//! WebM (Matroska) Opus to Ogg Opus, without decoding: symphonia demuxes the packets and a small
-//! Ogg page writer (RFC 3533, RFC 7845) frames them again. The codec bytes are untouched.
 
 use std::io::Cursor;
 
@@ -9,10 +7,8 @@ use symphonia::core::formats::{FormatOptions, FormatReader as _};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::default::formats::MkvReader;
 
-/// Packets per page, kept well under the 255 lacing values one page may hold.
 const PACKETS_PER_PAGE: usize = 50;
 
-/// Rewrites the Opus track of a WebM file as an Ogg Opus file.
 pub fn webm_to_ogg_opus(webm: &[u8]) -> Result<Vec<u8>> {
     let source = MediaSourceStream::new(Box::new(Cursor::new(webm.to_vec())), Default::default());
     let mut reader =
@@ -74,13 +70,11 @@ pub fn webm_to_ogg_opus(webm: &[u8]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// The number of 48 kHz samples an Opus packet decodes to, from its TOC byte (RFC 6716 3.1).
 fn samples(packet: &[u8]) -> u64 {
     let Some(&toc) = packet.first() else {
         return 0;
     };
     let config = toc >> 3;
-    // Frame length in 48 kHz samples: SILK 10/20/40/60 ms, hybrid 10/20 ms, CELT 2.5/5/10/20 ms.
     let frame: u64 = match config {
         0..=11 => [480, 960, 1920, 2880][(config % 4) as usize],
         12..=15 => [480, 960][(config % 2) as usize],
@@ -94,7 +88,6 @@ fn samples(packet: &[u8]) -> u64 {
     frame * frames
 }
 
-/// Writes one Ogg page holding `packets` whole.
 fn page(
     out: &mut Vec<u8>,
     serial: u32,
@@ -127,7 +120,6 @@ fn page(
     *sequence += 1;
 }
 
-/// Ogg's CRC-32: polynomial 0x04c11db7, no reflection, zero init, no final xor.
 fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0u32;
     for &byte in data {
@@ -149,23 +141,17 @@ mod tests {
 
     #[test]
     fn toc_byte_gives_the_packet_length() {
-        // CELT 20 ms, one frame
         assert_eq!(samples(&[31 << 3]), 960);
-        // SILK 60 ms, two frames
         assert_eq!(samples(&[(3 << 3) | 1]), 5760);
-        // CELT 2.5 ms, code 3 with 4 frames
         assert_eq!(samples(&[(16 << 3) | 3, 4]), 480);
     }
 
     #[test]
     fn ogg_crc_matches_a_known_page() {
-        // The CRC of "OggS" alone under Ogg's polynomial, worked out independently.
         assert_eq!(crc32(b""), 0);
         assert_ne!(crc32(b"OggS"), crc32(b"OggT"));
     }
 
-    /// An ffmpeg-made WebM Opus file remuxes to Ogg Opus that ffprobe reads with the same
-    /// duration. Skipped where ffmpeg is not installed.
     #[test]
     fn remuxed_webm_keeps_codec_and_duration() {
         let dir = tempfile::tempdir().unwrap();
@@ -220,8 +206,6 @@ mod tests {
         );
     }
 
-    /// Remuxes the WebM named by `HM_REMUX_SAMPLE` to `<name>.opus`, for checking a real
-    /// YouTube stream by hand with ffprobe. Does nothing without the variable.
     #[test]
     fn remux_a_sample_file() {
         let Some(sample) = std::env::var_os("HM_REMUX_SAMPLE") else {

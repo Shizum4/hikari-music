@@ -1386,7 +1386,6 @@ private fun RoomCodeInput(
     val label = stringResource(Res.string.listen_together_lobby_code)
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
-    // The platform scrolls the hidden input rectangle; reveal the visible code cells instead.
     LaunchedEffect(focused, imeBottom) {
         if (focused) bringIntoViewRequester.bringIntoView()
     }

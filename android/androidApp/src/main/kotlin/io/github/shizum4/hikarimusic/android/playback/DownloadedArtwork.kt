@@ -30,7 +30,6 @@ internal class DownloadedArtwork(
             val existing = keyedFile(candidate)
             if (existing.length() == 0L) return@forEach
             if (existing == stable) return stable
-            // Promote a pre-stability file so later URL variants find it under the stable key.
             try {
                 val temporary = File.createTempFile("artwork-promote-", ".tmp", directory)
                 try {
@@ -109,7 +108,6 @@ internal class DownloadedArtwork(
             }
         }
 
-    // Call while audio storage is locked so an in-flight download cannot lose its cover.
     fun prune(urls: List<String>) {
         val retained =
             urls.flatMapTo(mutableSetOf()) { url ->

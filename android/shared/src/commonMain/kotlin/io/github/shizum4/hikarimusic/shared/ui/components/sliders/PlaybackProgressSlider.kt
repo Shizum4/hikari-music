@@ -92,7 +92,6 @@ fun PlaybackProgressSlider(
     val isTv = LocalIsTv.current
     val focusColor = MaterialTheme.colorScheme.primary
     if (style == SliderStyle.DEFAULT_BUFFERED) {
-        // The Default slider stays stock, so the buffered part only shows on this separate style.
         val bufferedTrack: @Composable (SliderState) -> Unit = { BufferedStockTrack(it, bufferedFraction, colors, enabled) }
         val stockModifier =
             modifier
@@ -208,7 +207,6 @@ fun PlaybackProgressSlider(
                 }
 
                 SliderStyle.WAVY, SliderStyle.LINEAR_WAVY -> {
-                    // Wavy slider: spring amplitude and 8dp round thumb.
                     val amplitude by animateFloatAsState(
                         targetValue = if (isPlaying) 1f else 0f,
                         animationSpec = if (animate) ProgressIndicatorDefaults.ProgressAnimationSpec else snap(),
@@ -273,7 +271,6 @@ fun PlaybackProgressSlider(
     )
 }
 
-// Shades the buffered part of the stock track's inactive segment and leaves the rest of the stock slider unchanged.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BufferedStockTrack(
@@ -310,6 +307,6 @@ private fun BufferedStockTrack(
     )
 }
 
-// The stock track keeps half of its 4 dp thumb plus a 6 dp gap clear on each side of the thumb.
+
 private val StockThumbClearance = 8.dp
 private val StockTrackInsideCorner = 2.dp

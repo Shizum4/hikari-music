@@ -82,7 +82,6 @@ class KuGouLyricsProvider(
         return Pair(best.first, best.second)
     }
 
-    // KuGou reports milliseconds; fixtures use seconds.
     private fun durationDiffSeconds(
         candidateDuration: Long,
         targetSeconds: Int,

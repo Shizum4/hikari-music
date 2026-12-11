@@ -104,10 +104,6 @@ internal fun audioBelongsToTree(
             DocumentsContract.getTreeDocumentId(source) == DocumentsContract.getTreeDocumentId(target)
     }.getOrDefault(false)
 
-/**
- * Writes the new copy, commits it, and only then deletes [previousPath]. A failed commit (a short copy, a database error)
- * deletes the new copy and keeps the original, so a move never loses the file.
- */
 internal suspend fun replaceStoredAudio(
     previousPath: String?,
     publish: () -> String,
@@ -138,7 +134,6 @@ internal fun moveAudioToDirectory(
             preferred
         } else {
             val suffix = ".${preferred.extension}"
-            // File.createTempFile can append up to 20 decimal digits for its random name.
             val collisionPrefixBytes = 255 - suffix.encodeToByteArray().size - 1 - 20
             val collisionBase = preferred.nameWithoutExtension.boundedDownloadBaseName(collisionPrefixBytes)
             File.createTempFile("$collisionBase-".padEnd(3, '_'), suffix, directory)
@@ -155,7 +150,6 @@ internal fun moveAudioToDirectory(
     }
 }
 
-/** One folder or file name, cleaned like the PC app's `downloads.rs` so both devices build the same tree. */
 internal fun hikariPathSegment(name: String): String {
     val cleaned =
         name
@@ -180,7 +174,6 @@ internal fun hikariPathSegment(name: String): String {
         .ifEmpty { "Unknown" }
 }
 
-/** `Artist/Album` (or `Artist` without an album) under Music/Hikari, and the file name without extension: `NN - Title` or `Title`. */
 internal fun hikariDownloadPath(
     artists: String,
     album: String?,
@@ -211,7 +204,6 @@ internal fun downloadFileBaseName(
         .boundedDownloadBaseName()
         .ifBlank { fallbackId }
 
-// The normal basename leaves room for the longest audio extension.
 private fun String.boundedDownloadBaseName(maxBytes: Int = 255 - ".audio".length): String {
     var end = 0
     var bytes = 0
@@ -244,7 +236,6 @@ internal fun cacheableAudioResource(
 
 internal fun playbackCaptureDirectory(context: Context): File = File(context.cacheDir, "playback-tee")
 
-// The bytes playback captures may take for a song cache limit in megabytes, where a negative limit means unlimited.
 internal fun playbackCaptureBudgetBytes(cacheSizeMb: Int): Long = if (cacheSizeMb < 0) 512L * 1024 * 1024 else cacheSizeMb * 1024L * 1024L
 
 internal fun requireDownloadableAudioResource(resource: PlaybackResource) {
@@ -557,7 +548,6 @@ class AudioCacheManager(
 
     suspend fun removeDownload(songId: String): Boolean = removeAudio(songId, KIND_DOWNLOAD)
 
-    // A corrupt cached file fails on every play; dropping it lets the next play stream and cache again.
     suspend fun removeCorruptCache(songId: String): Boolean = removeAudio(songId, KIND_CACHE)
 
     suspend fun removeCache(
@@ -627,12 +617,10 @@ class AudioCacheManager(
                 }
             }
             migrateSharedCacheWebm()
-            // Downloads move only when the user picks "Move" after changing the folder: "Keep" leaves them where they are.
             storageLock.all {
                 listOf(KIND_CACHE, KIND_DOWNLOAD).forEach { sweepInternalAudio(it) }
                 pruneDownloadedArtwork()
             }
-            // Fail the audit so the next startup retries the remaining legacy downloads.
             legacyImportFailure?.let { throw it }
         }
 
@@ -752,7 +740,6 @@ class AudioCacheManager(
         !File(context.filesDir, LEGACY_IMPORT_COMPLETE).exists() &&
             listOf(LEGACY_DOWNLOAD_DIRECTORY, LEGACY_PLAYER_DIRECTORY).any { File(context.filesDir, it).isDirectory }
 
-    // Index spans in place so recovery needs no second copy and never opens a destructive SimpleCache.
     internal suspend fun importLegacyDownloads(
         directory: File = File(context.filesDir, LEGACY_DOWNLOAD_DIRECTORY),
         playerDirectory: File = File(context.filesDir, LEGACY_PLAYER_DIRECTORY),
@@ -803,7 +790,6 @@ class AudioCacheManager(
             if (entry.downloadCache || download?.state == Download.STATE_COMPLETED || song.song.isDownloaded) KIND_DOWNLOAD else KIND_CACHE
         val existing = database.dao().cachedAudio(songId)?.takeIf { audioAvailable(it.filePath) }
         if (existing != null && (existing.kind == KIND_DOWNLOAD || kind == KIND_CACHE)) {
-            // A receipt prevents a removed or replaced v14 entry from resurrecting these legacy bytes.
             if (existing.filePath != manifest.path) LegacyAudioFile(emptyList()).write(manifest)
             return
         }
@@ -815,7 +801,6 @@ class AudioCacheManager(
                 ?: entry.spans.minOf { it.touchedAt }
         val artist = song.orderedArtists.joinToString(", ") { it.name }.ifBlank { getString(Res.string.unknown_artist) }
         audio.write(manifest)
-        // Keep the manifest and all source spans after a failed transaction so the next audit can resume.
         database.withDatabaseTransaction {
             database.dao().upsert(
                 CachedAudioEntity(
@@ -861,11 +846,9 @@ class AudioCacheManager(
                         (!isContentUri(entry.filePath) && File(entry.filePath).parentFile == internalDirectory(KIND_DOWNLOAD))
                 }
             }
-        // MediaStore refuses non-audio types under Music/, so such entries stay where they are.
         return !alreadyThere && !(targetShared && entry.mimeType?.startsWith("audio/") != true)
     }
 
-    /** Downloads that live somewhere other than the chosen download folder. */
     suspend fun downloadsOutsideConfiguredLocation(): Int =
         withContext(Dispatchers.IO) { database.dao().cachedAudioByLastAccessed(KIND_DOWNLOAD).count(::needsMove) }
 
@@ -927,7 +910,6 @@ class AudioCacheManager(
                                 }
                             }
                         }) { storedPath ->
-                            // The old file is deleted only after this commit, so a short copy keeps the original.
                             val storedSize = audioSize(storedPath)
                             check(storedSize == expectedSize) { "Moved audio is $storedSize bytes, expected $expectedSize" }
                             database.dao().upsert(
@@ -980,7 +962,6 @@ class AudioCacheManager(
         storageLock.song(song.id) { storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress) }
     }
 
-    // Saves a complete song-cache entry as the download without resolving a stream, so it also works offline.
     suspend fun downloadCachedSong(
         song: SongItem,
         control: AudioDownloadControl? = null,
@@ -1218,7 +1199,6 @@ class AudioCacheManager(
         }
     }
 
-    // A download finishes a partly played capture instead of fetching the whole file again.
     private suspend fun copyPlaybackCapture(
         kind: String,
         resource: PlaybackResource,
@@ -1548,7 +1528,6 @@ class AudioCacheManager(
                                 spaceBudget.beforeWrite(read)
                                 output.write(buffer, 0, read)
                                 chunkBytes += read
-                                // Retried prefixes overwrite bytes already counted by this chunk.
                                 val newBytes = (chunkBytes - chunkProgress).coerceAtLeast(0L)
                                 chunkProgress = maxOf(chunkProgress, chunkBytes)
                                 val currentBytes = downloadedBytes.addAndGet(newBytes)
@@ -1588,8 +1567,6 @@ class AudioCacheManager(
         if ((file.parentFile?.usableSpace ?: 0L) <= bytes + MIN_FREE_SPACE_BYTES) throw InsufficientAudioStorageException()
     }
 
-    // A nonzero limit keeps the captures that fit it and lets the caching under way publish, so the song that plays still
-    // reaches the cache. Disabling the cache stops both, like clearing it does.
     suspend fun enforceCacheLimit() =
         withContext(Dispatchers.IO) {
             val limit = Settings.shared.maxSongCacheSize
@@ -1811,7 +1788,6 @@ class AudioCacheManager(
 
     private fun downloadAvailable(path: String): Boolean = audioAvailable(path) && (isContentUri(path) || File(path).canRead())
 
-    // Keep unreadable files indexed so restored permissions or remounted storage can recover them.
     private fun audioMissing(path: String): Boolean {
         val size =
             try {

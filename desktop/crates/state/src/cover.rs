@@ -44,7 +44,6 @@ impl Cover {
         self.large.as_deref()
     }
 
-    /// Returns the large artwork only when it belongs to `album`.
     pub(crate) fn large_for(&self, album: &str) -> Option<&str> {
         self.large
             .as_deref()

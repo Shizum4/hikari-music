@@ -252,7 +252,6 @@ internal suspend fun observeAndroidScrobbles(
             val queueOccurrenceChanged = queueIndex != previousQueueIndex && queueKey != previousQueueKey
             val newPlayback = requestId != previousRequestId || (queueOccurrenceChanged && instance != previousInstance)
             onState(song, playing, newPlayback)
-            // Queue and instance flows may arrive in either order; retain the old occurrence until both change.
             if (!queueOccurrenceChanged || newPlayback) {
                 if (queueKey != previousQueueKey || queueIndex != previousQueueIndex || requestId != previousRequestId) {
                     previousInstance = instance
@@ -397,7 +396,6 @@ class MusicService :
 
     private var lastPersistenceState: PersistPlayerState? = null
 
-    // The service-owned channel can be cancelled before its clear write runs; keep the request for the final checkpoint.
     @Volatile private var pendingPlaybackClear: PlaybackPersistenceWriter.Request? = null
     private val playbackPersistenceRequests = Channel<PlaybackPersistenceWriter.Request>(Channel.CONFLATED)
 
@@ -472,11 +470,9 @@ class MusicService :
             val lifecycle = ProcessLifecycleOwner.get().lifecycle
             val startedBeforePromotion = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && !promotePlaybackToForeground()) {
-                // Android 15 grants audio focus only to a foreground service or the top app, so retry when the app is next started.
                 if (resume.isCurrent()) {
                     val deferred = resume.withPendingOutputs()
                     pendingBluetoothResume = deferred
-                    // The app can become started before its rejected promotion completes.
                     if (!startedBeforePromotion && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                         resumeOnBluetoothConnect(deferred)
                     }
@@ -522,7 +518,6 @@ class MusicService :
         isRunning = true
 
         setupNotificationChannel()
-        // An idle session with a restored queue but no current song renders as a blank "is running" card.
         setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER)
 
         mediaNotificationProvider =
@@ -756,7 +751,6 @@ class MusicService :
         running.value = true
         observeServiceLifetime()
         observeListenTogetherForegroundDemand()
-        // Registration reports existing devices too; only a later connection should resume playback.
         audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapTo(connectedAudioOutputs) { it.id }
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
         Timber.tag(TAG).d("MusicService created backend=Media3")
@@ -801,7 +795,6 @@ class MusicService :
                 .map { it.isAtLeast(Lifecycle.State.STARTED) }
                 .distinctUntilChanged()
                 .collect { foreground ->
-                    // On TV, users expect audio to stop when they leave the app; phones keep background playback.
                     if (!foreground && shouldPauseLocalPlaybackInBackground()) {
                         player.pause()
                     }
@@ -847,7 +840,6 @@ class MusicService :
                     }
 
                     RoomForegroundAction.RELEASE_AND_REFRESH -> {
-                        // Media3 cannot demote a startForeground it never issued.
                         ServiceCompat.stopForeground(this@MusicService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         triggerNotificationUpdate()
                     }
@@ -857,7 +849,6 @@ class MusicService :
                     }
 
                     RoomForegroundAction.NONE -> {
-                        // Demand did not change; Media3 keeps its current ownership.
                     }
                 }
             }
@@ -895,7 +886,6 @@ class MusicService :
                 ) {
                     automotivePlaybackRequestGate.cancelPendingRequests()
                     pauseOnMute.cancelResume()
-                    // Pause even after focus loss so its delayed recovery cannot restart on the phone speaker.
                     player.pause()
                 }
             }
@@ -1102,7 +1092,6 @@ class MusicService :
         positionMs: Long,
         resumePlayback: Boolean,
     ) {
-        // Returning from Cast while the TV app is in the background must not undo its pause-on-background rule.
         val resume = resumePlayback && !shouldPauseLocalPlaybackInBackground()
         if (player.retryPendingQueuePlayback(positionMs, resume)) return
         player.seekTo(positionMs, PlaybackSeekSource("queue_restore", mapOf("reason" to "cast_disconnect")))
@@ -1483,7 +1472,6 @@ class MusicService :
             return
         }
         consecutiveFailureSkips++
-        // A terminal error would idle the session while the next track plays and drop its notification.
         advanceQueueAfterCurrent()
     }
 
@@ -2350,14 +2338,12 @@ class MusicService :
         request: QueuePlaybackRequest,
     ) {
         val available = audioCacheManager.cachedSongIds(player.songQueue.value.mapTo(mutableSetOf()) { it.id })
-        // Read the queue after the lookup suspends, so a queue move meanwhile cannot shift the chosen index.
         val songs = player.songQueue.value
         val currentIndex = player.currentMediaItemIndex.value
         val repeatAll = _repeatMode.value == Player.REPEAT_MODE_ALL
         val isPlayable: suspend (SongItem) -> Boolean = { song ->
             song.isLocal || song.id.startsWith("local_") || song.id in available
         }
-        // Previous keeps moving backwards; without an earlier playable track it returns forwards as before.
         val next =
             nextOfflineQueueIndex(songs, currentIndex, repeatAll, backward = request.backward, isPlayable = isPlayable)
                 ?: if (request.backward) nextOfflineQueueIndex(songs, currentIndex, repeatAll, isPlayable = isPlayable) else null
@@ -2494,13 +2480,10 @@ class MusicService :
                 future,
                 object : FutureCallback<Void?> {
                     override fun onSuccess(result: Void?) {
-                        // Media3 can remove or detach the notification while the player is idle. A
-                        // room still needs an active foreground notification to keep keepalives alive.
                         if (listenTogetherForegroundRequired.value) promoteRoomForeground()
                     }
 
                     override fun onFailure(error: Throwable) {
-                        // Media3 rejected its own foreground start; do not retry it outside that path.
                     }
                 },
                 ContextCompat.getMainExecutor(this@MusicService),
@@ -2531,7 +2514,6 @@ class MusicService :
         if (foregroundStart) {
             try {
                 setupNotificationChannel()
-                // Media buttons and paused notification actions can arrive before a queue is restored.
                 promotePlaybackServiceStart(mediaNotificationProvider?.latestNotification)
             } catch (error: RuntimeException) {
                 Timber.w(error, "Playback service foreground start failed")
@@ -2549,7 +2531,6 @@ class MusicService :
             foregroundStartCleanupJob =
                 serviceScope.launch {
                     delay(10_000L)
-                    // A late self-start must not restore a dismissed or empty notification.
                     if (shouldReconcilePlaybackServiceStart(intent, media3Player)) {
                         triggerNotificationUpdate()
                     }
@@ -2801,7 +2782,6 @@ class MusicService :
                 .distinctUntilChanged()
                 .collect { foreground ->
                     if (foreground) {
-                        // Requests fail while Android restricts background network; that is not a YouTube outage.
                         streamResolver.resetExtractionBackoff()
                     } else {
                         flushPodcastProgress()
@@ -2875,7 +2855,6 @@ class MusicService :
                 pendingPlaybackClear = null
                 return launchFinalPersistence(clear)
             }
-            // A transient empty queue can still have a queued non-empty checkpoint; flush it before the scope is cancelled.
             val pendingState = lastPersistenceState ?: return finalPlaybackPersistence
             return launchFinalPersistence(playbackPersistenceWriter.request(pendingState))
         }
@@ -3119,7 +3098,6 @@ class MusicService :
                 }
                 if (equivalent != null) return@withContext PlaybackFetchResult(resource = equivalent.spotifyResource(song.id))
             }
-            // Video mode stays on across songs, but a plain song has no video of its own, so its saved file wins.
             val skipSavedAudio = wantVideo && connected && (song.isVideoSong || song.isPodcast)
             cachedAudioResource(skipSavedAudio) { audioCacheManager.getCachedPlaybackResource(song) }
                 ?.let { return@withContext PlaybackFetchResult(resource = it) }
@@ -3308,7 +3286,6 @@ class MusicService :
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // The lifetime observer retains loading and remote playback; Media3 stops non-playing sessions immediately.
         if (!::player.isInitialized) return
         playbackBenchmark.cancel()
         saveFinalPlaybackState()
@@ -3327,7 +3304,6 @@ class MusicService :
             return
         }
         playbackBenchmark.cancel()
-        // A failure while saving state must not leak the session, or the next service fails with a duplicate session ID.
         try {
             releasePlaybackState()
         } finally {
@@ -3389,9 +3365,7 @@ class MusicService :
             controllerInfo: MediaSession.ControllerInfo,
             intent: Intent,
         ): Boolean {
-            // Media3 stops the player on dismissal, which closes it and resets the position; ending the service keeps both for restore.
             if (intent.getBooleanExtra(MediaNotification.NOTIFICATION_DISMISSED_EVENT_KEY, false) && dismissalMayEndService()) {
-                // The save is async; reopening the app or pressing play meanwhile must keep the service.
                 serviceScope.launch { stopPlaybackService(::dismissalMayEndService) }
                 return true
             }
@@ -3404,7 +3378,6 @@ class MusicService :
         ): ListenableFuture<MediaSession.ConnectionResult> =
             if (packageManager.isShioriController(controller) ||
                 controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
-                // Legacy browsers block main until this future completes; startup and restore also need main.
                 Futures.immediateFuture(connectionResult(session, controller))
             } else {
                 serviceScope.future {

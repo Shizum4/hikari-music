@@ -50,8 +50,6 @@ impl Failure {
         }
     }
 
-    /// Whether the sign-in failed because there was no network, rather than because the account
-    /// was refused. A provider that was only unreachable is still the user's.
     pub fn offline(&self) -> bool {
         self.problem == Some(SignInProblem::Network)
     }
@@ -63,9 +61,6 @@ pub enum SessionState {
     Restoring,
     Authorizing(Option<SignInPrompt>),
     SignedIn(UserProfile),
-    /// The stored account could not be reached. It is still the user's, so nothing is signed
-    /// out: the app stays on whatever the library kept and on the local files, and tries the
-    /// account again by itself once the network is back.
     Offline(Failure),
     Failed(Failure),
 }
@@ -83,7 +78,6 @@ pub struct ProviderInfo {
     pub options: Vec<SignIn>,
     pub protected: bool,
     pub stored: bool,
-    /// Whether what is stored is an anonymous session rather than an account.
     pub guest: bool,
     pub active: bool,
     pub pending: bool,
@@ -115,7 +109,6 @@ pub struct Session {
     local_playback: Option<Arc<dyn PlaybackFactory>>,
     local_capabilities: Capabilities,
     local_task: Option<Task<()>>,
-    /// Whether a local scan is under way, so the UI can show its progress.
     scanning: bool,
     watch: Option<Task<()>>,
     reconnect: Option<Task<()>>,
@@ -196,7 +189,6 @@ impl Session {
         self.local_client.clone()
     }
 
-    /// The client serving a shelf, if that shelf has a provider right now.
     pub fn client_of(&self, shelf: Shelf) -> Option<Arc<dyn MusicApi>> {
         match shelf {
             Shelf::Streaming => self.client.clone(),
@@ -204,7 +196,6 @@ impl Session {
         }
     }
 
-    /// What a shelf's library is made of. The local shelf is always a catalog.
     pub fn shape_of(&self, shelf: Shelf) -> Shape {
         match shelf {
             Shelf::Streaming => self.shape,
@@ -223,8 +214,6 @@ impl Session {
         self.local_playback.clone()
     }
 
-    /// The local provider itself, so a file can be read as a track without waiting for
-    /// a scan: an explorer open may point outside every configured folder.
     pub fn local_provider(&self) -> Arc<dyn MusicProvider> {
         self.local_provider.clone()
     }
@@ -306,7 +295,6 @@ impl Session {
         Some(provider.slug())
     }
 
-    /// The likes playlist of the provider behind `slug`, when it keeps one of its own.
     pub fn likes_playlist(&self, slug: &str) -> Option<String> {
         self.providers
             .iter()
@@ -314,8 +302,6 @@ impl Session {
             .and_then(|provider| provider.likes_playlist())
     }
 
-    /// The host to try when checking whether the network is back. It is the active provider's
-    /// own, so the check never touches a service the app is not already using.
     pub fn reach(&self) -> Option<String> {
         self.providers.get(self.active?)?.reach()
     }
@@ -339,7 +325,6 @@ impl Session {
         self.provider_for(id).map(|provider| provider.slug())
     }
 
-    /// The provider an id belongs to, whichever shelf it sits on.
     pub(crate) fn provider_for(&self, id: &str) -> Option<&dyn MusicProvider> {
         match music::is_local_id(id) {
             true => Some(self.local_provider.as_ref()),
@@ -351,19 +336,14 @@ impl Session {
         self.authenticated
     }
 
-    /// Whether the active session is an anonymous guest session rather than an authenticated account.
     pub fn guest(&self) -> bool {
         self.client.is_some() && !self.authenticated
     }
 
-    /// What the live streaming provider can do beyond listing and playing. Nothing is offered
-    /// while signed out, which is what the empty set means.
     pub fn capabilities(&self) -> Capabilities {
         self.capabilities
     }
 
-    /// The same, for whichever shelf a thing belongs to. Anything that routes by id asks this
-    /// one, since the two shelves can differ: local files keep favorites but seed no station.
     pub fn capabilities_of(&self, shelf: Shelf) -> Capabilities {
         match shelf {
             Shelf::Streaming => self.capabilities,
@@ -514,15 +494,11 @@ impl Session {
         }
     }
 
-    /// Whether the active provider has an account stored, which is what tells a failed restore
-    /// from a user who signed out.
     fn stored_active(&self) -> bool {
         self.active
             .is_some_and(|index| self.providers[index].stored())
     }
 
-    /// Tries the stored account again once the network is back, for a run that started without
-    /// one. Anything but a run held up by the network is left alone.
     pub fn restore_if_offline(&mut self, cx: &mut Context<Self>) {
         if matches!(self.state, SessionState::Offline(_)) {
             self.restore(cx);
@@ -674,8 +650,6 @@ impl Session {
         if let Some(failed) = self.awaiting.or(self.active) {
             self.error = Some((failed, failure.clone()));
         }
-        // Only a restore may end up offline. A sign-in the user is watching says what went
-        // wrong on the page they started it from.
         let restoring = self.awaiting.is_none();
         self.awaiting = None;
         if let Some((index, profile)) = self.resume.take() {
@@ -705,13 +679,10 @@ impl Session {
         self.rescan_local(false, cx);
     }
 
-    /// Adds a folder to the local library, then rescans every configured folder together so
-    /// artists and albums that span more than one root merge into one, seamlessly.
     pub fn add_local_folder(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         self.add_local_folders(vec![path], cx);
     }
 
-    /// Same as [`Session::add_local_folder`], for a batch picked in one native dialog.
     pub fn add_local_folders(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let mut folders = self.local_folders.clone();
         for path in paths {
@@ -740,10 +711,6 @@ impl Session {
         self.set_local_folders(folders, cx);
     }
 
-    /// Rescans every configured local folder without changing the list, e.g. after files
-    /// changed on disk or a tag was edited. A `thorough` rescan is the one the user asked for:
-    /// it forgets what the last scan recorded, so every folder is listed and every file stat'd
-    /// again, which is the only way an edit made behind Sonora's back is noticed.
     pub fn rescan_local(&mut self, thorough: bool, cx: &mut Context<Self>) {
         if thorough {
             self.local_provider.forget_scan();
@@ -751,9 +718,6 @@ impl Session {
         self.set_local_folders(self.local_folders.clone(), cx);
     }
 
-    /// Points the local library at `folders` and scans them. A scan already under way is
-    /// cancelled first: its folders may be the ones just removed, and two scans would only
-    /// fight over the same disk.
     fn set_local_folders(&mut self, folders: Vec<PathBuf>, cx: &mut Context<Self>) {
         music::progress::cancel();
         if folders.is_empty() {
@@ -804,7 +768,6 @@ impl Session {
         }));
     }
 
-    /// Whether a local scan is under way right now.
     pub fn scanning(&self) -> bool {
         self.scanning
     }
@@ -821,8 +784,6 @@ impl Session {
     }
 }
 
-/// Whether `a` and `b` are the same directory, or one contains the other — either way, scanning
-/// both would double-count the tracks they share.
 fn overlaps(a: &Path, b: &Path) -> bool {
     let a = std::fs::canonicalize(a).unwrap_or_else(|_| a.to_path_buf());
     let b = std::fs::canonicalize(b).unwrap_or_else(|_| b.to_path_buf());

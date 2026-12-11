@@ -21,7 +21,6 @@ internal class BluetoothA2dpMonitor(
     private var address: String? = null
     private var playingState: Boolean? = null
 
-    // A missing broadcast or address is unknown, even when permission was granted.
     val playing: Boolean? get() = playingState.takeIf { registered && hasPermission() }
 
     private val receiver =
@@ -44,7 +43,6 @@ internal class BluetoothA2dpMonitor(
         }
 
     init {
-        // AudioDeviceInfo exposes the routed address only on API 28+.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && hasPermission()) {
             try {
                 ContextCompat.registerReceiver(

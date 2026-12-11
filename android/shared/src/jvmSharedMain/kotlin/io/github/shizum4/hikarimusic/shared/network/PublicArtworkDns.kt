@@ -14,7 +14,6 @@ internal fun artworkAddresses(
 ): List<InetAddress> {
     val host = hostname.lowercase().removeSuffix(".")
     val isYouTubeArtworkHost = host.endsWith(".googleusercontent.com") || host.endsWith(".ggpht.com") || host.endsWith(".ytimg.com")
-    // VPN DNS can map official CDN hosts to private addresses. HTTPS still verifies their certificates.
     if (addresses.isEmpty() ||
         (!isYouTubeArtworkHost && addresses.any { !it.isPublicArtworkAddress() })
     ) {

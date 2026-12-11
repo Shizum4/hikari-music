@@ -1,5 +1,3 @@
-//! The Listen Together dialog: start a room or join one by its code, then see the code to
-//! share and who is listening. The room itself lives in `state::Together`.
 
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, FocusHandle, Global, Render, Window, div};
@@ -7,7 +5,6 @@ use i18n::t;
 use state::{Sonora, TogetherRoom};
 use ui::{ActiveTheme as _, Button, Dismiss, FORM_CONTEXT, Input, Modal, Submit, Text};
 
-/// The length of a room code, as the hub makes them.
 const CODE: usize = 6;
 
 pub(crate) struct TogetherDialog {
@@ -27,7 +24,6 @@ impl TogetherDialog {
             let dialog = cx.new(|cx| {
                 cx.observe(&together, |_, _, cx| cx.notify()).detach();
                 let code = cx.new(|cx| Input::new("together-code-placeholder", cx));
-                // the Join button follows what is typed
                 cx.observe(&code, |_, _, cx| cx.notify()).detach();
                 Self {
                     open: false,
@@ -57,7 +53,6 @@ impl TogetherDialog {
         cx.notify();
     }
 
-    /// Joins the typed code, or opens a new room when `fresh`.
     fn join(&mut self, fresh: bool, cx: &mut Context<Self>) {
         let code = match fresh {
             true => String::new(),
@@ -192,7 +187,6 @@ impl Render for TogetherDialog {
             }))
             .on_action(cx.listener(|this, _: &Submit, _, cx| {
                 cx.stop_propagation();
-                // Enter joins the typed code; with no code it does nothing
                 this.join(false, cx);
             }))
             .child(modal)

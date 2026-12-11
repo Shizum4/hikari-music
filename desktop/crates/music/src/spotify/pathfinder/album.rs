@@ -84,7 +84,6 @@ struct Copyrights {
 #[derive(Deserialize)]
 struct Copyright {
     text: String,
-    /// `P` for the sound recording, `C` for the work.
     #[serde(rename = "type", default)]
     kind: String,
 }

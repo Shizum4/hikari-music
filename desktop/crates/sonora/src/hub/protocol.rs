@@ -1,4 +1,3 @@
-//! The profile schema and the last-writer-wins merge from protocol/check.py.
 
 use anyhow::{Result, anyhow};
 use serde_json::Value;
@@ -22,7 +21,6 @@ pub(super) fn validator() -> Result<jsonschema::Validator> {
         .map_err(|error| anyhow!("invalid embedded profile schema: {error}"))
 }
 
-/// Wire IDs are UUIDs, independently of GPUI's local profile IDs.
 pub(super) fn valid_id(id: &str) -> bool {
     id.len() == 36
         && id.bytes().enumerate().all(|(index, byte)| match index {
@@ -57,7 +55,6 @@ pub(super) fn valid_doc(validator: &jsonschema::Validator, doc: &Value) -> bool 
             })
 }
 
-// The desktop vault and reference merge use integer milliseconds and settings.
 fn uses_integer_tokens(value: &Value) -> bool {
     match value {
         Value::Number(number) => number.is_i64() || number.is_u64(),
@@ -75,7 +72,6 @@ fn canonical(value: &Value) -> Vec<u8> {
     profile_vault::canonical(value)
 }
 
-/// Merge two validated documents for the same profile.
 pub(super) fn merge(left: &Value, right: &Value) -> Value {
     debug_assert_eq!(profile_id(left), profile_id(right));
     profile_vault::merge(left, right)

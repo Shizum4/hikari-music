@@ -123,7 +123,6 @@ object SongLikeState {
     suspend fun recoverDatabaseLikes(database: MusicDatabase) {
         val settings = Settings.shared
         if (settings.databaseLikesRecoveryVersion >= DATABASE_LIKES_RECOVERY_VERSION) return
-        // Runs at startup in unguarded app scopes; a malformed setting must not crash every launch.
         try {
             val account = remoteSyncGate.withLock { currentOrderAccount(settings) }
             val songs =
@@ -205,7 +204,6 @@ object SongLikeState {
 
     private fun currentOrderAccount(settings: Settings = Settings.shared): String {
         val authUser = settings.innerTubeAuthUser
-        // Import and downloads accounts never own the likes list: it stays this device's signed-out one.
         if (settings.youTubeAccountMode != YouTubeAccountMode.FULL) return "signed-out|$authUser"
         val dataSyncId = settings.dataSyncId
         if (dataSyncId.isNotBlank()) return "$dataSyncId|$authUser"
@@ -358,7 +356,6 @@ object SongLikeState {
         }
         savePendingVotes(pending)
         songs.filter { pending[it.id] == null }.forEach { removeDislike(it.id, sync = false) }
-        // SoundCloud likes have no YouTube twin: like local files they stay through an account refresh.
         val pendingLikes = _likedSongsFlow.value.filter { it.isLocal || isSoundCloudId(it.id) || pending[it.id] == SongVote.LIKE }
         val reconciledRemote = (pendingLikes + songs.filter { pending[it.id] == null }).distinctBy(SongItem::id)
         val snapshotIds = localSnapshot.mapTo(hashSetOf(), SongItem::id)

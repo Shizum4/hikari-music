@@ -21,7 +21,6 @@ class ResizableImageDiskCache(
         if (requestedSize == 0L) {
             cache.clear()
         } else if (cache.size > requestedSize) {
-            // Coil trims a loaded journal on shutdown, not when it first reads the smaller budget.
             cache.shutdown()
             return builder.build()
         }
@@ -41,7 +40,6 @@ class ResizableImageDiskCache(
         }
 
     private fun applyPendingSize() {
-        // Open Coil snapshots/editors own files; never reopen their directory until they finish.
         if (!closed && activeHandles == 0 && delegate.maxSize != requestedSize.coerceAtLeast(1)) {
             delegate.shutdown()
             delegate = createCache()

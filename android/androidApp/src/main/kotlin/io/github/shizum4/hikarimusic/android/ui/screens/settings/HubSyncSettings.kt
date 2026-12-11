@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
@@ -59,11 +56,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
-/**
- * Settings > Sync with your PC: link this profile to a profile on the PC hub (docs/SYNC.md), see
- * whether the last sync worked and when, and sync on demand. Sync only moves the Library's
- * metadata, it never downloads, and the page says so.
- */
 @Composable
 internal fun SyncSettingsScreen(onNavigateBack: () -> Unit) {
     val context = LocalContext.current

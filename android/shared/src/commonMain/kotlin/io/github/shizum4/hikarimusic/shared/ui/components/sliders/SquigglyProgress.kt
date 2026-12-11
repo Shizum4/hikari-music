@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 
-/**
- * Squiggly slider ported from mpvEx:
- * https://github.com/marlboro-advance/mpvEx
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.components.sliders
 
@@ -122,7 +118,6 @@ internal fun SquigglyProgress(
             x = nextX
         }
 
-        // Inset the measured start so its round cap stays inside the track at every phase and thickness.
         pathMeasure.setPath(path, false)
         val length = pathMeasure.length
         visiblePath.rewind()

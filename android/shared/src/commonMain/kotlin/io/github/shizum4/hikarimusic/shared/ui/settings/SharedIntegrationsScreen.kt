@@ -387,7 +387,6 @@ private fun buildIntegrationsRegistry(
                 description = stringResource(Res.string.settings_discord_advanced_summary),
             ) {
                 settings.discordAdvancedMode = it
-                // Edit mode edits templates, which only apply while advanced mode is on.
                 if (!it) discordEditMode = false
                 notifyDiscordChanged()
             }
@@ -468,7 +467,6 @@ private fun buildIntegrationsRegistry(
                     custom("discordButton1Editor", stringResource(Res.string.discord_button_1)) {
                         DiscordTemplateEditorRow(
                             title = stringResource(Res.string.discord_button_1),
-                            // The helper resolves a cleared custom label to the localized default.
                             rendered =
                                 discordTemplateContext.renderDiscordTemplate(
                                     DiscordEditTarget.BUTTON1,
@@ -494,7 +492,6 @@ private fun buildIntegrationsRegistry(
                     custom("discordButton2Editor", stringResource(Res.string.discord_button_2)) {
                         DiscordTemplateEditorRow(
                             title = stringResource(Res.string.discord_button_2),
-                            // The helper resolves a cleared custom label to the localized default.
                             rendered =
                                 discordTemplateContext.renderDiscordTemplate(
                                     DiscordEditTarget.BUTTON2,
@@ -849,7 +846,6 @@ internal fun buildDiscordActivity(
 
 private fun Long?.orEmptyDuration(): Long = this ?: 0
 
-/** Strings the Discord presence preview, editors and refresh action share. */
 private data class DiscordPresenceStrings(
     val unknownArtist: String,
     val unknownAlbum: String,

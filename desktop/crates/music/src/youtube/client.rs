@@ -19,7 +19,6 @@ const EPISODES: &str = "SE";
 
 pub struct YouTubeClient {
     api: Arc<YtMusic>,
-    /// What downloads go through: the account's client in Downloads mode, else `api`.
     stream: Arc<YtMusic>,
     account: String,
     soundcloud: Option<Arc<SoundCloudClient>>,
@@ -101,8 +100,6 @@ impl YouTubeClient {
 }
 
 impl YouTubeClient {
-    /// The guest (visionOS) player's highest-bitrate Opus stream with a direct url, if any.
-    /// `ytmusic::YtMusic::load_audio` always prefers AAC, so downloads ask for Opus here.
     async fn best_opus(&self, track_id: &str) -> Result<Option<ytmusic::AudioFormat>> {
         let client = ytmusic::Client::VisionOs;
         let response = self.stream.player_response(track_id, client).await?;
@@ -341,9 +338,6 @@ impl MusicApi for YouTubeClient {
         self.api.rate_track(track_id, saved).await
     }
 
-    /// Downloads the best original stream: the guest player's highest-bitrate Opus when it
-    /// serves one (stored as Ogg Opus after a remux), else what the player would play, which
-    /// is AAC.
     async fn download(&self, track_id: &str) -> Result<crate::downloads::Download> {
         self.download_with_progress(track_id, &|_, _| {}).await
     }
@@ -565,8 +559,6 @@ impl MusicApi for YouTubeClient {
         Ok(self.album(album_id).await?.tracks)
     }
 
-    /// The artist's own releases without the album the page is already showing. Similar
-    /// artists stay out: the client library reads no similarity off artist pages.
     async fn album_catalogue(
         &self,
         album_id: &str,
@@ -743,8 +735,6 @@ fn collect_thumbnails(node: &serde_json::Value) -> Vec<ytmusic::Thumbnail> {
         .unwrap_or_default()
 }
 
-/// A playlist of the library as Sonora lists it: one the user made is theirs by name, and the
-/// saved-episodes list YouTube keeps for podcasts is left out.
 pub(crate) fn library_playlist(source: ytmusic::Playlist, account: &str) -> Option<Playlist> {
     if source.id == EPISODES {
         return None;

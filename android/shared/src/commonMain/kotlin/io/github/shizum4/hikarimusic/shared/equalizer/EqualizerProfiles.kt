@@ -32,7 +32,6 @@ internal fun ParametricEqBand.withAdjustedGain(gain: Double): ParametricEqBand =
         copy(gain = (round(gain * 2) / 2).coerceIn(MIN_EQUALIZER_BAND_GAIN_DB, MAX_EQUALIZER_BAND_GAIN_DB))
     }
 
-// Zero-gain peaking and shelf filters have identical numerator and denominator coefficients.
 internal fun ParametricEqBand.isIdentity(): Boolean =
     !enabled || (gain == 0.0 && (filterType == FilterType.PK || filterType == FilterType.LSC || filterType == FilterType.HSC))
 
@@ -48,7 +47,6 @@ data class EqualizerProfile(
     val outputGainDb: Double? = null,
 )
 
-// Keep storage indices stable for per-band reset and the DSP filter history.
 internal val EqualizerProfile.bandsByFrequency: List<IndexedValue<ParametricEqBand>>
     get() = bands.withIndex().sortedBy { it.value.frequency }
 
@@ -63,7 +61,6 @@ internal fun EqualizerProfile.withAdjustedBand(
     if (!old.enabled || old.frequency !in MIN_EQUALIZER_FREQUENCY..maxFrequency || frequency.isNaN()) return this
     val ordered = bandsByFrequency
     val position = ordered.indexOfFirst { it.index == index }
-    // Leave one Hz between neighbours, without moving closely spaced imported filters.
     val low =
         maxOf(
             MIN_EQUALIZER_FREQUENCY,
@@ -406,7 +403,6 @@ private val filterTypes =
         "HPQ" to FilterType.HPQ,
     )
 
-/** Parses AutoEq/Equalizer APO text; returns null for unusable or out-of-range profiles. */
 fun parseParametricEq(content: String): Pair<Double, List<ParametricEqBand>>? {
     var preamp = 0.0
     val bands = mutableListOf<ParametricEqBand>()
@@ -428,7 +424,6 @@ fun parseParametricEq(content: String): Pair<Double, List<ParametricEqBand>>? {
                 if (tokens.none { it.equals("ON", ignoreCase = true) }) continue
                 val type = tokens.firstNotNullOfOrNull { filterTypes[it.uppercase()] } ?: continue
                 val frequency = after("Fc") ?: continue
-                // Pass filters carry no gain; shelves without Q use the cookbook's S=1 slope (Q 0.707).
                 val gain = after("Gain") ?: if (type == FilterType.LPQ || type == FilterType.HPQ) 0.0 else continue
                 bands += ParametricEqBand(frequency, gain, after("Q") ?: 0.707, type)
             }

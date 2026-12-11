@@ -8,7 +8,6 @@ use ui::{ActiveTheme as _, Button, Text};
 const ICON: Pixels = px(18.);
 const REACH: Pixels = px(340.);
 
-/// Surfaces the updater without taking over the current page.
 pub(crate) struct UpdateNotice {
     updates: Entity<Updates>,
 }
@@ -33,7 +32,6 @@ impl Render for UpdateNotice {
         }
 
         let (title, detail, action) = match updates.state() {
-            // answered by the prompt: Home and Settings keep offering it
             UpdateState::Offered(_) => return div(),
             UpdateState::Ready { hub_restarted } => (
                 t!("update-ready"),
@@ -116,8 +114,6 @@ impl Render for UpdateNotice {
     }
 }
 
-/// The once-per-version update prompt over the page, like the Android splash: Update installs,
-/// Later leaves the offer on Home and in Settings.
 fn prompt(release: &state::Release, cx: &mut Context<UpdateNotice>) -> gpui::Div {
     let theme = *cx.theme();
     let lines = release.highlights.iter().map(|line| {

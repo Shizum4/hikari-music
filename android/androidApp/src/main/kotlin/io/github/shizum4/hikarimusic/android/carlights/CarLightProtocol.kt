@@ -2,8 +2,6 @@ package io.github.shizum4.hikarimusic.android.carlights
 
 import java.util.UUID
 
-// Wire protocol of Magic CarLight BLE controllers (service FFF0, write characteristic FFF3).
-// Zoned frame: 8E 07 05 03 RR GG BB 10 <zoneMask>. Plain frame: 7E 07 05 03 RR GG BB 10 EF.
 internal object CarLightProtocol {
     val SERVICE_UUID: UUID = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb")
     val WRITE_UUID: UUID = UUID.fromString("0000fff3-0000-1000-8000-00805f9b34fb")
@@ -22,7 +20,6 @@ internal object CarLightProtocol {
     enum class Family {
         ZONED,
 
-        // The device has a zoned and a plain controller, write to both.
         ZONED_AND_PLAIN,
         PLAIN,
     }
@@ -35,7 +32,6 @@ internal object CarLightProtocol {
             "MELK-O" to Family.PLAIN,
         )
 
-    // Null if the advertised name is not a supported light.
     fun familyFor(name: String?): Family? {
         if (name.isNullOrEmpty()) return null
         if (name.startsWith("MELK-O") && name.contains('W')) return null
@@ -59,7 +55,6 @@ internal object CarLightProtocol {
             last.toByte(),
         )
 
-    // zoneColors maps a zone mask to a 0xRRGGBB color. Zones with the same color share one frame.
     fun colorFrames(
         family: Family,
         zoneColors: Map<Int, Int>,
@@ -71,8 +66,6 @@ internal object CarLightProtocol {
             byColor.forEach { (rgb, mask) -> frames += colorFrame(ZONED_HEADER, rgb, mask) }
         }
         if (family != Family.ZONED) {
-            // Plain controllers have no zones. A plain-only device follows the central role, a device that also has
-            // a zoned controller mirrors the first mapped color.
             val plain = if (family == Family.PLAIN) zoneColors[ZONE_CENTRAL]?.let { it and 0xFFFFFF } else byColor.keys.firstOrNull()
             plain?.let { frames += colorFrame(PLAIN_HEADER, it, PLAIN_END) }
         }

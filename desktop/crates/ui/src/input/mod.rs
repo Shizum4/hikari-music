@@ -185,7 +185,6 @@ pub struct Input {
     hint: SharedString,
     icon: Option<SharedString>,
     compact: bool,
-    /// YouTube Music's top bar search: 42 px tall, 16 px text, a 24 px icon.
     large: bool,
     tucked: bool,
     blurred: bool,
@@ -246,10 +245,6 @@ impl Input {
         self
     }
 
-    /// Marks a field that floats over content, the settings header say. It always casts a
-    /// soft shadow, and draws as frosted glass rather than the flat secondary fill while
-    /// `blurring` is on. The flag is usually set once at construction, so the field asks
-    /// `blurring` itself at render.
     pub fn blurred(mut self) -> Self {
         self.blurred = true;
         self
@@ -274,8 +269,6 @@ impl Input {
         cx.notify();
     }
 
-    /// Draws the content as dots, or stops. Offsets stay content offsets either way, so the
-    /// caret and the selection survive the flip.
     pub fn set_masked(&mut self, masked: bool, cx: &mut Context<Self>) {
         self.masked = masked;
         cx.notify();
@@ -437,7 +430,6 @@ impl Input {
         self.erase(next_word, window, cx);
     }
 
-    /// Erases from the caret back to the start of the field (`cmd-backspace` on macOS).
     fn backspace_to_start(
         &mut self,
         _: &BackspaceToStart,
@@ -447,7 +439,6 @@ impl Input {
         self.erase(|_, _| 0, window, cx);
     }
 
-    /// Erases from the caret to the end of the field (`cmd-delete` and `ctrl-k` on macOS).
     fn delete_to_end(&mut self, _: &DeleteToEnd, window: &mut Window, cx: &mut Context<Self>) {
         self.erase(|text, _| text.len(), window, cx);
     }

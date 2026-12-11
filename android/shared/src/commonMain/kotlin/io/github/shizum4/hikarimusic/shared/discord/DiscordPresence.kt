@@ -211,7 +211,6 @@ object DiscordPresence {
 
     private fun String.truncateDiscordField(maxCodeUnits: Int): String {
         if (length <= maxCodeUnits) return this
-        // Discord applies its limits to UTF-16 code units; do not leave a lone surrogate.
         val end = if (this[maxCodeUnits - 1] in '\uD800'..'\uDBFF') maxCodeUnits - 1 else maxCodeUnits
         return substring(0, end)
     }

@@ -39,7 +39,6 @@ fun sabrAudioPlaybackChunks(
                 playbackPositionMs = playbackPositionMs,
                 onResponse = { response ->
                     onResponse?.invoke(response)
-                    // A late token can arrive during a request. Allow that response before judging its attestation.
                     if (tokenObserved && response.protectionStatus == PROTECTION_ATTESTATION_PENDING) {
                         if (!pendingReported) {
                             pendingReported = true
@@ -65,6 +64,5 @@ fun sabrAudioPlaybackChunks(
         )
     }
 
-// The first response can request a backoff before it supplies audio.
 private const val MAX_NO_PROGRESS_REQUESTS = 2
 private const val PROTECTION_ATTESTATION_PENDING = 2

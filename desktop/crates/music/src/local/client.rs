@@ -79,8 +79,6 @@ impl LocalClient {
             .collect()
     }
 
-    /// One album's tracks in playing order. The scan keeps every track in the order the
-    /// folders were walked, which is not the order an album is meant to be heard in.
     fn album_songs(&self, album_id: &str) -> Vec<Track> {
         let scanned = self.scanned.read().unwrap();
         let mut tracks: Vec<Track> = scanned
@@ -254,8 +252,6 @@ impl MusicApi for LocalClient {
                 written.push(sibling);
             }
         }
-        // A file written in place leaves its folder's time alone, so the next scan would trust
-        // the old tags. Dropping the rows here is what makes it read them again.
         self.index.forget(&written);
         Ok(())
     }
@@ -393,8 +389,6 @@ impl MusicApi for LocalClient {
         Ok(self.album_songs(album_id))
     }
 
-    /// The other albums carrying the page's artist credit. Nothing here knows one artist
-    /// from another beyond the credit string, so similarity stays out.
     async fn album_catalogue(
         &self,
         album_id: &str,
@@ -674,11 +668,9 @@ mod tests {
 
         let client = LocalClient::new(scanned, db.clone(), index);
 
-        // Star track 0 and 1
         client.set_track_saved("local:0", true).await.unwrap();
         client.set_track_saved("local:1", true).await.unwrap();
 
-        // Record a play for track 2 in plays table
         {
             let conn = db.open().unwrap();
             conn.execute(
@@ -692,7 +684,6 @@ mod tests {
         let quick = feed.quick_picks.expect("quick picks present");
         assert_eq!(quick.len(), 20);
 
-        // Starred tracks (0, 1) and most played track (2) should be present
         let ids: Vec<&str> = quick.iter().filter_map(|t| t.id.as_deref()).collect();
         assert!(ids.contains(&"local:0"));
         assert!(ids.contains(&"local:1"));

@@ -802,7 +802,6 @@ class DeviceConnectRemote(
             if (local.scrobbleSession != current.playback.scrobbleSession) {
                 controllers.filter { it !in clockPeers && it in peers }.forEach { sendSnapshot(it) }
             }
-            // Follow the audible clock after load or seek completes so controllers do not run ahead.
             val latest = canonical ?: return
             if (applyJob?.isActive != true && local.ready && local.playing && latest.playback.playing &&
                 abs(local.positionMs - targetPosition(latest)) > TARGET_REANCHOR_TOLERANCE_MS
@@ -951,7 +950,6 @@ class DeviceConnectRemote(
                     if (generation == applyGeneration) {
                         applying = false
                         applyJob = null
-                        // Paused sessions have no ticker to publish load completion.
                         if (canonical?.playback?.playing == false) localStateChanged()
                     }
                 }

@@ -25,6 +25,9 @@ sealed class Screen : NavKey {
     data object Library : Screen()
 
     @Serializable
+    data object SpotifyLibrary : Screen()
+
+    @Serializable
     data object Search : Screen()
 
     @Serializable

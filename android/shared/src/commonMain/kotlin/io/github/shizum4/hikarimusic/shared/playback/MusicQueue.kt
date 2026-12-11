@@ -157,7 +157,6 @@ class MusicQueue {
     ): SongItem? {
         if (durationSeconds <= 0L) return null
         val entry = displayedEntries.getOrNull(_currentIndex.value) ?: return null
-        // StateFlow can retain an equal published instance after restoring a snapshot.
         val current = currentItem() ?: return null
         if (current !== expectedSong || (current.duration ?: 0L) > 0L) return null
         entry.song = current.copy(duration = durationSeconds)
@@ -187,7 +186,6 @@ class MusicQueue {
         originalEntries = originalEntries + entries
         displayedEntries =
             if (isShuffled) {
-                // Inserting each song at a random upcoming position keeps later pages mixed with the loaded ones.
                 displayedEntries.toMutableList().apply {
                     val firstUpcoming = (_currentIndex.value + 1).coerceIn(0, size)
                     entries.forEach { add(Random.nextInt(firstUpcoming, size + 1), it) }

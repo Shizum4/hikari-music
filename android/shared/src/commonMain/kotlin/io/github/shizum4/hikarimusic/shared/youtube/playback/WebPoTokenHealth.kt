@@ -3,10 +3,6 @@ package io.github.shizum4.hikarimusic.shared.youtube.playback
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
-/**
- * Remembers that YouTube recently rejected web PO tokens (SABR stuck in attestation pending, or 403 on a tokenized
- * direct URL). While set, playback prefers the tokenless VISIONOS 0.1 client, which keeps playing without a token.
- */
 object WebPoTokenHealth {
     const val TOKENLESS_AUDIO_CLIENT = "VISIONOS_0_1"
     const val TOKENLESS_AUDIO_PROFILE = "VISIONOS_0_1__nopo"

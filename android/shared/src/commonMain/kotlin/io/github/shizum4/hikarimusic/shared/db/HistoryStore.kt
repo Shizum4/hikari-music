@@ -277,7 +277,6 @@ private suspend fun MusicDatabase.refreshYouTubeHistory(
         }
         val result = repository.getHistoryResult()
         requireCurrentAccount()
-        // Unseen occurrences on a failed continuation can still own the tokens or bucket matches.
         if (!result.complete) return@withLock HistorySyncOutcome.FAILED
         val dates = mutableMapOf<String, RemoteHistoryDate?>()
         val entries =

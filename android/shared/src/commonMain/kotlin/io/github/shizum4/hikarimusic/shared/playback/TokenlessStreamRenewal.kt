@@ -24,7 +24,6 @@ object TokenlessStreamRenewal {
     internal const val RETRY_DELAY_MS = 5_000L
     internal const val MAX_ATTEMPTS = 3
 
-    // Renewing swaps to a tokenized stream; while web tokens are rejected, VISIONOS 0.1 is the stream that keeps playing.
     fun needsRenewal(resource: PlaybackResource): Boolean =
         resource.profileId.endsWith("__nopo") &&
             !(resource.profileId == WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE && WebPoTokenHealth.tokensRejected()) &&
@@ -32,7 +31,6 @@ object TokenlessStreamRenewal {
 
     private val tokenlessProfiles = PlaybackClientCatalog.manifests.map { "${it.id}__nopo" }.toSet()
 
-    // Keep VISIONOS 0.1 reachable while web tokens are rejected: it is then the stream that plays through.
     private fun renewalExclusions(current: PlaybackResource): Set<String> =
         if (WebPoTokenHealth.tokensRejected()) {
             tokenlessProfiles - WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE + current.profileId

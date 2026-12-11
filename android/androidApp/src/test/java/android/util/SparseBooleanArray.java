@@ -3,7 +3,6 @@ package android.util;
 import java.util.ArrayList;
 import java.util.TreeMap;
 
-/** JVM backing for Media3 command sets; android.jar only provides throwing method stubs. */
 public final class SparseBooleanArray {
     private final TreeMap<Integer, Boolean> values = new TreeMap<>();
 

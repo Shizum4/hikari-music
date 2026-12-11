@@ -134,7 +134,6 @@ interface PlayerPlatformServices {
 
     fun copyText(text: String) {}
 
-    /** Returns null on platforms without a Spotify client. */
     suspend fun spotifyCanvas(
         title: String,
         artist: String,

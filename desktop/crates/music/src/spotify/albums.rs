@@ -87,9 +87,6 @@ fn track_ids(album: &AlbumMessage) -> Vec<String> {
         .collect()
 }
 
-/// An album entity carries its discs, so a batch of them is worth tens of megabytes. They are
-/// asked for a batch at a time and turned into models as each batch lands, which is what
-/// keeps an artist with a thousand releases from holding the lot at once.
 const ALBUM_BATCH: usize = 200;
 
 pub(crate) async fn metadata(session: &Session, uris: &[String]) -> Result<HashMap<String, Album>> {

@@ -8,24 +8,17 @@ use storage::Cache;
 use super::scan::{Look, Reading};
 use super::wire::Tagged;
 
-/// What the last scan learned about one file: when it was last written, how big it was, and what
-/// its tags produced. A file whose time and size both match is not opened again.
 pub struct Known {
     pub mtime: i64,
     pub size: u64,
     pub tagged: Tagged,
 }
 
-/// What the last scan learned about one folder. `portrait` is what `wire::artist_cover` answered
-/// for it, `None` meaning it had none rather than that nobody looked.
 pub struct Seen {
     pub mtime: i64,
     pub portrait: Option<String>,
 }
 
-/// Everything the last scan recorded, laid out for a walk: entries by path, and the children of
-/// every folder, so a folder whose time has not moved can be listed from memory instead of from
-/// the disk.
 #[derive(Default)]
 pub struct Remembered {
     pub files: HashMap<PathBuf, Known>,
@@ -40,14 +33,10 @@ pub struct Children {
 }
 
 impl Remembered {
-    /// The children a folder had, sorted, or nothing if it was never recorded.
     pub fn children(&self, folder: &Path) -> Option<&Children> {
         self.children.get(folder)
     }
 
-    /// Whether a folder is recorded with exactly this modification time, which is what makes it
-    /// safe to list from memory. A folder's time moves when an entry is added, removed or
-    /// renamed, so only an edit in place hides from it.
     pub fn unchanged(&self, folder: &Path, mtime: i64) -> bool {
         self.folders
             .get(folder)
@@ -55,8 +44,6 @@ impl Remembered {
     }
 }
 
-/// The scan index: what the last scan read, so the next one only reads what changed. It lives in
-/// the cache database beside the library snapshots, and losing it costs one slow scan.
 #[derive(Clone)]
 pub struct Index {
     cache: Cache,
@@ -67,8 +54,6 @@ impl Index {
         Self { cache }
     }
 
-    /// Reads the whole index in one go. A row whose track no longer parses, because the models
-    /// moved on, is left out and its file is read again.
     pub fn load(&self) -> Remembered {
         match self.read() {
             Ok(remembered) => remembered,
@@ -79,8 +64,6 @@ impl Index {
         }
     }
 
-    /// Records what a scan changed. A scan that found nothing new writes nothing at all, which
-    /// is the point: the steady state costs one read of the index and no write.
     pub fn save(&self, changes: &Changes) {
         if changes.is_empty() {
             return;
@@ -90,8 +73,6 @@ impl Index {
         }
     }
 
-    /// Forgets every folder, so the next scan lists them all again and stats every file. This is
-    /// what the Rescan button means: do not trust what you remember.
     pub fn distrust(&self) {
         let forgotten = self
             .cache
@@ -107,14 +88,6 @@ impl Index {
         }
     }
 
-    /// Drops what is known about these files and about every folder above them, for a caller
-    /// that has just written to them.
-    ///
-    /// The whole chain has to go. A folder is listed from the index only while its own row is
-    /// there, and that listing is built from the rows of its children, so dropping a file row
-    /// alone would read as the file having left the library, and dropping its folder alone would
-    /// read as the folder having left. Writing a file in place moves no folder's time, so this
-    /// is the only thing that tells the next scan to look again.
     pub fn forget(&self, paths: &[PathBuf]) {
         let dropped = (|| -> Result<()> {
             let connection = self.cache.open()?;
@@ -154,8 +127,6 @@ impl Index {
                 ))
             })
             .context("cannot read the file index")?;
-        // Reading the rows is quick; turning ten thousand of them back into tracks is not, and
-        // it is the whole cost of a scan that changed nothing. So it goes over threads.
         let raw: Vec<(String, String, i64, i64, String)> = rows.filter_map(Result::ok).collect();
         for (path, parent, mtime, size, tagged) in parse(raw) {
             let path = PathBuf::from(path);
@@ -223,8 +194,6 @@ impl Index {
     }
 }
 
-/// What one scan has to write back: the files and folders it read this time, and the ones that
-/// have left the disk since the last scan.
 #[derive(Default)]
 pub struct Changes {
     files: Vec<(PathBuf, Known)>,
@@ -234,9 +203,6 @@ pub struct Changes {
 }
 
 impl Changes {
-    /// Works out what moved between the index and this scan. Deletions are limited to the roots
-    /// the walk actually reached, so a folder that was offline this time keeps its rows instead
-    /// of costing a full read once it is back.
     pub(super) fn between(
         remembered: &Remembered,
         readings: &[Reading],
@@ -307,8 +273,6 @@ fn forget_rows(connection: &Connection, table: &str, paths: &[PathBuf]) -> Resul
     Ok(())
 }
 
-/// Records each file as what its tags produced. A row in any other shape fails to parse on the next
-/// scan and its file is read again.
 fn write_files(connection: &Connection, files: &[(PathBuf, Known)]) -> Result<()> {
     let mut insert = connection
         .prepare("INSERT OR REPLACE INTO local_files (path, parent, mtime, size, track) VALUES (?, ?, ?, ?, ?)")
@@ -350,8 +314,6 @@ fn write_folders(connection: &Connection, folders: &[(PathBuf, Seen)]) -> Result
     Ok(())
 }
 
-/// Turns the stored tracks back into models, a chunk of rows to a thread. A row that no longer
-/// parses keeps its path with no tags, so its folder still lists it and the file is read again.
 type Parsed = (String, String, i64, i64, Option<Tagged>);
 
 fn parse(rows: Vec<(String, String, i64, i64, String)>) -> Vec<Parsed> {

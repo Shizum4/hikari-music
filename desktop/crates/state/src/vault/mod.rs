@@ -1,7 +1,3 @@
-//! Hikari Music's own library: per-profile likes, playlists, history and downloads, kept as
-//! protocol profile documents plus a device-local file table (see `store`). The Library is
-//! virtual: liking a song or putting it in a playlist lists it without downloading anything.
-//! Files arrive only when the user asks for them, or through an import.
 
 pub mod doc;
 pub mod store;
@@ -24,9 +20,7 @@ use store::{DOWNLOADED, IMPORTED, OWN_PLAYLIST, Store, collection_reason, key_of
 
 pub use store::FileEntry;
 
-/// How often followed playlists are checked for new songs while the app runs.
 const SYNC_EVERY: Duration = Duration::from_secs(3 * 60 * 60);
-/// How often the window re-reads the profile document the hub may have changed.
 const HUB_POLL: Duration = Duration::from_secs(5);
 static ALBUM_SLOTS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(3);
 
@@ -91,7 +85,6 @@ impl Vault {
             if matches!(event, SessionEvent::SignedIn) && session.read(cx).client().is_some() {
                 this.resume(cx);
                 this.sync_playlists(cx);
-                // Full mode keeps the Library merged with the account at every start
                 if account_mode() == Some(AccountMode::Full) {
                     this.import_account(false, cx);
                 }
@@ -106,7 +99,6 @@ impl Vault {
                 }
             }
         });
-        // The hub merges phone edits into the same files; pick them up while the window runs.
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(HUB_POLL).await;
@@ -133,8 +125,6 @@ impl Vault {
         vault
     }
 
-    /// Merges in what the hub received from other devices. Library edits stay virtual; nothing
-    /// is downloaded here.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
         if self.session.read(cx).provider_slug() == Some("spotify") {
             return;
@@ -146,12 +136,10 @@ impl Vault {
         }
     }
 
-    /// The current profile's local id.
     pub fn profile(&self, cx: &gpui::App) -> String {
         self.profiles.read(cx).current_id().to_owned()
     }
 
-    /// The current profile's sync id (its document's `profile.id`), which the hub knows it by.
     pub fn sync_id(&mut self, cx: &gpui::App) -> String {
         let profile = self.profile(cx);
         self.store.doc(&profile).profile.id.clone()
@@ -161,9 +149,7 @@ impl Vault {
         self.store.root()
     }
 
-    // What the Library shows.
 
-    /// The current profile's Library, downloaded or virtual, newest first.
     pub fn tracks(&mut self, cx: &gpui::App) -> Vec<Track> {
         let profile = self.profile(cx);
         let doc = self.store.doc(&profile);
@@ -198,7 +184,6 @@ impl Vault {
         rows.into_iter().map(|(_, track)| track).collect()
     }
 
-    /// The file a song of the current Library is kept in, once downloaded.
     pub fn file(&self, track_id: &str, cx: &gpui::App) -> Option<PathBuf> {
         let entry = self.store.entry(track_id)?;
         if !entry
@@ -227,8 +212,6 @@ impl Vault {
             .collect()
     }
 
-    /// The current profile's Home sections from its own likes and history: from your likes,
-    /// played most, back in rotation, each as app tracks.
     pub fn taste(&mut self, cx: &gpui::App) -> [Vec<Track>; 3] {
         let profile = self.profile(cx);
         let taste = taste::taste(self.store.doc(&profile), store::now());
@@ -286,7 +269,6 @@ impl Vault {
             .collect()
     }
 
-    /// The current profile's own playlists as the app's playlists, newest first.
     pub fn playlists(&mut self, cx: &gpui::App) -> Vec<Playlist> {
         let profile = self.profile(cx);
         let owner = self.profiles.read(cx).current().name.clone();
@@ -320,7 +302,6 @@ impl Vault {
             .collect()
     }
 
-    /// An own playlist's songs, with full metadata where the file table has it.
     pub fn playlist_tracks(&mut self, id: &str, cx: &gpui::App) -> Option<Vec<Track>> {
         if is_liked_playlist(id) {
             return Some(self.liked_tracks(cx));
@@ -341,14 +322,12 @@ impl Vault {
         )
     }
 
-    /// Whether an own playlist follows a remote one and is kept in sync with it.
     pub fn following(&self, id: &str, cx: &gpui::App) -> Option<bool> {
         let profile = self.profile(cx);
         let playlist = self.store.peek(&profile)?.playlists.get(id)?.live()?;
         playlist.source_id.as_ref().map(|_| playlist.keep_in_sync)
     }
 
-    /// Whether the current profile's Library holds the song, downloaded or on its way.
     pub fn holds(&self, track_id: &str, cx: &gpui::App) -> bool {
         let profile = self.profile(cx);
         self.store
@@ -360,7 +339,6 @@ impl Vault {
         self.downloads.read(cx).is_downloading(track_id)
     }
 
-    // Likes.
 
     pub fn like_track(&mut self, track: Track, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
@@ -374,7 +352,6 @@ impl Vault {
         cx.notify();
     }
 
-    /// Likes an album and lists all of it, without downloading it.
     pub fn like_album(&mut self, album: Album, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         let item = ref_of(&album.id, &album.name, &album.artists, album.cover.clone());
@@ -416,7 +393,6 @@ impl Vault {
             .liked_collection(&profile, "playlist", &key_of(id))
     }
 
-    /// Likes a remote playlist: it is followed as an own copy, without downloading it.
     pub fn like_playlist(&mut self, playlist: Playlist, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         let item = ref_of(
@@ -429,7 +405,6 @@ impl Vault {
         self.follow_playlist(playlist, false, cx);
     }
 
-    /// Unlikes a remote playlist and lets go of the copies that follow it.
     pub fn unlike_playlist(&mut self, id: &str, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         let key = key_of(id);
@@ -442,9 +417,7 @@ impl Vault {
         cx.notify();
     }
 
-    // Tools.
 
-    /// Downloads `tracks` into the current profile's Library without liking them.
     pub fn download(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         self.download_for(&profile, tracks.into_iter().map(single).collect(), false, cx);
@@ -455,7 +428,6 @@ impl Vault {
         self.download_for(&profile, vec![single(track)], true, cx);
     }
 
-    /// Holds an open album's tracks in the displayed order, preserving their album numbers.
     pub fn download_album_tracks(&mut self, tracks: Vec<Track>, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         self.download_for(&profile, tracks, false, cx);
@@ -483,7 +455,6 @@ impl Vault {
         self.hold_album(self.profile(cx), album_id, DOWNLOADED.to_owned(), None, cx);
     }
 
-    /// Downloads the artist's discography and their top songs.
     pub fn download_artist(&mut self, artist_id: String, cx: &mut Context<Self>) {
         let Some(client) = self.client(cx) else {
             return;
@@ -526,7 +497,6 @@ impl Vault {
         .detach();
     }
 
-    /// Downloads a remote playlist as an own copy that follows it.
     pub fn download_playlist(
         &mut self,
         playlist: Playlist,
@@ -537,7 +507,6 @@ impl Vault {
         self.follow_playlist(playlist, false, cx);
     }
 
-    /// Follows a remote playlist as an own copy; `download` also fetches its songs.
     fn follow_playlist(&mut self, playlist: Playlist, download: bool, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         let source = key_of(&playlist.id);
@@ -555,7 +524,6 @@ impl Vault {
         self.refresh_copy(profile, own, playlist.id, download, cx);
     }
 
-    /// Turns "Keep in sync" on or off for an own copy of a remote playlist.
     pub fn set_keep_in_sync(&mut self, id: &str, keep: bool, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         self.store.set_keep_in_sync(&profile, id, keep);
@@ -565,7 +533,6 @@ impl Vault {
         }
     }
 
-    /// Fetches the songs added to every followed playlist kept in sync, for every profile.
     pub fn sync_playlists(&mut self, cx: &mut Context<Self>) {
         if self.session.read(cx).provider_slug() == Some("spotify") {
             return;
@@ -592,14 +559,12 @@ impl Vault {
             .can_forget(self.profiles.read(cx).current_id(), &key_of(track_id))
     }
 
-    /// Removes direct holds and preserves playlist or album membership.
     pub fn forget(&mut self, track_id: &str, cx: &mut Context<Self>) {
         let profile = self.profile(cx);
         self.store.forget(&profile, &key_of(track_id));
         cx.notify();
     }
 
-    // Own playlists.
 
     pub fn create_playlist(
         &mut self,
@@ -654,7 +619,6 @@ impl Vault {
         cx.notify();
     }
 
-    /// Adds an album's songs to an own playlist, reading them first.
     pub fn add_album_to_playlist(&mut self, id: String, album_id: String, cx: &mut Context<Self>) {
         let Some(client) = self.client(cx) else {
             return;
@@ -712,7 +676,6 @@ impl Vault {
         cx.notify();
     }
 
-    // Settings.
 
     pub fn keeps_on_unlike(&mut self, cx: &gpui::App) -> bool {
         let profile = self.profile(cx);
@@ -725,15 +688,11 @@ impl Vault {
         cx.notify();
     }
 
-    // Import.
 
     pub fn importing(&self) -> bool {
         self.importing.is_some()
     }
 
-    /// Reads the connected YouTube Music account's library and merges it into the current
-    /// profile (see `apply_account`), without downloading. In Import mode the account is
-    /// forgotten afterwards. `announce` toasts the outcome.
     pub fn import_account(&mut self, announce: bool, cx: &mut Context<Self>) {
         if self.importing.is_some() {
             return;
@@ -781,7 +740,6 @@ impl Vault {
         cx.notify();
     }
 
-    /// Imports Spotify songs as local library entries with portable track IDs.
     pub fn import_spotify(&mut self, cx: &mut Context<Self>) {
         let session = self.session.read(cx);
         if self.importing.is_some() || session.is_pending() {
@@ -832,8 +790,6 @@ impl Vault {
         cx.notify();
     }
 
-    /// The YouTube playlist an own playlist was imported from, while the account is in Full
-    /// mode: edits to it go to the account too.
     fn account_playlist(&mut self, profile: &str, id: &str) -> Option<String> {
         if account_mode() != Some(AccountMode::Full) {
             return None;
@@ -842,8 +798,6 @@ impl Vault {
         source.strip_prefix("yt:").map(str::to_owned)
     }
 
-    /// Sends a change made here to the account, in Full mode only. The only path, with
-    /// `Library`'s likes, by which this app writes to Google.
     fn push(
         &self,
         cx: &gpui::App,
@@ -869,7 +823,6 @@ impl Vault {
         });
     }
 
-    /// Imports a YouTube Music Takeout folder into the current profile (see `apply_takeout`).
     pub fn import_takeout(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         if self.importing.is_some() {
             return;
@@ -917,8 +870,6 @@ impl Vault {
         cx.notify();
     }
 
-    /// Moves the audio files under `source` into the music folder (see `music::import`) and
-    /// puts them in the current profile's Library. The caller has already confirmed.
     pub fn import(&mut self, plan: ImportPlan, profile: String, cx: &mut Context<Self>) {
         if self.importing.is_some() {
             return;
@@ -984,13 +935,10 @@ impl Vault {
         cx.notify();
     }
 
-    /// How many downloaded files a move of the music folder would carry.
     pub fn placed_count(&self) -> usize {
         self.store.placed_paths().len()
     }
 
-    /// Moves every downloaded file to `to`, then makes it the music folder. Refused while an
-    /// import, a move or a download runs, since a file landing mid-move would be left behind.
     pub fn relocate(&mut self, to: std::path::PathBuf, cx: &mut Context<Self>) {
         if self.importing.is_some() || self.downloads.read(cx).active() {
             Toasts::about(Outcome::Failed, "toast-relocate-busy", String::new(), cx);
@@ -1039,7 +987,6 @@ impl Vault {
         cx.notify();
     }
 
-    // Internals.
 
     fn client(&self, cx: &gpui::App) -> Option<Arc<dyn MusicApi>> {
         self.session.read(cx).client()
@@ -1057,7 +1004,6 @@ impl Vault {
             .update(cx, |downloads, cx| downloads.download(tracks, priority, cx));
     }
 
-    /// Restarts the downloads a previous run left unfinished.
     fn resume(&mut self, cx: &mut Context<Self>) {
         let mut unfinished = self.store.unfinished();
         self.downloads.update(cx, |downloads, cx| {
@@ -1069,7 +1015,6 @@ impl Vault {
         self.fetch(unfinished, cx);
     }
 
-    /// Reads an album's songs and holds them for `reason`, numbered as the album numbers them.
     fn hold_album(
         &mut self,
         profile: String,
@@ -1115,8 +1060,6 @@ impl Vault {
         task.detach();
     }
 
-    /// Reads remote playlist `remote` and adds what own copy `own` is missing. Only a download
-    /// copy fetches the new files; a followed like stays virtual.
     fn refresh_copy(
         &mut self,
         profile: String,
@@ -1166,7 +1109,6 @@ impl Vault {
     }
 }
 
-/// Resolves a remote song to the local engine's source id while preserving the queue's id.
 pub(crate) fn downloaded_source(id: &str, cx: &gpui::App) -> Option<String> {
     let path = cx
         .try_global::<crate::Sonora>()?
@@ -1176,17 +1118,14 @@ pub(crate) fn downloaded_source(id: &str, cx: &gpui::App) -> Option<String> {
     Some(format!("{}{}", music::LOCAL_TRACK_PREFIX, path.display()))
 }
 
-/// Whether `id` names one of the profile's own playlists rather than a YouTube one.
 pub fn is_own_playlist(id: &str) -> bool {
     id.starts_with(OWN_PLAYLIST)
 }
 
-/// The Liked songs tile, which lists the likes and cannot be edited like a real playlist.
 pub fn is_liked_playlist(id: &str) -> bool {
     id == store::LIKED_PLAYLIST
 }
 
-/// A song picked on its own, whose list position is not an album track number.
 fn single(mut track: Track) -> Track {
     track.track_number = 0;
     track
@@ -1227,7 +1166,6 @@ fn album_of(item: &DocRef) -> Album {
     }
 }
 
-/// An imported file's track: its tags, else its file name.
 fn imported_track(path: &std::path::Path, tagged: Option<Track>) -> Track {
     tagged.unwrap_or_else(|| {
         let mut track = store::app_track(&doc::DocTrack {
@@ -1247,8 +1185,6 @@ fn imported_track(path: &std::path::Path, tagged: Option<Track>) -> Track {
     })
 }
 
-/// `hikari-music --import <folder>`: the Settings import without the window, into the current
-/// profile. Returns how many files moved and how many sources could not be removed.
 pub fn import_folder(source: &std::path::Path) -> anyhow::Result<(usize, usize)> {
     let state = dirs::state_dir()
         .unwrap_or_else(std::env::temp_dir)
@@ -1273,8 +1209,6 @@ pub fn import_folder(source: &std::path::Path) -> anyhow::Result<(usize, usize)>
     Ok((count, remaining))
 }
 
-/// Looks up full details (cover, duration, album) of every song a Takeout likes or lists, six at
-/// a time. Songs that fail keep the Takeout's own title and artist.
 pub async fn resolve_takeout(
     client: Option<Arc<dyn MusicApi>>,
     takeout: &music::takeout::Takeout,
@@ -1298,9 +1232,6 @@ pub async fn resolve_takeout(
         .await
 }
 
-/// Puts a Takeout into `profile`'s library: library songs become likes, playlists become own
-/// playlists (an existing one with the same name is left alone), YouTube Music plays go into
-/// history. Nothing is downloaded: the Library stays virtual.
 pub fn apply_takeout(
     store: &mut Store,
     profile: &str,
@@ -1358,16 +1289,10 @@ pub fn apply_takeout(
     store.flush();
 }
 
-/// The connected account's mode, if one is connected.
 pub fn account_mode() -> Option<AccountMode> {
     music::youtube::account::load().map(|account| account.mode)
 }
 
-/// Merges an account's library into `profile` without downloading, and returns how many
-/// entries it added. Anything the profile already has, or had and removed, is left as it is,
-/// so an import never duplicates a like or brings back one taken away here. A playlist merges
-/// into the own playlist imported from it before, else into one with the same name, else
-/// becomes a new own playlist, and only songs it lacks are added.
 pub fn apply_account(
     store: &mut Store,
     profile: &str,
@@ -1376,7 +1301,6 @@ pub fn apply_account(
     store.defer();
     let mut added = 0;
     let doc = store.doc(profile).clone();
-    // oldest first, so the account's newest like is the newest here too
     for track in library.likes.iter().rev() {
         if track.id.as_deref().is_some_and(|id| !doc.likes.songs.contains_key(&key_of(id))) {
             store.like_track(profile, track);
@@ -1439,8 +1363,6 @@ pub fn apply_account(
     added
 }
 
-/// `hikari-music --import-takeout <folder>`: the Settings import without the window, into the
-/// current profile. Run it while the window is closed; the Library is virtual, so nothing downloads.
 pub async fn import_takeout_headless(
     folder: &std::path::Path,
     client: Option<Arc<dyn MusicApi>>,
@@ -1472,9 +1394,6 @@ fn takeout_track(song: &music::takeout::Song) -> Track {
     })
 }
 
-/// `hikari-music --like-playlist <link or id>`: likes every song of a public or unlisted
-/// playlist in the current profile (the Library is virtual, nothing downloads). For bringing
-/// over YouTube Music likes, which a signed-out app cannot read. Run it with the window closed.
 pub async fn like_playlist_headless(
     playlist: &str,
     client: Arc<dyn MusicApi>,
@@ -1495,7 +1414,6 @@ pub async fn like_playlist_headless(
     let profile = crate::Profiles::load(state.clone()).current_id().to_owned();
     let mut store = Store::load(state.join("library"), music::downloads::music_dir());
     store.defer();
-    // Oldest first, so the playlist's first song ends up the newest like.
     for track in tracks.iter().rev() {
         store.like_track(&profile, track);
     }
@@ -1503,8 +1421,6 @@ pub async fn like_playlist_headless(
     Ok(tracks.len())
 }
 
-/// Live likes, the newest like first, as YouTube Music and the phone list them. The map is keyed
-/// by id, so without this the PC listed them in id order.
 fn newest_first<T>(entries: &std::collections::BTreeMap<String, doc::Entry<T>>) -> Vec<(u64, &T)> {
     let mut live: Vec<(u64, &T)> = entries
         .values()
@@ -1517,7 +1433,6 @@ fn newest_first<T>(entries: &std::collections::BTreeMap<String, doc::Entry<T>>) 
     live
 }
 
-/// Document stamps are milliseconds, the app's `added_at` seconds.
 fn seconds(at: u64) -> i64 {
     (at / 1000) as i64
 }
@@ -1593,7 +1508,6 @@ mod account_import_tests {
             ],
             ..AccountLibrary::default()
         };
-        // b liked, b into Road, a new playlist with c
         assert_eq!(super::apply_account(&mut store, "p", &library), 3);
         let doc = store.doc("p").clone();
         assert!(doc.likes.songs["yt:bbbbbbbbbbb"].live().is_some());
@@ -1601,7 +1515,6 @@ mod account_import_tests {
         let road = store.playlist("p", &mine).unwrap();
         assert_eq!(road.items.len(), 2);
         assert_eq!(store.playlists("p").len(), 2);
-        // a second run adds nothing
         assert_eq!(super::apply_account(&mut store, "p", &library), 0);
     }
 }

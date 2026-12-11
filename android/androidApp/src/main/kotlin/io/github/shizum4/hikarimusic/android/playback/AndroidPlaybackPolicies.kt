@@ -309,7 +309,6 @@ internal fun shouldRequestQueueVideo(
     return isVideoModeActive ?: (isVideoSong && !isPodcast)
 }
 
-// With music videos turned off, a requested video plays its own audio; only Song mode trades it for the album track.
 internal fun canSwapToAudioCounterpart(
     videoPlaybackEnabled: Boolean,
     networkConnected: Boolean,
@@ -441,7 +440,6 @@ internal fun androidVideoMaxHeight(
         resolvedMaxHeight
     }
 
-/** SABR pacing understates capacity; only stalls step down, to at most half the current bitrate. */
 internal fun nextAutoSabrVideoVariant(
     variants: List<SabrVideoVariant>,
     currentHeight: Int,

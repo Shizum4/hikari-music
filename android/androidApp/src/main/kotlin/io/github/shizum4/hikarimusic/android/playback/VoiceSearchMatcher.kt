@@ -86,13 +86,12 @@ internal object VoiceSearchMatcher {
         val titleCoverage = matchedTitle.toDouble() / titleTokens.size
         val queryCoverage = matchedQuery.toDouble() / queryTokens.size
         return if (titleCoverage + queryCoverage > 0) {
-            (2.0 * titleCoverage * queryCoverage) / (titleCoverage + queryCoverage) // harmonic mean
+            (2.0 * titleCoverage * queryCoverage) / (titleCoverage + queryCoverage)
         } else {
             0.0
         }
     }
 
-    // Keep decomposed accents from being split off as punctuation.
     private fun normalizedLowercase(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFC).lowercase()
 
     private fun tokenize(text: String): List<String> =
@@ -101,7 +100,6 @@ internal object VoiceSearchMatcher {
             .split(Regex("\\s+"))
             .filter { it.isNotBlank() }
 
-    /** Uses Jaro-Winkler distance for token similarity. */
     internal fun jaroWinkler(
         s1: String,
         s2: String,

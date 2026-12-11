@@ -34,7 +34,6 @@ struct Paging {
     offset: usize,
 }
 
-/// Every row of Your Library, most recently played first, each saying whether it is pinned.
 pub(crate) async fn library(session: &Session) -> Result<Vec<PinTarget>> {
     let mut result = Vec::new();
     let mut seen = HashSet::new();

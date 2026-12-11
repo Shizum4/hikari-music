@@ -138,7 +138,6 @@ internal class ReadThroughAudio(
             job.cancel()
             requests.values.forEach { it.metadata.cancel() }
             changes.value++
-            // All file access holds this lock, so eviction can reclaim disk space synchronously.
             closeFile()
         }
 
@@ -169,7 +168,6 @@ internal class ReadThroughAudio(
                             }
                             val result =
                                 if (currentResource.isSabr) {
-                                    // shortcut: prepare the whole SABR file, use progressive fragments when startup latency requires it.
                                     val size = fetchSabrAudio(client, currentResource, maxBytes, write = writeBytes)
                                     AudioRangeResult(currentResource.mimeType, size, size, partial = false)
                                 } else {
@@ -180,7 +178,6 @@ internal class ReadThroughAudio(
                                         expected,
                                         maxBytes,
                                         onResponse = { mime, size, partial ->
-                                            // AVFoundation needs a length before decoding; leave unbounded streams to native HTTPS.
                                             checkNotNull(size) { "Playback capture requires an audio length" }
                                             val context = currentCoroutineContext()
                                             synchronized(lock) {

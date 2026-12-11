@@ -1,13 +1,11 @@
 #!/bin/bash
 set -e
 
-# Set working directory to the script's directory
 pushd "$(dirname "$(readlink -f "$0")")" > /dev/null
 trap 'popd > /dev/null 2>&1' EXIT
 
 echo "Current directory inside script: $(pwd)"
 
-# Check if required tools are installed
 if ! command -v flatpak-cargo-generator >/dev/null 2>&1; then
     echo "=========================================================================="
     echo " ERROR: 'flatpak-cargo-generator' is not installed or not in PATH."
@@ -21,7 +19,6 @@ if ! command -v flatpak-cargo-generator >/dev/null 2>&1; then
     exit 1
 fi
 
-# Generate cargo-sources
 echo "==> Generating cargo-sources.json..."
 flatpak-cargo-generator -o cargo-sources.json ../Cargo.lock
 

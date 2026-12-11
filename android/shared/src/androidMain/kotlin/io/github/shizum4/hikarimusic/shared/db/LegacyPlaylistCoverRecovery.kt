@@ -59,13 +59,11 @@ internal fun recoverLegacyPlaylistCovers(
                     statement.bindText(5, uri)
                     statement.step()
                 }
-            // Once the write succeeds, never delete a possibly referenced file on a later query failure.
             created = null
             connection.prepare("SELECT changes()").use { statement ->
                 if (statement.step() && statement.getLong(0) == 0L) created = destination
             }
         } catch (error: Exception) {
-            // A missing or unreadable old cache entry must not prevent opening the library.
             Log.w("LegacyPlaylistCover", "Could not recover a legacy playlist cover", error)
         } finally {
             created?.delete()

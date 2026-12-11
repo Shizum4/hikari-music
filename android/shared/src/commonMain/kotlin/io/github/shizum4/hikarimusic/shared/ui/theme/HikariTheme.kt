@@ -1,9 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- *
- * Hikari's skin, copied from Hikari's android/common/src/app/tubehaus/ui/Theme.kt (not eyeballed):
- * its dark scheme, then its pure black copy ("black", mode 3), then TubeTheme's "ember" accent overlay.
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.theme
 
@@ -19,7 +13,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Hikari's default accent, "ember" (dark side) */
 val HikariAccent = Color(0xFFFFBB80)
 
 private val hikariDark =
@@ -46,12 +39,6 @@ private val hikariDark =
         error = Color(0xFFFF4E45),
     )
 
-/**
- * Hikari's "black" scheme with the ember accent. Roles Hikari never sets (primaryContainer, tertiary,
- * surfaceDim/Bright, inverse) would fall back to Material's baseline purple, which the inherited
- * expressive widgets use, so they are filled from Hikari's own tokens: containers from its greys,
- * tertiary from the accent.
- */
 val HikariColorScheme: ColorScheme =
     hikariDark.copy(
         background = Color.Black,
@@ -61,12 +48,10 @@ val HikariColorScheme: ColorScheme =
         surfaceVariant = Color(0xFF1C1D20),
         surfaceContainer = Color(0xFF141517),
         surfaceContainerHigh = Color(0xFF232428),
-        // TubeTheme's accent overlay (mode 3, "ember", dark)
         secondary = HikariAccent,
         onSecondary = Color(0xFF171413),
         secondaryContainer = HikariAccent.copy(alpha = 0.18f),
         onSecondaryContainer = HikariAccent,
-        // roles Hikari leaves unset
         surfaceDim = Color.Black,
         surfaceBright = Color(0xFF232428),
         primaryContainer = Color(0xFF232428),
@@ -82,7 +67,6 @@ val HikariColorScheme: ColorScheme =
         scrim = Color.Black,
     )
 
-/** Hikari: rounder everything, menus 16, cards 18, sheets and dialogs 24 */
 val HikariShapes =
     Shapes(
         extraSmall = RoundedCornerShape(12.dp),
@@ -92,7 +76,6 @@ val HikariShapes =
         extraLarge = RoundedCornerShape(24.dp),
     )
 
-/** Hikari's type(): YouTube's sizes (titles 14 to 20sp in medium and bold, details 12sp), no tightening */
 fun hikariTypography(f: FontFamily?): Typography {
     val d = Typography()
 

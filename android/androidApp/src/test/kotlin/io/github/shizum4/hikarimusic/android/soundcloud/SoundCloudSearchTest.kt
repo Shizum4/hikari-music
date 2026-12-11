@@ -7,7 +7,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SoundCloudSearchTest {
-    // Reduced api-v2 search/tracks answer: one full track, one Go+ preview, one snipped-only, one blocked.
     private val response =
         """
         {"collection":[
@@ -91,6 +90,6 @@ class SoundCloudSearchTest {
         val user = NewPipeSoundCloud.parseUser(Json.parseToJsonElement("""{"id":7,"username":"Aimer"}""").jsonObject)!!
         assertEquals("sc:user:7", user.id)
         val track = NewPipeSoundCloud.parseSearch(Json.parseToJsonElement(response).jsonObject).single()
-        assertEquals(null, track.artists.single().id) // the fixture's user has no id
+        assertEquals(null, track.artists.single().id)
     }
 }

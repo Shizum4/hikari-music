@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.playback
 
@@ -17,7 +14,6 @@ import io.github.shizum4.hikarimusic.shared.api.lyrics.LyricsUtils
 import timber.log.Timber
 import java.io.File
 
-/** The `.lrc` lyrics file kept next to a downloaded song in Music/Hikari, so other players and the PC find it too. */
 internal object LyricsSidecar {
     private const val TAG = "LyricsSidecar"
     private const val PROVIDER = "com.android.externalstorage.documents"
@@ -63,7 +59,6 @@ internal object LyricsSidecar {
         }
     }
 
-    /** [audioPath] is the stored download: a MediaStore content URI, or a file path before Android 10. */
     fun write(
         context: Context,
         audioPath: String,
@@ -131,7 +126,6 @@ internal object LyricsSidecar {
         }.onFailure { Timber.tag(TAG).w(it, "could not delete lyrics beside %s", audioPath) }
     }
 
-    /** RELATIVE_PATH (with trailing slash, as MediaStore stores it) and file name without extension. */
     private fun location(
         context: Context,
         audioPath: String,
@@ -154,7 +148,6 @@ internal object LyricsSidecar {
 
     private fun filesUri(): Uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
-    /** Line-synced LRC from whatever format the provider returned; null when there are no timed lines. */
     internal fun toLrc(lyrics: String): String? {
         val lines = LyricsUtils.parseLyrics(lyrics).filterNot { it.isBackground }
         if (lines.isEmpty() || lines.all { it.time <= 0L }) return null

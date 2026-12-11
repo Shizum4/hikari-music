@@ -1,15 +1,3 @@
-/**
- * DeviceConnect wire protocol.
- *
- * Transport: WebSocket text frames carrying a JSON [DcWire] envelope. The payload
- * is either:
- *  - cleartext JSON for [DcMessageTypes.HELLO_COMMIT] followed by
- *    [DcMessageTypes.HELLO], which reveals the committed ephemeral ECDH material, or
- *  - base64( IV(12) || AES-GCM ciphertext ) of a JSON payload (every other message).
- *
- * This is an independent protocol from ListenTogether (whose proto is read-only);
- * we reuse the *patterns* (envelope + kotlinx-serialization) only.
- */
 
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 
@@ -47,7 +35,6 @@ object DcMessageTypes {
         )
 }
 
-/** Encrypted sequence numbers increase per sender; zero is reserved for cleartext handshakes. */
 @Serializable
 data class DcWire(
     val type: String,

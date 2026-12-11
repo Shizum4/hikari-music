@@ -238,7 +238,6 @@ internal fun RemoteViews.setWidgetProgress(
         setViewVisibility(ids.stop, View.GONE)
         setProgressBar(ids.bar, WIDGET_PROGRESS_MAX, (fraction * WIDGET_PROGRESS_MAX).toInt(), false)
     } else {
-        // RemoteViews cannot tint ProgressBar below API 31; clip ImageViews keep setColorFilter.
         setViewVisibility(ids.bar, View.GONE)
         setViewVisibility(ids.track, View.VISIBLE)
         setViewVisibility(ids.fill, View.VISIBLE)

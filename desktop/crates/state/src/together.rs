@@ -1,5 +1,3 @@
-//! Listen Together over the hub: one WebSocket room (docs/SYNC.md), the members in it, and
-//! playback kept in step with whatever anyone in the room plays, pauses, seeks or queues.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -14,20 +12,15 @@ use crate::vault::doc::DocTrack;
 use crate::vault::store::{app_track, doc_track};
 use crate::{Io, Playback, PlaybackState, Profiles, Queue};
 
-/// Where the hub listens when nothing else is said: this PC runs it.
 const HUB: &str = "http://127.0.0.1:8797";
-/// How far the sound may drift from the room before it is seeked back in step.
 const DRIFT: Duration = Duration::from_millis(1500);
-/// The pauses before each try to rejoin after the socket dropped.
 const REJOIN: [Duration; 3] = [
     Duration::from_secs(2),
     Duration::from_secs(5),
     Duration::from_secs(10),
 ];
-/// The most tracks a queue frame may carry, the hub's limit.
 const MAX_TRACKS: usize = 500;
 
-/// Where the room stands, for the panel to draw.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Room {
     #[default]
@@ -37,12 +30,9 @@ pub enum Room {
         code: String,
         members: Vec<String>,
     },
-    /// The hub refused or could not be reached; the reason is the hub's, in English.
     Failed(String),
 }
 
-/// One room state as the hub stamps it: what plays, where it was at hub time `at`, and who
-/// set it.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 struct Shared {
     track: DocTrack,
@@ -75,7 +65,6 @@ enum Incoming {
     Error {
         error: String,
     },
-    /// Chat, which the panel does not show.
     #[serde(other)]
     Other,
 }
@@ -101,35 +90,26 @@ enum Outgoing<'a> {
     Leave {},
 }
 
-/// What the socket task tells the entity.
 enum Wire {
     Frame(Incoming),
     Closed(Option<String>),
 }
 
-/// The Listen Together client. Holds at most one room; leaving drops the socket.
 pub struct Together {
     playback: Entity<Playback>,
     queue: Entity<Queue>,
     profiles: Entity<Profiles>,
     io: Io,
     room: Room,
-    /// The code to rejoin, and the member id the hub gave, after a dropped socket.
     joined: Option<(String, String)>,
-    /// Hub clock minus this clock, in ms, from the last welcome.
     skew: i64,
     send: Option<UnboundedSender<String>>,
     task: Option<Task<()>>,
     tries: usize,
-    /// The last state this client sent, so the hub's echo of it is not applied back.
     sent: Option<(String, u64, bool)>,
-    /// The last state applied from the room, so the playback it causes is not sent back.
     applied: Option<Shared>,
-    /// A room state for a track that is still loading, applied once it starts.
     pending: Option<Shared>,
-    /// The room's queue, which the next track change from the room plays from.
     shared_queue: Vec<DocTrack>,
-    /// The queue as last sent or applied, by key and index, so an unchanged one is not resent.
     last_queue: Option<(Vec<String>, usize)>,
 }
 
@@ -168,7 +148,6 @@ impl Together {
         &self.room
     }
 
-    /// Opens a new room (`code` empty) or joins the one with that 6-letter code.
     pub fn join(&mut self, code: &str, cx: &mut Context<Self>) {
         let code = code.trim().to_ascii_uppercase();
         self.leave(cx);
@@ -176,7 +155,6 @@ impl Together {
         self.connect(code, None, cx);
     }
 
-    /// Leaves the room, telling the hub so it retires this member.
     pub fn leave(&mut self, cx: &mut Context<Self>) {
         if let Some(send) = self.send.take() {
             send.send(frame(&Outgoing::Leave {})).ok();
@@ -224,8 +202,6 @@ impl Together {
         }));
     }
 
-    /// The socket closed. A room that was joined is rejoined a few times with the same member
-    /// id; anything else is reported.
     fn closed(&mut self, reason: Option<String>, cx: &mut Context<Self>) {
         self.send = None;
         let retry = REJOIN.get(self.tries).copied();
@@ -249,7 +225,6 @@ impl Together {
         }
     }
 
-    /// A frame from the hub.
     fn remote(&mut self, frame: Incoming, cx: &mut Context<Self>) {
         match frame {
             Incoming::Welcome {
@@ -272,7 +247,6 @@ impl Together {
                 }
                 match state {
                     Some(state) => self.remote(*state, cx),
-                    // a fresh room starts from what this client plays
                     None => {
                         self.send_state(cx);
                         self.last_queue = None;
@@ -308,8 +282,6 @@ impl Together {
         cx.notify();
     }
 
-    /// Brings local playback to the room's state: the same track, playing or not, at the
-    /// position the hub clock says it has reached.
     fn follow(&mut self, shared: Shared, cx: &mut Context<Self>) {
         let current = self.playback.read(cx).track().and_then(doc_track);
         if current.as_ref().map(DocTrack::key) != Some(shared.track.key()) {
@@ -321,7 +293,6 @@ impl Together {
             self.applied = Some(shared.clone());
             self.pending = Some(shared.clone());
             if index.is_none() {
-                // a lone track becomes the local queue; that is not a queue change to share
                 self.last_queue = Some((vec![shared.track.key()], 0));
             }
             self.playback.update(cx, |playback, cx| match index {
@@ -333,7 +304,6 @@ impl Together {
         self.settle(shared, cx);
     }
 
-    /// Matches play or pause and position on the track already loaded.
     fn settle(&mut self, shared: Shared, cx: &mut Context<Self>) {
         let target = Duration::from_millis(due(&shared, self.hub_now()));
         let (playing, at) = {
@@ -353,7 +323,6 @@ impl Together {
         });
     }
 
-    /// Local playback moved. A change the room caused is not sent back; anything else is.
     fn local(&mut self, event: &PlaybackEvent, cx: &mut Context<Self>) {
         if !matches!(self.room, Room::In { .. }) {
             return;
@@ -399,7 +368,6 @@ impl Together {
         self.sent = Some((track.key(), position, playing));
     }
 
-    /// The local queue changed; sends it unless it is the room's own.
     fn local_queue(&mut self, cx: &mut Context<Self>) {
         let Some(send) = &self.send else { return };
         if !matches!(self.room, Room::In { .. }) {
@@ -436,7 +404,6 @@ impl Together {
     }
 }
 
-/// Where a room state says the track is at hub time `now`, in ms.
 fn due(shared: &Shared, now: u64) -> u64 {
     match shared.playing {
         true => shared.position + now.saturating_sub(shared.at),
@@ -444,7 +411,6 @@ fn due(shared: &Shared, now: u64) -> u64 {
     }
 }
 
-/// The WebSocket URL of `path` on the configured hub (`HIKARI_MUSIC_HUB`, else this PC).
 pub(crate) fn hub_socket(path: &str) -> String {
     socket_url(
         &std::env::var("HIKARI_MUSIC_HUB").unwrap_or_else(|_| HUB.into()),
@@ -452,7 +418,6 @@ pub(crate) fn hub_socket(path: &str) -> String {
     )
 }
 
-/// The WebSocket URL of `path` on a hub address given as `http://host:port`.
 fn socket_url(hub: &str, path: &str) -> String {
     let hub = hub.trim().trim_end_matches('/');
     let rest = hub
@@ -472,8 +437,6 @@ fn unix_ms() -> u64 {
         .map_or(0, |since| since.as_millis() as u64)
 }
 
-/// The socket itself, on tokio: sends what `outgoing` hands it, forwards every frame, and says
-/// why it closed. A refused join is the reason, so the entity does not rejoin after it.
 async fn run(url: String, mut outgoing: UnboundedReceiver<String>, wire: UnboundedSender<Wire>) {
     let (socket, _) = match tokio_tungstenite::connect_async(url.as_str()).await {
         Ok(connected) => connected,
@@ -485,7 +448,6 @@ async fn run(url: String, mut outgoing: UnboundedReceiver<String>, wire: Unbound
         }
     };
     let (mut sink, mut stream) = socket.split();
-    // an error before the welcome means the join was refused, which rejoining cannot fix
     let mut fatal = None;
     let mut welcomed = false;
     loop {
@@ -550,7 +512,6 @@ mod tests {
         );
     }
 
-    /// The welcome carries the room's state and queue as whole frames, as the hub sends them.
     #[test]
     fn a_welcome_with_state_and_queue_parses() {
         let text = r#"{"type":"welcome","room":"ABCDEF","member":"0123456789abcdef","now":5,

@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.sync
 
@@ -15,7 +12,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-/** The protocol's last-writer-wins merge (`merge()` in protocol/check.py, docs/SYNC.md). */
 object SyncMerge {
     private const val HISTORY_LIMIT = 5000
     private val LIKE_KINDS = listOf("songs", "albums", "playlists", "artists")
@@ -65,7 +61,6 @@ object SyncMerge {
 
     fun JsonObject.at(): Long = (this["at"] as? JsonPrimitive)?.longOrNull ?: 0L
 
-    /** Keys sorted, compact, non-ASCII left as is: Python's `json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)`. */
     fun canonical(element: JsonElement): String =
         when (element) {
             is JsonObject -> element.entries.sortedBy { it.key }.joinToString(",", "{", "}") { (key, value) -> JsonPrimitive(key).toString() + ":" + canonical(value) }

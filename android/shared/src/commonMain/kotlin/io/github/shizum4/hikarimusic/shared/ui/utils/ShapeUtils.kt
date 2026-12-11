@@ -68,7 +68,6 @@ fun artistArtworkShape(seed: String): Shape {
     }
 }
 
-// Material's toShape() returns one reused Path per shape; Skiko frees it under another layer sharing the shape (#1205).
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RoundedPolygon.toPolygonShape(startAngle: Int = 0): Shape {
@@ -76,10 +75,8 @@ fun RoundedPolygon.toPolygonShape(startAngle: Int = 0): Shape {
     return remember(this, startAngle) { FittedPolygonShape(path) }
 }
 
-// Desktop Skia syncs a mutated path lazily on first read; syncing here keeps two readers from closing its builder twice (#4956).
 internal fun Path.settled(): Path = apply { getBounds() }
 
-/** Rotation can expand polygon bounds past 0..1; fit the rotated bounds to avoid covering captions. */
 internal class FittedPolygonShape(
     private val sourcePath: Path,
 ) : Shape {

@@ -201,7 +201,6 @@ private data class LyricsfileWord(
 
 private val lyricsfileYaml = Yaml(configuration = YamlConfiguration(strictMode = false))
 
-/** Converts LRCLIB's YAML Lyricsfile; words without `end_ms` end where the next word or the line ends. */
 internal fun lyricsfileToMlx(
     lyricsfile: String,
     title: String?,
@@ -209,7 +208,6 @@ internal fun lyricsfileToMlx(
     sourceId: String? = null,
 ): String? {
     val document = lyricsfileYaml.decodeFromString(Lyricsfile.serializer(), lyricsfile)
-    // The draft spec forbids reading unknown versions as 1.0; returning null lets the caller use legacy LRC.
     if (document.version != "1.0" || document.metadata?.instrumental == true) return null
     val lines =
         document.lines
@@ -220,13 +218,11 @@ internal fun lyricsfileToMlx(
     var hasLyrics = false
     lines.forEach { line ->
         val start = line.startMs ?: return@forEach
-        // The spec allows overlapping lines, so a missing end comes from this line's words, never the next line.
         val lineEnd = line.endMs?.takeIf { it >= start }
         val timedWords = line.words.orEmpty().filter { !it.text.isNullOrEmpty() && it.startMs != null }
         val words = mutableListOf<MlxWord>()
         timedWords.forEachIndexed { wordIndex, word ->
             val raw = word.text!!
-            // Spacing may be its own segment or sit before a word; MLX carries it as the previous word's trailing space.
             if (raw.first().isWhitespace() && words.isNotEmpty()) words[words.lastIndex] = words.last().copy(hasTrailingSpace = true)
             if (raw.isBlank()) return@forEachIndexed
             val wordStart = word.startMs!!

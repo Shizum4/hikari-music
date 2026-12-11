@@ -16,16 +16,11 @@ const ENTRANCE_EXTRA: Duration = Duration::from_millis(50);
 const ENTRANCE_BLUR: Pixels = px(1.5);
 const ENTRANCE_ZOOM: f32 = 0.01;
 
-/// Shared physical-motion presets. Call sites still own their stopping threshold and maximum
-/// timestep because those values depend on whether the spring moves pixels, opacity, or scale.
 pub enum Springs {}
 
 impl Springs {
-    /// The tuned lyrics-follow motion. This is an established visual contract.
     pub const LYRICS_SCROLL: SpringConfig = SpringConfig::new(170., 23., 1.);
-    /// The first tuned lyrics-row spring, before viewport staggering lowers its frequency.
     pub const LYRICS_ROW: SpringConfig = SpringConfig::new(210., 22., 1.);
-    /// Fast, nearly critically damped feedback for direct UI transitions.
     pub const RESPONSIVE: SpringConfig = SpringConfig::new(360., 38., 1.);
 }
 
@@ -159,8 +154,6 @@ pub fn entrance_span() -> Duration {
     Motion::Base.span() + ENTRANCE_EXTRA
 }
 
-/// One run of the entrance a screen makes as it appears. The renderer reads how much of the
-/// screen is still hidden on every frame and asks for another frame while it runs.
 #[derive(Clone, Copy, Debug)]
 pub struct Entrance {
     started: Instant,
@@ -179,7 +172,6 @@ impl Entrance {
         self.span
     }
 
-    /// How much of the screen is still hidden, from 1 as the entrance starts to 0 once it ends.
     pub fn hidden(self) -> f32 {
         if self.span.is_zero() {
             return 0.;
@@ -206,20 +198,10 @@ pub fn veiled<E: Styled>(element: E, hidden: f32) -> E {
         .blur(ENTRANCE_BLUR * hidden)
 }
 
-/// The whole entrance: the veil plus the fade that goes with it. Use this where
-/// the element has to carry its own opacity; where a scrim can stand in for the
-/// fade, prefer [`veiled`], which stays out of the way of a cached layout. Never
-/// put this over a cached view: opacity is baked into primitives as they are
-/// painted, and a cached view replays them, so the fade freezes at whatever
-/// frame the cache was filled on.
 pub fn entering<E: Styled>(element: E, hidden: f32) -> E {
     veiled(element, hidden).opacity(1. - hidden.clamp(0., 1.))
 }
 
-/// The entrance's fade with none of its filter, for the one thing that cannot ride the
-/// entrance itself. `veiled` and `entering` are paint filters, and the renderer drops a
-/// backdrop inside a filtered layer, so a surface that frosts what it covers fades its blur in
-/// as a sibling underneath the rising panel rather than rising with it.
 pub trait Fading: Sized {
     fn fading(self, id: impl Into<ElementId>) -> AnimationElement<Self>;
 }
@@ -348,7 +330,6 @@ impl Stillness {
         }
     }
 
-    /// Whether motion is reduced: `Some` for a hard choice, `None` when the system decides.
     pub fn still(self) -> Option<bool> {
         match self {
             Self::System => None,
@@ -424,13 +405,9 @@ impl Movement {
 
 static APPLY_GENERATION: AtomicU64 = AtomicU64::new(0);
 
-/// The operating system's reduce-motion preference. Every probe answers through
-/// `App::set_reduce_motion`, which repaints on a change. A generation check keeps a late probe
-/// from replacing a newer motion setting.
 mod system {
     use gpui::App;
 
-    /// Reduce Motion under System Settings > Accessibility > Display.
     #[cfg(target_os = "macos")]
     pub(super) fn settle(cx: &mut App, _generation: u64) {
         use objc2_app_kit::NSWorkspace;
@@ -439,7 +416,6 @@ mod system {
         cx.set_reduce_motion(still);
     }
 
-    /// "Animation effects" under Settings > Accessibility > Visual effects.
     #[cfg(windows)]
     pub(super) fn settle(cx: &mut App, _generation: u64) {
         use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -447,18 +423,12 @@ mod system {
         };
 
         let mut animated: windows_sys::core::BOOL = 1;
-        // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL through pvparam, which is what
-        // `animated` is, and asks nothing else of the caller.
         let answered = unsafe {
             SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut animated).cast(), 0)
         };
         cx.set_reduce_motion(answered != 0 && animated == 0);
     }
 
-    /// Reads the standardized XDG reduced-motion preference.
-    ///
-    /// Older portals may not expose `org.freedesktop.appearance.reduced-motion`; that failure
-    /// leaves animations enabled.
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     pub(super) fn settle(cx: &mut App, generation: u64) {
         use ashpd::desktop::settings::{ReducedMotion, Settings};

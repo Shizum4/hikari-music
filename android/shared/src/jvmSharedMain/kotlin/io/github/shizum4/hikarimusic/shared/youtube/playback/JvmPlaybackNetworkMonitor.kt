@@ -124,7 +124,6 @@ internal fun playbackRouteState(
     return PlaybackNetworkState(scope = "network-$digest", connected = true)
 }
 
-/** UDP connect asks the OS to select a route without sending a packet. */
 private fun playbackRouteAddress(destination: InetAddress): InetAddress =
     DatagramSocket().use { socket ->
         socket.connect(InetSocketAddress(destination, 443))

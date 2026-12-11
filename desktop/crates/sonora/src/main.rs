@@ -33,10 +33,6 @@ use views::Root;
 
 const LEAST_SIZE: Size<Pixels> = size(px(480.), px(400.));
 const FIRST_SIZE: Size<Pixels> = size(px(920.), px(640.));
-/// Some file managers launch a fresh process per selected file instead of one with every path,
-/// so a multi-file "Open With" arrives here as several single-file hand-offs within milliseconds
-/// of each other. This is how long to wait for the burst to go quiet before acting on it, so
-/// they land as one batch instead of racing each other into the engine one at a time.
 const OPEN_COALESCE: Duration = Duration::from_millis(250);
 
 fn main() {
@@ -158,8 +154,6 @@ fn main() {
         single::Instance::Running => return,
         single::Instance::Failed => exit(1),
     }
-    // Only a lone spotify:/web link overrides the startup screen; one or more file paths from
-    // an "Open With" launch are handled after state exists, once the window loop is running.
     let opened_start = match args.as_slice() {
         [single]
             if spotify::supported_link(single).is_none()
@@ -170,9 +164,6 @@ fn main() {
         _ => None,
     };
 
-    // Two rustls backends are compiled in: librespot, oauth2 and ytmusic still ask for ring,
-    // while reqwest 0.13 and opensubsonic ask for aws-lc-rs. rustls refuses to guess between
-    // them, so one is picked here. A second install only means another crate got there first.
     rustls::crypto::ring::default_provider()
         .install_default()
         .ok();
@@ -249,7 +240,6 @@ fn main() {
         i18n::set(i18n::resolve(&language));
         icons::set(&pack);
         ui::motion::apply(stillness, pace, cx);
-        // linux answers late
         let reported = match cfg!(any(target_os = "linux", target_os = "freebsd")) {
             true => None,
             false => Some(ThemeKind::reported(cx)),
@@ -280,8 +270,6 @@ fn main() {
         let session = Sonora::global(cx).session.clone();
         session.update(cx, |session, cx| session.restore(cx));
 
-        // A cold "Open With" launch reaches Playback through the same batch a hot hand-off
-        // uses, now that state exists to open the files into.
         if !opened_a_destination && !args.is_empty() {
             sender.send(args.clone()).ok();
         }
@@ -293,7 +281,6 @@ fn main() {
                     Some(items) => pending.extend(items),
                     None => break,
                 }
-                // Drain whatever else arrives in the same burst before acting on any of it.
                 loop {
                     cx.background_executor().timer(OPEN_COALESCE).await;
                     let mut more = false;
@@ -315,8 +302,6 @@ fn main() {
     });
 }
 
-/// `HIKARI_MUSIC_PAGE=home|explore|library[-songs|-albums|-artists]|nowplaying|settings|search:<query>`
-/// opens that page at startup, so a page can be screenshotted without clicking.
 fn debug_page() -> Option<router::Destination> {
     use router::{Destination, LibraryTab};
     match std::env::var("HIKARI_MUSIC_PAGE").ok()?.as_str() {
@@ -378,7 +363,6 @@ fn follow(items: &[String], cx: &mut App) {
 fn resolve_soundcloud(link: String, cx: &mut App) {
     use music::soundcloud::LinkDestination;
 
-    // shortcut: a fresh client re-reads the public client_id once per link, share the provider's if links get frequent.
     let task = state::Io::global(cx).spawn(async move {
         music::soundcloud::SoundCloudClient::new()
             .resolve(&link)
@@ -438,7 +422,6 @@ fn resolve_spotify(url: reqwest::Url, cx: &mut App) {
             Ok(Ok(spotify::Match::Song(track))) => {
                 let playback = Sonora::global(cx).playback.clone();
                 let id = track.id.clone().unwrap_or_default();
-                // A SoundCloud match has no YouTube radio to start from.
                 playback.update(cx, |playback, cx| {
                     match music::soundcloud::is_track_id(&id) || music::spotify::is_track_id(&id) {
                         true => playback.start(vec![track], 0, None, cx),
@@ -462,8 +445,6 @@ fn resolve_spotify(url: reqwest::Url, cx: &mut App) {
     .detach();
 }
 
-/// A bare filesystem path, or a `file://` URI decoded back into one — the two shapes an "Open
-/// With" launch or drop hands us across platforms.
 fn local_path_from_arg(arg: &str) -> Option<PathBuf> {
     match arg.strip_prefix("file://") {
         Some(rest) => Some(PathBuf::from(file_uri_path(rest))),
@@ -471,8 +452,6 @@ fn local_path_from_arg(arg: &str) -> Option<PathBuf> {
     }
 }
 
-/// A `file://` URI body turned into a filesystem path. Windows `file:///C:/…`
-/// keeps a slash in front of the drive, which is not a path the OS will open.
 fn file_uri_path(rest: &str) -> String {
     let decoded = percent_decode(rest);
     let path = decoded
@@ -587,7 +566,6 @@ fn open_window(cx: &mut App) {
             is_movable: true,
             is_resizable: true,
             app_owns_titlebar_drag: true,
-            // debug builds get their own id, like their own instance socket, so test windows can be ruled apart
             app_id: Some(
                 if cfg!(debug_assertions) {
                     "hikari-music-dev"
@@ -621,9 +599,6 @@ fn open_window(cx: &mut App) {
     .expect("failed to open window");
 }
 
-// DWM only offers two rounded presets (no arbitrary radius), so the four `Rounding` choices
-// collapse onto them: `Square` turns rounding off, `Subtle` gets the small radius, and
-// `Rounded`/`Round` both get the normal one, since DWM has nothing rounder than that.
 #[cfg(target_os = "windows")]
 fn set_corner_preference(window: &gpui::Window, rounding: ui::Rounding) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -667,12 +642,6 @@ fn platform_handle(window: &gpui::Window) -> Option<*mut std::ffi::c_void> {
     Some(handle)
 }
 
-// DWM draws the caption buttons behind the client area, where an opaque window hides them
-// and a transparent or blurred one shows them beside Sonora's own. They come with
-// `WS_SYSMENU`, so that is the style to drop: `WS_CAPTION` has to stay, because DWM only
-// animates minimize, restore and close on a window that carries it. Alt+F4 and the taskbar
-// still close the window; only the Alt+Space menu goes, and Sonora's title bar has no use
-// for it.
 #[cfg(target_os = "windows")]
 fn hide_system_caption(handle: *mut std::ffi::c_void) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{

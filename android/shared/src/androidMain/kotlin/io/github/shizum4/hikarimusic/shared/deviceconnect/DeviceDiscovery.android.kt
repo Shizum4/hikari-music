@@ -1,7 +1,3 @@
-/**
- * LAN discovery via Android NsdManager. The local service advertises its opaque id,
- * display name, and coarse device type; authenticated metadata is exchanged after pairing.
- */
 
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 
@@ -36,7 +32,6 @@ actual class DeviceDiscoveryController actual constructor(
     private val byName = mutableMapOf<String, DiscoveredDevice>()
     private val foundServiceNames = mutableSetOf<String>()
 
-    // Discovery and service-info callbacks can use different executors.
     private val reportError = onError
     private val reportClosed = onClosed
     private val reportFailure = onFailure
@@ -84,7 +79,6 @@ actual class DeviceDiscoveryController actual constructor(
                     serviceInfo: NsdServiceInfo?,
                     errorCode: Int,
                 ) {
-                    // NsdManager removes this listener on either terminal callback (API 20+).
                     finishRegistration(listener, shutdown)
                     reportError("mDNS unregister failed: ${nsdErrorName(errorCode)}", null)
                 }
@@ -146,7 +140,6 @@ actual class DeviceDiscoveryController actual constructor(
                     serviceType: String?,
                     errorCode: Int,
                 ) {
-                    // The framework retires failed discovery listeners too; retry needs a new one.
                     finishDiscovery(listener, shutdown)
                     reportError("mDNS discovery stop failed: ${nsdErrorName(errorCode)}", null)
                 }

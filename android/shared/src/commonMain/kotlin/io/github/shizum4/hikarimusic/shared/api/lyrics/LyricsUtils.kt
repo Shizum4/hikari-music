@@ -35,7 +35,6 @@ object LyricsUtils {
     ): String {
         val raw = rawLyrics.orEmpty()
         if (raw.isBlank()) return raw
-        // Translation tags are matched to the source timestamps before the file offset is applied.
         val original =
             try {
                 MlxParser.parseWithoutLrcOffset(raw).lines
@@ -76,7 +75,6 @@ object LyricsUtils {
         val requested = lyricsArtistNames(requestedArtist)
         val result = lyricsArtistNames(resultArtist)
         if (requested.isEmpty() || result.isEmpty()) return true
-        // Romanized and native-script spellings of one artist cannot be compared by spelling.
         if ((requested + result).any { name -> name.any { it.isLetter() && it.code > LAST_LATIN_LETTER } }) return true
         return requested.any { name -> result.any { MusicVideoMatcher.levenshteinSimilarity(name, it) >= ARTIST_NAME_SIMILARITY } }
     }

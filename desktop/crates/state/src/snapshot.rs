@@ -7,9 +7,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::library::LibraryPart;
 
-/// Which of a shelf's two lists a snapshot holds. `Listed` is what the page shows; `Starred` is
-/// the favorites a catalog shelf keeps beside it, which the hearts and the favorites filter
-/// read. A `Saved` shelf writes only `Listed`, since there the two are one list.
 #[derive(Clone, Copy)]
 pub(crate) enum Kind {
     Listed,
@@ -25,8 +22,6 @@ impl Kind {
     }
 }
 
-/// One list of one part as its last load left it. `total` is how many rows there were, which is
-/// what the page header shows until this run's own rows arrive.
 #[derive(Deserialize)]
 struct Snapshot<T> {
     shape: Shape,
@@ -34,7 +29,6 @@ struct Snapshot<T> {
     rows: Vec<T>,
 }
 
-/// The same thing on the way out, borrowing the rows it is about to write.
 #[derive(Serialize)]
 struct Keeping<'a, T> {
     shape: Shape,
@@ -42,8 +36,6 @@ struct Keeping<'a, T> {
     rows: &'a [T],
 }
 
-/// What a shelf looked like at the end of its last successful load. `parts` names the parts a
-/// snapshot was found for, which are the ones the next load replaces rather than appends to.
 pub(crate) struct Remembered {
     pub shape: Shape,
     pub totals: HashMap<LibraryPart, usize>,
@@ -57,10 +49,6 @@ pub(crate) struct Remembered {
     pub starred_artists: Vec<SavedArtist>,
 }
 
-/// The library snapshots, filed under the provider's slug and the part: `apple/songs`,
-/// `apple/starred-albums`, `local/artists`. A provider owns one shelf, so its slug is the whole
-/// prefix and dropping it forgets that provider. Every method blocks on sqlite and json, so a
-/// caller runs it off the main thread.
 #[derive(Clone)]
 pub(crate) struct Snapshots {
     cache: storage::Cache,
@@ -71,7 +59,6 @@ impl Snapshots {
         Self { cache }
     }
 
-    /// Reads back everything kept for a provider. `None` means nothing ever was.
     pub fn restore(&self, provider: &str) -> Option<Remembered> {
         let listed = Kind::Listed;
         let tracks: Option<Snapshot<Track>> = self.read(provider, listed, LibraryPart::Tracks);
@@ -123,8 +110,6 @@ impl Snapshots {
         Some(remembered)
     }
 
-    /// Remembers a list whole. A track costs about 600 bytes here, so a library of tens of
-    /// thousands is a cache file of tens of megabytes, written off the main thread.
     pub fn keep<T: Serialize>(
         &self,
         provider: &str,
@@ -152,22 +137,18 @@ impl Snapshots {
         }
     }
 
-    /// Drops everything kept for a provider, which is what signing out of it means.
     pub fn forget(&self, provider: &str) {
         if let Err(error) = self.cache.forget(&format!("{provider}/")) {
             log::warn!("library: cannot drop the {provider} snapshots: {error:#}");
         }
     }
 
-    /// The rows of a list, empty when none were kept.
     fn rows<T: DeserializeOwned>(&self, provider: &str, kind: Kind, part: LibraryPart) -> Vec<T> {
         self.read(provider, kind, part)
             .map(|kept| kept.rows)
             .unwrap_or_default()
     }
 
-    /// A list as it was kept. A payload that no longer parses, because the models moved on,
-    /// counts as absent and the next load overwrites it.
     fn read<T: DeserializeOwned>(
         &self,
         provider: &str,

@@ -76,7 +76,6 @@ data class ForeignPlaylist(
     val browseId: String?,
     val songIds: List<String>,
     val isEditable: Boolean = false,
-    // The source app kept its own editable copy, so the import stays local even when it records a YouTube ID.
     val localCopy: Boolean = false,
     val description: String? = null,
     val createdAt: Long? = null,
@@ -305,7 +304,6 @@ private fun SQLiteConnection.readViMusic(
     val family = if (n == ViMusicNames.KREATE) ForeignLibraryFamily.KREATE else ForeignLibraryFamily.VIMUSIC
     val artists = mutableMapOf<String, MutableList<ForeignArtist>>()
     if (n.songArtistMap.lowercase() in tables && n.artist.lowercase() in tables) {
-        // The map has no position column; insertion order is the source's display order.
         rows(
             "SELECT m.${n.songId} AS songId, a.id AS id, a.name AS name FROM ${n.songArtistMap} m " +
                 "JOIN ${n.artist} a ON a.id = m.${n.artistId} ORDER BY m.rowid",
@@ -324,7 +322,6 @@ private fun SQLiteConnection.readViMusic(
     val songs =
         rows("SELECT * FROM ${n.song}") { row ->
             val id = row.text("id") ?: return@rows null
-            // RiMusic and Kreate store -1 as a dislike marker; only positive timestamps are likes.
             val likedAt = row.long(n.likedAt)?.takeIf { it > 0 }
             ForeignSong(
                 id = id,
@@ -360,7 +357,6 @@ private fun SQLiteConnection.readViMusic(
                 browseId = row.text(n.browseId)?.removePrefix("VL")?.takeIf(String::isNotBlank),
                 songIds = members[row.long("id")].orEmpty(),
                 isEditable = editable != false,
-                // ViMusic has no editable column and keeps every playlist, even YouTube imports, as a local copy.
                 localCopy = editable == null,
             )
         }
@@ -405,7 +401,6 @@ private fun SQLiteConnection.readSimpMusic(tables: Map<String, Set<String>>): Fo
                 explicit = row.long("isExplicit") == 1L,
                 liked = liked,
                 likedAt = row.long("favoriteAt").takeIf { liked },
-                // song.totalPlayTime is a play counter, not milliseconds; history comes from playback_event instead.
             )
         }.filterNotNull()
     val members = mutableMapOf<Long, MutableList<String>>()

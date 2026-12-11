@@ -677,7 +677,6 @@ class PlaylistImportManager(
         ): SongItem? {
             fun normalized(value: String): String = value.lowercase().filter(Char::isLetterOrDigit)
 
-            // YouTube Music titles credit guests ("Starboy (feat. Daft Punk)") that Spotify lists as co-artists.
             fun normalizedTitle(value: String): String = normalized(value.replace(FEATURE_CREDIT, ""))
             val title = normalizedTitle(track.title)
             if (title.isEmpty()) return null
@@ -694,7 +693,6 @@ class PlaylistImportManager(
                                 track.artist.split(',').any { sourceArtist ->
                                     song.artists.any { normalized(it.name) == normalized(sourceArtist) }
                                 } ||
-                                // Preserve commas within names without matching substrings of other artists.
                                 song.artists.any {
                                     normalized(it.name).length >= 3 && ",${normalizedArtist(it.name)}," in sourceArtists
                                 }

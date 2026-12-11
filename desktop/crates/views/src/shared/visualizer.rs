@@ -6,12 +6,7 @@ use gpui::{App, EntityId, Window};
 use music::Spectrum;
 use ui::Levels;
 
-/// How long the drawn levels take to close 63% of the gap to the analyzer's. A time constant
-/// rather than a share per frame, so the motion is the same on a 60 Hz and a 144 Hz display
-/// and a frame that came late moves further instead of falling behind.
 const SETTLE: Duration = Duration::from_millis(40);
-/// The longest gap between two frames that still counts as one step: past it the levels adopt
-/// the target outright, so coming back from a stalled window snaps rather than swoops.
 const STALL: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
@@ -75,8 +70,6 @@ impl VisualizerDrive {
     }
 }
 
-/// Walks `shown` a share of the way towards `target`, adopting it outright when the band
-/// count changes.
 fn ease(shown: &mut Vec<f32>, target: Vec<f32>, rate: f32) {
     if shown.len() != target.len() {
         *shown = target;

@@ -115,8 +115,6 @@ class StatsViewModel internal constructor(
 
                     var recent = loadRecent()
                     showSnapshot(loadSnapshot(sinceMs, untilMs, emptyList()), period, mode, dateRange, recent)
-                    // Run Last.fm and YouTube history sync concurrently so local numbers show first
-                    // and neither source blocks the other.
                     var lastFm = emptyList<LastFmListen>()
                     val publishMutex = Mutex()
                     coroutineScope {

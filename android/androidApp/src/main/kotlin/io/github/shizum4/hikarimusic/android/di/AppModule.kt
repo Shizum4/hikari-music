@@ -145,7 +145,6 @@ val appModule =
                     PlaybackBenchmarkEnvironment(
                         httpClient = benchmarkInnerTube.httpClient,
                         youtubeRepository = YouTubeRepository(benchmarkInnerTube),
-                        // The runner calls this off the main thread; ExoPlayer must be created and configured on main.
                         playerFactory = { runBlocking(Dispatchers.Main) { ExoPlaybackBenchmarkPlayer(androidContext()) } },
                         resolverFor = {
                             DefaultStreamResolver(

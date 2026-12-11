@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Build the Android app and optionally install + launch it on devices.
-#
-#   scripts/android.sh                         build the signed release APK
-#   scripts/android.sh --debug                 build the debug APK instead
-#   scripts/android.sh --install poco          build, adb install on the POCO, launch
-#   scripts/android.sh --install quest --install SERIAL   several devices; SERIAL as in `adb devices`
-#
-# poco / quest are adb over Wi-Fi on the tailnet (port 5555), connected first.
-# Needs: Android SDK in ~/Android/Sdk, Temurin JDK 25 in ~/.gradle/jdks, keytool.
+
+
+
+
+
+
+
+
+
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,7 +26,7 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 J="${JAVA_HOME:-$HOME/.gradle/jdks/jdk-25.0.5.1+2}"
 export JAVA_HOME="$J" PATH="$J/bin:$ANDROID_HOME/platform-tools:$PATH"
 
-# Release signing key, created once and kept outside the repo. Losing it means uninstalling on every device.
+
 keys="${HIKARI_MUSIC_KEYS:-$HOME/.local/share/hikari-music-keys}"
 if [[ ! -f "$keys/release.jks" ]]; then
   mkdir -p "$keys" && chmod 700 "$keys"
@@ -37,7 +37,6 @@ if [[ ! -f "$keys/release.jks" ]]; then
   chmod 600 "$keys/keystore.properties" "$keys/release.jks"
 fi
 prop() { sed -n "s/^$1=//p" "$keys/keystore.properties"; }
-# androidApp/build.gradle.kts reads these four and signs release only when all are set
 KEYSTORE_PATH="$(prop storeFile)" KEYSTORE_PASSWORD="$(prop password)" KEY_ALIAS="$(prop keyAlias)"
 export KEYSTORE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD="$KEYSTORE_PASSWORD"
 
@@ -49,7 +48,6 @@ apk="$root/android/androidApp/build/outputs/apk/$variant/androidApp-$variant.apk
 [[ -f "$apk" ]] || { echo "no $apk (release unsigned? check the KEYSTORE_* variables)" >&2; exit 1; }
 pkg=io.github.shizum4.hikarimusic
 if [[ "$variant" == release ]]; then
-  # an APK signed with any other key cannot update installed builds
   signer="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
   want="$(keytool -list -v -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
     | sed -n 's/.*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')"

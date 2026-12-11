@@ -17,9 +17,7 @@ const INTEGRATION: &str = "INTEGRATION_WEB_PLAYER";
 const SECTIONS: u32 = 20;
 const ITEMS: u32 = 10;
 const CARDS: u32 = 99;
-/// The untitled grid at the top of Spotify's home, holding what the user played lately.
 const RECENTS: &str = "HomeShortsSectionData";
-/// A titled home shelf. The single-card feed sections and the Recents list are other kinds.
 const SHELF: &str = "HomeGenericSectionData";
 const ZONE: &str = "UTC";
 
@@ -238,8 +236,6 @@ pub(crate) async fn page(session: &Session, genre_id: &str) -> Result<GenreDetai
     detail(query::<Page>(session, "browsePage", variables).await?)
 }
 
-/// Spotify's own home feed, the one the web player opens on. Fails when the feed holds
-/// neither recents nor a shelf this module can read.
 pub(crate) async fn home(session: &Session) -> Result<HomeFeed> {
     let zone = jiff::tz::TimeZone::system();
     let variables = serde_json::json!({

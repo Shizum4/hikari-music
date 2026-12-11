@@ -1,6 +1,3 @@
-/*
- * Some UI stuff inside of this file are using YouLyPlus code under MIT code
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.components.lyrics
 

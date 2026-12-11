@@ -244,7 +244,6 @@ class LegacyInstallMigration(
 
         internal fun isKmpIdentity(identity: String?): Boolean = identity in KMP_IDENTITY_HASHES
 
-        /** The newest v13 database kept by "Continue with an empty library", or null when none is left. */
         fun latestRecoveryCopy(context: Context): File? =
             File(context.filesDir, RECOVERY_DIRECTORY)
                 .listFiles()

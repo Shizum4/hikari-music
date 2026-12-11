@@ -307,9 +307,6 @@ internal enum class AndroidPlaybackPlayerRole(
     SECONDARY(false),
 }
 
-// Users who deny the take-audio-focus app op to mix with other apps could play in v13. Media3 refuses to play
-// when the focus request fails, so skip its focus handling only when the configured op mode itself is denied
-// (using the raw check so MODE_FOREGROUND is not misread as MODE_IGNORED during background startup).
 internal fun appMayTakeAudioFocus(context: Context): Boolean =
     runCatching {
         val appOps = context.getSystemService(AppOpsManager::class.java) ?: return true
@@ -342,7 +339,6 @@ internal fun replaceAudioOutput(
     incoming.volume = 0f
     outgoing.volume = 0f
     outgoing.pause()
-    // Volume and pause messages use separate playback threads; release must finish before unmuting.
     releaseOutgoing()
     promoteIncoming()
 }
@@ -910,7 +906,6 @@ class ExoPlaybackPlayer(
                         is AudioSink.WriteException -> PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
                         else -> return
                     }
-                // Media3 can retry recoverable sink errors forever without calling onPlayerError.
                 reportPlaybackFailure(PlaybackException("Audio offload output failed", audioSinkError, errorCode))
             }
 
@@ -1023,7 +1018,6 @@ class ExoPlaybackPlayer(
                 }.collectLatest { (playback, crossfade) ->
                     val (sampleProgress, visible, speed) = playback
                     updateProgressState(reportSample = true)
-                    // UI consumers interpolate between samples per frame; faster publishing redraws the window on every tick.
                     while (sampleProgress && controllerClock == null) {
                         val pollIntervalMs =
                             playbackPollIntervalMs(
@@ -1399,7 +1393,6 @@ class ExoPlaybackPlayer(
         val removal = queue.removeAt(indices) ?: return null
         cancelNextIfQueueTargetChanged()
         val removedCurrent = removal.items.any { it.index == removal.previousCurrentIndex }
-        // Preload promotion can normalize the loaded metadata without replacing the queue entry.
         val keptPlayingOccurrence =
             !removedCurrent && occurrence != null && occurrence.playbackInstance == playbackInstance &&
                 occurrence.requestGeneration == requestCounter &&
@@ -1844,7 +1837,6 @@ class ExoPlaybackPlayer(
                 createPlayer(
                     bufferForPlaybackMs = SWITCH_READY_BUFFER_MS.toInt(),
                     role = AndroidPlaybackPlayerRole.SECONDARY,
-                    // Some ROMs (HyperOS) stall a whole session after a muted track idles on it for 60s in the background.
                     audioSessionId = Util.generateAudioSessionIdV21(context),
                 )
             normalizationProcessors[candidate]?.resource = resource
@@ -1870,7 +1862,6 @@ class ExoPlaybackPlayer(
                             error: IOException,
                             wasCanceled: Boolean,
                         ) {
-                            // A paused preload may never drain its buffer and surface onPlayerError.
                             if (wasCanceled) reportFailure(error)
                         }
                     },
@@ -2264,7 +2255,6 @@ class ExoPlaybackPlayer(
     private fun removeFinishedPlaylistItems() {
         val currentIndex = exo.currentMediaItemIndex
         if (currentIndex <= 0) return
-        // Queue promotion can run later, so keep its preload index aligned with the trimmed playlist.
         if (nextPlaylistIndex != C.INDEX_UNSET) nextPlaylistIndex -= currentIndex
         exo.removeMediaItems(0, currentIndex)
     }
@@ -2992,7 +2982,6 @@ class ExoPlaybackPlayer(
                     val surface = activeVideoSurface
                     removeVideoSurface(previousPlayer, surface)
                     detachPlayerListeners(previousPlayer)
-                    // Keep the shared effects session open while the outgoing player releases.
                     if (!freshAudioSession) systemAudioEffects.attach(candidate)
                     replaceAudioOutput(
                         outgoing = previousPlayer,
@@ -3095,7 +3084,6 @@ class ExoPlaybackPlayer(
                 previousVideoSource?.closePlaybackSource()
                 currentResource = preparedResource
                 applyPlaybackGains()
-                // Cold counterpart readiness can suspend; never restore the intent captured before it.
                 if (!prepareInBackground) candidate.playWhenReady = targetPlaying()
                 _wantsPlayback.value = candidate.playWhenReady
                 sabrPlaybackCache.start(
@@ -3191,7 +3179,6 @@ class ExoPlaybackPlayer(
         if (visible) {
             sabr.resumeProducer(exo.currentPosition.coerceAtLeast(0L))
         } else if (activeVideoSourcePrepared || exo.playbackState == Player.STATE_READY) {
-            // Merged sources still need their initial container probe before audio can become ready.
             activeVideoSourcePrepared = true
             setVideoTrackEnabled(exo, false)
             sabr.suspendProducer()
@@ -3795,7 +3782,6 @@ internal fun playbackIntentForPreparation(
     preserveCurrentIntent: Boolean,
     playWhenReadyProvider: (() -> Boolean)? = null,
 ): () -> Boolean {
-    // Queue requests establish intent before discovery; only standalone cold loads initialize it here.
     if (!preserveCurrentIntent) player.playWhenReady = playWhenReadyProvider?.invoke() ?: resumePlayback
     return playWhenReadyProvider ?: { player.playWhenReady }
 }
@@ -3835,7 +3821,6 @@ internal suspend fun awaitPlayerReady(
         player.stop()
         throw cancelled
     } finally {
-        // Stay on the caller's player dispatcher; cancellation handlers run on the cancelling thread.
         player.removeListener(listener)
     }
 }
@@ -3978,7 +3963,6 @@ internal class PlaybackLoadErrorHandlingPolicy(
 
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
         if (keepBufferDuringNetworkRecovery && PlaybackNetworkRecovery.handles(loadErrorInfo.exception.media3PlaybackFailureCategory())) {
-            // Active playback owns the bounded reconnect wait; keep Media3's buffered samples meanwhile.
             (loadErrorInfo.errorCount * 1_000L).coerceAtMost(10_000L)
         } else if (shouldRetryPlaybackLoad(loadErrorInfo.exception, loadErrorInfo.errorCount)) {
             super.getRetryDelayMsFor(loadErrorInfo)
@@ -4004,7 +3988,6 @@ internal fun buildStreamingMediaSource(
     val type = Util.inferContentTypeForUriAndMimeType(checkNotNull(item.localConfiguration).uri, mimeType)
     val factory =
         if (type == C.CONTENT_TYPE_OTHER) {
-            // The default 1 MiB check interval can parse a minute of audio before applying backpressure.
             ProgressiveMediaSource
                 .Factory(dataSourceFactory)
                 .setContinueLoadingCheckIntervalBytes(65_536)
@@ -4307,7 +4290,6 @@ internal fun shouldCompleteStuckPlayback(
 internal fun Throwable.media3PlaybackFailureCategory(): PlaybackFailureCategory =
     findSabrProtocolException()?.kind?.let(::playbackFailureCategoryFromSabr)
         ?: findMedia3HttpStatusCode()?.let(PlaybackFailureClassifier::fromHttpStatus)
-        // Media3 wraps stuck playback in ERROR_CODE_TIMEOUT, outside its source-error range.
         ?: stuckPlayerCause()?.let {
             when (it.stuckType) {
                 StuckPlayerException.STUCK_BUFFERING_NOT_LOADING,

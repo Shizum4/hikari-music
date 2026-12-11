@@ -17,7 +17,6 @@ class HubTogetherCodecTest {
 
     private fun together(dir: String) = File(fixtures, dir).listFiles { file -> file.name.startsWith("together.") }.orEmpty().sorted()
 
-    /** Client frames are the `-client` fixtures plus join and leave; the rest come from the hub. */
     private fun isClientFixture(file: File) = file.name.endsWith("-client.json") || clientTypes.any { file.name.startsWith("together.$it") }
 
     @Test
@@ -68,7 +67,6 @@ class HubTogetherCodecTest {
 
     @Test
     fun encoderRefusesWhatTheHubWouldReject() {
-        // 0 is not in the room alphabet (together.bad-room.json).
         val failure = runCatching { HubTogetherCodec.encode(HubClientFrame.Join("K7QX20", "Shizu")) }
         assertTrue(failure.isFailure)
         assertEquals("Guest", HubTogetherCodec.cleanName(" <\u0007> "))

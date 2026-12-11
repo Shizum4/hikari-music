@@ -74,7 +74,6 @@ fun BrowseScreen(
     val scope = rememberCoroutineScope()
     val pageTitle = page.title ?: title
     val songs = page.sections.flatMap { it.items }.filterIsInstance<SongItem>()
-    // Song-only pages get the same Play and Shuffle row as expanded Home shelves.
     val showSongActions = songs.isNotEmpty() && page.sections.all { section -> section.items.all { it is SongItem } }
 
     BrowseContent(
@@ -111,7 +110,6 @@ fun BrowseScreen(
         loadMoreError = stringResource(Res.string.error).takeIf { viewModel.loadMoreFailed },
         onLoadMore = viewModel::loadMore,
         onLoadMoreRetry = viewModel::loadMore,
-        // without its own bar the page sits under the app's tab top bar
         contentPadding =
             PaddingValues(
                 top = if (showTopBar) 0.dp else TabTopBarHeight,

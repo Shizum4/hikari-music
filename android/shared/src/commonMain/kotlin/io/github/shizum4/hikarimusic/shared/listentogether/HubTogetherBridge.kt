@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.listentogether
 
@@ -26,15 +23,6 @@ import io.github.shizum4.hikarimusic.shared.listentogether.network.UserInfo
 import io.github.shizum4.hikarimusic.shared.listentogether.network.UserJoinedPayload
 import io.github.shizum4.hikarimusic.shared.listentogether.network.UserLeftPayload
 
-/**
- * Lets [ListenTogetherManager] run a room on the Hikari Music hub (`ws://<hub>/api/together`)
- * instead of a public server: it turns the manager's outgoing messages into hub JSON frames and
- * hub frames into the messages the manager already handles, so the UI and playback code stay as they are.
- *
- * shortcut: the hub has no host. The member who opened the room acts as host (only it publishes
- * playback, it ignores state echoed back); joiners follow as guests. Suggestions, approvals, kicks
- * and chat are not carried. Upgrade if guests should control playback too.
- */
 internal class HubTogetherBridge(
     private val name: () -> String,
 ) {
@@ -52,7 +40,6 @@ internal class HubTogetherBridge(
     private var state: HubFrame.State? = null
     private var revision = 0L
 
-    /** Frames to send for one manager message, plus messages to hand straight back to the manager. */
     class Outgoing(
         val frames: List<String> = emptyList(),
         val local: List<Pair<String, Any?>> = emptyList(),
@@ -60,7 +47,6 @@ internal class HubTogetherBridge(
 
     class Incoming(
         val messages: List<Pair<String, Any?>>,
-        /** Hub clock in a welcome, to correct this device's skew. */
         val hubNow: Long? = null,
     )
 
@@ -105,7 +91,6 @@ internal class HubTogetherBridge(
                 playbackAction(payload as PlaybackActionPayload)
             }
 
-            // The hub plays as soon as state arrives; there is no buffering barrier to wait for.
             MessageTypes.BUFFER_READY -> {
                 Outgoing(local = listOf(MessageTypes.BUFFER_COMPLETE to BufferCompletePayload((payload as BufferReadyPayload).trackId)))
             }
@@ -189,7 +174,6 @@ internal class HubTogetherBridge(
             joined.map { MessageTypes.USER_JOINED to UserJoinedPayload(userId(it), it) }
     }
 
-    /** Everyone but this device: names are not unique, so one entry with our own name is dropped. */
     private fun othersOf(names: List<String>): List<String> = names.toMutableList().apply { remove(HubTogetherCodec.cleanName(name())) }
 
     private fun playbackAction(action: PlaybackActionPayload): Outgoing {
@@ -224,7 +208,6 @@ internal class HubTogetherBridge(
     private fun stateFrame(): HubClientFrame? =
         track?.takeIf { HubTogetherCodec.isShareable(it.id) }?.let { HubClientFrame.State(it, position, playing) }
 
-    /** The manager's queue is what comes after the current track; the hub's holds the current track at `index`. */
     private fun queueFrame(upcoming: List<TrackInfo>?): HubClientFrame? {
         val current = track?.takeIf { HubTogetherCodec.isShareable(it.id) } ?: return null
         val rest = upcoming.orEmpty().filter { HubTogetherCodec.isShareable(it.id) }
@@ -258,7 +241,6 @@ internal class HubTogetherBridge(
         private const val ROOM_NOT_FOUND = "room_not_found"
         private const val CLOSED_ROOM = "That room is closed"
 
-        /** A session token this bridge made: room code, member id, whether this device opened the room. */
         fun parseToken(token: String): Triple<String, String, Boolean>? {
             val parts = token.split(SEPARATOR)
             if (parts.size != 3 || !HubTogetherCodec.isRoomCode(parts[0]) || parts[2] !in setOf(HOST, GUEST)) return null

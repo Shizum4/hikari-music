@@ -27,10 +27,6 @@ pub(crate) fn store(
     });
 }
 
-/// Merges the current axes into the stored ones: a narrowed axis upserts its key, a whole one
-/// drops it, and an axis the table does not name right now leaves storage alone. That last
-/// rule is what keeps a saved year span alive while its rows are still loading, and resetting
-/// a table clears its entry on the next store.
 pub(crate) fn snapshot(
     axes: Vec<Filter>,
     into: HashMap<String, FilterValue>,
@@ -58,10 +54,6 @@ pub(crate) fn snapshot(
     stored
 }
 
-/// Applies the stored axes a table has not narrowed itself yet. Ranges clamp to the current
-/// bounds, so a span saved before its rows arrived still lands, while one the library outgrew
-/// stays whole instead of filtering everything out. Stored keys the table no longer names are
-/// ignored.
 pub(crate) fn restore(
     settings: &Entity<AppSettings>,
     table: &dyn Listing,

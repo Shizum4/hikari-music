@@ -33,7 +33,6 @@ internal class AndroidSecureSettings(
     @Volatile
     private var key: SecretKey? = null
 
-    // Secrets the Keystore could not encrypt stay readable for this process instead of crashing the caller.
     private val unsaved = ConcurrentHashMap<String, String>()
 
     init {
@@ -104,7 +103,6 @@ internal class AndroidSecureSettings(
         try {
             putSecret(key, value)
         } catch (_: Exception) {
-            // Keep any older plaintext copy until encryption works again.
             unsaved[key] = value
             return
         }

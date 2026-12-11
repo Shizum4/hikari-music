@@ -1,7 +1,3 @@
-//! The output queue every engine feeds. A decoder runs on its own thread and hands finished
-//! samples to `Paced`, which appends them to the shared rodio output and blocks the writer once
-//! enough is queued. Nothing here decodes or reaches the network, so the audio thread never
-//! waits on either.
 
 use std::num::NonZero;
 use std::sync::Arc;
@@ -15,28 +11,16 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::audio::{Chain, Output};
 
-/// How many packets stay queued before a write blocks. This is what paces the decoder to real
-/// time; deeper rides out network hiccups, but the decoder's position runs this far ahead of
-/// what is heard.
 const QUEUED_CHUNKS: usize = 26;
-/// How long a blocked write sleeps between looks at the queue.
 const DRAIN_POLL: Duration = Duration::from_millis(10);
-/// How often a write asks the system whether the default device changed.
 const DEVICE_POLL: Duration = Duration::from_millis(500);
-/// How often a watch looks for an output device to come back once none could be opened.
 const WATCH_POLL: Duration = Duration::from_secs(1);
 
-/// What the cue does with the next write. It rides in an `AtomicU8`, so it converts at that
-/// boundary and stays a type everywhere else.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 enum Admit {
-    /// Writes pass through and nothing is reported.
     Open,
-    /// A clear was asked for and the engine has not announced the new track or position yet,
-    /// so every write is still the old one and is dropped.
     Cleared,
-    /// The engine announced the new track or position; the next write is its first audio.
     Armed,
 }
 
@@ -50,8 +34,6 @@ impl Admit {
     }
 }
 
-/// The output device went away, or the default one changed. The engine reopens rather than
-/// carrying on into silence.
 #[derive(Debug)]
 pub struct Gone;
 
@@ -63,15 +45,10 @@ impl std::fmt::Display for Gone {
 
 impl std::error::Error for Gone {}
 
-/// The queue's link to the event stream. `clear` retires every packet queued so far and refuses
-/// the ones a decoder still writes from the old position, so the old audio stops when the user
-/// acts. `arm` lets writes through again and has the first one reported, which is how a provider
-/// marks audio from the new track or position rather than a decoder merely being ready.
 #[derive(Clone)]
 pub struct Cue {
     state: Arc<AtomicU8>,
     generation: Arc<AtomicU32>,
-    /// Samples that have reached the output since the last clear.
     played: Arc<AtomicU64>,
     written: UnboundedSender<()>,
 }
@@ -88,21 +65,16 @@ impl Cue {
         (cue, receiver)
     }
 
-    /// Moves the queue on a generation. Every chunk from before ends at its next sample, and
-    /// nothing here touches rodio's own bookkeeping, which does not survive a clear that races
-    /// a chunk ending on its own.
     pub fn clear(&self) {
         self.generation.fetch_add(1, Ordering::Relaxed);
         self.state.store(Admit::Cleared as u8, Ordering::Relaxed);
         self.played.store(0, Ordering::Relaxed);
     }
 
-    /// Lets writes through again and has the next one reported.
     pub fn arm(&self) {
         self.state.store(Admit::Armed as u8, Ordering::Relaxed);
     }
 
-    /// Whether a clear is still waiting for the engine to announce where it went.
     pub fn cleared(&self) -> bool {
         self.state() == Admit::Cleared
     }
@@ -111,13 +83,10 @@ impl Cue {
         Admit::of(self.state.load(Ordering::Relaxed))
     }
 
-    /// Samples heard since the last clear, across every channel.
     pub fn played(&self) -> u64 {
         self.played.load(Ordering::Relaxed)
     }
 
-    /// Decides a write: refused after a clear, reported when armed, plain otherwise. A clear
-    /// that lands during the armed write wins, since that packet predates the seek behind it.
     pub(crate) fn admit(&self) -> bool {
         match self.state() {
             Admit::Cleared => false,
@@ -141,8 +110,6 @@ impl Cue {
     }
 }
 
-/// One packet in the output queue. It ends as soon as the cue moves on a generation and counts
-/// itself out when dropped, whichever way it went, so `live` is the number still queued.
 struct Chunk {
     samples: SamplesBuffer,
     born: u32,
@@ -201,20 +168,15 @@ impl Drop for Chunk {
     }
 }
 
-/// The shared rodio output with a paced queue in front of it. A write blocks once enough is
-/// queued, which keeps a decoder in step with playback, and every write checks that the default
-/// device is still the one the output was opened on.
 pub struct Paced {
     output: Output,
     cue: Cue,
-    /// Chunks appended and not yet played out or retired.
     live: Arc<AtomicUsize>,
     changed: UnboundedSender<()>,
     checked_at: Instant,
 }
 
 impl Paced {
-    /// Claims the default output device, paused until the caller starts it.
     pub fn open(cue: Cue, chain: Chain, changed: UnboundedSender<()>) -> Result<Self> {
         let output = Output::open(chain)?;
         output.sink().pause();
@@ -244,9 +206,6 @@ impl Paced {
         self.output.set_volume(gain);
     }
 
-    /// Queues one packet. A packet the cue refuses is dropped, so a decoder that has been
-    /// retired makes no sound while it winds down. This never blocks: a caller with nothing
-    /// else to do waits through `drain`, one with commands to answer waits through `full`.
     pub fn write(&mut self, samples: SamplesBuffer) -> Result<(), Gone> {
         if self.output_changed() {
             return Err(self.disconnected());
@@ -261,24 +220,18 @@ impl Paced {
         Ok(())
     }
 
-    /// Whether the queue holds all it should, so the next packet can wait.
     pub fn full(&self) -> bool {
         self.live.load(Ordering::Relaxed) > QUEUED_CHUNKS
     }
 
-    /// Whether everything queued has played out or been retired. A queue on a stream that has
-    /// failed or closed never plays out, so it counts as drained.
     pub fn drained(&self) -> bool {
         self.live.load(Ordering::Relaxed) == 0 || self.output.failed()
     }
 
-    /// Whether packets at `rate` can go out without the output reopening.
     pub fn fits(&self, rate: u32) -> bool {
         self.output.fits(rate)
     }
 
-    /// Reopens the output for packets at `rate` unless it fits already. Anything still queued
-    /// is dropped, so a caller that wants the tail heard waits for `drained` first.
     pub fn fit(&mut self, rate: u32) -> Result<(), Gone> {
         match self.output.fit(rate) {
             Ok(_) => Ok(()),
@@ -289,14 +242,10 @@ impl Paced {
         }
     }
 
-    /// How long a full queue takes to play out. This is how far a decoder runs ahead of what
-    /// is heard, so it is also the longest a paused writer waits before it sees a command.
     pub const fn poll() -> Duration {
         DRAIN_POLL
     }
 
-    /// Whether the output failed or the default device is no longer the one it was opened on,
-    /// asking the system at most every `DEVICE_POLL`.
     pub fn output_changed(&mut self) -> bool {
         let now = Instant::now();
         let changed = self.output.failed()
@@ -307,19 +256,12 @@ impl Paced {
         changed
     }
 
-    /// Tells the engine the output is gone.
     pub fn disconnected(&self) -> Gone {
         self.changed.send(()).ok();
         Gone
     }
 }
 
-/// Waits for an output device to come back and then tells `notify`, which the engine takes the
-/// way it takes the default device changing: it reopens the output and reloads where it was.
-/// This is what an engine that could not open a device at all waits on. A machine whose only
-/// device has gone, a Bluetooth headset that dropped its link, has nothing to reopen on and
-/// nothing else asks the system again, so without the watch playback stays silent until the app
-/// restarts. The watch ends when the engine listening on `notify` is gone.
 pub fn watch_for_output(notify: UnboundedSender<()>) {
     std::thread::spawn(move || {
         while !notify.is_closed() {
@@ -334,7 +276,6 @@ pub fn watch_for_output(notify: UnboundedSender<()>) {
     });
 }
 
-/// A packet of interleaved samples at one rate, ready for the queue.
 pub fn packet(samples: &[f32], channels: u16, rate: u32) -> Option<SamplesBuffer> {
     Some(SamplesBuffer::new(
         NonZero::new(channels)?,

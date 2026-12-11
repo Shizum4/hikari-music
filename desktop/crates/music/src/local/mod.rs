@@ -10,7 +10,6 @@ mod wire;
 
 pub use lyrics::LocalLyrics;
 
-/// The track a file's tags describe, for an import that runs without the provider.
 pub fn track_from_path(
     path: &std::path::Path,
     cache_dir: &std::path::Path,
@@ -70,8 +69,6 @@ impl LocalProvider {
             playback,
             shape: Shape::Catalog,
             authenticated: false,
-            // Files on disk: favorites are kept here, but nothing suggests a station and
-            // nothing counts a play.
             capabilities: Capabilities {
                 follow_artists: true,
                 radio: false,

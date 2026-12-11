@@ -169,7 +169,6 @@ class LyricsEditor(
         val selected = selectedLines()
         val text = rows.filterIndexed { index, _ -> index !in selected }.joinToString("\n")
         val lines = current.document.getValue("lines").jsonArray
-        // Identical displayed rows can have different timing metadata or vocal agents.
         val remaining = if (text.isEmpty()) emptyList() else lines.filterIndexed { index, _ -> index !in selected }
         val caret = current.selectionStart.coerceIn(0, text.length)
         push(
@@ -484,7 +483,6 @@ private fun updateLine(
                                 ?.takeIf { it > word.time }
                             ?: shifted["endMs"]?.jsonPrimitive?.longOrNull?.takeIf { it > word.time }
                             ?: endMs?.takeIf { it > word.time }
-                            // Match the enhanced-LRC parser when the final word has no end.
                             ?: (word.time + 500).coerceAtMost(MAX_TIME_MS)
                     var retained = previous.orEmpty().let { if (it["text"] == JsonPrimitive(word.text)) it else it - "syllables" }
                     if (retained["isLineTimed"] == JsonPrimitive(true)) retained = retained - "isLineTimed"

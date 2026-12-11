@@ -25,10 +25,6 @@ use gpui::{App, Div, Entity, Global, Pixels, Window, div};
 use state::AppSettings;
 use ui::{ActiveTheme as _, MIN_CONTENT, Room, eyebrow};
 
-/// The radius every element touching a corner of the window rounds that corner with, or `None`
-/// under server-side decorations or `Rounding::Square`. It never exceeds half the title bar's
-/// height, since GPUI clamps a quad's radius to half its shorter side and the title bar would
-/// otherwise draw a tighter corner than the rest of the chrome.
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub(crate) fn window_radius(settings: &AppSettings, cx: &App, window: &Window) -> Option<Pixels> {
     if window.is_fullscreen() || settings.server_side_decorations() {
@@ -60,8 +56,6 @@ pub(crate) fn cap(min: Pixels, max: Pixels, keep: Pixels, window: &Window) -> Pi
 pub(crate) struct Chrome {
     sidebar_left: Pixels,
     sidebar_right: Pixels,
-    /// The width the left sidebar leaves free for an open right sidebar, counted even while
-    /// the window is too narrow to show it.
     reserved_right: Pixels,
 }
 
@@ -108,8 +102,6 @@ impl Chrome {
         (window.viewport_size().width - chrome.sidebar_left - chrome.sidebar_right).max(MIN_CONTENT)
     }
 
-    /// YouTube Music's page gutter: 106 px on each side of a wide content column (measured at
-    /// 1280, 1600 and 1920 wide windows), easing down to the inset as the column narrows.
     pub fn gutter(window: &Window, cx: &App) -> Pixels {
         let theme = cx.theme();
         ((Self::content(window, cx) - theme.zoomed(800.)) / 2.)

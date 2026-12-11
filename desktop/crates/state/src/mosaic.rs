@@ -15,9 +15,6 @@ const TILE: u32 = 256;
 const SIDE: u32 = TILE * 2;
 const COLUMNS: u32 = 2;
 
-/// Lets one mosaic decode or compose at a time. A library of playlists without art asks for
-/// all of them at once, and each decode briefly holds a full-size cover. Fetches wait outside
-/// it, so one stalled download does not hold up every other playlist.
 static BUILDS: Semaphore = Semaphore::const_new(1);
 
 fn path(id: &str, stamp: u32) -> PathBuf {
@@ -77,8 +74,6 @@ pub(crate) async fn build(
     .await?
 }
 
-/// Decodes a cover and cuts it down to one tile, so the full-size frame is gone before the
-/// next cover is fetched.
 fn tile(bytes: &[u8]) -> Result<DynamicImage> {
     let cover = image::load_from_memory(bytes).context("cannot decode a cover")?;
 

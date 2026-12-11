@@ -242,7 +242,6 @@ internal class YouTubeBrowseOperations(
                 .flatten()
         }
 
-    /** List shelves can have empty first pages with tracks behind a continuation. */
     private suspend fun processBrowseSection(
         sectionElement: JsonObject,
         sections: MutableList<HomeSection>,

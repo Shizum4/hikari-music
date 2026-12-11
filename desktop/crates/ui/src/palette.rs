@@ -8,51 +8,32 @@ const BINS: usize = 24;
 const SAMPLES: usize = 6000;
 const MIN_ALPHA: u8 = 128;
 const MIN_SATURATION: f32 = 0.14;
-/// Dark covers still name their hue: the ambient background and the selection tint both
-/// follow near-black art, so the floor sits well below picture grey.
 const MIN_LIGHTNESS: f32 = 0.10;
 const MAX_LIGHTNESS: f32 = 0.94;
 const MIN_SHARE: f32 = 0.01;
-/// A peak also needs this much absolute weight, so a lone splash on an
-/// otherwise empty image never names a tint no matter the shares.
 const MIN_WEIGHT: f32 = 25.;
-/// A runner-up hue only counts when it owns this share of the sampled pixels
-/// and stands apart from the lead.
 const SECONDARY_SHARE: f32 = 0.02;
 const SECONDARY_WEIGHT: f32 = 10.;
 const SECONDARY_GAP: usize = 3;
 const SECONDARY_HUE: f32 = 0.05;
 
-/// The palette of a frame that is already decoded, for artwork the cache has in
-/// hand. Sampling walks at most `SAMPLES` pixels, so this costs nothing beside
-/// the decode that produced the frame.
 pub(crate) fn of_image(image: &RenderImage) -> CoverPalette {
     image.as_bytes(0).map(sampled).unwrap_or_default()
 }
 
-/// The dominant hue of the artwork at `url`, or none for near-greyscale art.
 pub fn tint(url: impl Into<SharedString>, cx: &mut App) -> Task<Option<Hsla>> {
     let palette = palette(url, cx);
 
     cx.spawn(async move |_| palette.await.primary)
 }
 
-/// What one artwork extraction names: the hue that leads and, when the art
-/// carries a real second family, the runner-up. Sampled once per cover and
-/// shared by the theme tint and the ambient background, so the two never disagree.
 #[derive(Clone, Copy, Default)]
 pub struct CoverPalette {
     pub primary: Option<Hsla>,
     pub secondary: Option<Hsla>,
-    /// The mean lightness of the art, over every pixel sampled rather than the
-    /// coloured ones alone. It is what names a neutral for art with no hue: a
-    /// sleeve that is nearly black and one that is nearly white both land here
-    /// with no primary, and only this tells them apart.
     pub lightness: f32,
 }
 
-/// Both hues of the artwork at `url` in a single pass over its pixels. A cover the
-/// artwork cache has drawn answers at once, and any other is decoded small and dropped.
 pub fn palette(url: impl Into<SharedString>, cx: &mut App) -> Task<CoverPalette> {
     sample_palette(url.into(), cx)
 }
@@ -119,8 +100,6 @@ fn sampled(pixels: &[u8]) -> CoverPalette {
         }
 
         let index = ((colour.h * BINS as f32) as usize).min(BINS - 1);
-        // On a dark cover the little light colour is the accent, not the
-        // black around it: weight lifts with lightness so highlights win.
         bins[index].add(colour, colour.s * (0.3 + 0.7 * colour.l));
     }
 

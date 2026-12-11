@@ -33,7 +33,6 @@ object ListenBrainz {
     const val DEFAULT_API_ROOT = "https://api.listenbrainz.org/1"
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Returns the API root for [input], [DEFAULT_API_ROOT] when blank, or null when it is not an http(s) URL. */
     fun normalizeApiRoot(input: String): String? {
         val trimmed = input.trim().trimEnd('/')
         if (trimmed.isEmpty()) return DEFAULT_API_ROOT

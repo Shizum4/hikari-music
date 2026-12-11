@@ -6,7 +6,6 @@ use tokio::task::AbortHandle;
 
 use crate::{Io, Library, LibraryEvent, Session, SessionEvent, join};
 
-/// Signals that a local artist no longer has a page after the library changes.
 pub enum ArtistDetailEvent {
     Gone(String),
 }
@@ -113,7 +112,6 @@ impl ArtistDetail {
             .unwrap_or_default()
     }
 
-    /// What the artist guests on, filled in behind the overview.
     pub fn appears_on(&self) -> &[Album] {
         &self.appears_on
     }
@@ -122,8 +120,6 @@ impl ArtistDetail {
         self.loading
     }
 
-    /// Whether the discography and the deeper popular tracks are still on their way, after
-    /// the overview has already put the page up.
     pub fn is_filling(&self) -> bool {
         self.filling
     }
@@ -220,9 +216,6 @@ impl ArtistDetail {
         }));
     }
 
-    /// Asks the provider for the rest of the page once its overview is up: the whole
-    /// discography and the popular tracks only the discography can rank. A provider that
-    /// answers everything in `artist` has nothing to add here and the page stays as it is.
     fn fill(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(artist) = self.artist.clone() else {
             return;
@@ -263,8 +256,6 @@ impl ArtistDetail {
         }));
     }
 
-    /// Puts the catalogue over the overview. Every list replaces what the overview carried,
-    /// and an empty one leaves that part of the page alone.
     fn absorb(&mut self, catalogue: &ArtistCatalogue) {
         let Some(artist) = self.artist.as_mut() else {
             return;

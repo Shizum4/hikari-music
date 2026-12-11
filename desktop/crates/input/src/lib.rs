@@ -41,8 +41,6 @@ actions!(
 pub const WORKSPACE_CONTEXT: &str = "Workspace";
 pub const SEARCH_CONTEXT: &str = "Search";
 
-/// Every key binding, in precedence order: GPUI prefers the deepest matching context and,
-/// within one, the binding registered last, so the macOS set at the end overrides the shared one.
 pub fn bindings() -> Vec<KeyBinding> {
     let mut bindings = shared();
     if cfg!(target_os = "macos") {
@@ -51,7 +49,6 @@ pub fn bindings() -> Vec<KeyBinding> {
     bindings
 }
 
-/// The bindings every platform gets; both `cmd-` and `ctrl-` are registered for each shortcut.
 fn shared() -> Vec<KeyBinding> {
     let editing = Some(INPUT_CONTEXT);
     let away_from_text = format!("{WORKSPACE_CONTEXT} && !{INPUT_CONTEXT}");
@@ -149,9 +146,6 @@ fn shared() -> Vec<KeyBinding> {
     ]
 }
 
-/// What a Mac user expects on top of the shared set: the standard window and application
-/// shortcuts, `cmd-[`/`cmd-]` history, and the Cocoa text-field conventions, `alt` for words,
-/// `cmd` for the line and the Emacs control keys.
 fn macos() -> Vec<KeyBinding> {
     let editing = Some(INPUT_CONTEXT);
 

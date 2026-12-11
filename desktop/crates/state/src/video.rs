@@ -14,7 +14,6 @@ const HEIGHT: u32 = 270;
 const FRAME_PERIOD: Duration = Duration::from_nanos(1_000_000_000 / 12);
 const FRAME_BYTES: usize = (WIDTH * HEIGHT * 4) as usize;
 
-/// Frames from an optional FFmpeg process. Dropping the receiver stops the decoder.
 pub struct VideoFrames(mpsc::Receiver<Arc<RenderImage>>);
 
 impl VideoFrames {
@@ -39,7 +38,6 @@ impl VideoFrames {
     }
 }
 
-/// Emits a bounded video-only stream. The existing player remains the audio and clock source.
 async fn decode(
     url: String,
     position: Duration,

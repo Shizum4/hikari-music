@@ -27,7 +27,6 @@ internal fun CoroutineScope.launchAsyncBroadcast(
             finish()
         } catch (error: IllegalStateException) {
             if (error.message != "Broadcast already finished") throw error
-            // Android may have finished the broadcast before the async work completes.
             Timber.w(error, "Async broadcast was already finished")
         }
     }

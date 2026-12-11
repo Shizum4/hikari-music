@@ -22,8 +22,6 @@ pub enum LyricsState {
 
 const SAVE_DELAY: Duration = Duration::from_millis(800);
 
-/// How many tracks keep their answer in memory. The rest are read back from the cache database,
-/// so this only has to cover the track playing, the next one and a few just played.
 const RECENT: usize = 16;
 
 pub struct Lyrics {
@@ -34,10 +32,8 @@ pub struct Lyrics {
     settled: bool,
     revision: u64,
     following: Option<String>,
-    /// The answers looked at most recently, newest first.
     recent: VecDeque<(String, Found)>,
     store: Sheets,
-    /// Answers found since the last save, written together once lookups go quiet.
     unsaved: Vec<Unsaved>,
     providers: Vec<Arc<dyn LyricsProvider>>,
     enabled_providers: Vec<String>,
@@ -51,7 +47,6 @@ pub struct Lyrics {
     ahead: Option<Task<()>>,
     ahead_of: Option<String>,
     save: Option<Task<()>>,
-    /// Moves the old lyrics.json into the cache database, once.
     _migration: Task<()>,
 }
 
@@ -178,7 +173,6 @@ impl Lyrics {
         self.settled = false;
         self.revision = self.revision.wrapping_add(1);
 
-        // A file's own lyrics are never cached, so an edit to its tags shows on the next play.
         if !self.reads_file(&id, cx)
             && let Some(found) = self.recall(&id)
         {
@@ -197,7 +191,6 @@ impl Lyrics {
         self.prefetch(cx);
     }
 
-    /// The answer held in memory for `id`, which becomes the most recently used.
     fn recall(&mut self, id: &str) -> Option<Found> {
         let index = self.recent.iter().position(|(held, _)| held == id)?;
         let entry = self.recent.remove(index)?;
@@ -210,14 +203,12 @@ impl Lyrics {
         self.recent.iter().any(|(held, _)| held == id)
     }
 
-    /// Holds `found` in memory as the newest answer, letting the oldest go past `RECENT`.
     fn hold(&mut self, id: String, found: Found) {
         self.recent.retain(|(held, _)| *held != id);
         self.recent.push_front((id, found));
         self.recent.truncate(RECENT);
     }
 
-    /// Reads the answer stored for `id` off the main thread.
     fn stored(&self, id: &str, cx: &Context<Self>) -> Task<Option<Found>> {
         let key = self.key(id, cx);
         let known = self.known(cx);
@@ -234,9 +225,6 @@ impl Lyrics {
             Some(slug) => format!("{slug}:{id}"),
             None => id.to_owned(),
         };
-        // A result is complete only for the sources queried. Changing the selection must
-        // not reuse a sheet that includes disabled sources or omits newly enabled ones.
-        // The file's own lyrics are never stored, so turning Local on keeps the services' sheets.
         let services: Vec<&str> = self
             .known(cx)
             .into_iter()
@@ -257,8 +245,6 @@ impl Lyrics {
             .collect()
     }
 
-    /// Whether the services may be asked about this track, which a local file only allows when
-    /// the user lets its metadata go online.
     fn online(&self, id: &str, cx: &Context<Self>) -> bool {
         !music::is_local_id(id) || self.settings.read(cx).lyrics_for_local_files()
     }
@@ -268,7 +254,6 @@ impl Lyrics {
             && (music::is_local_id(id) || crate::vault::downloaded_source(id, cx).is_some())
     }
 
-    /// Ends a lookup's bookkeeping; true when it was for the track on screen.
     fn finished(&mut self, id: &str) -> bool {
         let current = self.following.as_deref() == Some(id);
         if current {
@@ -323,15 +308,11 @@ impl Lyrics {
         self.ahead = Some(self.fetch(id, track, cx));
     }
 
-    /// Looks a track up: in memory, then in the cache database, then with the providers. An
-    /// answer the database already had is shown as it is, unless the track is a file whose own
-    /// lyrics are read again on every play.
     fn fetch(&mut self, id: String, track: Track, cx: &mut Context<Self>) -> Task<()> {
         let online = self.online(&id, cx);
         let reads_file = self.reads_file(&id, cx);
         let settings = self.settings.read(cx);
         let prefer_local = settings.prefer_local_lyrics();
-        // A file's own lyrics never leave the computer, so only the services are held back.
         let mut providers: Vec<Arc<dyn LyricsProvider>> = self
             .providers
             .iter()
@@ -396,7 +377,6 @@ impl Lyrics {
                 return;
             }
             if cached.is_some() {
-                // The services already answered for this track, so only the file is read again.
                 providers.retain(|provider| provider.name() == LOCAL);
             }
 
@@ -491,14 +471,6 @@ impl Lyrics {
         })
     }
 
-    /// Shows an answer that arrived while others are still being looked for.
-    ///
-    /// A word-by-word sheet is the best there is, so it goes up the moment it
-    /// turns up and settles the question rather than waiting for the slowest
-    /// source to answer. Short of that, the first timed answer is put up and
-    /// nothing replaces it until the search is over: the reader is never walked
-    /// through a series of ever better sheets, and an untimed one is not shown at
-    /// all while something better could still arrive.
     fn paint(
         &mut self,
         ranked: Vec<LyricsHit>,
@@ -541,7 +513,6 @@ impl Lyrics {
         cx.notify();
     }
 
-    /// The hit a ranking would put on screen.
     fn prospect<'a>(
         &'a self,
         ranked: &'a [LyricsHit],
@@ -567,8 +538,6 @@ impl Lyrics {
     ) {
         let mut hits = ranked;
         keep_displayed_first(&mut hits, displayed);
-        // A file's own lyrics are read again on every play. Services kept out of this lookup must
-        // still be asked once allowed, and an answer already cached needs no second write.
         if self.online(&id, cx) && !self.recalls(&id) {
             let kept: Vec<LyricsHit> = hits
                 .iter()
@@ -589,9 +558,6 @@ impl Lyrics {
             );
         }
         if current {
-            // Every source has answered. Unless a word-by-word sheet already
-            // settled the question, this is the best there is and nothing may
-            // replace it afterwards.
             if !self.settled {
                 log::debug!("lyrics: settling on the best answer");
                 self.settled = true;
@@ -619,8 +585,6 @@ impl Lyrics {
         }
     }
 
-    /// Writes the unsaved answers once lookups have gone quiet for `SAVE_DELAY`. A write that
-    /// has begun always finishes, even when another answer reschedules the save.
     fn schedule_save(&mut self, cx: &mut Context<Self>) {
         self.save = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
@@ -636,7 +600,6 @@ impl Lyrics {
     }
 }
 
-/// What a sheet is worth: word-by-word beats timed, timed beats untimed.
 const WORDED: u8 = 3;
 const TIMED: u8 = 2;
 
@@ -723,8 +686,6 @@ async fn gather(
     }
     while !tasks.is_empty() {
         tokio::select! {
-            // Dropping the foreground lookup (including on a provider change) must also
-            // stop its network requests. Dropping this JoinSet aborts the remaining tasks.
             _ = sender.closed() => break,
             found = tasks.join_next() => {
                 if let Some(found) = found {

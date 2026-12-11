@@ -1,6 +1,5 @@
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 
-/** Accessed under the manager's state mutex; pending sockets cannot occupy every connection slot. */
 internal class DeviceConnectIncomingAdmission {
     private val pendingByHost = mutableMapOf<String, Int>()
 

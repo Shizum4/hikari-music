@@ -1,4 +1,3 @@
-//! Linux self-update adapted from Shiori's shiori-core/src/selfupdate.rs.
 
 use std::fs::{self, File};
 use std::io::{self, Read, Seek as _};
@@ -42,7 +41,6 @@ pub(super) struct LinuxAsset {
     sha256: String,
 }
 
-/// The supported, currently running installation, including its identity before any download.
 #[derive(Clone)]
 pub(super) struct Installation {
     target: PathBuf,
@@ -58,8 +56,6 @@ impl Installation {
         Self::identify(&bin, &exe, &running).ok()
     }
 
-    /// The installation when a newer build was installed under this process while it ran
-    /// (`install-linux.sh` replaces the file), so the window can offer a restart into it.
     pub(super) fn replaced() -> Option<Self> {
         let bin = dirs::home_dir()?.join(".local/bin");
         let exe = std::env::current_exe().ok()?;
@@ -115,7 +111,6 @@ impl Installation {
         self.swap(|staging| {
             ensure!(self.has_backup(), "there is no executable backup");
             let previous = self.target.with_file_name(BACKUP);
-            // A hard link keeps the backup available even after its name is replaced by swap().
             fs::hard_link(previous, staging)?;
             validate_elf(File::open(staging)?)
         })
@@ -141,7 +136,6 @@ impl Installation {
         })
     }
 
-    /// Stage on the same filesystem, pin the old inode, then atomically replace the live name.
     fn swap(&self, stage: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
         let bin = self
             .target
@@ -168,8 +162,6 @@ impl Installation {
     }
 }
 
-/// The newer release, if any, and the highlights of the release running now (empty unless the
-/// feed still describes it), which Home shows once as What's new.
 pub(super) async fn latest() -> Result<(Option<Release>, Vec<Highlight>)> {
     let response = client(Duration::from_secs(15), redirect::Policy::none())?
         .get(FEED)
@@ -184,7 +176,6 @@ fn parse_feed(body: &[u8], running: &str) -> Result<(Option<Release>, Vec<Highli
     let feed: Feed = serde_json::from_slice(body).context("invalid update feed")?;
     let offered = version_code(&feed.version)?;
     if offered == 0 && feed.version_code.is_none() && feed.linux.is_none() {
-        // The publisher seeds the gist with {"version":"0.0.0"}.
         return Ok((None, Vec::new()));
     }
     ensure!(
@@ -221,7 +212,6 @@ fn parse_feed(body: &[u8], running: &str) -> Result<(Option<Release>, Vec<Highli
     ))
 }
 
-/// Match the publisher's canonical x.y.z and Android versionCode without accepting overflow.
 fn version_code(version: &str) -> Result<u64> {
     let parts: Vec<_> = version.split('.').collect();
     let [major, minor, patch] = parts.as_slice() else {
@@ -297,7 +287,6 @@ async fn save_asset(response: Response, checksum: &str) -> Result<File> {
     Ok(file)
 }
 
-/// Stream the body through the size limit and hash every byte written to the destination.
 async fn receive(
     mut response: Response,
     output: &mut (impl AsyncWrite + Unpin),
@@ -332,7 +321,6 @@ async fn receive(
 }
 
 fn extract_binary(compressed: impl Read, file: &mut File) -> Result<()> {
-    // Read entry data only. The archive never chooses any extraction destination.
     let mut decoded = GzDecoder::new(compressed).take(MAX_UNPACKED + 1);
     let mut archive = tar::Archive::new(&mut decoded);
     let mut found = false;
@@ -364,7 +352,6 @@ fn extract_binary(compressed: impl Read, file: &mut File) -> Result<()> {
             found = true;
         }
     }
-    // Finish the gzip stream to verify its trailer and enforce the decompressed size limit.
     io::copy(&mut decoded, &mut io::sink())?;
     ensure!(
         decoded.limit() > 0 && found,
@@ -586,7 +573,6 @@ mod tests {
         let mut tar = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::fast()));
         for (path, kind, bytes) in entries {
             let mut header = tar::Header::new_gnu();
-            // Assign the raw name so the fixture can represent paths the safe writer rejects.
             header.as_mut_bytes()[..path.len()].copy_from_slice(path.as_bytes());
             header.set_entry_type(*kind);
             header.set_mode(0o755);
@@ -650,7 +636,6 @@ mod tests {
             &fs::metadata(&installed.target).unwrap(),
         )
         .unwrap();
-        // Exercise rollback's mutation without reaching the real hub.
         updated.restore_backup().unwrap();
         assert_eq!(fs::read(&updated.target).unwrap(), old);
         assert_eq!(fs::read(dir.path().join(BACKUP)).unwrap(), new);

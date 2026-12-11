@@ -9,7 +9,6 @@ use gpui::{
 
 use crate::snapped;
 
-/// A scroll position that can be animated by the shared glide controller.
 pub trait ScrollPosition: Clone + 'static {
     fn offset(&self) -> Point<Pixels>;
     fn set_offset(&self, offset: Point<Pixels>);
@@ -257,7 +256,6 @@ impl Glide {
                     drift.eased = None;
                     target
                 }
-                // layout walks the pixel grid
                 false => match springing {
                     true => grid(held(drift.shown, scroll), window),
                     false => held(drift.shown, scroll),

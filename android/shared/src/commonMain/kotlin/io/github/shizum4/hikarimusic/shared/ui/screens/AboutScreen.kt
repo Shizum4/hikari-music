@@ -174,7 +174,6 @@ fun AboutScreen(
                 onLogoClick = ::handleLogoClick,
             )
 
-            // GPL-3.0 section 0: an interactive UI shows an appropriate legal notice.
             Text(
                 text = licenseLabel,
                 style = MaterialTheme.typography.bodyMedium,

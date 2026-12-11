@@ -97,7 +97,6 @@ internal class AndroidVideoModeController(
         var nextDecisionAtMs = 0L
         var upswitchBlockedUntilMs = 0L
         var upswitchBackoffMs = UPSWITCH_BACKOFF_MS
-        // A downswitch that never commits keeps the old rung playing; descend from the attempted rung next time.
         var failedDownswitch: Pair<PlaybackResource, Int>? = null
         while (true) {
             combine(
@@ -133,7 +132,6 @@ internal class AndroidVideoModeController(
             val now = SystemClock.elapsedRealtime()
             val positionMs = player.getRealtimePositionMs()
             val buffering = player.playbackStateFlow.value == Player.STATE_BUFFERING && player.wantsPlayback
-            // A seek also buffers; restart the stall clock whenever the position jumps.
             bufferingSinceMs = if (buffering && abs(positionMs - lastPositionMs) < SEEK_JUMP_MS) bufferingSinceMs ?: now else null
             lastPositionMs = positionMs
             if (now < nextDecisionAtMs) continue
@@ -164,7 +162,6 @@ internal class AndroidVideoModeController(
                             Settings.shared.musicVideoQuality == MusicVideoQuality.AUTO
                     },
                     positionMsProvider = player::getRealtimePositionMs,
-                    // A stalled player has nothing to keep playing; warming a second one would only split the bandwidth.
                     replaceInForeground = !upswitch,
                 )
             nextDecisionAtMs = SystemClock.elapsedRealtime() + AUTO_QUALITY_COOLDOWN_MS

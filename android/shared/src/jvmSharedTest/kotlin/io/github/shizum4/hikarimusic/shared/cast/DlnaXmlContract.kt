@@ -84,7 +84,6 @@ abstract class DlnaXmlContract {
         sonos: Boolean = false,
     ) = runBlocking {
         Receiver(charset, namespaced, sonos).use { receiver ->
-            // The selected real platform parser accepts this fixture without the production configuration.
             val raw =
                 DocumentBuilderFactory
                     .newInstance()

@@ -18,7 +18,6 @@ use screens::user::UserView;
 use shared::adaptive::Adaptive;
 use shells::fullscreen::FullscreenView;
 
-/// Opens search with a query supplied by a music link.
 pub fn prefill_search(query: String, cx: &mut gpui::App) {
     router::navigate(router::Destination::Search, cx);
     if let Some(field) = screens::search::SearchField::get(cx) {

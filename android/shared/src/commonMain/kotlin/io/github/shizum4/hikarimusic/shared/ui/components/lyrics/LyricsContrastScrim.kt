@@ -145,7 +145,6 @@ fun LyricsContrastScrim(
                 backgroundColors
             }
         val lightText = textColor.luminance() > 0.5f
-        // Black bounds the darkest artwork behind dark lyrics, including failed image loads.
         val contrastBackgrounds = if (lightText) backgrounds else listOf(Color.Black)
         val alpha = lyricsContrastScrimAlpha(textColor, contrastBackgrounds)
         val scrimColor = if (lightText) Color.Black else Color.White

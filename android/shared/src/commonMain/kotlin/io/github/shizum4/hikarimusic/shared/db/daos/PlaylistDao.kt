@@ -224,7 +224,6 @@ interface PlaylistDao {
         playlistId: String,
         mappings: List<PlaylistSongMap>,
     ) {
-        // Restored playlists can contain repeated positions; move one occurrence, not the whole tied group.
         mappings.forEachIndexed { position, mapping ->
             if (mapping.position != position) updateMappingPosition(playlistId, mapping.id, position)
         }
@@ -363,7 +362,6 @@ interface PlaylistDao {
 
     suspend fun playlistPreviewThumbnails(playlistIds: List<String>): List<PlaylistPreviewThumbnail> =
         playlistIds.chunked(250).flatMap { batch ->
-            // UNION keeps the per-playlist LIMIT on Android's older SQLite versions, without window functions.
             val sql =
                 batch.joinToString(" UNION ALL ") {
                     "SELECT ? AS playlistId, thumbnailUrl FROM (" +

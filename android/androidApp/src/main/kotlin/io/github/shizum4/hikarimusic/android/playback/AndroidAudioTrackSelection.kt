@@ -51,7 +51,6 @@ internal suspend fun prefetchIncomingAudio(
     } catch (_: CancellationException) {
         currentCoroutineContext().ensureActive()
     } catch (_: Exception) {
-        // The playback service owns error presentation and recovery for this speculative request.
     }
 }
 
@@ -84,7 +83,6 @@ internal fun canCommitAudioTrackSelection(
     listenTogetherGuestPlaybackLocked: Boolean,
 ): Boolean = sourceSongId == selectedSongId || (!deviceConnectActive && !listenTogetherGuestPlaybackLocked)
 
-// A staged remote load prepares before the queue is replaced, so the old queue's current item is not the requested song.
 internal fun selectionQueueSong(
     stagedQueueReplacement: Boolean,
     sourceSong: SongItem,

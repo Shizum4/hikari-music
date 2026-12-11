@@ -55,7 +55,6 @@ internal fun parsePhotoDetails(html: String): LastFmPhotoDetails? {
     ).takeIf { title != null || description != null || author != null }
 }
 
-// Named references Last.fm text is likely to contain; any other named reference is left as written.
 private val PHOTO_HTML_ENTITIES =
     mapOf(
         "amp" to "&",

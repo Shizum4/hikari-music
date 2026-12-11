@@ -5,7 +5,6 @@ import io.ktor.http.Url
 
 private val youtubeVideoId = Regex("^[A-Za-z0-9_-]+$")
 private val listenTogetherRoomCode = Regex("^[A-Za-z0-9]{8}$")
-// Stand-in host so hikarimusic:// links parse like https URLs.
 private const val SCHEME_HOST = "hikarimusic.internal"
 private val partyCodePattern = Regex("^[A-Za-z0-9_-]{1,64}$")
 

@@ -22,7 +22,7 @@ data class SongEntity(
     val customTitle: String? = null,
     @ColumnInfo(defaultValue = "NULL")
     val customArtist: String? = null,
-    val duration: Int = -1, // in seconds
+    val duration: Int = -1,
     val thumbnailUrl: String? = null,
     val albumId: String? = null,
     val albumName: String? = null,
@@ -33,7 +33,7 @@ data class SongEntity(
     val dateModified: LocalDateTime? = null,
     val liked: Boolean = false,
     val likedDate: LocalDateTime? = null,
-    val totalPlayTime: Long = 0, // in milliseconds
+    val totalPlayTime: Long = 0,
     val inLibrary: LocalDateTime? = null,
     val dateDownload: LocalDateTime? = null,
     @ColumnInfo(name = "isLocal", defaultValue = "0")

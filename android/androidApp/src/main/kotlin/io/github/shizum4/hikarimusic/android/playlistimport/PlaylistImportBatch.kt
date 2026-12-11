@@ -59,7 +59,6 @@ internal suspend fun executePlaylistBatch(
             currentCoroutineContext().ensureActive()
             val result =
                 importPlaylist(playlist) { state ->
-                    // Keep the service request running until every playlist has been attempted.
                     if (state !is ImportProgressState.Completed && state !is ImportProgressState.Failed &&
                         state !is ImportProgressState.Cancelled
                     ) {

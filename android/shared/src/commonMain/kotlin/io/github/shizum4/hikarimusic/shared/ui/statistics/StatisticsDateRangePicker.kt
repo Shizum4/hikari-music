@@ -66,7 +66,6 @@ internal fun StatisticsDateRangePicker(
     val start = selected?.start ?: today
     val end = selected?.end ?: today
     val years = minOf(DatePickerDefaults.YearRange.first, start.year)..maxOf(DatePickerDefaults.YearRange.last, end.year)
-    // Material date pickers encode calendar dates at UTC midnight, not at local midnight.
     val rangeState =
         rememberDateRangePickerState(
             initialSelectedStartDateMillis = start.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),

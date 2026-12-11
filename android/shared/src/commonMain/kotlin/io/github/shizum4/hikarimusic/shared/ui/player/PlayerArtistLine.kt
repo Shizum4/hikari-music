@@ -94,7 +94,6 @@ internal fun artistMarqueeFocusOffset(
         else -> offset
     }
 
-// Clip only horizontal marquee overflow; vertical clipping cuts off extended touch targets.
 private val HorizontalOverflowClip =
     object : Shape {
         override fun createOutline(

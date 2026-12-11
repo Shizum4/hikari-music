@@ -25,13 +25,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.koin.compose.koinInject
 
-/** Orange marks "another device is playing", as Shizu asked; white is this phone or no link. */
 internal val ConnectRemoteColor = Color(0xFFFF9800)
 
 internal fun HubConnect.ViewState.remotePlayer(connect: HubConnect): HubConnect.Device? =
     devices.firstOrNull { it.id == active }?.takeIf { playing && !separate && !connect.isHere(it.id) }
 
-/** The player's output pill (ArchiveTune's "Speaker" spot): opens Hikari Connect. */
 @Composable
 internal fun HubConnectPill() {
     val connect: HubConnect = koinInject()
@@ -53,7 +51,6 @@ internal fun HubConnectPill() {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(HikariIcons.Outlined.Devices, contentDescription = "Hikari Connect", modifier = Modifier.size(20.dp))
-            // The name only when another device plays, so the row keeps room for its five buttons.
             if (remote != null) {
                 Text(
                     remote.name,

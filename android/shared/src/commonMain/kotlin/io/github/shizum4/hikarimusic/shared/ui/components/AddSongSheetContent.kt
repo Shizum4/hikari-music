@@ -146,7 +146,6 @@ fun AddSongSheetContent(
 
         val searchContent: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Keep inline search editable; the collapsed SearchBar disables the keyboard.
                 Surface(
                     shape = SearchBarDefaults.inputFieldShape,
                     content = {

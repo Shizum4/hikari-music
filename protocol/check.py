@@ -22,7 +22,6 @@ HERE = Path(__file__).resolve().parent
 HISTORY_CAP = 5000
 
 
-# ---------- reference merge (docs/SYNC.md "Merge rules") ----------
 
 def canon(x):
     """Last-resort tie-break key: compact JSON, keys sorted, non-ASCII kept, compared as UTF-8 bytes."""
@@ -74,7 +73,6 @@ def key_errors(doc):
     return bad
 
 
-# ---------- checks ----------
 
 def main():
     schemas = {p.stem: json.loads(p.read_text()) for p in sorted((HERE / "schema").glob("*.json"))}
@@ -114,7 +112,7 @@ def main():
         l, r, e = case["local"], case["remote"], case["expected"]
         for label, got in (("merge(local, remote)", merge(l, r)), ("merge(remote, local)", merge(r, l)),
                            ("merge(expected, expected)", merge(e, e))):
-            if got != e:  # dict == compares parsed JSON: key order free, array order significant
+            if got != e:
                 fails.append(f"merge/{p.name}: {label} != expected\n  got {json.dumps(got, sort_keys=True)}")
 
     for f in fails:

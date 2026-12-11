@@ -1,20 +1,3 @@
-//! One playback engine, for every provider whose tracks are a file to decode.
-//!
-//! Two threads share the work the way the Spotify path does: a tokio thread fetches, and one
-//! audio thread decodes and feeds [`crate::sink::Paced`]. Neither the audio callback nor the
-//! runtime ever waits on the network, so a track starts as soon as its first seconds are in.
-//! The engine owns everything that is the same whoever the provider is: the queue of commands,
-//! the preload, the gapless join, where a position is reported from, and what a lost output
-//! device does.
-//!
-//! A provider supplies [`Fetch`]: how to get a track and how to open a decoder over it. Every
-//! provider but Spotify does, whose decoding librespot owns. Local reads a file from disk,
-//! YouTube asks for the file a range at a time, Subsonic hands over a plain response, Deezer
-//! decrypts Blowfish stripes as they arrive, and Apple Music indexes CENC fragments and decrypts
-//! each sample through a CDM as the decoder reaches it.
-//!
-//! Loudness normalisation lives here too. A provider only reports how loud a track is, and the
-//! engine decides what gain that earns.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,33 +15,19 @@ use crate::sink::{Cue, Paced, packet, watch_for_output};
 use crate::spectrum::Spectrum;
 use crate::{PlaybackConfig, PlaybackEvent, PlaybackEvents, Player};
 
-/// How many frames the decoder hands over at a time. Small enough that a skip is heard at once,
-/// large enough that the queue is not rebuilt for every few samples.
 const CHUNK: usize = 4096;
-/// How many chunks' worth of frames one read may scan while skip silence drops them all.
 const SCAN: usize = 8;
-/// The level normalisation brings every track to, in LUFS. Spotify and YouTube both play at
-/// about this level, so a track sounds as loud here whichever service it came from.
 const TARGET_LUFS: f32 = -14.0;
-/// The level ReplayGain 2.0 measures its gain against, in LUFS.
 const REPLAYGAIN_LUFS: f32 = -18.0;
-/// The most normalisation may raise a track, about 12 dB, whatever headroom its peak claims.
 const BOOST_CAP: f32 = 4.0;
 
-/// How loud a track is, as its source measured it. The engine compares this with
-/// `TARGET_LUFS` to decide the track's gain.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Loudness {
-    /// Integrated loudness in LUFS.
     pub lufs: f32,
-    /// The peak as a fraction of full scale, sample or true peak. Without one a quiet track is
-    /// never raised, since nothing says how far it can go before it clips.
     pub peak: Option<f32>,
 }
 
 impl Loudness {
-    /// Reads a ReplayGain gain in dB and its peak, the form that file tags and Subsonic servers
-    /// carry.
     pub fn replay_gain(gain_db: f32, peak: Option<f32>) -> Self {
         Self {
             lufs: REPLAYGAIN_LUFS - gain_db,
@@ -67,63 +36,37 @@ impl Loudness {
     }
 }
 
-/// What the engine needs from a provider, and all it needs.
-///
-/// `load` runs on the engine's tokio runtime; `open` runs on the audio thread, where it must
-/// not wait on anything but bytes already arriving.
 #[async_trait]
 pub trait Fetch: Send + Sync + 'static {
-    /// What a fetch produced. It is cloned to queue a track behind the one playing and to keep
-    /// it for the load that follows, so it should be a handle to a download rather than the
-    /// bytes themselves.
     type Loaded: Clone + Send + 'static;
 
-    /// What a decoder over one of those yields.
     type Source: rodio::Source + Send + 'static;
 
-    /// What to call this engine's threads.
     fn name(&self) -> &'static str;
 
-    /// Fetches a track: enough of it to start decoding, not all of it.
     async fn load(&self, id: &str) -> Result<Self::Loaded>;
 
-    /// How long the track is, when the fetch learned it. The engine announces it so a seek bar
-    /// has something to draw before the decoder knows.
     fn length(&self, _loaded: &Self::Loaded) -> Option<Duration> {
         None
     }
 
-    /// How loud the track is, when its source measured it. The engine turns this into the
-    /// track's gain when normalisation is on.
     fn loudness(&self, _loaded: &Self::Loaded) -> Option<Loudness> {
         None
     }
 
-    /// Whether a failed load means the listener has to sign in. The engine reports that as
-    /// gated rather than as the track being unavailable.
     fn gated(&self, _error: &anyhow::Error) -> bool {
         false
     }
 
-    /// Resolves once the whole track has arrived, or its download has ended some other way.
-    /// The engine reports it so the next track can be fetched without taking bandwidth from
-    /// this one. The default answers at once, which suits a track that is already on disk.
     async fn downloaded(&self, _loaded: &Self::Loaded) {}
 
-    /// Opens a decoder placed at `at`. `None` means the track cannot be played, which the
-    /// engine reports as unavailable.
     fn open(&self, id: &str, loaded: &Self::Loaded, at: Duration) -> Option<Self::Source>;
 
-    /// Whether a seek opens a second decoder at the target rather than moving the running one.
-    ///
-    /// A fragmented stream has no index for a decoder to jump around in: asking one to seek
-    /// leaves it producing nothing, which looks exactly like a track that ended.
     fn reopen_to_seek(&self) -> bool {
         false
     }
 }
 
-/// Starts an engine for `fetch`. The pair it hands back is what a `PlaybackFactory` returns.
 pub fn start<F: Fetch>(
     fetch: F,
     config: PlaybackConfig,
@@ -162,27 +105,20 @@ enum Command {
     Gain(f32),
 }
 
-/// What the audio thread is told to do. Everything that touches the network has happened by the
-/// time one of these is sent.
 enum Job<F: Fetch> {
-    /// Decode this track from `at`, dropping whatever was playing.
     Play {
         id: String,
         loaded: F::Loaded,
         at: Duration,
         playing: bool,
     },
-    /// Line this track up behind the current one, for a gapless join.
     Queue {
         id: String,
         loaded: F::Loaded,
     },
-    /// Drop whatever is decoding and hold the output silent. A load sends this before it waits
-    /// on the fetch, so the track being replaced cannot be heard again whatever happens next.
     Stop,
     Resume,
     Pause,
-    /// Move within the track being decoded. The bytes are already arriving, so this is local.
     Seek(Duration),
     Gain(f32),
 }
@@ -254,7 +190,6 @@ impl PlaybackEvents for Events {
     }
 }
 
-/// What the fetch of one track came back with, and whether anything still wants it.
 struct Fetched<F: Fetch> {
     epoch: u64,
     id: String,
@@ -262,16 +197,11 @@ struct Fetched<F: Fetch> {
     result: Result<F::Loaded>,
 }
 
-/// What the audio thread did when a track ran out: which one ended, and which one, if any, it
-/// went on to decode from the queue. The engine follows this rather than the queue it handed
-/// over, because a queued track can arrive after the end it was meant for, or fail to open.
 struct Joined {
     ended: String,
     next: Option<String>,
 }
 
-/// Moves `current` on to what the audio thread is decoding, as long as the track it reports
-/// ending is still the engine's current one. A load since then has already moved on.
 fn settle(current: &mut Option<String>, join: Joined) {
     if current.as_deref() == Some(join.ended.as_str()) {
         *current = join.next;
@@ -307,8 +237,6 @@ async fn engine_loop<F: Fetch>(
 ) {
     let (cue, mut written) = Cue::new();
     let (changed, mut gone) = unbounded_channel();
-    // The user's gain, the shared equalizer and the spectrum tap: what every engine hands the
-    // output. A track's own loudness gain is applied as it is decoded, in `Playing`.
     let chain = Chain {
         volume: Volume::new(config.gain),
         equalizer: config.equalizer.clone(),
@@ -344,29 +272,17 @@ async fn engine_loop<F: Fetch>(
         return;
     }
 
-    // what the next admitted write means, held until the audio actually reaches the output
     let mut announcing: Option<PlaybackEvent> = None;
     let mut epoch = 0u64;
     let mut awaited: Option<u64> = None;
     let mut inflight: Option<tokio::task::AbortHandle> = None;
     let mut ahead: Option<(String, F::Loaded)> = None;
-    // the track the audio thread is decoding, as far as the engine knows: set by a load, then
-    // moved on by the audio thread's own word when a track runs out
     let mut current: Option<String> = None;
-    // handed to the audio thread for a gapless join, so a later seamless load knows it started
     let mut segued: Option<String> = None;
-    // A segue that arrived before the track it follows had even started decoding. Its `Queue`
-    // has to wait for that track's `Play`, which clears whatever was queued behind the last
-    // one, or the join is dropped before it can happen.
     let mut waiting: Option<(String, F::Loaded)> = None;
-    // whether the listener wants sound. A play or pause during a fetch has to survive it, or
-    // pressing play while a track loads would be forgotten by the time it arrives.
     let mut wanted = false;
-    // where the track being fetched will open. A seek while it loads moves this rather than the
-    // decoder, since the decoder for it does not exist yet.
     let mut hold = Duration::ZERO;
     let (fetched, mut arrivals) = unbounded_channel::<Fetched<F>>();
-    // the wait on the current track's download, so the state hears when all of it is in
     let mut watching: Option<tokio::task::AbortHandle> = None;
     let (downloads, mut downloaded) = unbounded_channel::<String>();
 
@@ -381,7 +297,6 @@ async fn engine_loop<F: Fetch>(
                             && at.is_none()
                             && (current.as_deref() == Some(id.as_str()) || joined)
                         {
-                            // already decoding, either still or through a gapless join
                             if joined {
                                 current = segued.take();
                                 watch_ahead(&fetch, &current, &ahead, &downloads, &mut watching);
@@ -396,10 +311,6 @@ async fn engine_loop<F: Fetch>(
                             handle.abort();
                         }
                         cue.clear();
-                        // The audio thread is still decoding the track this replaces. Clearing
-                        // the queue only silences what is in it; without this the old decoder
-                        // keeps running, and anything that arms the cue before the fetch lands
-                        // puts it back on the output.
                         jobs.send(Job::Stop).ok();
                         if let Some(handle) = watching.take() {
                             handle.abort();
@@ -421,7 +332,6 @@ async fn engine_loop<F: Fetch>(
                             .take_if(|(cached, _)| *cached == id)
                             .map(|(_, loaded)| loaded);
                         match held {
-                            // Fetched already, so this starts on the next read.
                             Some(loaded) => {
                                 announce_length(&events, &id, fetch.length(&loaded));
                                 watching = Some(watch(&fetch, &id, &loaded, &downloads));
@@ -449,8 +359,6 @@ async fn engine_loop<F: Fetch>(
                             .filter(|(cached, _)| *cached == id)
                             .map(|(_, loaded)| loaded.clone());
                         match held {
-                            // Fetched already, as the next track is once the current one is
-                            // all in. A segue only has to line it up.
                             Some(loaded) => {
                                 if !segue || segued.as_deref() == Some(id.as_str()) {
                                     continue;
@@ -480,10 +388,6 @@ async fn engine_loop<F: Fetch>(
                     }
                     Command::Seek(position) => {
                         let Some(id) = current.clone() else { continue };
-                        // Nothing is decoding this track while its fetch is out, so there is
-                        // nothing to move: what a seek changes is where it will open. Sending
-                        // the audio thread a seek here would land on the track this load
-                        // replaced, which is the one that still holds a decoder.
                         if awaited.is_some() {
                             hold = position;
                             announcing = announcing.map(|event| moved(event, position));
@@ -541,8 +445,6 @@ async fn engine_loop<F: Fetch>(
                     segued = Some(id.clone());
                     let held = (id.clone(), loaded.clone());
                     match awaited {
-                        // The track this follows has not started decoding yet, and its `Play`
-                        // will clear the queue. Hold the join back until then.
                         Some(_) => waiting = Some(held),
                         None => {
                             let (id, loaded) = held;
@@ -584,8 +486,6 @@ async fn engine_loop<F: Fetch>(
     }
 }
 
-/// The same announcement, but as a start. A play pressed while the track is still loading has
-/// to change what its first audio will be reported as.
 fn playing_now(event: PlaybackEvent) -> PlaybackEvent {
     match event {
         PlaybackEvent::Paused { id, at } => PlaybackEvent::Playing { id, at },
@@ -600,8 +500,6 @@ fn paused_now(event: PlaybackEvent) -> PlaybackEvent {
     }
 }
 
-/// The same announcement, at another position. A seek before the track has started decoding
-/// moves where it will open, and must leave a paused start paused.
 fn moved(event: PlaybackEvent, to: Duration) -> PlaybackEvent {
     match event {
         PlaybackEvent::Playing { id, .. } => PlaybackEvent::Playing { id, at: to },
@@ -622,8 +520,6 @@ fn announce_length(events: &UnboundedSender<PlaybackEvent>, id: &str, duration: 
     }
 }
 
-/// Waits on the download of `id` and reports it on `downloads` once all of it is in. The handle
-/// is aborted when the track stops being current, so a skipped track is not held open.
 fn watch<F: Fetch>(
     fetch: &Arc<F>,
     id: &str,
@@ -643,9 +539,6 @@ fn watch<F: Fetch>(
     .abort_handle()
 }
 
-/// Moves the download watch onto `current` after a gapless join, when its fetch is still held
-/// in `ahead`. A track that is not there goes unwatched, and the state falls back to
-/// preloading near the end.
 fn watch_ahead<F: Fetch>(
     fetch: &Arc<F>,
     current: &Option<String>,
@@ -664,7 +557,6 @@ fn watch_ahead<F: Fetch>(
     }
 }
 
-/// Hands the audio thread a join that was waiting for the track it follows to start.
 fn queue_segue<F: Fetch>(
     jobs: &std::sync::mpsc::Sender<Job<F>>,
     waiting: &mut Option<(String, F::Loaded)>,
@@ -697,36 +589,22 @@ fn spawn<F: Fetch>(
     .abort_handle()
 }
 
-/// The track the audio thread is decoding, and where its samples land in real time.
 struct Playing<F: Fetch> {
     id: String,
-    /// Kept so a seek can open a second decoder over the same download.
     loaded: F::Loaded,
     source: F::Source,
     channels: u16,
     rate: u32,
     base: Duration,
-    /// Samples queued before this track's first one. On a gapless join the one before it is
-    /// still being heard, so its own position only starts once the count passes this.
     offset: u64,
-    /// The track's normalisation gain, applied to every sample as it is decoded. Each track
-    /// carries its own, so a gapless join changes it on the first sample of the next one.
     gain: f32,
-    /// How long the track is, when the fetch or the decoder knows. A crossfade needs it to
-    /// start before the end.
     length: Option<Duration>,
-    /// Frames pulled from the decoder since `base`, dropped ones included.
     decoded: u64,
-    /// Frames skip silence dropped since `base`, shared with the `Mark` so the position counts
-    /// them as played.
     skipped: Arc<AtomicU64>,
-    /// Present while skip silence is on.
     gate: Option<Gate>,
-    /// The crossfade this track is part of, if any.
     fade: Option<Fade>,
 }
 
-/// One side of a crossfade: how far through it is, in frames, and which way the gain moves.
 #[derive(Clone, Copy)]
 struct Fade {
     done: u64,
@@ -735,7 +613,6 @@ struct Fade {
 }
 
 impl Fade {
-    /// The gain for the next frame, moving the fade on by one.
     fn step(&mut self) -> f32 {
         let (out, inn) = equal_power(self.done as f32 / self.total.max(1) as f32);
         self.done = (self.done + 1).min(self.total);
@@ -751,7 +628,6 @@ impl Fade {
 }
 
 impl<F: Fetch> Playing<F> {
-    /// Opens a decoder for one track, or reports that it cannot be played.
     fn open(
         fetch: &F,
         id: &str,
@@ -781,7 +657,6 @@ impl<F: Fetch> Playing<F> {
         })
     }
 
-    /// How much of the track is left to decode, when its length is known.
     fn remaining(&self) -> Option<Duration> {
         let done = self.base + frames_to(self.decoded, self.rate);
         self.length.map(|length| length.saturating_sub(done))
@@ -798,9 +673,6 @@ impl<F: Fetch> Playing<F> {
         }
     }
 
-    /// Pulls up to `frames` frames out of the decoder, less whatever skip silence drops. `None`
-    /// means the track ended. An empty chunk means everything read was silence: it reads at
-    /// most `SCAN` chunks' worth per call so a long silence never stalls the loop.
     fn take(&mut self, frames: usize) -> Option<Vec<f32>> {
         let channels = usize::from(self.channels).max(1);
         let mut samples = Vec::with_capacity(frames * channels);
@@ -826,7 +698,6 @@ impl<F: Fetch> Playing<F> {
         (read > 0).then_some(samples)
     }
 
-    /// Moves the track's own position back to `at`, after a seek.
     fn rebase(&mut self, at: Duration) {
         self.base = at;
         self.offset = 0;
@@ -837,8 +708,6 @@ impl<F: Fetch> Playing<F> {
     }
 }
 
-/// The track being heard, which is not always the one being decoded: at the end of a track the
-/// decoder has moved on, or stopped, while the queue still holds the last seconds of it.
 struct Mark {
     id: String,
     channels: u16,
@@ -849,9 +718,6 @@ struct Mark {
 }
 
 impl Mark {
-    /// Where the sound is: what the output has drawn from this track, from where it started.
-    /// shortcut: dropped silence is counted when decoded, so the position runs ahead by up to
-    /// the queued audio while a silence is skipped; track where each drop lands if that shows.
     fn at(&self, cue: &Cue) -> Duration {
         let mine = cue.played().saturating_sub(self.offset);
         let frames = mine / u64::from(self.channels).max(1) + self.skipped.load(Ordering::Relaxed);
@@ -859,16 +725,12 @@ impl Mark {
     }
 }
 
-/// A track whose last sample is queued but not yet heard. The events for the join wait for it,
-/// so one track's end and the next one's start land together, on the sample.
 struct Join {
     ended: String,
     next: Option<(String, Option<Duration>)>,
     at: u64,
 }
 
-/// Decodes and writes until told otherwise. Every wait here is on the queue draining or on a
-/// command, never on the network: the bytes are already arriving in the background.
 #[allow(clippy::too_many_arguments)]
 fn audio_loop<F: Fetch>(
     fetch: Arc<F>,
@@ -885,8 +747,6 @@ fn audio_loop<F: Fetch>(
     let mut paced = match Paced::open(cue.clone(), chain, changed.clone()) {
         Ok(paced) => paced,
         Err(error) => {
-            // Nothing can be decoded without an output, so this thread is done. The engine is
-            // told once a device is back, and the one that replaces it opens on that.
             log::error!("playback: cannot open audio output: {error:#}");
             return watch_for_output(changed);
         }
@@ -897,23 +757,15 @@ fn audio_loop<F: Fetch>(
     let mut joining: Option<Join> = None;
     let mut heard: Option<Mark> = None;
     let mut queued: Option<(String, F::Loaded)> = None;
-    // the track a crossfade is fading out, decoded alongside `current` and mixed into it
     let mut outgoing: Option<Playing<F>> = None;
-    // set when the queued track cannot be faded into (another rate or layout), so the join
-    // falls back to gapless rather than reopening it on every pass
     let mut unfadable = false;
     let mut playing = false;
     let mut reported_at = Instant::now();
 
     loop {
-        // a track at another rate waits for the last one's tail to play out before the
-        // output reopens under it
         let refitting = current
             .as_ref()
             .is_some_and(|held| !paced.fits(held.rate) && !paced.drained());
-        // anything but decoding means waiting for work rather than spinning: no
-        // track, a paused one, or a full queue. A restored track sits paused
-        // with an empty queue, which the old condition mistook for decoding.
         let idle = current.is_none() || !playing || paced.full() || refitting;
         let job = match idle {
             false => match jobs.try_recv() {
@@ -948,7 +800,6 @@ fn audio_loop<F: Fetch>(
             }
         }
 
-        // reported from the sound, so it keeps moving while the last seconds play out
         if playing
             && let Some(mark) = &heard
             && reported_at.elapsed() >= interval
@@ -989,7 +840,6 @@ fn audio_loop<F: Fetch>(
                         false => paced.pause(),
                     }
                     match current.is_some() {
-                        // the next write is the new track, so it is the one worth reporting
                         true => cue.arm(),
                         false => {
                             events
@@ -1041,9 +891,6 @@ fn audio_loop<F: Fetch>(
                 Job::Seek(position) => {
                     let Some(held) = &mut current else { continue };
                     match fetch.reopen_to_seek() {
-                        // A second decoder over the same download. Whatever is lined up behind
-                        // this track is still what follows it; only the end it was waiting for
-                        // has moved.
                         true => {
                             let (id, loaded) = (held.id.clone(), held.loaded.clone());
                             match Playing::open(
@@ -1088,8 +935,6 @@ fn audio_loop<F: Fetch>(
             return;
         }
 
-        // A crossfade starts once what is left of this track fits in it: the next one opens
-        // now, the join is reported now, and this one keeps decoding underneath as it fades.
         let fade = blend.crossfade();
         if !fade.is_zero()
             && outgoing.is_none()
@@ -1144,7 +989,6 @@ fn audio_loop<F: Fetch>(
         }
 
         let Some(mut samples) = held.take(CHUNK) else {
-            // the decoder is done, but its last samples are still queued
             let ended = current.take().map(|held| held.id).unwrap_or_default();
             let next = queued.take().and_then(|(id, loaded)| {
                 let duration = fetch.length(&loaded);
@@ -1165,7 +1009,6 @@ fn audio_loop<F: Fetch>(
                     next: next.as_ref().map(|(id, _)| id.clone()),
                 })
                 .ok();
-            // both events wait for the queue to reach here, so the join lands on the sample
             joining = Some(Join {
                 ended,
                 next,
@@ -1174,7 +1017,6 @@ fn audio_loop<F: Fetch>(
             continue;
         };
 
-        // everything read was silence that skip silence dropped
         if samples.is_empty() {
             continue;
         }
@@ -1195,8 +1037,6 @@ fn audio_loop<F: Fetch>(
     }
 }
 
-/// Adds the fading-out track into `samples`, frame for frame, padding with silence once it
-/// runs out. It only covers the frames `samples` already holds, so the two stay in step.
 fn mix<F: Fetch>(samples: &mut [f32], old: &mut Playing<F>) {
     let frames = samples.len() / usize::from(old.channels).max(1);
     let tail = match frames {
@@ -1212,15 +1052,10 @@ fn mix<F: Fetch>(samples: &mut [f32], old: &mut Playing<F>) {
     }
 }
 
-/// A count of frames at `rate` as a duration.
 fn frames_to(frames: u64, rate: u32) -> Duration {
     Duration::from_secs_f64(frames as f64 / f64::from(rate).max(1.0))
 }
 
-/// The gain a track plays at: unity with normalisation off or no loudness known, and otherwise
-/// whatever brings it to `TARGET_LUFS`. A loud track is always turned down. A quiet one is
-/// raised only as far as its peak leaves room for, so normalising never clips a track that
-/// did not clip already.
 fn normalisation(enabled: bool, loudness: Option<Loudness>) -> f32 {
     let Some(loudness) = loudness.filter(|_| enabled) else {
         return 1.0;
@@ -1270,7 +1105,6 @@ mod tests {
         assert_eq!(current.as_deref(), Some("two"));
     }
 
-    /// A load since the join has already moved on, so a late report must not undo it.
     #[test]
     fn a_join_for_a_track_that_is_no_longer_current_is_ignored() {
         let mut current = Some("three".to_owned());
@@ -1297,7 +1131,6 @@ mod tests {
         assert_eq!(current, None);
     }
 
-    /// Where the sound is, counted from what the output has played rather than from a clock.
     #[test]
     fn a_mark_reads_the_position_from_the_samples_heard() {
         let mark = Mark {

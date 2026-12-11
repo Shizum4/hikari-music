@@ -1,8 +1,3 @@
-//! A Google Takeout of YouTube and YouTube Music: library songs (likes), playlists and the
-//! YouTube Music part of the watch history.
-//!
-//! Folder and file names are translated per account language, so files are recognised by their
-//! contents: CSV headers, the history page's markup, or the history JSON's keys.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -26,7 +21,6 @@ pub struct Playlist {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Play {
     pub song: Song,
-    /// Unix milliseconds.
     pub at: u64,
 }
 
@@ -34,11 +28,9 @@ pub struct Play {
 pub struct Takeout {
     pub likes: Vec<Song>,
     pub playlists: Vec<Playlist>,
-    /// Newest first.
     pub plays: Vec<Play>,
 }
 
-/// Reads an extracted Takeout folder (any level: `Takeout/`, the YouTube folder, or inside it).
 pub fn read(dir: &Path) -> Result<Takeout> {
     let mut files = Vec::new();
     walk(dir, 0, &mut files)?;
@@ -67,7 +59,6 @@ pub fn read(dir: &Path) -> Result<Takeout> {
                     .iter()
                     .position(|row| row.first().is_some_and(|c| c == "Video ID"))
                 {
-                    // The older format puts playlist metadata above the video list.
                     playlist_files.push((path, rows[at..].to_vec()));
                 }
             }
@@ -96,7 +87,6 @@ pub fn read(dir: &Path) -> Result<Takeout> {
             .iter()
             .find(|(_, title)| sanitized(title) == stem)
             .map_or_else(|| stem.to_owned(), |(_, title)| title.clone());
-        // Watch later holds YouTube videos saved for later, not music.
         if title == "Watch later" {
             continue;
         }
@@ -137,7 +127,6 @@ fn is_video_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-/// Takeout replaces characters a file name cannot hold with `_`.
 fn sanitized(title: &str) -> String {
     title
         .chars()
@@ -159,7 +148,6 @@ fn library(rows: &[Vec<String>]) -> Vec<Song> {
         .iter()
         .filter_map(|row| {
             let get = |i: Option<usize>| i.and_then(|i| row.get(i)).cloned().unwrap_or_default();
-            // Takeout puts a space before ids that start with `-`, so a spreadsheet does not read them as formulas.
             let id = get(id).trim().to_owned();
             is_video_id(&id).then(|| Song {
                 id,
@@ -188,7 +176,6 @@ fn playlist_titles(rows: &[Vec<String>]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// RFC 4180 rows: quoted fields may hold commas, quotes (doubled) and newlines.
 fn csv(text: &str) -> Vec<Vec<String>> {
     let mut rows = Vec::new();
     let mut row = Vec::new();
@@ -301,7 +288,6 @@ fn history_json(text: &str) -> Result<Vec<Play>> {
         .collect())
 }
 
-/// `Artist - Topic` is YouTube's auto-generated artist channel.
 fn topic(channel: &str) -> String {
     channel
         .strip_suffix(" - Topic")
@@ -318,7 +304,6 @@ fn unescape(text: &str) -> String {
         .replace(['\u{a0}', '\u{202f}'], " ")
 }
 
-/// `Nov 28, 2026, 10:16:39 PM EST` (English Takeout). Unknown zones count as UTC.
 fn parse_when(text: &str) -> Option<u64> {
     let parts: Vec<&str> = text.split([' ', ',']).filter(|p| !p.is_empty()).collect();
     let [month, day, year, clock, meridiem, zone, ..] = parts.as_slice() else {
@@ -420,7 +405,6 @@ mod tests {
             (play.song.title.as_str(), play.song.artist.as_str()),
             ("La Promesa & Co", "Calva Louise")
         );
-        // 2026-11-28 22:16:39 EST = 2026-11-29 03:16:39 UTC
         assert_eq!(play.at, 1795922199000);
     }
 }

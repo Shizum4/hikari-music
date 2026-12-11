@@ -71,7 +71,6 @@ private fun Double.formatFixed(digits: Int): String {
 private val AUDIENCE_NUMBER_REGEX = Regex("""\p{Nd}+(?:[\p{Zs}.,٬٫'’]\p{Nd}+)*""")
 private val AUDIENCE_FORMAT_CONTROLS_REGEX = Regex("""\p{Cf}""")
 
-// Unknown magnitude units keep YouTube's full text.
 private val AUDIENCE_UNIT_REGEX =
     Regex(
         """(?:[kmbt]|mln|mio|mil|mrd|mi|mn|milj|jt|rb|tr|тыс|млн|млрд|трлн|ألف|مليون|مليار|هزار|میلیون|میلیارد|কো|লাখ|কোটি|क॰|लाख|करोड़|ล้าน|พัน)(?:\.)?(?![\p{L}\p{M}])|[万萬亿億兆만억조](?=[人位명]|$|[^\p{L}\p{M}])""",

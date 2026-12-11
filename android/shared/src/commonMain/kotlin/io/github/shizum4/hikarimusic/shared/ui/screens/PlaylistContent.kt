@@ -216,7 +216,6 @@ fun PlaylistContent(
         remember(durationSongs, hasMoreSongs, loadedSongCount) {
             playlistTotalDuration(durationSongs, hasMoreSongs, loadedSongCount)
         }
-    // YouTube's own text is only a fallback until every song has loaded and the total is known.
     val durationText = duration?.let { totalDurationText(it) } ?: playlist?.durationText?.takeIf(String::isNotBlank)
     val songCountLabel = listOfNotNull(playlist?.viewCount, songCountWithHidden, durationText).joinToString(" • ")
 
@@ -487,7 +486,6 @@ fun PlaylistContent(
                                     ) {
                                         DragScrollableColumn(
                                             state = activeListState,
-                                            // Keep scroll input nodes attached during reorder; the drag handle consumes movement.
                                             modifier =
                                                 Modifier
                                                     .fillMaxSize()
@@ -585,7 +583,6 @@ fun PlaylistContent(
                     Box(modifier = Modifier.fillMaxSize()) {
                         DragScrollableColumn(
                             state = activeListState,
-                            // Detaching a desktop scroll handler also cancels its child reorder gesture.
                             modifier =
                                 Modifier
                                     .fillMaxSize()
@@ -778,7 +775,6 @@ fun PlaylistContent(
                             }
 
                             item {
-                                // Keep the search row at the top even when results do not fill the viewport.
                                 Spacer(if (isSearchOpen) Modifier.fillParentMaxHeight() else Modifier.height(32.dp))
                             }
                         }
@@ -1021,7 +1017,6 @@ private fun PlaylistSuggestionItemRow(
                 isPlaying = playback.isPlaying,
                 isDownloaded = isDownloaded,
                 onClick = { onTrackClick(song, offset + index) },
-                // Suggestion rows are not playlist members, so their menu cannot remove them.
                 onShowMenu = if (onAddSuggestion != null) ({}) else ({ onTrackMenuClick(song, offset + index) }),
                 longClickEnabled = onAddSuggestion == null,
                 onArtistClick = onArtistClick,

@@ -59,7 +59,6 @@ internal fun exportAacM4a(
         }
     }.getOrDefault(false)
 
-// Only tag the unfragmented output of MediaMuxer; remuxing first also handles YouTube's fragmented M4A and raw AAC.
 internal fun tagMuxedM4a(
     target: File,
     metadata: AudioExportMetadata,
@@ -103,7 +102,6 @@ internal fun tagMuxedM4a(
         val payloadSize = movieSize - movieHeaderSize
         val taggedSize = 8L + payloadSize + tags.size
         check(taggedSize <= 0xffffffffL) { "MP4 movie box is too large" }
-        // Leave media bytes at their original offsets so stco/co64 entries remain valid.
         val destination = if (movieOffset + movieSize == originalLength && movieHeaderSize == 8) movieOffset else originalLength
         if (destination != movieOffset) {
             val buffer = ByteArray(64 * 1024)
@@ -138,7 +136,6 @@ private fun m4aMetadataBox(metadata: AudioExportMetadata): ByteArray {
             (metadata.album?.takeIf(String::isNotBlank)?.let { textTag("©alb", it) } ?: byteArrayOf()) +
             (
                 metadata.trackNumber?.takeIf { it in 1..0xffff }?.let {
-                    // trkn data: 2 reserved bytes, track (u16), total (u16), 2 reserved bytes
                     mp4Box("trkn", mp4Box("data", ByteArray(8) + byteArrayOf(0, 0, (it shr 8).toByte(), it.toByte(), 0, 0, 0, 0)))
                 } ?: byteArrayOf()
             ) +

@@ -92,7 +92,6 @@ fun CollectionExportDialog(
         }
     }
 
-    // One launcher per format: the document MIME type is fixed when the launcher is created.
     val saveLaunchers =
         CollectionExportFormat.entries.associateWith { format ->
             rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mimeType)) { uri ->
@@ -174,13 +173,11 @@ private fun String.toSafeFilename(extension: String): String {
             }
         }.trim().ifBlank { "playlist" }
 
-    // Retain the previous suggestion policy when the sanitized name is entirely ASCII.
     if (sanitized.all { it.code <= 0x7F }) return sanitized
     val stemBudget = MAX_FILENAME_UTF8_BYTES - 1 - extension.encodeToByteArray().size
     val encoded = sanitized.encodeToByteArray()
     if (encoded.size <= stemBudget) return sanitized
     var end = stemBudget
-    // The byte at the cut must be the start of the next code point, not a UTF-8 continuation byte.
     while ((encoded[end].toInt() and 0xC0) == 0x80) end--
     return encoded.decodeToString(endIndex = end).trimEnd()
 }

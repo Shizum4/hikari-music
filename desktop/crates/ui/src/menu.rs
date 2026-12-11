@@ -34,15 +34,7 @@ const SUBMENU_TOP: Pixels = px(-14.);
 const WINDOW_MARGIN: Pixels = px(8.);
 pub(crate) const TRIGGER_GAP: Pixels = px(4.);
 const PANEL_SLACK: Pixels = px(6.);
-/// How much of the popover colour the panel keeps over its own blur. A menu is raised to be
-/// read, so it holds far more of its fill than a glass control does: what the blur buys is the
-/// wash of whatever it covers, not see-through for its own sake. With blurring off there is no
-/// wash left to read through, so the panel takes the flat popover colour instead.
 const PANEL_FILL: f32 = 0.75;
-/// How far the pointer has to travel from where a context menu was opened before letting go of
-/// the button picks the item under it. A plain click never moves this far, so it only opens the
-/// menu, while a press held and dragged onto an item behaves the way a context menu is expected
-/// to.
 const HOLD_REACH: f64 = 8.;
 const SAFE_X: Pixels = px(6.);
 const SAFE_Y: Pixels = px(12.);
@@ -92,8 +84,6 @@ pub struct SubmenuState {
     flip: Rc<Cell<Option<bool>>>,
     menu_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
     panel_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
-    /// Keeps the submenu open after the pointer leaves, set while its search holds a query so
-    /// the list does not vanish mid-typing.
     held: Rc<Cell<bool>>,
 }
 
@@ -154,8 +144,6 @@ impl SubmenuState {
         self.menu_bounds.set(Some(bounds));
     }
 
-    /// Whether the submenu opens to the left of its menu. Decided once from the panel width
-    /// measured last time it was open, or a guess before that; `measure_reach` corrects it.
     fn flipped(&self, viewport_width: Pixels) -> bool {
         if let Some(flip) = self.flip.get() {
             return flip;
@@ -173,8 +161,6 @@ impl SubmenuState {
         flip
     }
 
-    /// Re-decides the side once the submenu's real width is known, so a wrong guess flips it
-    /// and a submenu too wide for either side lands on the roomier one.
     fn measure_reach(&self, bounds: Bounds<Pixels>, window: &Window, cx: &mut App) {
         let Some(menu) = self.menu_bounds.get() else {
             return;
@@ -207,9 +193,6 @@ impl SubmenuState {
     }
 }
 
-/// A search field drawn above a menu's items, with the row the arrow keys have reached. The
-/// menu focuses the field while it is drawn and hands focus back when it closes, so the owner
-/// only filters its items by `query`.
 #[derive(Clone)]
 pub struct MenuSearch {
     input: Entity<Input>,
@@ -228,13 +211,10 @@ impl MenuSearch {
         }
     }
 
-    /// The field's text, trimmed and lowercased for matching.
     pub fn query(&self, cx: &App) -> String {
         self.input.read(cx).text().trim().to_lowercase()
     }
 
-    /// Takes focus for the field once, remembering where it was so `release` can give it back.
-    /// A query left over from a menu that went away without closing is emptied here.
     fn hold(&self, window: &mut Window, cx: &mut App) {
         if self.restore.borrow().is_some() {
             return;
@@ -248,9 +228,6 @@ impl MenuSearch {
         window.focus(&own, cx);
     }
 
-    /// Empties the field and returns focus to where it was before `hold`. Without that, focus
-    /// stays on a field that is no longer drawn and later actions reach no handler. Focus the
-    /// user already moved elsewhere stays where it is.
     fn release(&self, window: &mut Window, cx: &mut App) {
         let Some(restore) = self.restore.borrow_mut().take() else {
             return;
@@ -266,15 +243,11 @@ impl MenuSearch {
         }
     }
 
-    /// Forgets the focus to hand back, for an owner about to open the menu afresh after it may
-    /// have gone away without closing. The next open takes focus and empties the field.
     pub fn reset(&self) {
         self.restore.borrow_mut().take();
         self.cursor.set(None);
     }
 
-    /// Takes in the field's current query, and says whether it changed since the last draw. A
-    /// changed query drops the row the arrow keys had picked.
     fn renewed(&self, cx: &App) -> bool {
         let query = self.query(cx);
         if *self.asked.borrow() == query {
@@ -285,8 +258,6 @@ impl MenuSearch {
         true
     }
 
-    /// The place among the `count` pickable rows the cursor is on. It points at the first
-    /// match until the arrow keys move it, and nowhere while the field is empty.
     fn place(&self, count: usize) -> Option<usize> {
         let place = self
             .cursor
@@ -308,8 +279,6 @@ impl MenuSearch {
     }
 }
 
-/// What a searchable menu's panel needs to answer the arrow keys and Enter. `rows` holds the
-/// item index of every row that can be picked, in order.
 struct Keys {
     search: MenuSearch,
     rows: Rc<[usize]>,
@@ -445,7 +414,6 @@ impl MenuItem {
         self
     }
 
-    /// Shows the Fluent message `key` beside the pointer while the item is hovered.
     pub fn tooltip(mut self, key: impl Into<SharedString>) -> Self {
         self.tooltip = Some(key.into());
         self
@@ -530,8 +498,6 @@ impl Menu {
         self
     }
 
-    /// Where the button that opened the menu went down. A menu that knows this lets go of the
-    /// button over an item to pick it, as long as the pointer moved `HOLD_REACH` away first.
     pub(crate) fn pressed_at(mut self, at: Point<Pixels>) -> Self {
         self.pressed = Some(at);
         self
@@ -565,16 +531,12 @@ impl Menu {
         self
     }
 
-    /// Draws `search` as the header. The arrow keys and Enter then walk and pick the rows
-    /// that can be clicked, and the field keeps focus for as long as the menu is drawn.
     pub fn search(mut self, search: MenuSearch) -> Self {
         self.header = Some(search.input.clone().into_any_element());
         self.search = Some(search);
         self
     }
 
-    /// The searches in this menu and its submenus, for a caller that closes the menu some way
-    /// the menu does not see and has to hand their focus back itself.
     pub(crate) fn searches(&self) -> Rc<[MenuSearch]> {
         self.search
             .iter()
@@ -740,8 +702,6 @@ impl RenderOnce for Menu {
                 .min_w_0()
                 .items_center()
                 .justify_between()
-                // The gap is part of the row's own width, so a menu widens rather than letting
-                // a trailing mark crowd the label.
                 .gap_3()
                 .px_3()
                 .when_else(detailed, |this| this.py_2(), |this| this.py_1())
@@ -1040,10 +1000,6 @@ impl RenderOnce for Menu {
         }
 
         let rising = panel_looks.rising("menu-rise");
-        // The renderer drops a backdrop while a paint filter is open and the entrance is one,
-        // so the panel cannot carry its own frost on the way in: it would arrive only once the
-        // rise was over, which reads as a blink. The frost is a sibling underneath instead,
-        // sized to the panel and fading in on the same curve.
         let frosted = div()
             .relative()
             .when(frosting, |this| {
@@ -1134,8 +1090,6 @@ fn arm(close: Close, cx: &mut App) {
     *armed.borrow_mut() = Some(close);
 }
 
-/// Picks the side a submenu of `width` opens on: the right when it fits, else the left when
-/// that fits, else whichever side has more room and lets it overlap the menu.
 fn flips(menu: Bounds<Pixels>, width: Pixels, viewport_width: Pixels) -> bool {
     let right = viewport_width - menu.right() - WINDOW_MARGIN;
     let left = menu.left() - WINDOW_MARGIN;
@@ -1159,15 +1113,12 @@ fn grown(bounds: Bounds<Pixels>, x: Pixels, y: Pixels) -> Bounds<Pixels> {
     }
 }
 
-/// Hands focus back from every search in `searches`, before the menu holding them goes away.
 pub(crate) fn release(searches: &[MenuSearch], window: &mut Window, cx: &mut App) {
     for search in searches {
         search.release(window, cx);
     }
 }
 
-/// Wraps an item's press so the menu's searches give focus back first. A press that opens a
-/// dialog then keeps the focus the dialog takes.
 fn releasing(press: Action, searches: &Rc<[MenuSearch]>) -> Action {
     let searches = searches.clone();
     Rc::new(move |event, window, cx| {
@@ -1176,9 +1127,6 @@ fn releasing(press: Action, searches: &Rc<[MenuSearch]>) -> Action {
     })
 }
 
-/// Moves a search's cursor `by` rows through `rows` and scrolls the row it lands on into view.
-/// The field is notified rather than the window refreshed, so a cached view holding the menu
-/// draws again too.
 fn step(
     search: &MenuSearch,
     rows: &[usize],

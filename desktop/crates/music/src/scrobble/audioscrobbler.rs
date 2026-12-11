@@ -11,31 +11,22 @@ use tokio::net::TcpListener;
 use super::{Account, Link, Play, Secret, Service};
 use crate::escape;
 
-/// The loopback address the browser hands the token back on.
 const PORT: u16 = 8990;
 const PATH: &str = "/scrobble";
-/// How long the user has to approve in the browser before the link is given up on.
 const WAIT: Duration = Duration::from_secs(300);
-/// How many listens last.fm's `track.scrobble` takes in one call.
 const LASTFM_BATCH: usize = 50;
 
 const PAGE: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n\
     <html><body>Hikari Music is connected. You can close this window.</body></html>";
 
-/// Libre.fm issues no API accounts, so the key and secret its protocol still asks for are ours
-/// and constant.
 const ANONYMOUS: &str = "sonora";
 
-/// The last.fm 2.0 API. Libre.fm runs GNU FM, which answers the same methods at its own urls, so
-/// the two services are one type with different addresses.
 pub struct AudioScrobbler {
     id: &'static str,
     endpoint: &'static str,
     authorize: &'static str,
     signup: Option<&'static str>,
     link: Link,
-    /// How many listens one `track.scrobble` carries. One means the server only implements the
-    /// single unindexed form, which is what GNU FM does.
     batch: usize,
 }
 
@@ -142,8 +133,6 @@ impl Service for AudioScrobbler {
 }
 
 impl AudioScrobbler {
-    /// Names one listen's parameter. A batching server numbers them, a single-listen one takes
-    /// the plain name and would read a numbered parameter as an array.
     fn slot(&self, name: &str, index: usize) -> String {
         match self.batch > 1 {
             true => format!("{name}[{index}]"),
@@ -179,8 +168,6 @@ fn authorize_url(authorize: &str, key: &str) -> String {
     )
 }
 
-/// Waits for the browser to come back with the request token. Anything else that reaches the
-/// listener is answered and ignored, so a stray favicon fetch does not end the wait.
 async fn token(listener: TcpListener) -> Result<String> {
     let deadline = tokio::time::Instant::now() + WAIT;
 
@@ -204,7 +191,6 @@ async fn token(listener: TcpListener) -> Result<String> {
     }
 }
 
-/// Signs the form the way the protocol asks, posts it and turns a refusal into an error.
 async fn post(endpoint: &str, secret: &str, mut form: Vec<(String, String)>) -> Result<Answer> {
     form.sort_by(|left, right| left.0.cmp(&right.0));
     form.push(("api_sig".to_owned(), signature(&form, secret)));

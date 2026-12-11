@@ -129,8 +129,6 @@ impl UserView {
 }
 
 impl UserView {
-    /// The page a profile that did not load shows instead of its header and playlists. Opening
-    /// the same profile again is the retry, since a failed load leaves the page empty.
     fn failure(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let id = self.profile.read(cx).id()?.to_owned();
         let reason = match trouble::unreachable(&id, cx) {

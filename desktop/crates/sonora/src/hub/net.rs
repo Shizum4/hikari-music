@@ -1,4 +1,3 @@
-//! Parse the listen addresses and admit peers before HTTP sees the stream.
 
 use std::{
     collections::HashSet,
@@ -86,7 +85,6 @@ impl Config {
     }
 }
 
-/// Reuse Axum's accept error backoff, then drop refused connections without responding.
 pub(super) struct FilteredListener(pub TcpListener, pub Peer);
 
 impl Listener for FilteredListener {
@@ -108,7 +106,6 @@ impl Listener for FilteredListener {
     }
 }
 
-// Python ipaddress's non-global ranges, including the shared Tailscale/CGNAT block.
 fn is_private(ip: IpAddr) -> bool {
     static RANGES: LazyLock<Vec<IpNet>> = LazyLock::new(|| {
         networks(&[

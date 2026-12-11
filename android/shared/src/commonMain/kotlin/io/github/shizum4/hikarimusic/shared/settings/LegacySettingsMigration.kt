@@ -315,7 +315,6 @@ private val floatKeys =
     )
 
 internal fun migrateLegacySettings(settings: KmpSettings) {
-    // Earlier migrations could mark the store complete with legacy enum names still present.
     enumTypes.keys.forEach { key ->
         val raw = settings.readStringOrNull(key) ?: return@forEach
         val converted = convertLegacyValue(key, raw)
@@ -325,7 +324,6 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
             settings.remove(key)
         }
     }
-    // Earlier v14 migrations could leave these legacy values in otherwise migrated stores.
     (localeSettingKeys + "visitorData").forEach { key ->
         normalizeStringSetting(settings, key) { normalizeLegacyStringSetting(key, it).takeIf { normalized -> normalized != it } }
     }

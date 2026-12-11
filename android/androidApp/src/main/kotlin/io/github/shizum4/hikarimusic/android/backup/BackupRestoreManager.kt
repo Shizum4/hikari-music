@@ -68,7 +68,6 @@ internal fun createFrameworkDatabaseSnapshot(
         return
     }
 
-    // Android 9 compatibility WAL is not reflected by isWriteAheadLoggingEnabled.
     val wasWriteAheadLoggingEnabled =
         database.rawQuery("PRAGMA journal_mode", null).use { cursor ->
             check(cursor.moveToFirst()) { "Could not read database journal mode" }
@@ -144,7 +143,6 @@ class BackupRestoreManager(
             } ?: error("Could not open backup destination")
         }
 
-    /** Writes a v13 recovery database as a backup archive that Restore converts like any v13 backup. */
     suspend fun exportRecoveryCopy(
         database: File,
         uri: Uri,

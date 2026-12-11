@@ -123,7 +123,6 @@ internal fun wrappedMotionEnabled(): Boolean {
     return scale > 0f && !rememberReducedMotion()
 }
 
-/** Poster colors. Fixed roles keep the same tones in light and dark themes, so every chapter stays loud. */
 @Immutable
 internal data class WrappedPalette(
     val background: Color,
@@ -148,7 +147,6 @@ internal fun wrappedPalette(chapter: WrappedChapter): WrappedPalette {
     val onContainer: Color
     val accent: Color
     val inverted: Boolean
-    // Posters alternate light and dark and rotate through the three accent hues.
     when (chapter) {
         WrappedChapter.COVER, WrappedChapter.SUMMARY, WrappedChapter.ARTISTS -> {
             light = c.primaryFixed
@@ -183,7 +181,6 @@ internal fun wrappedPalette(chapter: WrappedChapter): WrappedPalette {
             WrappedPalette(background, light, accent, accent, deep, light, deep, accent, accent)
         }
 
-        // In dark theme the light posters move to the theme's dark containers instead of glowing pastel grounds.
         darkTheme -> {
             WrappedPalette(container, onContainer, accent, accent, deep, onContainer, container, deep, accent)
         }
@@ -194,7 +191,6 @@ internal fun wrappedPalette(chapter: WrappedChapter): WrappedPalette {
     }
 }
 
-/** Poster colors for the shared summary image: a lit background, a dark hero card and one color per ranking. */
 @Composable
 internal fun wrappedShareColors(): StatisticsImageColors {
     val c = MaterialTheme.colorScheme
@@ -216,7 +212,6 @@ internal fun wrappedShareColors(): StatisticsImageColors {
     )
 }
 
-/** The poster ground: the chapter color, lit by soft pools of the accent color that drift like light on water. */
 @Composable
 internal fun WrappedBackdrop(
     chapters: List<WrappedChapter>,
@@ -244,7 +239,6 @@ internal fun WrappedBackdrop(
         val turn = (drift?.value ?: 0f) * 2f * PI.toFloat()
         val span = maxOf(size.width, size.height)
         repeat(3) { pool ->
-            // Whole turns per cycle keep the loop seamless; each pool moves at its own pace.
             val drift = turn * (pool + 2)
             val center =
                 Offset(
@@ -272,7 +266,6 @@ internal enum class WrappedPattern(
     CHEVRONS(2_400),
 }
 
-/** Draws [pattern] centered on this element, bleeding [bleed] past each edge and [bottomBleed] below it. */
 @Composable
 internal fun Modifier.wrappedPattern(
     pattern: WrappedPattern,
@@ -293,7 +286,6 @@ internal fun Modifier.wrappedPattern(
         val edge = bleed.toPx()
         val bottom = size.height + bottomBleed.toPx()
         val area = Rect(-edge, -edge, size.width + edge, bottom)
-        // The pattern fades out at its top and bottom instead of ending in a hard cut.
         val fade = 40.dp.toPx() / area.height
         val tail = bottomBleed.toPx() / area.height
         drawContext.canvas.saveLayer(area, Paint())
@@ -381,7 +373,6 @@ private fun DrawScope.drawWrappedPattern(
         WrappedPattern.RINGS -> {
             val width = 16.dp.toPx()
             val period = width * 2f
-            // Rings are born at the center, under the artwork, so none appears out of nowhere.
             var r = ((phase + swipe) % 1f + 1f) % 1f * period
             while (r < reach + width) {
                 drawCircle(ink, r, center, style = Stroke(width))
@@ -448,7 +439,6 @@ private fun DrawScope.drawWrappedPattern(
     }
 }
 
-/** A one-shot 0-to-1 bouncy reveal that runs the first time its page is visible. */
 @Composable
 internal fun rememberWrappedReveal(
     visible: Boolean,
@@ -493,10 +483,6 @@ internal fun Modifier.wrappedEntrance(
     }
 }
 
-/**
- * One Google Sans Flex instance; the bundled file fixes optical size, so only these axes vary. Its internal family
- * name is changed because some Android ROMs swap any font named Google Sans for their system font.
- */
 @Composable
 private fun flexFont(
     weight: Int,
@@ -515,7 +501,6 @@ private fun flexFont(
 
 private val WrappedWeights = listOf(400, 500, 600, 700, 800, 900)
 
-/** Google Sans Flex for every text role inside Wrapped, in place of the app's system font. */
 @Composable
 internal fun wrappedTypography(): Typography {
     val text = FontFamily(WrappedWeights.map { flexFont(it) })
@@ -538,7 +523,6 @@ internal fun wrappedTypography(): Typography {
             labelLarge = base.labelLarge.copy(fontFamily = text),
             labelMedium = base.labelMedium.copy(fontFamily = text),
             labelSmall = base.labelSmall.copy(fontFamily = text),
-            // Emphasized roles go heavy and wide, which is where Wrapped and its share image get their voice.
             displayLargeEmphasized = base.displayLarge.copy(fontFamily = display, fontWeight = FontWeight.Black),
             displayMediumEmphasized = base.displayMedium.copy(fontFamily = display, fontWeight = FontWeight.Black),
             displaySmallEmphasized = base.displaySmall.copy(fontFamily = display, fontWeight = FontWeight.Black),
@@ -558,17 +542,14 @@ internal fun wrappedTypography(): Typography {
     }
 }
 
-/** Wide, heavy Google Sans Flex for short titles outside the posters. */
 @Composable
 internal fun wrappedTitleStyle(): TextStyle =
     TextStyle(fontFamily = FontFamily(flexFont(900, width = 104f, round = 40f)), fontSize = 24.sp, lineHeight = 28.sp)
 
-/** Condensed, heavy Google Sans Flex for stickers and short labels. */
 @Composable
 internal fun wrappedLabelStyle(): TextStyle =
     TextStyle(fontFamily = FontFamily(flexFont(800, width = 88f)), fontSize = 22.sp, lineHeight = 26.sp)
 
-/** Tabular Google Sans Flex for counts, ranks and stat pills. */
 @Composable
 internal fun wrappedNumberStyle(): TextStyle =
     TextStyle(
@@ -581,10 +562,6 @@ internal fun wrappedNumberStyle(): TextStyle =
 @Composable
 internal expect fun WrappedStatusBarAppearance(lightBackground: Boolean)
 
-/**
- * Poster headline in Google Sans Flex. As it enters, its weight and width spring from regular past their
- * final values and settle, so the letters visibly flex into place.
- */
 @Composable
 internal fun WrappedHeadline(
     text: String,
@@ -598,7 +575,6 @@ internal fun WrappedHeadline(
     motionEnabled: Boolean = false,
 ) {
     val flex = rememberWrappedReveal(visible, motionEnabled, 60, Spring.StiffnessLow, 0.32f)
-    // Font variations are cached per instance, so step the axes instead of building a face every frame.
     val weight = (400 + 520 * flex.value).coerceIn(400f, 1000f).let { (it / 40f).roundToInt() * 40 }
     val width = (84f + 24f * flex.value).coerceIn(75f, 125f).let { (it / 4f).roundToInt() * 4f }
     val finalStyle =
@@ -612,7 +588,6 @@ internal fun WrappedHeadline(
     val style = finalStyle.copy(fontFamily = FontFamily(flexFont(weight, width = width, round = 40f)))
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
-        // A small margin keeps rounding in the text layout from tipping an exact fit into an ellipsis.
         val room = (constraints.maxWidth * 0.96f).toInt()
         val (lines, size) =
             remember(text, finalStyle, maxFontSize, minFontSize, room, maxLines) {
@@ -621,11 +596,9 @@ internal fun WrappedHeadline(
 
                 fun fit(width: Int) = if (width > room && room > 0) maxFontSize.value * room / width else maxFontSize.value
                 val single = fit(width(text))
-                // One line reads best; a second line is used only when one line would shrink the text too far.
                 if (maxLines == 1 || single >= maxOf(minFontSize.value, maxFontSize.value * 0.4f)) {
                     1 to single
                 } else {
-                    // Never split a word: the widest word sets the ceiling. Then shrink until the whole title fits the lines.
                     var size = fit(text.split(' ').filter { it.isNotEmpty() }.maxOfOrNull { width(it) } ?: 0)
                     while (size > minFontSize.value &&
                         measurer
@@ -641,7 +614,6 @@ internal fun WrappedHeadline(
                     maxLines to size
                 }
             }
-        // Sizes are measured at the heaviest, widest setting, so the lighter frames of the entrance always fit.
         Text(
             text,
             Modifier.fillMaxWidth(),
@@ -653,7 +625,6 @@ internal fun WrappedHeadline(
     }
 }
 
-/** A count-up figure set as a poster headline. */
 @Composable
 internal fun WrappedFigure(
     value: Long,
@@ -688,7 +659,6 @@ internal fun WrappedFigure(
     )
 }
 
-/** A slightly tilted label that lands on the poster with a short bounce and a haptic tick. */
 @Composable
 internal fun WrappedSticker(
     text: String,
@@ -751,7 +721,6 @@ internal fun WrappedPills(
     }
 }
 
-/** Clips to [morph] at [progress], rotated by [rotation] degrees around the center. */
 private class WrappedMorphShape(
     private val morph: Morph,
     private val progress: Float,
@@ -763,8 +732,6 @@ private class WrappedMorphShape(
         density: Density,
     ): Outline {
         val p = progress.coerceIn(0f, 1f)
-        // Rotated corners of a unit-square shape reach past the box and get cut flat by the image edge,
-        // so shrink the shape until its farthest point fits the box's inscribed circle at any angle.
         val points =
             morph.asCubics(p).flatMap { cubic ->
                 (0..8).map { step ->
@@ -798,10 +765,6 @@ private class WrappedMorphShape(
     }
 }
 
-/**
- * Artwork that pops in from a circle into [polygon], keeps its outline turning while the image stays upright,
- * and squishes and spins when poked.
- */
 @Composable
 internal fun WrappedShapedArtwork(
     item: StatisticsItem,
@@ -827,7 +790,6 @@ internal fun WrappedShapedArtwork(
     val haptics = rememberHikariHaptics()
     Box(
         modifier
-            // Without motion the artwork takes no taps, so they reach chapter navigation.
             .then(
                 if (motionEnabled) {
                     Modifier.pointerInput(Unit) {
@@ -837,7 +799,6 @@ internal fun WrappedShapedArtwork(
                                 scope.launch { squish.animateTo(0.86f, spring(0.6f, Spring.StiffnessHigh)) }
                                 val released = tryAwaitRelease()
                                 scope.launch { squish.animateTo(1f, spring(0.3f, Spring.StiffnessMedium)) }
-                                // A press that turned into a scroll or swipe only springs back.
                                 if (released) {
                                     haptics.perform(HapticEvent.CONFIRM)
                                     scope.launch { poke.animateTo(poke.targetValue + 120f, spring(0.55f, Spring.StiffnessLow)) }
@@ -869,7 +830,6 @@ internal fun WrappedShapedArtwork(
     }
 }
 
-/** A spinning burst badge carrying a rank. */
 @Composable
 internal fun WrappedRankBadge(
     rank: String,
@@ -907,7 +867,6 @@ internal fun WrappedRankBadge(
     }
 }
 
-/** Static artwork for rankings and the summary trio. */
 @Composable
 internal fun WrappedArtwork(
     item: StatisticsItem,

@@ -33,13 +33,11 @@ impl Vacancy {
         }
     }
 
-    /// A smaller glyph, for a narrow place like the sidebar.
     pub fn compact(mut self) -> Self {
         self.compact = true;
         self
     }
 
-    /// A second, quieter line under the label, for the reason behind an empty page.
     pub fn detail(mut self, detail: impl Into<SharedString>) -> Self {
         self.detail = Some(detail.into());
         self
@@ -111,7 +109,6 @@ impl RenderOnce for Vacancy {
     }
 }
 
-/// The label and its reason stacked, padded the way `vacant` pads its one line.
 fn caption(label: SharedString, detail: SharedString, cx: &App) -> Div {
     let theme = cx.theme();
 

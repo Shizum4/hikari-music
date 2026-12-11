@@ -5,8 +5,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.shizum4.hikarimusic.shared.settings.Settings
 
-// Hikari's shapes (Theme.kt and Components.kt): menus 16, cards 18, sheets and dialogs 24,
-// song covers 6 small and 24 when big, thumbnails 12.
 
 object ComponentShapes {
     val CardShape = RoundedCornerShape(18.dp)

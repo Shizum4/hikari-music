@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 
-/** Add after the drag modifier so handle touches do not play or select the row. */
 fun Modifier.consumeReorderHandleTouches(): Modifier =
     pointerInput(Unit) {
         awaitEachGesture {

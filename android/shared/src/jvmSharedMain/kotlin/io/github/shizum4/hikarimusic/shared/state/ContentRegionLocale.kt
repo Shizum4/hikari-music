@@ -26,5 +26,4 @@ fun GlobalYouTube.applyContentRegion(
     )
 }
 
-// The system region when YouTube Music serves it, otherwise the nearest served region using the same language.
 internal expect fun closestContentCountry(locale: Locale): String

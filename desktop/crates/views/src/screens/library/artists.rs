@@ -87,7 +87,6 @@ impl ArtistSource {
         self.library.read(cx).state(self.shelf).artists()
     }
 
-    /// Whether the shelf lists more than the favorites, so a favorites filter has something to do.
     fn catalog(&self, cx: &App) -> bool {
         self.library.read(cx).shape(self.shelf) == Shape::Catalog
     }

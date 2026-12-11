@@ -144,7 +144,6 @@ fun ExpressiveFilterChip(
         checked = selected,
         onCheckedChange = { onClick() },
         enabled = enabled,
-        // Hikari's Chip: 10 dp corners, 36 dp high, grey, or the text colour when chosen
         shapes = ToggleButtonShapes(HikariChipShape, HikariChipShape, HikariChipShape),
         colors =
             ToggleButtonDefaults.colors(

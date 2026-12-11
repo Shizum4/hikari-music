@@ -421,7 +421,6 @@ fn rank(
     all.extend(albums_of(albums, library, catalog, &query));
     all.extend(playlists_of(playlists, &catalog.playlists, &query));
     order(&mut all);
-    // YouTube Music tops a search that names an artist with that artist, saved songs or not
     if let Some(at) = all.iter().position(|scored| {
         matches!(&scored.hit, Hit::Artist(artist) if artist.name.trim().to_lowercase() == query.whole)
     }) {

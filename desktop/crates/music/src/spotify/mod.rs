@@ -38,7 +38,6 @@ pub fn is_track_id(id: &str) -> bool {
     id.len() == 22 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
-/// Imports from the active account, or opens a temporary, read-only Spotify sign-in.
 pub async fn import_library(
     spotify: Option<Arc<dyn MusicApi>>,
 ) -> Result<(crate::youtube::account::AccountLibrary, usize)> {
@@ -51,7 +50,6 @@ pub async fn import_library(
     result
 }
 
-/// Copies liked songs and playlists as portable Hikari matches, with a count of omissions.
 async fn copy_library(
     spotify: &dyn MusicApi,
 ) -> Result<(crate::youtube::account::AccountLibrary, usize)> {
@@ -119,7 +117,6 @@ async fn copy_library(
     ))
 }
 
-/// Replaces Spotify IDs with matched tracks and counts entries without a match.
 fn apply_matches(tracks: &mut Vec<crate::Track>, matches: &HashMap<String, crate::Track>) -> usize {
     let before = tracks.len();
     tracks.retain_mut(|track| {

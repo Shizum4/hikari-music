@@ -26,7 +26,6 @@ internal fun renewingSabrDownload(
                         throw IncompleteAudioDownloadException("SABR download has a gap or overlapping bytes")
                     }
                     if (chunk.endRangeExclusive > written) {
-                        // Renewed sessions repeat initialization and may repeat the boundary segment.
                         val overlap = (written - chunk.startRange).toInt()
                         val remaining =
                             if (overlap == 0) {

@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.sync
 
@@ -67,16 +64,6 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/**
- * Keeps the current profile's library in step with the PC hub (`hikari-music --hub`, docs/SYNC.md).
- *
- * The phone keeps a shadow: the merged document of the last sync. It builds its own document by
- * laying what it models (song likes, downloads, history, the unlike setting, the profile name) over
- * the shadow, so entries it does not model (liked albums and artists, playlists) pass through, and
- * an entry keeps its `at` until it really changes here. The hub's answer is merged in and applied
- * through the same paths the UI uses, so likes and playlists stay metadata: a merge never
- * downloads or deletes files on this device.
- */
 class HubSync(
     context: Context,
     private val database: MusicDatabase,
@@ -100,17 +87,14 @@ class HubSync(
             .build()
     private val _status = MutableStateFlow<String?>(null)
 
-    /** null while not connected, "" after a sync that worked, else why the last one failed. */
     val status = _status.asStateFlow()
 
     private val _lastSynced = MutableStateFlow<Long?>(null)
 
-    /** When the last sync that worked finished, in epoch ms; null before one has this run. */
     val lastSynced = _lastSynced.asStateFlow()
 
     private val _syncing = MutableStateFlow(false)
 
-    /** True while a sync is talking to the PC, so Settings can show it working. */
     val syncing = _syncing.asStateFlow()
 
     val pausedForYouTube: Boolean
@@ -122,7 +106,6 @@ class HubSync(
 
     suspend fun address(): String? = dao.meta(HUB_KEY)
 
-    /** Asks a PC for its profiles; throws with a readable message when it is not a Hikari Music PC. */
     suspend fun probe(address: String): List<HubProfile> =
         withContext(Dispatchers.IO) {
             val base = normalized(address)
@@ -134,21 +117,18 @@ class HubSync(
             }
         }
 
-    /** Links the current profile to [hubProfile] on the PC at [address], or adds it there as new when null. */
     suspend fun connect(
         address: String,
         hubProfile: String?,
     ) {
         val profile = currentProfile() ?: return
         val base = normalized(address)
-        // Linking takes the PC profile's identity: its name replaces this one, so it is not renamed on the PC.
         val hubIdentity =
             hubProfile?.let { id ->
                 withContext(Dispatchers.IO) { get("$base/api/profiles/$id") }.obj("doc").obj("profile")
             }
         mutex.withLock {
             dao.upsertMeta(HikariMeta(HUB_KEY, base))
-            // Android profile ids are UUIDs already, so "add as new" keeps the phone's id.
             dao.upsertMeta(HikariMeta(LINK_KEY + profile, hubProfile ?: profile))
             dao.deleteMeta(REV_KEY + profile)
             shadowFile(profile).delete()
@@ -170,7 +150,6 @@ class HubSync(
             _lastSynced.value = null
         }
 
-    /** Push local edits after they settle and poll for changes from the PC while foregrounded. */
     @OptIn(FlowPreview::class)
     suspend fun run(): Unit = coroutineScope {
         launch {
@@ -302,8 +281,6 @@ class HubSync(
         val stored = readShadow(profile)
         val shadow = stored ?: emptyDoc(id)
         if (dao.meta(SOUNDCLOUD_REPLAY_KEY + profile) == null) {
-            // Before SoundCloud, sc: entries in the shadow were passed through, never applied: apply them
-            // once, or the first build would read them as unliked or removed here.
             if (stored != null) apply(profile, withoutSoundCloud(stored), stored)
             dao.upsertMeta(HikariMeta(SOUNDCLOUD_REPLAY_KEY + profile, "1"))
         }
@@ -319,7 +296,6 @@ class HubSync(
                     ?.content
             if (hubRev == lastRev) return !paused && currentProfile() == profile
         }
-        // Only send changed like registers. Replaying the shadow can undo a date repair on the hub.
         val entries = local.obj("likes").obj("songs")
         val before = shadow.obj("likes").obj("songs")
         val changes = entries.filter { (key, entry) -> before[key] != entry }
@@ -327,7 +303,6 @@ class HubSync(
         if (paused || currentProfile() != profile) return false
         val answer = post("$hub/api/profiles/$id/merge", outgoing)
         val merged = answer.getValue("doc").jsonObject
-        // The user may have switched profile while the request ran; the next sync covers it.
         if (paused || currentProfile() != profile) return false
         apply(profile, local, merged)
         SongLikeState.awaitPersistence()
@@ -336,7 +311,6 @@ class HubSync(
         return true
     }
 
-    // Building the phone's document
 
     private suspend fun build(
         profile: String,
@@ -360,7 +334,6 @@ class HubSync(
                 }
             }
 
-        // Song likes: an entry changes only when its state here differs from the shadow.
         val shadowSongs = shadow.obj("likes").obj("songs")
         val songs = LinkedHashMap<String, JsonElement>(shadowSongs)
         val likedKeys = HashSet<String>()
@@ -378,15 +351,12 @@ class HubSync(
                     }.toMap()
             }
             val at = (song.libraryAddedAt ?: likedDates?.get(song.id))?.takeIf { it in 1..now } ?: 0L
-            // A cached like with no evidence of a new action cannot revive a newer removal.
             if (previous == null || at > previous.at()) songs[key] = live(at, track)
         }
-        // Only keys the phone models can be unliked here; anything else passes through.
         for ((key, entry) in shadowSongs) {
             if (songId(key) != null && key !in likedKeys && !entry.jsonObject.isTombstone()) songs[key] = tombstone(now)
         }
 
-        // Downloads: the hold table keeps its own `at`, newer than the shadow means changed here.
         val shadowDownloads = shadow.obj("downloads")
         val downloads = LinkedHashMap<String, JsonElement>(shadowDownloads)
         for (row in dao.hikariDownloadsOf(profile)) {
@@ -401,7 +371,6 @@ class HubSync(
             }
         }
 
-        // History: the shadow plus plays made here since.
         val history = shadow.array("history").map { it.jsonObject }.toMutableList()
         val known = history.mapTo(HashSet()) { it.str("id") }
         val install = installId()
@@ -419,7 +388,6 @@ class HubSync(
         }
         history.sortWith(compareByDescending<JsonObject> { it.at() }.thenByDescending { it.str("id") })
 
-        // Own playlists: one register each; unchanged name and song keys keep the shadow's entry.
         val shadowPlaylists = shadow.obj("playlists")
         val playlists = LinkedHashMap<String, JsonElement>(shadowPlaylists)
         val localPlaylists = HashSet<String>()
@@ -430,7 +398,6 @@ class HubSync(
             val songIds = dao.playlistMapsOf(listOf(playlist.id)).sortedBy { it.position }.map { it.songId }
                 .filter(::syncable)
             val before = shadowPlaylists[playlist.id]?.jsonObject?.takeUnless { it.isTombstone() }
-            // Compare membership before reading full song rows on each poll.
             val modelled = before?.keys()?.mapNotNull(::songId)
             if (before != null && before.str("name") == name && modelled == songIds) continue
             val byId = dao.getSongsByIds(songIds).associateBy { it.song.id }
@@ -471,7 +438,6 @@ class HubSync(
         )
     }
 
-    // Applying what other devices changed
 
     private suspend fun apply(
         profile: String,
@@ -546,7 +512,6 @@ class HubSync(
         }
     }
 
-    // Helpers
 
     private fun currentProfile(): String? = library.settledProfile.value.takeIf { it.isNotBlank() && it == Settings.shared.currentProfileId }
 
@@ -606,13 +571,10 @@ class HubSync(
         private val SOUNDCLOUD_ID = Regex("sc:[0-9]{1,20}")
         private val PLAYLIST_ID = Regex("[A-Za-z0-9_-]{1,64}")
 
-        /** The song keys of a playlist entry, in order. */
         private fun JsonObject.keys(): List<String> = array("items").map { it.jsonObject.key() }
 
-        /** The protocol key (`yt:<video id>`, `sc:<numeric id>`) of a track object. */
         private fun JsonObject.key(): String = "${str("source")}:${str("id")}"
 
-        /** `100.116.121.87` or `http://host:8797/` -> `http://host:8797`. */
         fun normalized(address: String): String {
             val trimmed = address.trim().trimEnd('/')
             val withScheme = if ("://" in trimmed) trimmed else "http://$trimmed"
@@ -620,12 +582,10 @@ class HubSync(
             return if (':' in hostPart) withScheme else "$withScheme:8797"
         }
 
-        /** `http://host:8797` -> `ws://host:8797/api/together`, the hub's Listen Together room. */
         fun togetherUrl(hub: String): String = hub.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/api/together"
 
         fun syncable(songId: String) = key(songId) != null
 
-        /** A local song id as protocol key: a YouTube video id gets `yt:`, a SoundCloud `sc:<id>` already is one. */
         fun key(songId: String): String? =
             when {
                 VIDEO_ID.matches(songId) -> "yt:$songId"
@@ -633,7 +593,6 @@ class HubSync(
                 else -> null
             }
 
-        /** The local song id of a protocol key, null for keys the phone does not model. */
         fun songId(key: String): String? =
             when {
                 key.startsWith("yt:") -> key.removePrefix("yt:").takeIf(VIDEO_ID::matches)
@@ -665,7 +624,6 @@ class HubSync(
                 duration = track["duration"]?.jsonPrimitive?.longOrNull?.takeIf { it > 0 },
             )
 
-        /** [doc] as an app without SoundCloud saw it: sc: likes, downloads, playlists holding sc: songs and their plays left out. */
         fun withoutSoundCloud(doc: JsonObject): JsonObject {
             fun JsonObject.isSoundCloud() = str("source") == "sc"
             val likes = doc.obj("likes")

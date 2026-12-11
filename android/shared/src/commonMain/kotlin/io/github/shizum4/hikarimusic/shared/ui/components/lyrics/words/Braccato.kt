@@ -1,7 +1,3 @@
-/*
- * Word animation are replicated and ported from Braccato (https://github.com/better-lyrics/braccato, MIT).
- * behavior may not 1:1, but atleast it work
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.components.lyrics.words
 
@@ -87,7 +83,6 @@ private const val WOBBLE_LIFT_PEAK_EM = -0.005f
 private const val WOBBLE_LIFT_SETTLE_EM = -0.028f
 private const val WOBBLE_LIFT_TO_EM = -0.0375f
 
-// Skia/Android turn a text Shadow's blurRadius into a Gaussian sigma differently from CSS (sigma = radius / 2).
 private const val GLOW_BLUR_SCALE = 0.85f
 
 private const val FINISH_MS = 180f
@@ -364,7 +359,6 @@ internal fun BraccatoWordAnimation(
             }
             return@LaunchedEffect
         }
-        // The position is snapshot state, so a paused line still redraws when it moves; wall-clock frames would only idle.
         if (isPlaying) animateLyricsFrames(animationVisibility) { frameWallTimeMs = it }
     }
 

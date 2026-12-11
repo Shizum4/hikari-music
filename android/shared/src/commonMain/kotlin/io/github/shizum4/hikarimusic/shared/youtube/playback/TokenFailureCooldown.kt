@@ -1,6 +1,5 @@
 package io.github.shizum4.hikarimusic.shared.youtube.playback
 
-/** Access under the token provider's mutex. Cancellation is never recorded as a failure. */
 internal class TokenFailureCooldown(
     private val elapsedMs: () -> Long = ::playbackElapsedMs,
     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },

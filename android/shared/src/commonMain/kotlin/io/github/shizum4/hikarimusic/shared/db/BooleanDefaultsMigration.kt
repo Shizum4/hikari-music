@@ -1,6 +1,5 @@
 package io.github.shizum4.hikarimusic.shared.db
 
-// Preserve dependent rows before rebuilding parents: foreign-key actions remain enabled.
 internal val MIGRATION_58_59_SQL =
     buildList {
         add("CREATE TEMP TABLE boolean_defaults_song AS SELECT * FROM `song`")

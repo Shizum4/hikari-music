@@ -113,7 +113,6 @@ interface PlayerPlatform {
         onShowLyricsOffset: () -> Unit,
     )
 
-    /** The Hikari Connect button at the end of the player's button row. */
     @Composable
     fun ConnectButton() {}
 

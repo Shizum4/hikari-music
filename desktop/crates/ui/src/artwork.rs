@@ -25,43 +25,23 @@ const FILE_PREFIX: &str = "file://";
 
 const FALLBACK_ICON: &str = "icons/music.svg";
 pub(crate) const ROUNDED: Pixels = px(4.);
-/// What the cache trims back to at the least. The budget grows to one screenful of the
-/// largest window a cover was drawn in, so a HiDPI grid never trims what it shows. The
-/// cache is allowed half as much again past its budget while a scroll pulls covers in,
-/// since a trim asks every window to redraw and is worth doing in one batch.
 const CACHE_BYTES: usize = 16 * 1024 * 1024;
 const CACHE_ITEMS: usize = 256;
-/// The largest edge a cover is decoded at. It sits above a fullscreen cover on a 5K screen at
-/// 2x, so it only ever stops a local original of several thousand pixels from being kept whole.
 const MAX_SAMPLE_EDGE: u32 = 4096;
-/// The step decode edges are rounded up to. A power of two would decode up to four times
-/// the pixels drawn.
 const EDGE_STEP: u32 = 64;
-/// The edge a cover is decoded at when only its palette is wanted.
 const PALETTE_EDGE: u32 = 128;
 const GRACE: Duration = Duration::from_secs(5);
 const KEEP_ITEMS: usize = 96;
 const IDLE: Duration = Duration::from_secs(120);
 const ORPHAN: Duration = Duration::from_secs(20);
 const SWEEP: Duration = Duration::from_secs(30);
-/// How many softened covers are kept. Only the cover waiting on its large art is drawn
-/// soft, so two cover the current track and a skip back.
 const SOFT_ITEMS: usize = 2;
 const SOFT_SIGMA: f32 = 1.6;
 const SMALL_BYTES: usize = 64 * 1024;
 const BIG_BYTES: usize = 256 * 1024;
 const MAX_PENDING: usize = 8;
-/// How many covers decode at once. A decode holds the whole source image, so this bounds
-/// the transient memory, and running decodes on their own threads keeps those buffers in a
-/// couple of malloc arenas rather than one per worker thread.
 const DECODERS: usize = 2;
-/// How long a condemned cover is held before it is dropped. One redraw of every window
-/// is all it takes for anything still on screen to ask for its cover again, and that
-/// redraw is already on its way when the batch is condemned.
 const REPRIEVE: Duration = Duration::from_millis(250);
-/// How many cover palettes are kept. Each one is two colours, so the map costs
-/// nothing beside the frames, and holding them past an eviction is what keeps a
-/// button its colour while its cover is decoded again.
 const TINT_ITEMS: usize = 4096;
 
 type ArtworkKey = (Resource, u32);
@@ -79,8 +59,6 @@ enum ArtworkAssetLoader {}
 
 type ArtworkResourceLoader = AssetLogger<ArtworkAssetLoader>;
 
-/// Reads the encoded bytes of a cover. Nothing holds on to them once the decode has
-/// landed, because the HTTP disk cache makes a second read cheap.
 fn fetch(
     resource: Resource,
     cx: &App,
@@ -119,8 +97,6 @@ fn fetch(
     }
 }
 
-/// A decoded cover with the palette sampled from it. The loader samples it on its own
-/// thread, so a cover landing mid-scroll costs the frame nothing beyond storing it.
 #[derive(Clone)]
 struct Decoded {
     image: Arc<RenderImage>,
@@ -161,8 +137,6 @@ impl Asset for ArtworkAssetLoader {
     }
 }
 
-/// Runs `decode` on one of the `DECODERS` artwork threads and resolves with its result, or
-/// with none when the job died with its thread. A job whose caller stopped waiting is skipped.
 fn on_decoder<T: Send + 'static>(
     decode: impl FnOnce() -> T + Send + 'static,
 ) -> impl std::future::Future<Output = Option<T>> + Send + 'static {
@@ -181,8 +155,6 @@ fn on_decoder<T: Send + 'static>(
     async move { receiver.await.ok() }
 }
 
-/// Starts the artwork decode threads and hands back the queue that feeds them. When none
-/// could start, the queue refuses every job and `on_decoder` runs it in place.
 fn decoders() -> mpsc::Sender<Job> {
     let (sender, receiver) = mpsc::channel::<Job>();
     let receiver = Arc::new(Mutex::new(receiver));
@@ -265,10 +237,6 @@ fn animated_frames<'a>(
     Ok(frames)
 }
 
-/// Crops a decoded cover to its centre square, scales it down to `edge` and swaps it to
-/// BGRA. The scaling happens in the decoder's own pixel format, so an RGB JPEG only grows
-/// a fourth channel at the size it is drawn. An image no bigger than `edge`, or any image
-/// when `edge` is zero, keeps its size.
 fn artwork_frame(image: DynamicImage, edge: u32) -> RgbaImage {
     let (width, height) = (image.width(), image.height());
     let side = width.min(height);
@@ -304,18 +272,13 @@ struct Cached {
 
 struct ArtworkCache {
     items: HashMap<ArtworkKey, Cached>,
-    /// Covers taken out of `items` and kept alive until the windows have redrawn once. See
-    /// `condemn`.
     condemned: HashMap<ArtworkKey, Cached>,
     condemned_soft: Vec<Arc<RenderImage>>,
     condemned_at: Option<Instant>,
     pending: HashMap<ArtworkKey, Instant>,
     soft: HashMap<(Resource, u32), Arc<RenderImage>>,
-    /// The palette of every cover decoded this run, kept apart from the frames
-    /// so an eviction never costs a button its colour.
     tints: HashMap<Resource, CoverPalette>,
     bytes: usize,
-    /// The size in bytes of the largest window a cover was drawn in, which sets the budget.
     screen: usize,
     _sweep: Task<()>,
 }
@@ -371,8 +334,6 @@ impl ArtworkCache {
         self.trim(cx);
     }
 
-    /// Drops the palettes of covers no longer held, once the map has grown past
-    /// its cap. Scrolling through more art than that pays one pass.
     fn trim_tints(&mut self) {
         if self.tints.len() < TINT_ITEMS {
             return;
@@ -389,11 +350,6 @@ impl ArtworkCache {
             .map(|(resource, cached)| (resource.clone(), cached.used))
     }
 
-    /// Takes a cover out of the cache without dropping it. Dropping one frees its tile in
-    /// the GPU atlas, and a view whose layout was cached redraws from the primitives it
-    /// recorded last frame, so a cover still shown there would be painted with whatever art
-    /// took its tile over. A condemned cover keeps its frames until `flush`, and `load_at`
-    /// takes it back the moment anything asks for it again.
     fn condemn(&mut self, resource: &ArtworkKey) {
         let Some(cached) = self.items.remove(resource) else {
             return;
@@ -402,16 +358,10 @@ impl ArtworkCache {
         self.condemned.insert(resource.clone(), cached);
     }
 
-    /// What the cache trims back to: `CACHE_BYTES`, or one screenful of the largest window
-    /// when that is more.
     fn budget(&self) -> usize {
         CACHE_BYTES.max(self.screen)
     }
 
-    /// Condemns the least recently drawn covers until the cache is back inside its budget,
-    /// then asks every window to redraw. The redraw is what makes the condemned batch safe
-    /// to drop: it rebuilds every cached view, so nothing is replayed from last frame's
-    /// primitives and everything still on screen asks for its cover again.
     fn trim(&mut self, cx: &mut App) {
         let budget = self.budget();
         if self.bytes <= budget + budget / 2 && self.items.len() <= CACHE_ITEMS {
@@ -430,8 +380,6 @@ impl ArtworkCache {
         }
     }
 
-    /// Drops every cover still condemned once the redraw that `trim` asked for has been and
-    /// gone. Whatever is left here was on no screen through a full rebuild of every view.
     fn flush(&mut self, cx: &mut App) {
         if self.condemned_at.is_none_or(|at| at.elapsed() < REPRIEVE) {
             return;
@@ -561,9 +509,6 @@ impl ArtworkCache {
     }
 }
 
-/// Releases condemned covers as their reprieve runs out and sweeps the cache on its own
-/// slower clock. The two share one timer because a tick that finds nothing to release costs
-/// a look at an empty map.
 fn sweeper(cx: &mut Context<ArtworkCache>) -> Task<()> {
     cx.spawn(async move |this, cx| {
         let mut swept = Instant::now();
@@ -625,7 +570,6 @@ impl ArtworkCache {
             cached.used = Instant::now();
             return Some(cached.value.clone());
         }
-        // Still on screen after all, so it goes back in the cache rather than being dropped.
         if let Some(mut cached) = self.condemned.remove(&key) {
             cached.used = Instant::now();
             let value = cached.value.clone();
@@ -661,9 +605,6 @@ impl ArtworkCache {
         Some(image)
     }
 
-    /// The largest decode the cache holds of the same cover at no less than half of `edge`, to
-    /// draw while the one at `edge` loads. A resize that moves a cover to the next edge step
-    /// keeps it on screen instead of flashing the skeleton.
     fn stand_in(&mut self, resource: &Resource, edge: u32) -> Option<Arc<RenderImage>> {
         let (_, cached) = self
             .items
@@ -702,8 +643,6 @@ fn blurred(image: &RenderImage) -> Option<Arc<RenderImage>> {
     Some(Arc::new(RenderImage::new(frames)))
 }
 
-/// The edge a cover drawn at `size` is decoded at: its physical size rounded up to the next
-/// `EDGE_STEP`, so nearby sizes share one decode, and never past `MAX_SAMPLE_EDGE`.
 fn sample_edge(size: Pixels, window: &Window) -> u32 {
     let physical = ((size / px(1.)) * window.scale_factor()).ceil().max(1.) as u32;
     physical.next_multiple_of(EDGE_STEP).min(MAX_SAMPLE_EDGE)
@@ -717,9 +656,6 @@ pub(crate) fn resource(url: impl Into<SharedString>) -> Resource {
     }
 }
 
-/// The palette of a cover the artwork cache has already decoded, or none while
-/// it has not been drawn yet. Nothing is decoded here, so the colours land on
-/// the frame the cover appears and never before it.
 pub fn cover_palette(url: &str, cx: &App) -> Option<CoverPalette> {
     let installed = cx.try_global::<Installed>()?;
     let resource = resource(url.to_owned());
@@ -727,9 +663,6 @@ pub fn cover_palette(url: &str, cx: &App) -> Option<CoverPalette> {
     installed.0.read(cx).tints.get(&resource).copied()
 }
 
-/// The palette of the cover at `url` without keeping its pixels. A cover the cache has
-/// drawn answers from its stored palette, and any other is decoded at `PALETTE_EDGE`,
-/// which is plenty for a hue count and costs a fraction of the full-size frame.
 pub(crate) fn sample_palette(url: SharedString, cx: &mut App) -> Task<CoverPalette> {
     if let Some(palette) = cover_palette(&url, cx) {
         return Task::ready(palette);

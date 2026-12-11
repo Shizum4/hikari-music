@@ -752,7 +752,6 @@ internal class AutomotiveMediaLibrary(
         }
         allRootChildren(browsableOnly = false).firstOrNull { it.mediaId == mediaId }?.let { return it }
         allRootChildren(browsableOnly = true).firstOrNull { it.mediaId == mediaId }?.let { return it }
-        // Browsers can restore a subscription after the service's item cache has been lost.
         val parents =
             when {
                 AutomotiveMediaIds.albumId(mediaId) != null -> {
@@ -1074,7 +1073,6 @@ internal class AutomotiveMediaLibrary(
                     return remoteQueue to (remoteQueue?.songs ?: items.mapNotNull(::cachedOrTaggedSong))
                 }
                 var (remoteQueue, songs) = load(pageSize)
-                // A changed playlist may move the selected song beyond the original page.
                 if (remotePlaylist && songs.none { it.id == selectedId }) {
                     load(Int.MAX_VALUE).let { (queue, loaded) ->
                         remoteQueue = queue
@@ -1107,13 +1105,11 @@ internal class AutomotiveMediaLibrary(
     fun resolveCachedSong(mediaItem: MediaItem): SongItem? {
         if (AutomotiveMediaIds.queueSong(mediaItem.mediaId) != null) return null
         val videoId = AutomotiveMediaIds.songId(mediaItem.mediaId) ?: mediaItem.mediaId
-        // Resolved requests must survive eviction while another browse or search fills the cache.
         (mediaItem.localConfiguration?.tag as? SongItem)?.takeIf { it.id == videoId }?.let { return it }
         cachedSong(mediaItem.mediaId)?.let { return it }
         return cachedSong(AutomotiveMediaIds.song(videoId))
     }
 
-    // Items built in this call retain their songs even when a large page exceeds the session cache.
     private fun cachedOrTaggedSong(item: MediaItem): SongItem? = item.localConfiguration?.tag as? SongItem ?: resolveCachedSong(item)
 
     private suspend fun resolveSong(mediaId: String): SongItem? {

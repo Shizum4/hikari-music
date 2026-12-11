@@ -16,10 +16,8 @@ const KEPT_UPCOMING: usize = 200;
 pub struct Resume {
     pub(crate) provider: String,
     pub(crate) position: f32,
-    /// The one origin older versions saved for the whole queue, read only to restore such a queue.
     #[serde(skip_serializing)]
     pub(crate) origin: Option<Origin>,
-    /// The collections the saved tracks were queued from. Each stub points into this list.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) origins: Vec<Origin>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -28,7 +26,6 @@ pub struct Resume {
     pub(crate) past: Vec<Stub>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) upcoming: Vec<Stub>,
-    /// How many of `upcoming` the user queued by hand. They play before the rest.
     #[serde(skip_serializing_if = "is_zero")]
     pub(crate) manual: usize,
 }
@@ -52,7 +49,6 @@ pub struct Stub {
     pub(crate) cover: Option<String>,
     pub(crate) seconds: f32,
     pub(crate) explicit: bool,
-    /// Which of the resume's `origins` the track was queued from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) from: Option<usize>,
 }
@@ -65,8 +61,6 @@ pub struct Named {
     pub(crate) id: Option<String>,
 }
 
-/// A queued track and the collection it was queued from. A track the user added on its own has
-/// no origin.
 #[derive(Clone, Debug, PartialEq)]
 struct Entry {
     track: Track,
@@ -132,9 +126,6 @@ fn hydrate(stub: Stub) -> Track {
     }
 }
 
-/// Snapshots the queue for the next launch. The first `manual` upcoming tracks are the ones the
-/// user queued by hand, and the count written out only counts those that survive as stubs. Each
-/// distinct origin is written once and the stubs point at it.
 fn record<'a>(
     provider: &str,
     past: &[Entry],
@@ -313,7 +304,6 @@ pub(crate) fn gap_target(from: usize, gap: usize, len: usize) -> usize {
     if gap > from { gap - 1 } else { gap }
 }
 
-/// Pairs each track with the collection it was queued from.
 fn tagged(
     tracks: impl IntoIterator<Item = Track>,
     origin: Option<Origin>,
@@ -324,11 +314,6 @@ fn tagged(
     })
 }
 
-/// The play order around the current track. `upcoming` is one list in three runs: the first
-/// `manual` tracks are what the user queued by hand, then the rest of the source, then the last
-/// `similar` tracks are radio suggestions. Add to queue and Play next land in the first run, so
-/// they play before the album or playlist continues. Every entry keeps the collection it was
-/// queued from, so the current one tells what the queue is playing from.
 pub struct Queue {
     past: Vec<Entry>,
     current: Option<Entry>,
@@ -427,8 +412,6 @@ impl Queue {
             .update(cx, |settings, cx| settings.set_resume(resume, cx));
     }
 
-    /// Restores a saved queue. A queue saved by an older version has one origin for all of it,
-    /// which goes to every track except the ones queued by hand.
     pub(crate) fn revive(&mut self, resume: Resume, cx: &mut Context<Self>) -> Option<Track> {
         let origins = resume.origins;
         let entry = |stub: Stub| Entry {
@@ -491,8 +474,6 @@ impl Queue {
         self.current.as_ref().map(|entry| &entry.track)
     }
 
-    /// The collection the current track was queued from. `None` while nothing plays or when the
-    /// user added the current track on its own.
     pub fn origin(&self) -> Option<&Origin> {
         self.current.as_ref()?.origin.as_ref()
     }
@@ -501,14 +482,12 @@ impl Queue {
         self.upcoming.len() - self.similar
     }
 
-    /// Everything queued to play, hand-queued tracks first, without the suggestions.
     pub fn upcoming(&self) -> impl ExactSizeIterator<Item = &Track> {
         self.upcoming
             .range(..self.queued())
             .map(|entry| &entry.track)
     }
 
-    /// The tracks the user queued by hand. They open `upcoming`.
     pub fn manual(&self) -> impl ExactSizeIterator<Item = &Track> {
         self.upcoming.range(..self.manual).map(|entry| &entry.track)
     }
@@ -519,7 +498,6 @@ impl Queue {
             .map(|entry| &entry.track)
     }
 
-    /// Replaces the suggestions with `tracks` from the radio `origin`.
     pub fn suggest(&mut self, tracks: Vec<Track>, origin: Origin, cx: &mut Context<Self>) {
         self.upcoming.truncate(self.queued());
         self.similar = tracks.len();
@@ -527,8 +505,6 @@ impl Queue {
         self.changed(cx);
     }
 
-    /// Adds suggestions after the ones already there, for a station topped up before the queue
-    /// has played through it.
     pub fn extend_similar(&mut self, tracks: Vec<Track>, origin: Origin, cx: &mut Context<Self>) {
         if tracks.is_empty() {
             return;
@@ -593,8 +569,6 @@ impl Queue {
         !self.upcoming.is_empty()
     }
 
-    /// Whether the track `next` would hand back is a radio suggestion rather than one the queue
-    /// was started with.
     pub fn next_is_suggested(&self) -> bool {
         self.queued() == 0 && self.similar > 0
     }
@@ -650,7 +624,6 @@ impl Queue {
         self.fill(source, index, self.shuffle, cx)
     }
 
-    /// Makes `tracks` the queue, all of them queued from `origin`, and plays the one at `index`.
     pub fn start(
         &mut self,
         tracks: Vec<Track>,
@@ -661,7 +634,6 @@ impl Queue {
         self.fill(tagged(tracks, origin).collect(), index, self.shuffle, cx)
     }
 
-    /// Starts a transferred queue in the supplied play order, preserving its history.
     pub(crate) fn start_in_order(
         &mut self,
         tracks: Vec<Track>,
@@ -671,7 +643,6 @@ impl Queue {
         self.fill(tagged(tracks, None).collect(), index, false, cx)
     }
 
-    /// Makes `entries` the source and the queue, keeping the origin each one has.
     fn fill(
         &mut self,
         entries: Vec<Entry>,
@@ -698,7 +669,6 @@ impl Queue {
         self.current().cloned()
     }
 
-    /// Queues a track after the ones already queued by hand, ahead of the rest of the source.
     pub fn append(&mut self, track: Track, cx: &mut Context<Self>) {
         self.append_all([track], None, cx);
     }
@@ -712,7 +682,6 @@ impl Queue {
         self.insert_upcoming(self.manual, tracks, origin, cx);
     }
 
-    /// Queues tracks after everything else, so they play once the source has run out.
     pub fn append_last(&mut self, track: Track, cx: &mut Context<Self>) {
         self.append_last_all([track], None, cx);
     }
@@ -730,8 +699,6 @@ impl Queue {
         self.changed(cx);
     }
 
-    /// Adds the next stretch of the station the queue was started from, both to the source and
-    /// after what is queued.
     pub(crate) fn extend_context(
         &mut self,
         tracks: Vec<Track>,
@@ -747,8 +714,6 @@ impl Queue {
         self.changed(cx);
     }
 
-    /// Inserts tracks `gap` places into the upcoming list. A gap inside or right after the
-    /// hand-queued run joins that run, so a drop at the very top always plays next.
     pub fn insert_upcoming(
         &mut self,
         gap: usize,
@@ -772,7 +737,6 @@ impl Queue {
         self.prepend_all([track], None, cx);
     }
 
-    /// Queues tracks to play right after the current one, ahead of anything queued before.
     pub fn prepend_all(
         &mut self,
         tracks: impl IntoIterator<Item = Track>,
@@ -786,8 +750,6 @@ impl Queue {
         self.changed(cx);
     }
 
-    /// Moves an upcoming track. Landing inside or right after the hand-queued run joins it, and
-    /// leaving that run for the source's tracks leaves it.
     pub fn move_upcoming(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
         let from_manual = from < self.manual;
         if !move_item(&mut self.upcoming, from, to) {
@@ -845,8 +807,6 @@ impl Queue {
         self.play_past(index, cx)
     }
 
-    /// Replays a track from the history. What was playing and anything after it in the history
-    /// line up ahead of the hand-queued run, so Next returns to where the listener was.
     pub fn play_past(&mut self, index: usize, cx: &mut Context<Self>) -> Option<Track> {
         let before = self.upcoming.len();
         if !select_past(&mut self.past, &mut self.current, &mut self.upcoming, index) {
@@ -857,8 +817,6 @@ impl Queue {
         self.current().cloned()
     }
 
-    /// Jumps to an upcoming track. Hand-queued tracks it skips go to the history, but picking a
-    /// track from the source keeps the hand-queued run for afterwards.
     pub fn play_upcoming(&mut self, index: usize, cx: &mut Context<Self>) -> Option<Track> {
         if index >= self.queued() {
             return None;

@@ -289,7 +289,6 @@ internal fun FullscreenThumbnailBackground(
 
     var coverReady by remember(thumbnailUrl, animatedCoverUrl) { mutableStateOf(false) }
     var canvasFrame by remember(animatedCoverUrl, canvasKey, canvasContent != null) { mutableStateOf<ImageBitmap?>(null) }
-    // Reading the bitmap here would recompose the whole background for every video frame.
     val hasClipFrame by remember(animatedCoverUrl, canvasKey, canvasContent != null) { derivedStateOf { canvasFrame != null } }
     val clipBleedAlpha by animateFloatAsState(if (hasClipFrame) 1f else 0f, tween(CANVAS_CROSSFADE_DURATION_MS))
     val videoVisible by key(thumbnailUrl, canvasKey, animatedCoverUrl) {
@@ -333,7 +332,6 @@ internal fun FullscreenThumbnailBackground(
             with(density) {
                 IntSize(maxWidth.roundToPx().coerceAtLeast(1), (maxHeight * seam).roundToPx().coerceAtLeast(1))
             }
-        // Animated artwork keeps the cropped full-bleed layout; only static covers get the uncropped bleed.
         val usesArtworkBleed = !hasVideo && !canvasTall
         if (!usesArtworkBleed) {
             when (playerBackground) {
@@ -1023,7 +1021,6 @@ internal fun rememberAnimatedGradientStops(
             if (!shown) return@collectLatest
             var lastUpdateTime = playbackAnimationOrigin.elapsedNow().inWholeMilliseconds
             while (true) {
-                // Step on the playback clock's grid, like Liquid, so these repaints can share frames with other ticks.
                 delay(playbackAnimationDelayMillis(playbackAnimationOrigin.elapsedNow().inWholeMilliseconds, 50L))
                 val updateTime = playbackAnimationOrigin.elapsedNow().inWholeMilliseconds
                 val elapsedMillis = (updateTime - lastUpdateTime).coerceIn(0L, 100L)

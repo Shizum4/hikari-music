@@ -1,11 +1,8 @@
 use std::cmp::Ordering;
 use std::time::Duration;
 
-/// Below this a lapse is worth a decimal, above it the fraction says nothing.
 const FINE: u64 = 10;
 
-/// How long something took, in seconds, for a caller to put its own unit after. Under ten
-/// seconds it keeps one decimal, since that is where the difference reads; above, it rounds.
 pub(crate) fn lapsed(took: Duration) -> String {
     let seconds = took.as_secs_f32();
     match took.as_secs() < FINE {
@@ -14,17 +11,10 @@ pub(crate) fn lapsed(took: Duration) -> String {
     }
 }
 
-/// What one matched letter of a fuzzy query is worth.
 const LETTER: u32 = 1;
-/// What a letter matched right after the previous one is worth on top.
 const ADJACENT: u32 = 3;
-/// What a letter matched at the start of a word is worth on top.
 const BOUNDARY: u32 = 2;
 
-/// How well `needle` is found in `haystack`, or `None` when it is not. The match folds case
-/// and every whitespace-separated word of the needle has to be found in order, letter by letter
-/// at the least. A word found whole scores above one found scattered, and a letter that starts
-/// a word of the haystack counts extra, so "tray" ranks Close to tray above Traffic lights.
 pub(crate) fn fuzzy(haystack: &str, needle: &str) -> Option<u32> {
     let hay: Vec<char> = haystack.chars().flat_map(char::to_lowercase).collect();
     needle

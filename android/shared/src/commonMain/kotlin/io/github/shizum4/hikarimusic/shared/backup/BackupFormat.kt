@@ -92,7 +92,6 @@ fun requireSupportedBackupDatabaseVersion(
     }
 }
 
-// Holds per-query scratch rows only, so its presence says nothing about the backup's version.
 private val TRANSIENT_TABLES = setOf("history_stat_exclusion")
 
 fun requireSupportedBackupDatabaseTables(
@@ -137,8 +136,6 @@ fun requireSupportedBackupDatabaseTables(
     }
 }
 
-// v13's Edit song replaced a YouTube song's artists with new local artists. Keep that edit as the custom artist,
-// since library sync maps the YouTube artists back onto the song.
 private val LEGACY_EDITED_ARTISTS_SQL =
     """
     UPDATE song SET customArtist = (

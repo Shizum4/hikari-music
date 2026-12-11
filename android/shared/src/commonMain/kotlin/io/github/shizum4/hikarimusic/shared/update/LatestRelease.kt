@@ -14,7 +14,6 @@ data class LatestRelease(
 
 private val json = Json { ignoreUnknownKeys = true }
 
-/** Returns the latest release when it is newer than [currentVersion]. */
 fun newerLatestRelease(
     responseJson: String,
     currentVersion: String,

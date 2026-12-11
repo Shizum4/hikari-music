@@ -1,5 +1,3 @@
-//! YouTube Music's now playing page: the big cover on the left and a panel with Up next,
-//! Lyrics and Related on the right, inside the shell so the top bar and player bar stay.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -12,13 +10,10 @@ use ui::{ActiveTheme as _, Artwork, Text};
 
 use crate::chrome::Aside;
 
-/// The panel's width range and the page's padding, as on YouTube Music's player page.
 const PANEL_MIN: Pixels = px(360.);
 const PANEL_MAX: Pixels = px(560.);
 const PAGE_PAD: Pixels = px(48.);
-/// Room kept under the tab bar for the panel's own header.
 const TABS: Pixels = px(48.);
-/// The size of a Related row's cover.
 const ROW_COVER: Pixels = px(48.);
 const SIDEBAR: Pixels = px(240.);
 const COVER_MIN: Pixels = px(160.);
@@ -82,7 +77,6 @@ impl NowPlayingView {
         }
     }
 
-    /// Keeps the video on the audio clock when the page, track or playback position changes.
     fn refresh_video(&mut self, cx: &mut Context<Self>) {
         let settings = state::Sonora::global(cx).settings.read(cx);
         let on_page = router::trail(cx).read(cx).current() == router::Destination::NowPlaying;
@@ -149,7 +143,6 @@ impl NowPlayingView {
         cx.notify();
     }
 
-    /// The tracks YouTube Music would call related: the radio's similar tracks.
     fn related(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let similar: Vec<music::Track> = self.queue.read(cx).similar().cloned().collect();
@@ -211,7 +204,6 @@ impl Render for NowPlayingView {
         let theme = *cx.theme();
         let viewport = window.viewport_size();
         let panel = (viewport.width * 0.36).clamp(PANEL_MIN, PANEL_MAX);
-        // shortcut: the sidebar is taken as its default width, read Chrome's left width if it drifts.
         let side = (viewport.width - panel - SIDEBAR - PAGE_PAD * 3.)
             .min(viewport.height * 0.55)
             .max(COVER_MIN);
@@ -299,7 +291,6 @@ impl Render for NowPlayingView {
                     .flex_none()
                     .w(panel)
                     .min_h_0()
-                    // YouTube Music's tabs: uppercase labels across the panel, the chosen one underlined
                     .child(
                         div()
                             .flex()

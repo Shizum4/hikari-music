@@ -27,7 +27,6 @@ data class CastMedia(
         song.title,
         artworkUrl,
         resource,
-        // A song started while casting has no prepared local player, so the caller's duration can be 0.
         durationMs.takeIf { it > 0L }
             ?: resource.durationSeconds?.takeIf { it > 0L }?.times(1_000L)
             ?: song.duration?.takeIf { it > 0L }?.times(1_000L)
@@ -38,7 +37,6 @@ data class CastMedia(
     )
 }
 
-// Sonos can't decode WebM/Opus; YouTube's AAC (m4a) rendition of the same track plays natively.
 fun castAudioQuality(protocol: CastProtocol?): AudioQuality? = AudioQuality.MP4.takeIf { protocol == CastProtocol.SONOS }
 
 fun PlaybackResource.isPlayableOn(protocol: CastProtocol?): Boolean =

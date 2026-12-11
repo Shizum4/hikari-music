@@ -18,15 +18,14 @@ package androidx.media3.decoder.opus;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.decoder.DecoderException;
 
-/** Thrown when an Opus decoder error occurs. */
 @UnstableApi
 public final class OpusDecoderException extends DecoderException {
 
-  /* package */ OpusDecoderException(String message) {
+   OpusDecoderException(String message) {
     super(message);
   }
 
-  /* package */ OpusDecoderException(String message, Throwable cause) {
+   OpusDecoderException(String message, Throwable cause) {
     super(message, cause);
   }
 }

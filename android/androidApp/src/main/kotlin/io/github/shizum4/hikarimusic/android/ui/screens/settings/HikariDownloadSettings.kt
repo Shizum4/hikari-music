@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.ui.screens.settings
 
@@ -92,7 +89,6 @@ internal fun HikariDownloadSettings(
     val complete = stringResource(Res.string.hikari_import_music_complete)
     val deleteFailed = stringResource(Res.string.hikari_import_music_delete_failed)
     var pending by remember { mutableStateOf<LocalFolderImport.Plan?>(null) }
-    // Moves run in the app scope: leaving Settings must not stop one halfway (each song is moved atomically anyway).
     val appScope: CoroutineScope = koinInject()
     val rootLabel = stringResource(Res.string.download_location_root)
     val invalidDownloadFolder = stringResource(Res.string.download_location_invalid)
@@ -106,7 +102,6 @@ internal fun HikariDownloadSettings(
         tree: Uri? = null,
     ) {
         if (tree != null) {
-            // Never released: songs kept in an earlier custom folder still play from it.
             try {
                 context.contentResolver.takePersistableUriPermission(
                     tree,
@@ -206,7 +201,6 @@ internal fun HikariDownloadSettings(
                 },
                 enabled = moveProgress == null,
                 onOptionSelected = {
-                    // Picking "Choose a folder…" again picks a different folder.
                     if (it == AudioCacheManager.LOCATION_CUSTOM) {
                         chooseDownloadFolder.launch(null)
                     } else if (it != location) {

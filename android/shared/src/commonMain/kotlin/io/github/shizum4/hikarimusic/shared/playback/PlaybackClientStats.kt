@@ -7,10 +7,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 
-/**
- * Per-profile resolve and playback outcome counts, reported once every [REPORT_EVERY_LAUNCHES] launches.
- * Keys are catalog profile IDs only, so the stored map stays bounded and carries no media identifiers.
- */
 object PlaybackClientStats {
     const val REPORT_EVERY_LAUNCHES = 5
     private val mutex = Mutex()
@@ -35,7 +31,6 @@ object PlaybackClientStats {
         update { it.increment(profile, failure?.let { category -> "play.fail.${category.name.lowercase()}" } ?: "play.ok") }
     }
 
-    /** Counts this launch and, on every [REPORT_EVERY_LAUNCHES]th one, returns and clears the counts. */
     suspend fun takeReportOnLaunch(): Map<String, Map<String, Int>>? =
         mutex.withLock {
             val launches = Settings.shared.playbackClientStatsLaunches + 1
@@ -71,7 +66,6 @@ object PlaybackClientStats {
         return profileId?.takeIf { it.substringAfter("__", "") in TOKEN_SUFFIXES } ?: manifestId
     }
 
-    // Selection rejections are logged for every unused client on each resolve, so they are not attempts.
     private fun attemptBucket(outcome: String): String? =
         when {
             outcome in PLAIN_OUTCOMES -> outcome

@@ -1,6 +1,3 @@
-//! `hikari-music --hub`: the headless sync hub (docs/SYNC.md). It serves the PC's profile
-//! documents to phones over plain HTTP on port 8797 and hosts Listen Together rooms. The GUI
-//! reads and writes the same files under the same lock, so both can run at once.
 
 mod connect;
 mod nearby;
@@ -135,14 +132,12 @@ fn failed(err: anyhow::Error) -> Response {
     )
 }
 
-/// The store does blocking file I/O under a file lock.
 async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     tokio::task::spawn_blocking(job).await?
 }
 
-/// Pauses profile reads and merges while the desktop holds a Full Spotify account.
 async fn pause_for_spotify(
     State(credentials): State<PathBuf>,
     request: Request,
@@ -387,8 +382,6 @@ mod tests {
         );
     }
 
-    /// Two sockets on the real router: one opens a room, the other joins by its code and hears
-    /// the state the first sends, in the frames the window's Listen Together client sends.
     #[tokio::test]
     async fn a_second_member_joins_by_code_and_hears_the_state() {
         use futures::{SinkExt as _, StreamExt as _};
@@ -472,8 +465,6 @@ mod tests {
         );
         assert!(heard["at"].as_u64().unwrap() > 0);
     }
-    /// Hikari Connect over real sockets: the phone plays, the PC asks for a transfer and gets
-    /// the phone's song in a `play` frame.
     #[tokio::test]
     async fn connect_transfers_playback_over_the_router() {
         use futures::{SinkExt as _, StreamExt as _};

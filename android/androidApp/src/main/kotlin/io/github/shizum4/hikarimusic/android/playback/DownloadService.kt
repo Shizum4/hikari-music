@@ -40,7 +40,6 @@ class DownloadService : Service() {
         startId: Int,
     ): Int {
         if (!(application as App).infrastructureReady) return START_NOT_STICKY
-        // Every startForegroundService() call needs its own startForeground(), even while already in the foreground.
         if (enterForeground()) drainQueue(startId)
         return START_NOT_STICKY
     }

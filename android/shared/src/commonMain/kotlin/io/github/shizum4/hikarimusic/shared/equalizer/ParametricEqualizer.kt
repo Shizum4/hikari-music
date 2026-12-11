@@ -14,14 +14,12 @@ import kotlin.math.tanh
 const val MIN_AUDIO_PREAMP_DB = -12.0
 const val MAX_AUDIO_BOOST_DB = 12.0
 
-/** RBJ biquad chain; use one instance per audio pipeline because filter state is not thread-safe. */
 class ParametricEqualizer(
     private val sampleRate: Int,
     private val channelCount: Int,
 ) {
     private var profile: EqualizerProfile? = null
 
-    // Per filter: b0, b1, b2, a1, a2 (normalized by a0).
     private var coefficients = emptyArray<DoubleArray>()
     private var appliedBands = emptyList<ParametricEqBand>()
 
@@ -31,7 +29,6 @@ class ParametricEqualizer(
 
     private var activeFilters = IntArray(0)
 
-    // Per filter: x1, x2, y1, y2 for each channel.
     private var state = emptyArray<DoubleArray>()
     private var preampGain = 1.0
     private var peakEnvelope = 0.0
@@ -66,7 +63,6 @@ class ParametricEqualizer(
             if (!sameTopology) {
                 state = Array(bands.size) { DoubleArray(channelCount * 4) }
             } else {
-                // A skipped band's state stopped advancing; restart it rather than replay stale history.
                 for (index in active) if (index !in activeFilters) state[index].fill(0.0)
             }
             activeFilters = active
@@ -206,14 +202,11 @@ class ParametricEqualizer(
                 saturatedPeak =
                     maxOf(saturatedPeak, abs(if (identityConfig) saturateOvershoot(x) else softClip(x)))
             }
-            // A rolling overload fraction spans waveform cycles, so periodic peaks drive limiting without counting isolated transients.
             val overloadTarget =
                 if (rawPeak > 1.0 || (!identityConfig && rawPeak > LIMITER_CEILING)) 1.0 else 0.0
             sustainedOverloadRatio += (overloadTarget - sustainedOverloadRatio) * sustainedOverloadAlpha
             val sustained = sustainedOverloadRatio >= SUSTAINED_OVERLOAD_RATIO
             val peak = if (sustained) rawPeak else saturatedPeak
-            // Unity EQ absorbs isolated overshoot continuously. Only sustained overload or a release
-            // already in progress changes the gain applied to valid PCM.
             val gain =
                 if (identityConfig && !sustained) {
                     limiterGain(LIMITER_CEILING, allowAttack = false)
@@ -239,7 +232,6 @@ class ParametricEqualizer(
         return if (sample < 0.0) -compressed else compressed
     }
 
-    /** Continuous and monotonic at full scale: valid PCM is unchanged and overshoot saturates upward. */
     private fun saturateOvershoot(sample: Double): Double {
         val magnitude = abs(sample)
         if (magnitude <= 1.0) return sample
@@ -260,7 +252,6 @@ class ParametricEqualizer(
         } else {
             peakEnvelope = peak + (peakEnvelope - peak) * releaseDecay
         }
-        // Hold the detected peak across waveform cycles instead of reshaping each sample.
         return if (peakEnvelope > LIMITER_CEILING) LIMITER_CEILING / peakEnvelope else 1.0
     }
 

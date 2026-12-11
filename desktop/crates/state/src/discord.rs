@@ -14,9 +14,7 @@ const RETRY_DELAY: Duration = Duration::from_secs(3);
 const SWITCH_DEBOUNCE: Duration = Duration::from_secs(1);
 const MAX_START_DRIFT_SECONDS: u64 = 2;
 const MAX_TEXT_UTF16_UNITS: usize = 128;
-/// What the status says when it names the music rather than a service.
 const MUSIC: &str = "Music";
-/// Where the Sonora button sends a friend who presses it.
 const SONORA_URL: &str = "https://sonorahq.org";
 
 struct Attached {
@@ -56,18 +54,12 @@ struct Presence {
     buttons: Option<Vec<Button>>,
 }
 
-/// A link under the status. Discord shows at most two, and only to other people, so the user
-/// never sees their own buttons.
 #[derive(Clone, Debug, PartialEq)]
 struct Button {
     label: String,
     url: String,
 }
 
-/// The provider a track came from, as the presence shows it. `badge` is the provider slug, which
-/// doubles as the key of the image uploaded to the Discord application, and is left out when the
-/// badge is turned off. `listening` is what the status calls itself and follows the setting;
-/// `name` is the badge tooltip and is always the provider's own name.
 #[derive(Clone, Debug, PartialEq)]
 struct Source {
     badge: Option<&'static str>,
@@ -104,7 +96,6 @@ impl Timing {
     }
 }
 
-/// Watches playback and settings, and hands each new presence to the worker.
 struct Discord {
     playback: Entity<Playback>,
     settings: Entity<AppSettings>,
@@ -114,11 +105,8 @@ struct Discord {
     timing: Timing,
     io: Io,
     artwork: ArtworkSearch,
-    /// Covers found by name, and the queries that found nothing, so neither is asked twice.
     found: HashMap<ArtworkQuery, Option<String>>,
-    /// The query the last presence had no cover for, taken by `look_up` once it is published.
     wanted: Option<ArtworkQuery>,
-    /// The query last sent to the search. A failed one is not retried until another was asked.
     asked: Option<ArtworkQuery>,
     lookup: Option<Task<()>>,
     _worker: Task<()>,
@@ -176,8 +164,6 @@ impl Discord {
         self.look_up(cx);
     }
 
-    /// Searches for the cover the last presence went without, then publishes again with it.
-    /// Replacing the previous task throws away the answer for a track that is no longer playing.
     fn look_up(&mut self, cx: &mut Context<Self>) {
         let Some(query) = self.wanted.take() else {
             return;
@@ -214,7 +200,6 @@ impl Discord {
             self.timing.reset();
             return Shown::Off;
         };
-        // a paused status stays up when enabled, but without the timestamps, so nothing keeps counting
         let playing = playback.wants_playing();
 
         let since = self.timing.listening_since();
@@ -281,11 +266,6 @@ impl Discord {
         }))
     }
 
-    /// Cover art for the track. The provider's own art is used only when it is public, since
-    /// Discord fetches the image through its own proxy, so a path on disk is unreachable and a
-    /// self-hosted url would hand over the credentials that fetch it. Without it, and when
-    /// `lookup` allows, the cover is one found by name, and a search not yet made is left in
-    /// `wanted` for `look_up`.
     fn artwork(
         &mut self,
         track: &Track,
@@ -318,8 +298,6 @@ impl Discord {
     }
 }
 
-/// Why a presence did not land. A refused payload is permanent; an unreachable socket is
-/// worth trying again.
 enum Failure {
     Unreachable(String),
     Refused(String),
@@ -331,7 +309,6 @@ async fn run(mut receiver: watch::Receiver<Shown>) {
     let mut reported: Option<String> = None;
 
     while let Some(wanted) = next_presence(&mut receiver, &shown).await {
-        // the socket blocks on both halves of a round trip, so it gets a thread of its own
         let attempted = tokio::task::spawn_blocking(move || {
             let result = send(&mut client, &wanted);
             (client, wanted, result)
@@ -349,8 +326,6 @@ async fn run(mut receiver: watch::Receiver<Shown>) {
                 shown = wanted;
                 reported = None;
             }
-            // Offering the same refused payload again would only reconnect forever, so it
-            // counts as shown and waits for the next change.
             Err(Failure::Refused(message)) => {
                 complain(&mut reported, message);
                 shown = wanted;
@@ -370,8 +345,6 @@ async fn run(mut receiver: watch::Receiver<Shown>) {
     }
 }
 
-/// Returns the next useful presence. Replacements are debounced until the listener settles on a
-/// track, while turning presence off remains immediate.
 async fn next_presence(receiver: &mut watch::Receiver<Shown>, shown: &Shown) -> Option<Shown> {
     loop {
         let wanted = receiver.borrow_and_update().clone();
@@ -396,7 +369,6 @@ async fn next_presence(receiver: &mut watch::Receiver<Shown>, shown: &Shown) -> 
     }
 }
 
-/// Says what went wrong once, however long it goes on going wrong.
 fn complain(reported: &mut Option<String>, failure: String) {
     if reported.as_ref() == Some(&failure) {
         return;
@@ -406,8 +378,6 @@ fn complain(reported: &mut Option<String>, failure: String) {
     *reported = Some(failure);
 }
 
-/// Offers one presence to Discord, reconnecting once for a socket that has gone stale. The
-/// client connects lazily, so the first offer of a session always takes this second path.
 fn send(client: &mut DiscordIpcClient, shown: &Shown) -> Result<(), Failure> {
     match offer(client, shown) {
         Err(Failure::Unreachable(_)) => {
@@ -441,7 +411,6 @@ fn offer(client: &mut DiscordIpcClient, shown: &Shown) -> Result<(), Failure> {
     Err(Failure::Refused(message.to_owned()))
 }
 
-/// The activity to send, or nothing when the presence is to be cleared.
 fn activity(shown: &Shown) -> Option<activity::Activity<'_>> {
     let Shown::On(presence) = shown else {
         return None;
@@ -482,7 +451,6 @@ fn activity(shown: &Shown) -> Option<activity::Activity<'_>> {
     Some(activity.timestamps(timestamps))
 }
 
-/// The artwork half of an activity, when there is any.
 fn assets(presence: &Presence) -> Option<activity::Assets<'_>> {
     let image = presence.image.as_deref();
     let text = presence.image_text.as_deref();
@@ -507,9 +475,6 @@ fn assets(presence: &Presence) -> Option<activity::Assets<'_>> {
     Some(assets)
 }
 
-/// The buttons the settings ask for, or nothing when there are none. The provider button links
-/// the track itself, so `track` is `None` when the details are hidden and the link would give
-/// them away, and a provider without a public page for the track gets no button either.
 fn buttons(
     settings: &AppSettings,
     session: &Session,
@@ -538,15 +503,11 @@ fn buttons(
     (!buttons.is_empty()).then_some(buttons)
 }
 
-/// What the status says when the track is deliberately left out of it.
 fn anonymous_details() -> String {
     let text = "Listening to music".to_string();
     fit_text(&text).unwrap_or(text)
 }
 
-/// Cuts a value to what Discord accepts in a text field, or drops it if nothing is left.
-/// A lone character is padded with a non-breaking space, which Discord counts as the second
-/// unit it insists on and draws as nothing.
 fn fit_text(value: &str) -> Option<String> {
     let mut units = 0;
     let mut fitted = String::new();

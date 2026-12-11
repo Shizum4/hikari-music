@@ -28,6 +28,5 @@ internal fun JsonObject.isLivePlayerResponse(fallbackDurationSeconds: Long? = nu
         streamingData?.get("hlsManifestUrl").primitiveText()?.isNotBlank() == true &&
             streamingData?.get("formats").asArray().isNullOrEmpty() &&
             streamingData?.get("adaptiveFormats").asArray().isNullOrEmpty()
-    // isLiveContent also marks recordings and premieres; only current stream evidence counts.
     return true in liveFlags || (false !in liveFlags && duration == null && hlsOnly)
 }

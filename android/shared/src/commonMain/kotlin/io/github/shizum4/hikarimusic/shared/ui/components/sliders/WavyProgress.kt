@@ -14,9 +14,6 @@
  * limitations under the License.
  */
 
-/**
- * Determinate drawing adapted from Material 3's LinearWavyProgressIndicator.
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.components.sliders
 
@@ -75,7 +72,6 @@ fun rememberWavePhase(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(running, cycleMillis, visibility, lifecycle) {
         if (!running) return@LaunchedEffect
-        // Visible unfocused desktop windows stay STARTED.
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             animateWavePhase(visibility, cycleMillis) { delta ->
                 phase.floatValue = (phase.floatValue + delta) % 1f
@@ -97,7 +93,6 @@ internal suspend fun animateWavePhase(
         var previous = Duration.ZERO
         var next = WaveFrameInterval
         while (currentCoroutineContext().isActive) {
-            // A phase write requests its own draw; awaiting a frame first also renders the old phase.
             delay(next - origin.elapsedNow())
             val elapsed = origin.elapsedNow()
             onAdvance(((elapsed - previous).inWholeNanoseconds.toDouble() / 1_000_000 / cycleMillis).toFloat())

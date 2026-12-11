@@ -7,7 +7,6 @@ import io.github.shizum4.hikarimusic.shared.model.ArtistTiny
 import io.github.shizum4.hikarimusic.shared.model.PlaylistItem
 import io.github.shizum4.hikarimusic.shared.model.YTItem
 
-/** Access only from the UI thread. */
 object CollectionPreviews {
     private const val CAPACITY = 32
 

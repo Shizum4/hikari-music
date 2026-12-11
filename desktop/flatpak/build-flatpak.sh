@@ -1,20 +1,16 @@
 #!/bin/bash
 set -e
 
-# Set working directory to the script's directory
 SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
 pushd "$SCRIPT_DIR" > /dev/null
 trap 'popd > /dev/null 2>&1' EXIT
 
-# Run source generation
 ./generate-sources.sh
 
-# Check if running inside a Dev Container or Docker container
 if [ -n "$REMOTE_CONTAINERS" ] || [ -f "/.dockerenv" ] || [ -f "/run/.containerenv" ]; then
   echo "WARNING: Container environment detected, building a flatpak inside a container will likely fail..."
 fi
 
-# Check for flatpak-builder
 if ! command -v flatpak-builder >/dev/null 2>&1; then
     echo "=========================================================================="
     echo " ERROR: 'flatpak-builder' is not installed."
@@ -27,7 +23,6 @@ if ! command -v flatpak-builder >/dev/null 2>&1; then
     exit 1
 fi
 
-# Check for required Flatpak runtimes & SDKs
 echo "==> Checking required Flatpak SDKs..."
 REQUIRED_REFS="
 org.gnome.Platform//50
@@ -42,7 +37,6 @@ for ref in $REQUIRED_REFS; do
     fi
 done
 
-# If dependencies are missing, guide the user without forcing system modifications
 if [ -n "$MISSING_REFS" ]; then
     echo "=========================================================================="
     echo " ERROR: Missing required Flatpak runtimes/SDKs:"
@@ -52,7 +46,6 @@ if [ -n "$MISSING_REFS" ]; then
     echo ""
     echo " To INSTALL them, run:"
 
-    # Check if flathub remote is configured anywhere on the system
     if ! flatpak remotes | grep -q "flathub"; then
         echo "   flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
     fi
@@ -67,7 +60,6 @@ fi
 
 echo "  All required Flatpak dependencies are installed."
 
-# Run flatpak-builder
 echo "==> Building Flatpak..."
 cd ..
 flatpak-builder --force-clean --user --disable-cache --repo flatpak/flatpak-repo flatpak/flatpak flatpak/flatpak-builder.yaml

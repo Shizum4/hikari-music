@@ -60,7 +60,6 @@ private data class CarLightPalette(
         }
 }
 
-// Resolve the theme without composition so the lights follow artwork while the screen is off.
 object CarLights {
     private val started = AtomicBoolean(false)
     private lateinit var appContext: Context
@@ -161,7 +160,6 @@ object CarLights {
                 val settings = Settings.shared
                 val player = playerConnection()
                 val loader = imageLoader()
-                // A cold start can retain dark mode from before the system changed it.
                 publishSystemDarkTheme(appContext.resources.configuration)
                 val artworkSeed = MutableStateFlow<Color?>(null)
                 launch {
@@ -306,7 +304,6 @@ object CarLights {
 
     private fun Color.rgb(): Int = toArgb() and 0xFFFFFF
 
-    // Pale Material tones appear near white on RGB LEDs, so retain hue and boost saturation.
     private fun boostForLed(rgb: Int): Int {
         val hsv = FloatArray(3)
         AndroidColor.RGBToHSV((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF, hsv)

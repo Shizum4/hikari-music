@@ -55,7 +55,6 @@ object MusicRecognitionService : KoinComponent {
     val status: StateFlow<RecognitionStatus> = _status.asStateFlow()
     private val _audioLevel = MutableStateFlow(0f)
 
-    /** Microphone level normalized to 0..1. */
     val audioLevel: StateFlow<Float> = _audioLevel.asStateFlow()
     private val database: MusicDatabase by inject()
     private val mutex = Mutex()

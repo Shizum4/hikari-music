@@ -37,7 +37,6 @@ import kotlinx.serialization.json.Json
 import org.koin.mp.KoinPlatform
 import kotlin.time.Duration.Companion.milliseconds
 
-/** Title key of the SoundCloud section in a search summary; the UI shows its localized name. */
 
 class SearchViewModel(
     private val scope: CoroutineScope,
@@ -476,9 +475,7 @@ class SearchViewModel(
 
     fun clearSearchHistory() {
         if (!scope.isActive) return
-        // Reset first so a pending clear from a previous account doesn't block this one.
         resetRemoteHistoryIfSessionChanged()
-        // An overlapping clear would snapshot the already-hidden list, so a failed first clear could restore deleted entries.
         if (_uiState.value.isClearingSearchHistory) return
         historySyncJob?.cancel()
         val session = repository.sessionSnapshot()
@@ -644,7 +641,6 @@ class SearchViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // SoundCloud is extra: a failure there must not fail the YouTube results.
             emptyList()
         }
 

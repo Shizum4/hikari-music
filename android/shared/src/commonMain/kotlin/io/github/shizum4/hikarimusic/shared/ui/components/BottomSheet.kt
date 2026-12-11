@@ -104,7 +104,6 @@ private class BottomSheetClipShape(
             }
         val visibleBottom = visibleHeight.coerceIn(0f, size.height)
         return if (cornerRadius > 0f) {
-            // Use a four-corner rounded rect to avoid expensive path clipping during drag.
             Outline.Rounded(
                 RoundRect(
                     rect = Rect(0f, 0f, size.width, visibleBottom + cornerRadius * 2f),
@@ -117,7 +116,6 @@ private class BottomSheetClipShape(
     }
 }
 
-/** Uses a four-corner rounded rect for efficient top-corner clipping. */
 internal class TopRoundedSurfaceShape(
     private val radius: Dp,
 ) : Shape {
@@ -131,10 +129,6 @@ internal class TopRoundedSurfaceShape(
     }
 }
 
-/**
- * Keeps one clip shape per sheet progress value and remembers its last outline, so the layer clip and the
- * container drawing share a single outline per frame instead of each building their own path.
- */
 private class PlayerSheetOutlineCache {
     private var bounds: Rect? = null
     private var style: PlayerSheetContainerStyle? = null
@@ -181,10 +175,6 @@ private class MemoizedOutlineShape(
     }
 }
 
-/**
- * Bottom Sheet
- * Modified from [ViMusic](https://github.com/vfsfitvnm/ViMusic)
- */
 @Composable
 fun BottomSheet(
     state: BottomSheetState,
@@ -356,7 +346,6 @@ fun BottomSheet(
                         val color = if (style != null) lerp(style.color.copy(alpha = 1f), expandedColor, progress) else expandedColor
                         drawOutline(outline, color)
                     }
-                    // The graphicsLayer above already clips to this outline; clipping again doubles the path mask cost.
                     drawContent()
                     if (style?.border != null && bounds != null && progress < 1f) {
                         drawOutline(outline, style.border.brush, alpha = 1f - progress, style = Stroke(style.border.width.toPx() * 2f))
@@ -546,7 +535,6 @@ class BottomSheetState(
         }
     }
 
-    // Animatable bounds are not snapshot state; mirror them so layers and progress follow resizes.
     var dismissedBound by mutableStateOf(animatable.lowerBound ?: 0.dp)
         private set
 
@@ -735,7 +723,6 @@ class BottomSheetState(
             ): Velocity {
                 isDragging = false
                 isTopReached = false
-                // onPreFling already chose the anchor; settling again can reverse that animation.
                 return Velocity.Zero
             }
         }

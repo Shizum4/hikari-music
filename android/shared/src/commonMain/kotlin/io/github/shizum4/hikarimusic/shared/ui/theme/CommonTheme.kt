@@ -34,7 +34,6 @@ import kotlinx.coroutines.withContext
 
 val DefaultThemeColor = Color(0xFF6750A4)
 
-// Official material-color-utilities Score fallback (Google Blue), used when the artwork has no usable colour.
 val ArtworkFallbackSeedColor = Color(0xFF4285F4)
 
 fun parseThemeSeedColor(value: Long): Color {
@@ -215,7 +214,6 @@ fun selectArtworkSeedColor(
             pixelAt((index % sampleWidth) * width / sampleWidth, (index / sampleWidth) * height / sampleHeight)
         }.filter { it ushr 24 >= 128 }
     if (pixels.isEmpty()) return ArtworkFallbackSeedColor
-    // The sample is bounded; keep its exact colors so sparse accents are not merged into neutrals.
     val colors = pixels.groupingBy { it or 0xFF000000.toInt() }.eachCount()
     return Color(Score.score(colors, fallbackColorArgb = ArtworkFallbackSeedColor.toArgb()).first())
 }

@@ -297,7 +297,6 @@ class MusicVideoResolver(
                                 trackCache.minByOrNull { it.value.first }?.key?.let(trackCache::remove)
                             }
                             if (current.song.canSwitchToMusicVideo) {
-                                // The audio search need not return this video when searched in reverse.
                                 cache[buildCacheKey(current.song)] = CacheEntry(video.id, clock.nowMs(), current.positionMap?.reversed())
                                 evictExpiredAndOversizedLocked()
                             }

@@ -45,7 +45,6 @@ enum Saveable {
     Playlist(Playlist),
 }
 
-/// Which list the recommendation rail shows: releases, or artists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RailTab {
     Albums,
@@ -79,8 +78,6 @@ impl Tracks for DetailTracks {
         self.0.read(cx).is_loading()
     }
 
-    /// As many rows as the header says the album or playlist holds, or a screenful when the
-    /// page opened without a header or with a provider that reports no count.
     fn pending(&self, cx: &App) -> Option<Pending> {
         let detail = self.0.read(cx);
         if !detail.is_loading() {
@@ -111,9 +108,7 @@ pub(crate) struct DetailView {
     popovers: Popovers,
     sliders: Sliders,
     me: WeakEntity<Self>,
-    /// The recommendation rail under the table.
     rails: Vec<Rail>,
-    /// Which list the recommendation rail shows.
     rail_tab: RailTab,
 }
 
@@ -173,7 +168,6 @@ impl DetailView {
             });
             let source = source.table(cx.weak_entity());
             let mut delegate = TableDelegate::new(source, width, cx);
-            // YouTube Music lists albums and playlists in the same tall two-line rows
             if section == "playlist" || section == "album" {
                 delegate = delegate.roomy();
             }
@@ -192,7 +186,6 @@ impl DetailView {
                     .scroll()
                     .set_offset(gpui::Point::default());
                 this.restore_sorting(cx);
-                // The rows belong to another detail now, so its filters must not leak across.
                 this.table.filter(FilterChange::Reset, cx);
                 this.restore_filters(cx);
             }
@@ -348,7 +341,6 @@ impl DetailView {
         cx.notify();
     }
 
-    /// Fills filter axes the storage names for the detail on show. See `LibraryView::restore`.
     fn restore_filters(&mut self, cx: &mut Context<Self>) {
         let key = self.sort_key(cx);
         page::restore(&self.settings.clone(), &self.table, &key, cx);
@@ -435,7 +427,6 @@ impl DetailView {
         let shuffle =
             HeroPlayButton::shuffle_listed("shuffle-detail", &self.table, self.playback.clone());
         let actions = match stacked {
-            // YouTube Music centres the big play button between the smaller round ones
             true => div()
                 .flex()
                 .items_center()
@@ -659,10 +650,6 @@ impl DetailView {
         )
     }
 
-    /// The recommendation rail under the table, on album pages only: related releases
-    /// under the albums tab, similar artists under the artists tab. The tabs show while
-    /// both lists hold something. A rail still on its way reads as skeletons only while
-    /// nothing of it is up.
     fn recommended(
         &self,
         window: &Window,
@@ -691,7 +678,6 @@ impl DetailView {
                 false => Vec::new(),
             };
         }
-        // A tab without a list behind it is not one the page can be on.
         let tab = match self.rail_tab {
             RailTab::Albums if albums == 0 => RailTab::Artists,
             RailTab::Artists if artists == 0 => RailTab::Albums,
@@ -830,7 +816,6 @@ impl Render for DetailView {
         self.table.claim(cx);
         let theme = *cx.theme();
         let inset = theme.metrics.inset;
-        // YouTube Music at 1600 px: 25 px edges, a 365 px left column, 24 px to the songs
         let stacked = Chrome::content(window, cx) >= theme.zoomed(980.);
         let (edge, column, top) = (theme.zoomed(25.), theme.zoomed(365.), theme.zoomed(64.));
         let width = match stacked {
@@ -885,8 +870,6 @@ impl Render for DetailView {
                 .when_some(context_menu, |this, menu| this.child(menu));
         }
 
-        // YouTube Music's two columns: the cover, title and actions stay put on the left while
-        // the songs scroll on the right.
         div()
             .relative()
             .size_full()
@@ -909,7 +892,6 @@ impl Render for DetailView {
                         .pb(inset)
                         .pl(theme.zoomed(24.))
                         .pr(edge)
-                        // the viewport measures the table from below the first child
                         .child(div())
                         .child(table(&self.table))
                         .children(self.notices(cx))
@@ -921,9 +903,6 @@ impl Render for DetailView {
 }
 
 impl DetailView {
-    /// The page an album or a playlist shows instead of its header and its table when it cannot
-    /// be read: the No connection state as soon as the network is gone, whatever rows this page
-    /// happens to hold, and the failure of its own load otherwise.
     fn failure(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let id = self.detail.read(cx).id()?.to_owned();
         let reason = match trouble::unreachable(&id, cx) {

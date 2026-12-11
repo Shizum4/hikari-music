@@ -51,14 +51,9 @@ import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
-/** The Home card runs through December until it is swiped away or the recap is watched to its last chapter. */
 internal fun wrappedHomeCardDue(today: LocalDate): Boolean =
     today.month == Month.DECEMBER && Settings.shared.wrappedCardDismissedYear != today.year
 
-/**
- * A December Home card announcing this year's Wrapped. Tapping opens the recap; swiping it away
- * retires it for the year and reports where Wrapped stays available through [onDismissed].
- */
 @Composable
 fun WrappedHomeCard(
     onClick: () -> Unit,

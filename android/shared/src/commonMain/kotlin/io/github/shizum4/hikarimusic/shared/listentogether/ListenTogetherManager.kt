@@ -123,11 +123,9 @@ class ListenTogetherManager(
     },
     private val roomRequestTimeoutMs: Long = ROOM_REQUEST_TIMEOUT_MS,
     private val codecDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    /** `ws://<hub>/api/together` while a Hikari Music hub is set: rooms then run there instead of [serverUrl]. */
     private val hubTogetherUrl: suspend () -> String? = { null },
 ) {
     private companion object {
-        // Rooms run on the Hikari Music hub; there is no public default server.
         const val DEFAULT_SERVER_URL = ""
         const val MAX_RECONNECT_ATTEMPTS = 15
         const val MAX_LOG_ENTRIES = 500
@@ -141,7 +139,6 @@ class ListenTogetherManager(
         const val ROOM_REQUEST_TIMEOUT_MS = 5 * 60_000L
         const val PLAYER_OBSERVER_INTERVAL_MS = 800L
 
-        // A cold resolve waits for a PO token and can exceed 10 s; a load failure still ends the wait early.
         const val READY_TIMEOUT_MS = 30_000L
         const val BARRIER_TIMEOUT_MS = 25_000L
         const val MAX_TRACKED_REQUESTS = 128
@@ -185,7 +182,6 @@ class ListenTogetherManager(
         }
     }
 
-    /** A sent ping and, when it reported a position, the guest timeline it described. */
     private data class OutstandingPing(
         val clientTime: Long,
         val position: Long? = null,
@@ -339,8 +335,6 @@ class ListenTogetherManager(
     private var lastPositionBucket: Long? = null
     private var driftGeneration = 0L
 
-    // The newest change_track revision; readiness acknowledges it even when the host restarts the
-    // same track while it is still loading.
     private var latestTrackRevision = 0L
 
     @Volatile
@@ -441,7 +435,7 @@ class ListenTogetherManager(
                     if (target == null) {
                         log(ListenTogetherLogLevel.WARNING, "No Hikari Music hub or custom server configured")
                         _connectionState.value = ListenTogetherConnectionState.DISCONNECTED
-                        protocolRejected = true // no reconnect loop without a server
+                        protocolRejected = true
                         return@launch
                     }
                     val session = httpClient.webSocketSession { url(target) }
@@ -685,8 +679,6 @@ class ListenTogetherManager(
 
     fun suggestTrack(track: TrackInfo) {
         if (_role.value != ListenTogetherRoomRole.GUEST || !_isInRoom.value) return
-        // The server deduplicates pending suggestions and returns the existing ID, so a decision lost
-        // in transit never blocks suggesting the track again.
         synchronized(participationLock) { outgoingSuggestions.getOrPut(track.id) { PendingSuggestion(track) } }
         sendPendingSuggestions()
     }
@@ -1014,7 +1006,6 @@ class ListenTogetherManager(
             val instanceId = playback.playbackInstanceId()
             val playing = playback.playing.value
             val position = playback.currentPositionMs()
-            // Sends below can wait on delivery, so the server must age the position from when it was read.
             val capturedAt = serverClock.serverTimeNow()
             val observedSequence = nextHostSequence()
             val positionBucket = position / 3_000L
@@ -1390,7 +1381,6 @@ class ListenTogetherManager(
             MessageTypes.SUGGESTION_SUBMITTED -> {
                 if (payload is SuggestionSubmittedPayload && _role.value == ListenTogetherRoomRole.GUEST) {
                     synchronized(participationLock) { outgoingSuggestions.remove(payload.trackInfo.id) }
-                    // A resubmission after a lost decision gets a new ID; drop the stale entry for the same track.
                     _submittedSuggestions.value = _submittedSuggestions.value.filterValues { it.id != payload.trackInfo.id } +
                         (payload.suggestionId to payload.trackInfo)
                     emitNotice(ListenTogetherText.SUGGESTION_SUBMITTED)
@@ -1685,7 +1675,6 @@ class ListenTogetherManager(
             hostPublicationMutex.withLock {
                 val previous = _roomState.value
                 _roomState.value = _roomState.value?.let { ListenTogetherProtocolReducer.reduce(it, payload) }
-                // Reapplying host acknowledgements could undo newer local queue edits.
                 val legacyEchoIndex =
                     if (_role.value == ListenTogetherRoomRole.HOST && payload.originUserId == null &&
                         payload.action == PlaybackActions.SYNC_QUEUE
@@ -1852,13 +1841,10 @@ class ListenTogetherManager(
         if (loadingTrackId != null || pendingBarrier != null || !hasLoadedRoomTrack) return
         val generation = ping.playbackGeneration
 
-        // A host action after the ping (a seek can arrive before its pong) starts a newer timeline.
         fun current() =
             generation == playbackGeneration &&
                 ping.positionCapturedAt >= (_roomState.value?.lastUpdate ?: Long.MAX_VALUE)
         if (ping.positionCapturedAt <= 0L || !current()) return
-        // Anchor the host timeline at the ping's capture time; local corrections made while the pong
-        // was in flight must not be applied twice.
         scope.launch {
             if (!current() || loadingTrackId != null) return@launch
             syncPosition(position - driftMs, ping.positionCapturedAt, true)
@@ -1935,8 +1921,6 @@ class ListenTogetherManager(
                 sendQueueSnapshot(upcoming)
                 true
             }
-        // The host observer started before authentication and skipped publishing, and a paused
-        // player emits nothing new, so publish a track change made while disconnected now.
         if (!resumed) publishHostPlayback()
     }
 
@@ -2042,7 +2026,6 @@ class ListenTogetherManager(
                     if (barrier) {
                         pendingBarrier = PendingBarrier(track.id, latestPosition, latestTime, latestPlaying, generation)
                         playback.seekToFromRemote(adjustedPosition(latestPosition, latestTime, latestPlaying))
-                        // Restarts of this track that arrive during a send skip their own acknowledgement.
                         do {
                             val revision = latestTrackRevision
                             if (!send(MessageTypes.BUFFER_READY, BufferReadyPayload(track.id, revision))) break
@@ -2085,7 +2068,6 @@ class ListenTogetherManager(
         val playing = roomState?.isPlaying ?: false
         if (pending != null) {
             pendingBarrier = pending.copy(position = position, effectiveAtServerTime = effectiveAtServerTime, playing = playing)
-            // The server waits for readiness at the new revision; an earlier acknowledgement no longer counts.
             if (pending.ready) scope.launch { send(MessageTypes.BUFFER_READY, BufferReadyPayload(track.id, latestTrackRevision)) }
             return
         }
@@ -2205,8 +2187,6 @@ class ListenTogetherManager(
 
     private suspend fun applyCanonicalQueue(queue: List<TrackInfo>) {
         val canonical = canonicalUpcomingQueue(queue)
-        // An idle room has no loaded track, so the guest loading guard would defer the clear forever
-        // and leave a queue from an earlier session saved on disk. Handle that confirmed clear first.
         if (clearIdleGuestQueue(canonical)) return
         if (loadingTrackId != null || (_role.value == ListenTogetherRoomRole.GUEST && !hasLoadedRoomTrack)) {
             pendingCanonicalQueue = canonical.takeIf { it != loadingQueue }
@@ -2228,8 +2208,6 @@ class ListenTogetherManager(
             }
         val localById = localUpcoming.groupBy { it.id }.mapValues { (_, songs) -> ArrayDeque(songs) }
         val merged = target.map { track -> track.mergeInto(localById[track.id]?.removeFirstOrNull()) }
-        // An idle room with no playable tracks is an explicit clear even when the live queue is already empty;
-        // a queue saved from an earlier session must not survive it.
         if (merged != localUpcoming || (merged.isEmpty() && currentId == null)) {
             playback.replaceUpcomingQueueFromRemote(merged)
         }
@@ -2242,8 +2220,6 @@ class ListenTogetherManager(
     private suspend fun clearIdleGuestQueue(queue: List<TrackInfo>): Boolean {
         if (_role.value != ListenTogetherRoomRole.GUEST || queue.isNotEmpty()) return false
         if (loadingTrackId != null || _roomState.value?.currentTrack != null) return false
-        // Always issue the clear: the platform call also removes persisted state when nothing is loaded,
-        // so a queue saved by an earlier session cannot come back after a restart.
         playback.replaceUpcomingQueueFromRemote(emptyList())
         playback.setQueueTitleFromRemote(_roomState.value?.queueTitle)
         return true
@@ -2304,8 +2280,6 @@ class ListenTogetherManager(
         effectiveAt: Long,
         correction: DriftCorrection.Soft,
     ) {
-        // A newer anchor or direction replaces the running correction; the old job's cleanup sees the
-        // generation change and leaves the new speed alone.
         driftJob?.cancel()
         val generation = ++driftGeneration
         driftJob =
@@ -2633,7 +2607,6 @@ class ListenTogetherManager(
                 return false
             }
         }
-        // Replies the hub has no frame for (a buffer barrier, a bad room code) come back right away.
         if (planned.local.isNotEmpty()) {
             scope.launch { planned.local.forEach { (localType, localPayload) -> dispatch(localType, localPayload, 0L) } }
         }
@@ -2772,7 +2745,6 @@ internal fun ListenTogetherMessageCodec.decodeServerCapabilities(data: ByteArray
     return decodePayload(type, payloadBytes) as? ServerCapabilities
 }
 
-/** Exception chain for the shareable connection log, e.g. "SSLHandshakeException: ... <- EOFException: ...". */
 internal fun transportFailureSummary(error: Throwable): String =
     redactDiagnosticText(
         generateSequence(error) { current -> current.cause?.takeUnless { it === current } }

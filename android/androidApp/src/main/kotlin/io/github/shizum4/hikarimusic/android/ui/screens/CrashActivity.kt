@@ -163,7 +163,6 @@ class CrashActivity : ComponentActivity() {
             val colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
             SideEffect {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    // Android 7 only supports light navigation icons.
                     val navigationBarColor =
                         if (Build.VERSION.SDK_INT <
                             Build.VERSION_CODES.O
@@ -448,7 +447,6 @@ private fun CrashUploadStatus(
     state: CrashUploadState,
     onRetry: () -> Unit,
 ) {
-    // The paste ID and URL sit at the top of the log itself, so screenshots of the log carry them.
     if (state is CrashUploadState.Uploaded) return
     Surface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },

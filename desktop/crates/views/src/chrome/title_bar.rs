@@ -13,8 +13,6 @@ use ui::{ActiveTheme as _, Button};
 use router::Navigation;
 use state::{AppSettings, Sonora};
 
-/// YouTube Music's top bar height, the room its logo zone takes, its search field's widest
-/// and the logo mark's size.
 const TOP_BAR: Pixels = px(64.);
 const LEFT_ZONE: Pixels = px(240.);
 const SEARCH_WIDTH: Pixels = px(480.);
@@ -35,7 +33,6 @@ pub(crate) struct TitleBarOptions {
     pub offset: Pixels,
     pub border: bool,
     pub content: Option<AnyView>,
-    /// Lets the fullscreen ambient background show through behind the controls.
     pub transparent: bool,
 }
 
@@ -62,7 +59,6 @@ pub(crate) struct TitleBar {
     settings: Entity<AppSettings>,
     options: TitleBarOptions,
     grabbed: bool,
-    /// Where the profile menu opened, while it is open.
     profile_menu: Option<gpui::Point<Pixels>>,
 }
 
@@ -168,7 +164,6 @@ impl TitleBar {
 }
 
 impl TitleBar {
-    /// Hikari Music's mark and name, where YouTube Music has its logo.
     fn logo(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         div()
@@ -191,7 +186,6 @@ impl TitleBar {
             )
     }
 
-    /// The search field, shared with the results page.
     fn search(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let field = crate::screens::search::SearchField::get(cx)?;
         Some(
@@ -205,7 +199,6 @@ impl TitleBar {
         )
     }
 
-    /// The current profile's avatar; a click opens the profile menu under it.
     fn avatar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let current = state::Sonora::global(cx)
             .profiles
@@ -250,7 +243,6 @@ impl Render for TitleBar {
             false => Pixels::ZERO,
         };
         let content = self.options.content.clone();
-        // the middle row's gap sits between the history buttons and the search
         let search_lead = (crate::chrome::Chrome::gutter(window, cx) - theme.zoomed(6.) - theme.zoomed(8.))
             .max(Pixels::ZERO);
         let window_fullscreen = window.is_fullscreen();
@@ -281,9 +273,6 @@ impl Render for TitleBar {
             .when(!self.options.transparent && !theme.transparent, |this| {
                 this.bg(theme.background)
             })
-            // The height is a border box, so a bar that drops its border centres its controls
-            // one pixel lower than one that keeps it. The edge is always an edge; only its
-            // colour goes, and fullscreen's controls land where the workspace's do.
             .border_b_1()
             .border_color(match self.options.border {
                 true => theme.title_bar_border,
@@ -341,7 +330,6 @@ impl Render for TitleBar {
                     .min_w_0()
                     .gap_2()
                     .items_center()
-                    // the search starts where the page's content does, as in YouTube Music
                     .when(navigation, |this| {
                         this.child(
                             div()
@@ -392,8 +380,6 @@ fn window_controls(leading: bool, traffic_light: bool) -> AnyElement {
     }
 }
 
-/// Runs the title bar's double-click action. macOS performs the action set in System Settings;
-/// the window zooms everywhere else, since there is no such preference.
 fn titlebar_double_click(window: &Window) {
     #[cfg(target_os = "macos")]
     window.titlebar_double_click();

@@ -82,7 +82,6 @@ class AutomaticBackupWorker(
         private const val PRUNE_WORK_NAME = "automatic-backup-prune"
         private const val PRUNE_ONLY_KEY = "pruneOnly"
 
-        /** Drops jobs stored under an older worker class name, then schedules again with the current settings. */
         fun reschedule(
             context: Context,
             enabled: Boolean,

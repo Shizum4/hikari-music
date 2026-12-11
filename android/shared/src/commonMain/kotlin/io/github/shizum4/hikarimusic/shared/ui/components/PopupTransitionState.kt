@@ -29,7 +29,6 @@ internal class PopupTransitionState {
         try {
             animation()
         } finally {
-            // An interrupted animation must not release a newer request's input guard.
             if (request == generation) {
                 retained = targetVisible
                 running = false

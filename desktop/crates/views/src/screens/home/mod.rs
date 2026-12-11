@@ -28,7 +28,6 @@ pub(crate) struct HomeView {
     width: Pixels,
     quick_picks: Pager,
     scrollbar: Entity<Scrollbar>,
-    /// The submenu state of a track's context menu.
     menus: ItemMenu,
     context_menu: Option<(Item, Point<Pixels>)>,
 }
@@ -100,19 +99,12 @@ impl HomeView {
         }
     }
 
-    /// Tells the feed whether this page is the one on screen, so it lands changes to what is
-    /// drawn only while nobody is looking.
     pub(crate) fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         self.home
             .update(cx, |home, cx| home.set_visible(visible, cx));
     }
 
-    /// The Quick picks deck, headed by the name of the account it was drawn from. It is the
-    /// one deck on the page: what the provider lists as played lately and its picks after
-    /// them, a skeleton while they are on their way. Three rows of three, paged with the
-    /// arrows in its head, tracks only: playlists and likes have their own places.
     fn quick_picks(&mut self, width: Pixels, cx: &mut Context<Self>) -> AnyElement {
-        // YouTube Music's Quick picks: four rows to a column
         const ROWS: usize = 4;
         let items: Rc<Vec<GenreItem>> = Rc::new(
             self.home
@@ -160,12 +152,7 @@ impl HomeView {
             .into_any_element()
     }
 
-    /// The page home shows in place of its shelves: the No connection state the moment the
-    /// network is gone, and the reason its feed failed otherwise. Neither shows while the
-    /// profile's own sections have something to draw. Asking for the feed again is the retry,
-    /// and it starts the pauses between tries over.
     fn failure(&self, cx: &Context<Self>) -> Option<AnyElement> {
-        // the profile's own sections need no network, so they still show
         if !self.home.read(cx).taste_sections().is_empty() {
             return None;
         }
@@ -221,7 +208,6 @@ impl Render for HomeView {
             title: t!("home-from-library").to_string(),
             items: playlists.iter().cloned().map(GenreItem::Playlist).collect(),
         });
-        // The profile's playlists and listening history lead the provider's shelves.
         let sections: Rc<Vec<GenreSection>> = Rc::new(
             from_library.into_iter()
                 .chain(self.home.read(cx).taste_sections().iter().map(|(key, items)| GenreSection {
@@ -273,8 +259,6 @@ impl Render for HomeView {
     }
 }
 
-/// An update answered with Later on the prompt, or else the running release's What's new
-/// until it is closed, both above Quick picks like on Android.
 fn update_card(cx: &mut Context<HomeView>) -> Option<AnyElement> {
     use ui::{Button, Text};
     let updates = Sonora::global(cx).updates.clone();

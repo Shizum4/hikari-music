@@ -33,7 +33,6 @@ import io.github.shizum4.hikarimusic.shared.ui.screens.StatisticsItem
 import io.github.shizum4.hikarimusic.shared.ui.screens.StatisticsUiState
 import kotlin.math.roundToInt
 
-/** Colors for a ranking section card: its container, titles, ranks and secondary text. */
 internal data class StatisticsImageSection(
     val container: Color,
     val content: Color,
@@ -41,7 +40,6 @@ internal data class StatisticsImageSection(
     val muted: Color,
 )
 
-/** Colors for the exported image; [glow] adds soft radial light behind the content when set. */
 internal data class StatisticsImageColors(
     val background: Color,
     val glow: Color?,
@@ -116,7 +114,6 @@ internal fun renderStatisticsImage(
         layoutDirection = layoutDirection,
     )
 
-    // With a logo, the app name becomes a large lockup beside it instead of a small label.
     val branding = measure(appName, if (logo != null) typography.headlineMediumEmphasized else typography.labelLarge, colors.accent)
     val logoSize = if (logo != null) (branding.size.height * 1.5f).roundToInt() else 0
     val brandingHeight = maxOf(branding.size.height, logoSize)
@@ -132,7 +129,6 @@ internal fun renderStatisticsImage(
             measure(duration, typography.displaySmallEmphasized, colors.heroContent, metricWidth, 2) to
                 measure(timeLabel, typography.titleMediumEmphasized, colors.heroContent, metricWidth, 2),
         )
-    // Labels share one baseline under the taller value, so differently sized figures still line up.
     val valueHeight = metrics.maxOf { (value, _) -> value.size.height }
     val metricHeight = valueHeight + metrics.maxOf { (_, label) -> label.size.height } + inset * 2
     val sectionColors = sections.indices.map { colors.sections[it % colors.sections.size] }

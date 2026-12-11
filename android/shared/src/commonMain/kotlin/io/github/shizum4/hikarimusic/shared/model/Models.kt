@@ -204,7 +204,6 @@ fun YTItem.isAvailableOffline(cachedSongIds: Set<String>): Boolean =
         else -> true
     }
 
-// A downloaded copy plays without YouTube, so the account's regional unavailability does not apply to it.
 fun List<SongItem>.withDownloadsPlayable(downloadedSongIds: Set<String>): List<SongItem> =
     map { if (it.isUnavailable && it.id in downloadedSongIds) it.copy(isUnavailable = false) else it }
 
@@ -304,7 +303,6 @@ data class ArtistPageResult(
     val librarySection: String?
         get() = sections.keys.firstOrNull { sectionBrowseIds[it]?.first?.startsWith("MPLA") == true }
 
-    // These section hints include untyped items; isVideoShelf checks for mixed content before using a video-only layout.
     val videoSections: Set<String>
         get() =
             sections
@@ -314,7 +312,6 @@ data class ArtistPageResult(
                         (items.any { (it as SongItem).isVideoSong } || sectionBrowseIds[title]?.first?.startsWith("VLOL") == true)
                 }.keys
 
-    // Video shelves can use the same playlist browse-ID prefix as the primary track shelf.
     val topTracksSection: String?
         get() =
             sections.entries

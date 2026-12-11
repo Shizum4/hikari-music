@@ -43,7 +43,6 @@ internal class LastFmPhotoCache(
             }.getOrDefault(emptyList()),
         )
 
-    // Guards only the network path, so a cache hit never waits behind a throttled request.
     private val mutex = Mutex()
     private var nextRequestAt = 0L
     private var nextPrefetchAt = 0L
@@ -60,7 +59,6 @@ internal class LastFmPhotoCache(
         return hit?.details
     }
 
-    // An ordered list rather than a map: StateFlow drops updates that compare equal, and maps ignore order.
     private fun List<Pair<String, Entry>>.entry(url: String) = firstOrNull { it.first == url }?.second
 
     private fun List<Pair<String, Entry>>.without(url: String) = filter { it.first != url }
@@ -71,7 +69,6 @@ internal class LastFmPhotoCache(
     ): LastFmPhotoDetails? {
         fresh(url)?.let { return it }
         if (prefetch) {
-            // Wait outside the lock, so a foreground load never queues behind a sleeping prefetch.
             if (now() < cooldownUntil) return peek(url)
             delay((nextPrefetchAt - now()).coerceAtLeast(0))
         }

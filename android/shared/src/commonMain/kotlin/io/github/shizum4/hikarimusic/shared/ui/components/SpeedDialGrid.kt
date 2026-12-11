@@ -368,7 +368,6 @@ private fun SpeedDialPageIndicator(pagerState: PagerState) {
                     .coerceIn(0f, (pageCount - 1).toFloat())
             val page = floor(position)
             val fraction = position - page
-            // Worm: the leading edge reaches the next dot first, then the trailing edge catches up.
             val left = (page + (fraction * 2 - 1).coerceAtLeast(0f)) * pitch
             val right = (page + (fraction * 2).coerceAtMost(1f)) * pitch + dot
             drawRoundRect(activeColor, Offset(left, 0f), Size(right - left, dot), radius)
@@ -533,7 +532,6 @@ private fun Dice(
     val cornerPx = with(LocalDensity.current) { DiceCornerRadius.toPx() }
     val morph =
         remember(diceWidthPx, cornerPx) {
-            // The rectangle spans 2 units before normalizing, so the rounding is the corner's share of half the width.
             val rounding = if (diceWidthPx > 0) (cornerPx * 2f / diceWidthPx).coerceAtMost(1f) else 0f
             Morph(RoundedPolygon.rectangle(rounding = CornerRounding(rounding)).normalized(), MaterialShapes.Cookie4Sided)
         }

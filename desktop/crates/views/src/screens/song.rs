@@ -485,9 +485,6 @@ impl SongView {
 }
 
 impl SongView {
-    /// The page a song shows instead of its hero when it cannot be read: the No connection
-    /// state as soon as the network is gone, and the failure of its own load otherwise.
-    /// Opening the same song again is the retry.
     fn failure(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let id = self.detail.read(cx).id()?.to_owned();
         let reason = match trouble::unreachable(&id, cx) {

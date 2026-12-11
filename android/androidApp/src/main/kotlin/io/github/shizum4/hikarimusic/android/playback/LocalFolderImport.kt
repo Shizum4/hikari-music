@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.playback
 
@@ -61,10 +58,6 @@ internal class LocalFolderImport(
             Plan(tree, source, id, files)
         }
 
-    /**
-     * The original directory is removed by one provider operation, only after each published file
-     * has been read back and the library index has committed. A failed delete leaves verified copies indexed.
-     */
     suspend fun move(plan: Plan, profile: String): Boolean =
         withContext(Dispatchers.IO) {
             require(profile.isNotBlank() && ProfileLibrary.owner(database) == profile)

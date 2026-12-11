@@ -45,7 +45,6 @@ internal data class WidgetThemeConfig(
     }
 }
 
-// Widgets wear Hikari's pure black scheme, never the wallpaper's or the artwork's colours.
 @Suppress("UNUSED_PARAMETER")
 internal fun resolveWidgetColorSchemes(
     context: Context,
@@ -86,7 +85,6 @@ internal fun RemoteViews.setWidgetIndeterminateTint(
     schemes: WidgetColorSchemes,
     role: (ColorScheme) -> Color,
 ) {
-    // RemoteViews.setColorStateList requires API 31; ProgressBar has no int tint setter on API 24-30.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         setColorStateList(
             viewId,
@@ -110,7 +108,6 @@ internal fun RemoteViews.setWidgetProgressTint(
             setColorStateList(ids.bar, "setProgressBackgroundTintList", light, dark)
         }
     } else {
-        // Stop is a separate view so the track color filter does not wash out the end dot.
         setWidgetTint(context, ids.track, schemes) { it.secondaryContainer }
         setWidgetTint(context, ids.fill, schemes) { it.primary }
         setWidgetTint(context, ids.stop, schemes) { it.primary }

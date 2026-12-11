@@ -79,15 +79,9 @@ pub(crate) struct ArtistView {
     toolbar: Entity<Toolbar>,
     me: WeakEntity<Self>,
     popovers: Popovers,
-    /// Where the releases grid's leading edge landed last frame, in window coordinates, or
-    /// none until it has been laid out once. `hold_releases` needs it to tell how deep the
-    /// page is scrolled into the grid.
     release_lead: Rc<Cell<Option<Pixels>>>,
-    /// The packing the grid was laid out with last frame, so a change of width can hold its
-    /// place rather than slide the cards under the user.
     release_columns: usize,
     release_tile: Pixels,
-    /// The recommendation rails under the releases, in page order: appears-on.
     rails: Vec<Rail>,
 }
 
@@ -353,7 +347,6 @@ impl ArtistView {
         })
     }
 
-    /// Downloads every album and single the artist lists, plus their top songs.
     fn download_button(&self, cx: &App) -> Option<Button> {
         let target = self.saved_artist(cx)?;
         let vault = Sonora::global(cx).vault.clone();
@@ -370,7 +363,6 @@ impl ArtistView {
 
     fn favorite_button(&self, cx: &App) -> Option<Button> {
         let theme = *cx.theme();
-        // A provider with no followed artists has nothing for this to toggle.
         if !Sonora::global(cx)
             .session
             .read(cx)
@@ -486,8 +478,6 @@ impl ArtistView {
         cx.notify();
     }
 
-    /// How many releases the grid lists at a given packing: every one that passes the filter
-    /// while it is expanded, and the first two rows of them while it is not.
     fn shown_releases(&self, columns: usize, cx: &App) -> usize {
         let count = self
             .detail
@@ -503,11 +493,6 @@ impl ArtistView {
         }
     }
 
-    /// Holds the releases grid still when the page changes width. A narrower page packs the
-    /// cards into fewer columns and more rows, which slides whatever the user was looking at
-    /// down the page; this moves the scroll by as much as the row under the top edge moved,
-    /// so the same releases stay where they were. The row heights are uniform here, so the
-    /// anchor is the first card of that row and nothing but the packing has to be remembered.
     fn hold_releases(&mut self, window: &Window, cx: &mut Context<Self>) {
         let grid = CardGrid::layout(self.width);
         let columns = grid.columns.max(1);
@@ -550,15 +535,10 @@ impl ArtistView {
         scroll.set_offset(point(Pixels::ZERO, -at));
     }
 
-    /// The Releases grid. The rows go into a `Deck`, so an artist with a long discography
-    /// builds only the rows on screen once the list is expanded, and the section still takes
-    /// the height `release_height` reports, which is what the collapse padding is measured
-    /// against.
     fn releases(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let theme = *cx.theme();
         let detail = self.detail.read(cx);
         let albums = detail.albums();
-        // A discography still on its way reads as loading only while nothing of it is up.
         let loading = detail.is_loading() || (albums.is_empty() && detail.is_filling());
         if albums.is_empty() && !loading {
             return None;
@@ -614,10 +594,6 @@ impl ArtistView {
                         };
                         let start = row * columns;
                         let end = (start + columns).min(shown.len());
-                        // The cards are built straight off the shelf's albums. A row is
-                        // rebuilt on every frame a scroll asks for, so cloning a release,
-                        // its credits and all of its strings to get here would be the whole
-                        // cost of scrolling a long discography.
                         let held = view.read(cx);
                         let listed = held.detail.read(cx).albums();
                         let cards = shown[start..end].iter().filter_map(|&index| {
@@ -714,8 +690,6 @@ impl ArtistView {
         )
     }
 
-    /// The recommendation rail under the releases: what the artist guests on. A rail
-    /// still on its way reads as skeletons only while nothing of it is up.
     fn recommended(
         &self,
         window: &Window,
@@ -834,7 +808,6 @@ impl ArtistView {
             .gap_2()
             .child(match self.detail.read(cx).is_loading() {
                 true => self.tracks_loading(cx),
-                // YouTube Music lists the top songs with no box around them
                 false => table(&self.table).into_any_element(),
             })
             .children(more)
@@ -940,9 +913,6 @@ impl ArtistView {
         )
     }
 
-    /// The page an artist shows instead of its hero and its tables when it cannot be read: the
-    /// No connection state as soon as the network is gone, whatever this page happens to hold,
-    /// and the failure of its own load otherwise. Opening the same artist again is the retry.
     fn failure(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let id = self.detail.read(cx).id()?.to_owned();
         let reason = match trouble::unreachable(&id, cx) {
@@ -1047,7 +1017,6 @@ impl Render for ArtistView {
             weak.update(cx, |_, cx| cx.notify()).ok();
         });
         let rails = self.recommended(window, &notify, cx);
-        // the header runs edge to edge, everything under it keeps the page gutter
         let page = Scroller::new("artist-page", &self.scrollbar)
             .pb(inset)
             .on_scroll_wheel(cx.listener(Self::release_scroll))

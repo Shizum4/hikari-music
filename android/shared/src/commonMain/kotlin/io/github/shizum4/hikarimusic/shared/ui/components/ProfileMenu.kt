@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.components
 
@@ -33,7 +30,6 @@ import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import io.github.shizum4.hikarimusic.shared.ui.settings.SettingsNavigationRow
 import org.jetbrains.compose.resources.stringResource
 
-/** Hikari's ViewerAvatar: the photo in a circle, or the name's first letter on the accent tint */
 @Composable
 fun ProfileAvatar(
     profile: Profile?,
@@ -62,7 +58,6 @@ fun ProfileAvatar(
     }
 }
 
-/** Everyone on this device: a tap switches, the pencil edits name and photo, the last row adds someone. */
 @Composable
 fun ProfileMenuSection(
     profiles: List<Profile>,
@@ -104,7 +99,6 @@ fun ProfileMenuSection(
     }
 }
 
-/** a single row of the profile menu, drawn like its other rows */
 @Composable
 fun ProfileMenuRow(
     title: String,

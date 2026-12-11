@@ -49,7 +49,6 @@ object DiscordLoginFlow {
         exchanging = true
         scope.launch {
             try {
-                // OAuth can return to a new process while presence is still disabled.
                 DiscordTokenStore.init(AndroidContextProvider.applicationContext)
                 DiscordRpcManager.init(GlobalYouTube.client)
                 val result =

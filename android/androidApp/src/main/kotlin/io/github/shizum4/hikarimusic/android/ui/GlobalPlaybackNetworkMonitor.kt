@@ -67,7 +67,6 @@ class GlobalPlaybackNetworkMonitor(
             }
         }
 
-    // Before Android 8 there is no handler overload, so forward callbacks to the main thread ourselves.
     private val registeredCallback =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             callback
@@ -119,7 +118,6 @@ class GlobalPlaybackNetworkMonitor(
 
     fun refresh() =
         withLiveSystem {
-            // activeNetwork may be null while background access is blocked. Only onLost retires a known network.
             connectivityManager.activeNetwork?.let { network ->
                 state.available(network)
                 state.blocked(network, false)
@@ -178,7 +176,6 @@ internal class DefaultPlaybackNetworkState<T> {
         isCellular: Boolean = false,
     ): Boolean {
         if (network != value) return false
-        // Android validation probes can fail even when YouTube is reachable.
         internet = hasInternet
         this.isCellular = isCellular
         return true

@@ -1,5 +1,3 @@
-//! librespot's `Sink` over the shared paced output. librespot decodes on its own thread, so
-//! every write here is finished audio; the pacing and the device watch live in `crate::sink`.
 
 use std::time::Duration;
 
@@ -17,8 +15,6 @@ pub struct OutputSink {
 }
 
 impl OutputSink {
-    /// The sink librespot's player builder asks for. Without an output device it gets a silent
-    /// one, so playback state still moves.
     pub fn boxed(cue: Cue, chain: Chain, changed: UnboundedSender<()>) -> Box<dyn Sink> {
         match Paced::open(cue.clone(), chain, changed.clone()) {
             Ok(paced) => Box::new(Self { paced }),
@@ -32,8 +28,6 @@ impl OutputSink {
 }
 
 impl Sink for OutputSink {
-    /// librespot decodes everything at `SAMPLE_RATE`, so this is the one place the output
-    /// follows it, before the first packet of a play.
     fn start(&mut self) -> SinkResult<()> {
         self.paced
             .fit(SAMPLE_RATE)
@@ -67,10 +61,6 @@ impl Sink for OutputSink {
     }
 }
 
-/// Swallows the audio when no output device opens. It still answers the cue, so playback state
-/// moves on rather than waiting for sound that cannot come, and it takes as long over a packet
-/// as the packet lasts: without the queue to pace it, the player would otherwise run a track
-/// out at decoding speed and be sitting on the end of the queue by the time a device is back.
 struct Silence(Cue);
 
 impl Sink for Silence {
@@ -83,7 +73,6 @@ impl Sink for Silence {
     }
 }
 
-/// How long `samples` of librespot's audio plays for, counted across every channel.
 fn lasts(samples: usize) -> Duration {
     Duration::from_secs_f64(samples as f64 / f64::from(NUM_CHANNELS as u32 * SAMPLE_RATE))
 }

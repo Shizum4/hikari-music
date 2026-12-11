@@ -10,7 +10,6 @@ fun redactDiagnosticText(text: String): String =
         .let(::redactIpv6Addresses)
         .replace(IPV4_PATTERN, "<redacted-ip>")
 
-/** Signed media URLs can hide signatures in both queries and long path segments. */
 fun redactDiagnosticUrl(url: String): String {
     val match = URL_PARTS_PATTERN.matchEntire(url) ?: return "<redacted-url>"
     val (scheme, host, path, query) = match.destructured

@@ -16,7 +16,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 
-/** Uses Layout so parents can query intrinsic sizes, which BoxWithConstraints does not support. */
 @Composable
 fun FittingText(
     text: String,
@@ -47,7 +46,6 @@ fun FittingText(
                 ): MeasureResult {
                     val loose = constraints.copy(minWidth = 0, minHeight = 0)
                     val full = measurables[0].measure(loose.copy(maxWidth = Constraints.Infinity))
-                    // Measure both in every pass: lookahead and main passes can pick different children.
                     val compact = measurables[1].measure(loose)
                     val placeable = if (full.width <= constraints.maxWidth) full else compact
                     return layout(

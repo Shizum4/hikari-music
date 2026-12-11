@@ -679,7 +679,6 @@ internal object YouTubeResponseParser {
             element: JsonElement?,
             sectionTitle: String? = null,
         ) {
-            // Header menus and track actions can carry tokens for other endpoints.
             val container = element.asObject()
             val shelf =
                 container?.get("musicShelfRenderer").asObject()
@@ -834,7 +833,6 @@ internal object YouTubeResponseParser {
 
         response.continuationContents?.let { cont ->
             cont.musicShelfContinuation?.let { processContinuationShelf(it, classifyPlaylistSuggestions) }
-            // A reloading playlist track shelf is still the track list, not suggestions.
             cont.musicPlaylistShelfContinuation?.let { processContinuationShelf(it, false) }
             cont.gridContinuation?.let { processContinuationShelf(it, classifyPlaylistSuggestions) }
 
@@ -940,8 +938,6 @@ internal object YouTubeResponseParser {
                 ?: shelfObj["gridRenderer"]?.jsonObject
                 ?: return
 
-        // A null default drops untitled shelves, such as artist-page promo cards.
-        // A reloading playlist track shelf is still the track list, not suggestions.
         val title =
             shelf
                 .shelfTitle(

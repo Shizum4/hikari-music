@@ -7,7 +7,6 @@ import io.github.shizum4.hikarimusic.shared.db.recoverLegacyUserLyrics
 
 private val VERSION_ONE_EXPLICIT_TABLES = setOf("song", "artist", "playlist", "song_artist_map", "playlist_song_map")
 
-/** Requires no active transaction because conversion toggles foreign keys and attaches the legacy file. */
 fun copyLegacyBackupTables(
     database: SQLiteConnection,
     legacyPath: String,
@@ -39,7 +38,6 @@ fun copyLegacyBackupTables(
 }
 
 private fun SQLiteConnection.removeLegacyOrphans() {
-    // Legacy deletes could leave children behind while foreign keys were disabled.
     listOf(
         "DELETE FROM song_artist_map WHERE songId NOT IN (SELECT id FROM song) OR artistId NOT IN (SELECT id FROM artist)",
         "DELETE FROM song_album_map WHERE songId NOT IN (SELECT id FROM song) OR albumId NOT IN (SELECT id FROM album)",

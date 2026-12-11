@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
-/** Called on the player thread; ordered writes may outlive the playback service. */
 class PodcastPlaybackProgress(
     private val writerScope: CoroutineScope,
     private val save: suspend (SongItem, Long, Long, Boolean) -> Unit,

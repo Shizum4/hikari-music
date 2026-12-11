@@ -7,7 +7,6 @@ import io.github.shizum4.hikarimusic.shared.settings.LibrarySorting
 import io.github.shizum4.hikarimusic.shared.settings.normalizedLibraryOrder
 
 enum class PlaylistPickerSort {
-    // The first four ordinals preserve existing picker preferences.
     CREATE_DATE,
     NAME,
     SONG_COUNT,

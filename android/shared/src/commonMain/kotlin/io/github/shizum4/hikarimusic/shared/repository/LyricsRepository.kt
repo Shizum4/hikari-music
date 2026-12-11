@@ -75,7 +75,6 @@ internal const val LYRICS_PREVIEW_DURATION_MS = 213_000L
 private val VIDEO_SPECIFIC_LYRICS_PROVIDERS =
     listOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC)
 
-// Keep saved lyrics from retired providers available offline.
 private fun isRetiredLyricsProvider(provider: String): Boolean =
     provider.equals("LyricsPlus", ignoreCase = true) || provider.equals("Zemer", ignoreCase = true)
 
@@ -457,7 +456,6 @@ class LyricsRepository(
             }
         }
 
-        // Offline, provider requests only time out; keep what is saved and cache no miss.
         if (!isOnline()) return finalResult
 
         for ((fetchIndex, provider) in fetchOrder.withIndex()) {
@@ -718,7 +716,6 @@ class LyricsRepository(
             databaseDao?.restoreStashedUserLyrics(videoId)
             return getUserLyrics(videoId)?.let(::userProviderResult) ?: result
         }
-        // An explicit provider choice replaces the User fork; keep it so the User entry can restore it.
         databaseDao?.stashUserLyrics(videoId)
         databaseDao?.saveLyrics(
             LyricsEntity(
@@ -1274,9 +1271,6 @@ class LyricsRepository(
         return CachedLyricsTranslation(result)
     }
 
-    // The toggle can stay on after the key is cleared, or arrive enabled from migrated settings. Attempting anyway
-    // sends a request for every song and reports the same failure each time, so require a usable provider first. A
-    // manual request bypasses this check so the setup error stays visible.
     private fun hasAiTranslationCredentials(): Boolean {
         val settings = Settings.shared
         val provider = settings.lyricsAiProvider
@@ -1286,7 +1280,6 @@ class LyricsRepository(
         return apiKey.isNotBlank() || AiProviderPresets.find(provider)?.keyless == true
     }
 
-    // A model served on this machine stays reachable without a network.
     private fun isLoopbackAiEndpoint(): Boolean {
         val baseUrl = Settings.shared.lyricsAiCredentials(Settings.shared.lyricsAiProvider).second
         val host = runCatching { Url(baseUrl).host }.getOrNull() ?: return false
@@ -1471,7 +1464,6 @@ class LyricsRepository(
     }
 
     private fun completedTranslationConfigKeys(configKey: String): List<String> {
-        // Detection policy changes invalidate negative decisions, not completed translations.
         val baseKey =
             configKey
                 .removeSuffix(

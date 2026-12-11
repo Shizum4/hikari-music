@@ -1,6 +1,3 @@
-/**
- * Resolve the device's own LAN IPv4 address (used to advertise the local server).
- */
 
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 

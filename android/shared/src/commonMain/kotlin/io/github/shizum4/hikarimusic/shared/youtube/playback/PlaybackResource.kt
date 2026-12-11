@@ -62,7 +62,6 @@ data class PlaybackResource(
                 !url.substringBefore('?').endsWith(".m3u8", ignoreCase = true) &&
                 !url.substringBefore('?').endsWith(".mpd", ignoreCase = true)
 
-    /** A muxed audio/video file played for its audio; too large and low quality to keep as cached audio. */
     val isMuxedProgressive: Boolean
         get() = isDirectFile && videoUrl == null && mimeType.orEmpty().startsWith("video/", ignoreCase = true)
 
@@ -88,7 +87,6 @@ data class PlaybackResource(
     }
 }
 
-/** Keeps the queue's live state in step with the resolved stream; a recording gets its finite duration back. */
 fun SongItem.matchingLiveState(resource: PlaybackResource): SongItem =
     when {
         resource.isLive && !isLive -> copy(musicVideoType = MUSIC_VIDEO_TYPE_LIVE, duration = null)

@@ -1,6 +1,3 @@
-//! Hikari Connect (docs/SYNC.md): every device signed in to the same hub profile sees the
-//! others, one of them plays, and any of them can steer it or move playback to another one.
-//! Memory only, like Listen Together rooms.
 
 use std::{
     collections::HashMap,
@@ -28,17 +25,13 @@ const MAX_POSITION: u32 = 86_400_000;
 
 type ConnectError = &'static str;
 
-/// Share one handle across every listener serving the same hub.
 #[derive(Clone, Default)]
 pub struct Profiles(Arc<Mutex<HashMap<String, Group>>>);
 
-/// The devices online for one profile, which of them plays, and what it last played.
 #[derive(Default)]
 struct Group {
     devices: Vec<Device>,
     active: Option<String>,
-    /// The active device's last state, kept (paused) after it leaves so a transfer can pick
-    /// its song up on another device.
     state: Option<HubState>,
     queue: Option<Arc<ServerFrame>>,
     pending_move: Option<PendingMove>,
@@ -55,13 +48,10 @@ struct PendingMove {
 struct Device {
     info: DeviceInfo,
     seen: u64,
-    /// Which socket owns this entry: a reconnect with the same id replaces it.
     token: u64,
-    /// Its own last queue, which becomes the profile's queue when it turns active.
     queue: Option<Arc<ServerFrame>>,
     separate: bool,
     local_state: Option<HubState>,
-    /// Dropping the entry drops this sender, which ends that device's socket.
     outbox: mpsc::Sender<Arc<ServerFrame>>,
 }
 
@@ -127,7 +117,6 @@ enum ClientFrame {
         tracks: Vec<Track>,
         index: u64,
     },
-    // deny_unknown_fields rules out flatten here, so the command fields are spelled out
     Command {
         to: String,
         action: Action,
@@ -183,7 +172,6 @@ struct HubState {
 }
 
 impl HubState {
-    /// Where the track is at hub time `now`, stamped `now`.
     fn at(&self, now: u64) -> Self {
         let mut state = self.clone();
         if state.playing {
@@ -296,8 +284,6 @@ impl Group {
 
     fn deliver(&self, to: &str, frame: Arc<ServerFrame>) {
         if let Some(device) = self.device(to) {
-            // shortcut: a full outbox drops the frame; a stuck socket closes within the write
-            // timeout anyway. Upgrade to dropping the device if lost frames ever show up.
             if device.outbox.try_send(frame).is_err() {
                 log::warn!("connect: {} is not keeping up", device.info.id);
             }
@@ -323,7 +309,6 @@ impl Group {
     }
 }
 
-/// Owns one device's presence until its socket exits, including task cancellation.
 struct Session {
     profiles: Profiles,
     profile: String,
@@ -344,8 +329,6 @@ impl Profiles {
             return Err("Too many profiles are connected");
         }
         let group = profiles.entry(profile.clone()).or_default();
-        // The newest socket wins: a phone that switched networks must not wait for its old,
-        // half-open socket to time out. Dropping the old entry closes that socket.
         let replaced = group.devices.iter().position(|d| d.info.id == info.id);
         let old = replaced.map(|index| group.devices.remove(index));
         if group.devices.len() >= MAX_DEVICES {
@@ -397,7 +380,6 @@ impl Profiles {
 }
 
 impl Session {
-    /// Returns false after an explicit leave.
     fn apply(&mut self, frame: ClientFrame, now: u64) -> Result<bool, ConnectError> {
         let mut profiles = self.profiles.0.lock().unwrap();
         let Some(group) = profiles.get_mut(&self.profile) else {
@@ -408,7 +390,7 @@ impl Session {
             .iter()
             .position(|d| d.info.id == self.device && d.token == self.token)
         else {
-            return Ok(false); // replaced by a newer socket
+            return Ok(false);
         };
         group.devices[me].seen = now;
         let id = self.device.clone();
@@ -442,7 +424,6 @@ impl Session {
                     group.devices[me].local_state = Some(state);
                     return Ok(true);
                 }
-                // A late pause from the previous active device must leave the new state alone.
                 if !mine && !playing {
                     return Ok(true);
                 }
@@ -687,7 +668,7 @@ impl Drop for Session {
             .devices
             .retain(|d| !(d.info.id == self.device && d.token == self.token));
         if group.devices.len() == before {
-            return; // a newer socket for the same device owns the entry
+            return;
         }
         if group.active.as_deref() == Some(self.device.as_str()) {
             group.active = None;
@@ -707,12 +688,10 @@ impl Drop for Session {
 
 fn random_token() -> u64 {
     let mut bytes = [0; 8];
-    // a token only tells two sockets of one device apart, so a weak one is fine
     getrandom::fill(&mut bytes).ok();
     u64::from_ne_bytes(bytes)
 }
 
-/// Upgrade GET /api/connect after the listener has applied its peer policy.
 pub fn upgrade(ws: WebSocketUpgrade, profiles: Profiles) -> Response {
     ws.read_buffer_size(8 * 1024)
         .max_frame_size(MAX_MESSAGE_BYTES)
@@ -803,7 +782,7 @@ async fn serve<E>(
                         break false;
                     }
                 }
-                None => break true, // a newer socket for this device took over
+                None => break true,
             }
         }
     };
@@ -1073,8 +1052,6 @@ mod tests {
         assert!(drain(&mut phone).contains(&json!({"type":"mode","separate":false})));
     }
 
-    /// The phone plays, the PC joins and hears it, then pulls playback over: the hub frames
-    /// match the fixtures byte for byte as parsed JSON.
     #[test]
     fn hub_frames_match_the_fixtures_through_a_transfer() {
         let profiles = Profiles::default();
@@ -1108,7 +1085,6 @@ mod tests {
             "the source keeps playing until the target does"
         );
 
-        // The PC starts and reports it: it turns active and the hub pauses the phone.
         let mut state = file(fixture!("valid/connect.state-client"));
         state["position"] = json!(63750);
         pc.apply(parse(&state.to_string()), 1764370003000).unwrap();
@@ -1123,7 +1099,6 @@ mod tests {
         assert_eq!(heard[2]["active"], PC);
         assert_eq!(drain(&mut pc).last().unwrap()["active"], PC);
 
-        // The phone's own pause after losing active is stale and changes nothing.
         let mut paused = file(fixture!("valid/connect.state-client"));
         paused["playing"] = json!(false);
         phone
@@ -1164,7 +1139,6 @@ mod tests {
             assert!(state.position >= 61250);
         }
 
-        // The PC can still take the phone's song.
         pc.apply(parse(r#"{"type":"transfer","to":"pc0123456789abcd"}"#), 0)
             .unwrap();
         let play = recv(&mut pc).unwrap();
@@ -1200,7 +1174,6 @@ mod tests {
         );
         drop(old);
         assert_eq!(profiles.0.lock().unwrap()[PROFILE].devices.len(), 2);
-        // the replacement was announced once, the old socket's exit announced nothing
         assert_eq!(drain(&mut pc).len(), 1);
         new.apply(parse(fixture!("valid/connect.state-client")), 5)
             .unwrap();
@@ -1291,7 +1264,6 @@ mod tests {
             2
         );
 
-        // Nothing more arrives from the phone, not even a pong.
         let started = time::Instant::now();
         socket.await.unwrap();
         assert!(started.elapsed() >= IDLE_TIMEOUT);

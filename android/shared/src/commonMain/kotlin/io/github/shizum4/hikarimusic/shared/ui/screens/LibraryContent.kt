@@ -159,7 +159,6 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.ScrollMoveMode
 import sh.calvin.reorderable.rememberReorderableLazyGridState
 
-// YT Music's order: Playlists, Songs, Albums, Artists (podcasts get no chip in Hikari Music)
 enum class LibraryFilter {
     PLAYLISTS,
     TRACKS,
@@ -216,7 +215,6 @@ fun rememberLibrarySearchScrollState(
 internal class LibraryReorderScrollConnection(
     private val isDragging: () -> Boolean,
 ) : NestedScrollConnection {
-    // Auto-scroll at the grid edge must not pull the enclosing refresh indicator.
     override fun onPostScroll(
         consumed: Offset,
         available: Offset,
@@ -262,6 +260,7 @@ fun LibraryContent(
     onSearchDescendingChange: (Boolean) -> Unit = {},
     onPlayAlbum: ((AlbumItem) -> Unit)? = null,
     presentation: LibraryPresentation = remember { LibraryPresentation() },
+    headerAction: (@Composable () -> Unit)? = null,
 ) {
     val currentSongIdState = rememberUpdatedState(currentSongId)
     val isPlayingState = rememberUpdatedState(isPlaying)
@@ -424,7 +423,6 @@ fun LibraryContent(
         val retainedScrollState = scrollState
         val motionScheme = MaterialTheme.motionScheme
         val artworkBounds = remember(motionScheme) { BoundsTransform { _, _ -> motionScheme.defaultSpatialSpec<Rect>() } }
-        // The pinch sits outside the transition so a gesture survives the grid it started on being replaced.
         SharedTransitionLayout(Modifier.fillMaxSize().libraryGridPinch(isGridView && !useDesktopUi, useGridItemSize)) {
             AnimatedContent(
                 targetState = currentLayout,
@@ -432,7 +430,6 @@ fun LibraryContent(
                 label = "libraryLayout",
             ) { layout ->
                 val isGridView = layout.isGrid
-                // Covers move to their new cell on the spatial spring while the rest of each item crossfades.
                 val sharedArtwork: @Composable (String) -> Modifier = { key ->
                     Modifier.sharedElement(rememberSharedContentState(key), this@AnimatedContent, boundsTransform = artworkBounds)
                 }
@@ -489,6 +486,11 @@ fun LibraryContent(
                                 onFilterChange = onFilterChange,
                                 onGridViewChange = onGridViewChange,
                             )
+                        }
+                        if (headerAction != null) {
+                            item(key = "library_header_action", span = { GridItemSpan(maxLineSpan) }) {
+                                headerAction()
+                            }
                         }
                         if (onSearchQueryChange != null) {
                             item(key = "library_search", contentType = "search", span = { GridItemSpan(maxLineSpan) }) {
@@ -690,7 +692,6 @@ private fun LibraryHeader(
             contentPadding = PaddingValues(horizontal = 2.dp),
         )
         Row(
-            // LazyVerticalGrid supplies unbounded height, which can inflate expressive buttons under release optimizations.
             Modifier.fillMaxWidth().height(SplitButtonDefaults.MediumContainerHeight),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,

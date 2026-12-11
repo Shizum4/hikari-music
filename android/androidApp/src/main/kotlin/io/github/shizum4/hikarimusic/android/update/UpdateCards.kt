@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.android.update
 
@@ -37,10 +34,6 @@ import io.github.shizum4.hikarimusic.shared.generated.resources.whats_new_title
 import io.github.shizum4.hikarimusic.shared.ui.icons.HikariIcons
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * Shown once when a new version appears while the app is open: what it brings, and a way to
- * the update page. Dismissing it leaves the Home banner as the reminder.
- */
 @Composable
 internal fun UpdateSplash(
     release: GitHubRelease,
@@ -68,10 +61,6 @@ internal fun UpdateSplash(
     )
 }
 
-/**
- * Home's What's new card after an update, like regular Hikari's 1.5 card: the version, its
- * highlights, and a close button. It stays until closed.
- */
 @Composable
 internal fun WhatsNewCard(
     release: GitHubRelease,
@@ -128,7 +117,6 @@ private fun Highlight(highlight: UpdateHighlight) {
     }
 }
 
-/** latest.json names icons loosely; anything unknown gets the sparkle. */
 private fun icon(name: String): ImageVector =
     when (name) {
         "sync" -> HikariIcons.Outlined.Sync

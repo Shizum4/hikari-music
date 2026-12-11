@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-/** Keep the old file through cancellation, and retire it only after the new reference is durable. */
 internal suspend fun selectCustomFont(
     prepare: () -> Result<AppFontManager.ImportedFont>,
     select: (AppFontManager.ImportedFont) -> String,
@@ -20,7 +19,6 @@ internal suspend fun selectCustomFont(
     try {
         val result = withContext(ioDispatcher) { prepare().also { candidate = it.getOrNull() } }
         result.onSuccess { prepared ->
-            // If applying settings throws, either reference is possible. Preserve both files.
             selectionStarted = true
             val previous = select(prepared)
             if (previous != prepared.fileName) {

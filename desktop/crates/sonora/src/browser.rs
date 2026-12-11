@@ -5,7 +5,6 @@ use reqwest::Url;
 
 const DESKTOP_ID: &str = "hikari-music.desktop";
 
-/// Separate external HTTPS links before starting the player or contacting its instance socket.
 pub fn forward_external(args: Vec<String>) -> Result<Option<Vec<String>>> {
     let mut player_args = Vec::with_capacity(args.len());
     let mut forwarded = false;
@@ -47,7 +46,6 @@ fn open(url: &str) -> Result<()> {
             return Ok(());
         }
     }
-    // xdg-open consults the current https association, so it can only be used off-handler.
     if https.as_deref().and_then(browser_id).is_some()
         && Command::new("xdg-open")
             .arg(url)

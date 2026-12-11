@@ -29,13 +29,12 @@
 #define LOG_TAG "opus_jni"
 #define LOGE(...) \
   ((void)__android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__))
-#else  //  __ANDROID__
+#else
 #define LOGE(...) \
   do {            \
   } while (0)
-#endif  //  __ANDROID__
+#endif
 
-// JNI references for SimpleOutputBuffer class.
 static jmethodID outputBufferInit;
 
 static const int kBytesPerIntPcmSample = 2;
@@ -69,7 +68,6 @@ jlong opusInit(JNIEnv* env, jobject thiz, jint sampleRate, jint channelCount,
     return 0;
   }
 
-  // Populate JNI References.
   const jclass outputBufferClass =
       env->FindClass("androidx/media3/decoder/SimpleDecoderOutputBuffer");
   outputBufferInit =
@@ -91,7 +89,6 @@ jint opusDecode(JNIEnv* env, jobject thiz, jlong jContext, jlong jTimeUs,
   const uint8_t* inputBuffer = reinterpret_cast<const uint8_t*>(
       env->GetDirectBufferAddress(jInputBuffer));
 
-  // Empty input retains libopus packet-loss concealment at the maximum duration.
   const int outputSamples = inputSize == 0
       ? kMaxOpusOutputPacketSizeSamples
       : opus_packet_get_nb_samples(inputBuffer, inputSize, 48000);
@@ -108,7 +105,6 @@ jint opusDecode(JNIEnv* env, jobject thiz, jlong jContext, jlong jTimeUs,
   const jobject jOutputBufferData = env->CallObjectMethod(
       jOutputBuffer, outputBufferInit, jTimeUs, outputSize);
   if (env->ExceptionCheck()) {
-    // Exception is thrown in Java when returning from the native call.
     return -1;
   }
 
@@ -127,7 +123,6 @@ jint opusDecode(JNIEnv* env, jobject thiz, jlong jContext, jlong jTimeUs,
                                           outputSamples, 0);
   }
 
-  // record error code
   context->errorCode = (sampleCount < 0) ? sampleCount : 0;
   return (sampleCount < 0)
              ? sampleCount
@@ -141,10 +136,6 @@ jint opusSecureDecode(JNIEnv* env, jobject thiz, jlong jContext, jlong jTimeUs,
                       jbyteArray javaIv, jint inputNumSubSamples,
                       jintArray numBytesOfClearData,
                       jintArray numBytesOfEncryptedData) {
-  // Doesn't support
-  // Java client should have checked vpxSupportSecureDecode
-  // and avoid calling this
-  // return -2 (DRM Error)
   return -2;
 }
 
@@ -184,7 +175,6 @@ void opusSetFloatOutput(JNIEnv* env, jobject thiz, jlong jContext) {
 }
 
 jboolean opusIsSecureDecodeSupported(JNIEnv* env, jobject thiz) {
-  // Doesn't support
   return JNI_FALSE;
 }
 

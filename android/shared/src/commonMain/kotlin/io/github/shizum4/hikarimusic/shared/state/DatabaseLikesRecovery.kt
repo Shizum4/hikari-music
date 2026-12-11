@@ -22,9 +22,6 @@ internal fun Settings.recoverDatabaseLikes(
     if (credentialsPending) return false
     val accountLikes = hasAccountLikes()
     val existing = currentSongs ?: Json.decodeFromString<List<SongItem>>(likedSongsJson)
-    // An activated account without a session may have acknowledged unlikes that no longer have pending votes. Signed-in
-    // and empty catalogs are still merged: a startup refresh can activate the account before recovery, likes added since
-    // then make the catalog non-empty, and the next complete refresh drops rows YouTube no longer has.
     if ((accountLikes && likedSongsOrderAccount.isNotBlank() && existing.isNotEmpty() && innerTubeCookie.isBlank()) ||
         (!accountLikes && databaseLikesRecoveryVersion >= 1)
     ) {
@@ -33,7 +30,6 @@ internal fun Settings.recoverDatabaseLikes(
         return false
     }
 
-    // Recovery seeds the local cache only; a complete YouTube refresh remains authoritative.
     val votes = Json.decodeFromString<Map<String, SongVote>>(pendingSongVotesJson)
     val excluded = votes.filterValues { it != SongVote.LIKE }.keys + dislikedSongIds.split(",")
     val ids = existing.mapTo(hashSetOf(), SongItem::id)
@@ -44,7 +40,6 @@ internal fun Settings.recoverDatabaseLikes(
     likedSongsJson = Json.encodeToString(recovered)
     likedSongIds = recovered.joinToString(",", transform = SongItem::id)
     likedSongsRecencyJson = Json.encodeToString(recency)
-    // Persist the payload before the marker so an interrupted write can be retried.
     flush()
     databaseLikesRecoveryVersion = DATABASE_LIKES_RECOVERY_VERSION
     flush()
@@ -64,7 +59,6 @@ fun Settings.restoreDatabaseLikes(
         likedSongsJson = Json.encodeToString(databaseLikesOldestFirst)
         likedSongIds = databaseLikesOldestFirst.joinToString(",", transform = SongItem::id)
     } else if (hasAccountLikes()) {
-        // A v14 backup catalog already includes the user's removals from the legacy database.
         databaseLikesRecoveryVersion = DATABASE_LIKES_RECOVERY_VERSION
         flush()
         return

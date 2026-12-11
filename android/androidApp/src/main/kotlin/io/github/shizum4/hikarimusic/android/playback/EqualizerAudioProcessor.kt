@@ -14,7 +14,6 @@ import io.github.shizum4.hikarimusic.shared.equalizer.MIN_AUDIO_PREAMP_DB
 import io.github.shizum4.hikarimusic.shared.equalizer.ParametricEqualizer
 import java.nio.ByteBuffer
 
-/** Bypasses non-16-bit PCM to avoid failing playback on unsupported formats. */
 @OptIn(UnstableApi::class)
 internal class EqualizerAudioProcessor(
     private val configuration: () -> EqualizerConfiguration = { EqualizerProfiles.configuration },
@@ -54,7 +53,6 @@ internal class EqualizerAudioProcessor(
         val boostDb = current.preampDb.coerceIn(MIN_AUDIO_PREAMP_DB, MAX_AUDIO_BOOST_DB)
         val count = size / 2
         if (samples.size < count) samples = ShortArray(count)
-        // Media3 PCM buffers use native byte order, which the short views inherit.
         inputBuffer.asShortBuffer().get(samples, 0, count)
         inputBuffer.position(inputBuffer.limit())
         if (eq != null) {

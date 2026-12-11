@@ -77,8 +77,6 @@ impl Default for Metrics {
 }
 
 impl Metrics {
-    /// Every size follows the body text size, so zooming (Ctrl +/-, Ctrl scroll) scales the whole
-    /// layout; at the default 14 px these are the design's own values.
     pub fn new(base: Pixels) -> Self {
         let k = base / px(14.);
         let scaled = |value: f32| px((value * k).round());
@@ -96,7 +94,6 @@ impl Metrics {
             player_bar: scaled(72.),
             list_row: scaled(52.),
             thumb: scaled(34.),
-            // YouTube Music's list thumbnail
             thumb_large: scaled(48.),
             cover: scaled(140.),
         }
@@ -115,8 +112,6 @@ pub enum Text {
 }
 
 impl Text {
-    /// Hikari's type scale over a 14 px body (Theme.kt `type`): labelSmall 11, bodySmall 12,
-    /// labelMedium 12, bodyMedium 14, titleLarge 20, headlineSmall 24, headlineMedium 28.
     pub(crate) fn ratio(self) -> f32 {
         match self {
             Self::Tiny => 11. / 14.,

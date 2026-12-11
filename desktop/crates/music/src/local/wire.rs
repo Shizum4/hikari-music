@@ -47,7 +47,6 @@ const ARTIST_NAMES: &[&str] = &[
     "cover.webp",
 ];
 
-/// The credit of an album whose tracks name no album artist and share no artist either.
 const VARIOUS_ARTISTS: &str = "Various Artists";
 
 const PLAYABLE_EXTENSIONS: &[&str] = &[
@@ -55,7 +54,6 @@ const PLAYABLE_EXTENSIONS: &[&str] = &[
     "mka", "wv", "ape",
 ];
 
-/// Chooses the track or album artist keys when reading a tag's list of names.
 enum Field {
     TrackArtist,
     AlbumArtist,
@@ -77,10 +75,6 @@ pub fn path_from_track_id(id: &str) -> Option<&Path> {
     id.strip_prefix(LOCAL_TRACK_PREFIX).map(Path::new)
 }
 
-/// Byte offset where a leading ID3v2 tag ends, or 0 if `path` doesn't start with one.
-/// Playback skips straight past it: ID3v2 carries no audio data, and some taggers write a
-/// frame (`WXXX` from gamerip tools is the one seen in the wild) that both `symphonia` and
-/// `lofty` refuse to parse, which otherwise makes the whole file fail to open for decoding.
 pub fn id3v2_end(path: &Path) -> u64 {
     use std::io::Read;
 
@@ -109,8 +103,6 @@ pub fn id3v2_end(path: &Path) -> u64 {
     skip
 }
 
-/// True when the first MPEG frame past `skip` carries a Xing/Info VBR header whose declared
-/// frame count is `0` instead of omitted
 pub fn has_lying_xing_frame_count(path: &Path, skip: u64) -> bool {
     use std::io::{Read, Seek, SeekFrom};
 
@@ -157,7 +149,6 @@ pub fn artist_id(name: &str) -> String {
     format!("{LOCAL_ARTIST_PREFIX}{:016x}", hasher.finish())
 }
 
-/// A navigable local artist, keyed without regard to capitalization.
 pub fn artist_ref(name: &str) -> ArtistRef {
     ArtistRef {
         id: Some(artist_id(name)),
@@ -173,8 +164,6 @@ fn artist_refs(name: &str, names: Vec<String>) -> Vec<ArtistRef> {
     names.iter().map(|name| artist_ref(name)).collect()
 }
 
-/// Returns the artists from tags. It reads `TrackArtists`/`AlbumArtists` first, then falls back to
-/// `TrackArtist`/`AlbumArtist`. Empty means there is no artist information or it can't be read.
 fn one_or_many(tag: Option<&Tag>, field: Field) -> Vec<String> {
     let Some(tag) = tag else { return Vec::new() };
     let (plural, single) = match field {
@@ -194,7 +183,6 @@ fn clean(value: Option<Cow<'_, str>>) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-/// Reads each nonempty tag value as one name, preserving its punctuation and internal spacing.
 fn clean_multiple<'a>(values: impl Iterator<Item = &'a str>) -> Vec<String> {
     values
         .filter_map(|value| clean(Some(Cow::Borrowed(value))))
@@ -244,18 +232,12 @@ fn numbered(stem: &str) -> Option<String> {
     None
 }
 
-/// One file as a scan reads it: the track, and the tags its album is grouped, dated and labelled by.
-/// The index stores it whole, so a new field makes every stored row unreadable and each file is read
-/// again once.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Tagged {
     pub track: Track,
-    /// The album artist the tags name, `None` when they name none.
     pub album_artist: Option<String>,
-    /// The individual album artists, empty when no album artist is tagged.
     pub album_artists: Vec<ArtistRef>,
     pub year: Option<i32>,
-    /// The release type the tags name, `None` when they name neither a type nor a compilation.
     pub release: Option<ReleaseType>,
 }
 
@@ -278,11 +260,9 @@ fn probe_symphonia(path: &Path) -> Option<FallbackProbe> {
         return Some(probe);
     }
 
-    // skips till end of id3v2 tag
     let skip = id3v2_end(path);
 
     if skip == 0 {
-        // tag not found, file is broken
         return None;
     }
     probe_symphonia_at(path, skip)
@@ -422,8 +402,6 @@ fn probe_symphonia_at(path: &Path, skip: u64) -> Option<FallbackProbe> {
     })
 }
 
-/// When a file last changed, in whole seconds since the epoch. `None` when the
-/// filesystem does not keep the time or it sits outside what an `i64` of seconds holds.
 pub fn modified_at(path: &Path) -> Option<i64> {
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;
     match modified.duration_since(std::time::UNIX_EPOCH) {
@@ -434,11 +412,6 @@ pub fn modified_at(path: &Path) -> Option<i64> {
     }
 }
 
-/// Reads one file into a track, with the album artist, year and release type its tags claim.
-/// A file naming an album artist joins that artist's album of the same name. One that names none
-/// joins the album of the same name in its own folder, so featured artists never split an album.
-/// The year comes out of the same read because it is what an album is dated by, and opening every
-/// album's first track again costs a round trip each on a share.
 pub fn track_from_file(
     path: &Path,
     artist_hint: Option<&str>,
@@ -467,11 +440,6 @@ pub fn track_from_file(
         duration = fb.duration;
     }
 
-    // Last resort: `lofty` failed to open the tag at all, which also means `probe_symphonia`'s
-    // own text-frame reading gave up on it (its id3v2-skip retry above only ever recovers
-    // duration, never metadata, since that retry starts past the whole tag on purpose). This
-    // hand-rolled reader skips a frame it doesn't understand by its declared size alone, so it
-    // can still recover the other, perfectly well-formed frames around it.
     let lenient = tag.is_none().then(|| id3::read(path)).flatten();
 
     let (inferred_title, inferred_artist) = infer_from_stem(&file_stem(path));
@@ -596,8 +564,6 @@ pub fn track_from_file(
     })
 }
 
-/// Builds the album `tracks` were grouped under. `id` is the one the tracks carry, since it is
-/// keyed by folder rather than by `artist` when the files name no album artist.
 pub fn album_from_tracks(
     id: &str,
     name: &str,
@@ -629,8 +595,6 @@ pub fn album_from_tracks(
     }
 }
 
-/// The artists every track credits, in the first track's order. Tracks sharing nobody are
-/// credited to various artists; display credits never need to be split again.
 pub fn shared_artists(tracks: &[Track]) -> Vec<ArtistRef> {
     let Some((first, rest)) = tracks.split_first() else {
         return vec![artist_ref(VARIOUS_ARTISTS)];
@@ -661,13 +625,10 @@ pub fn shared_artists(tracks: &[Track]) -> Vec<ArtistRef> {
     }
 }
 
-/// The individual track artists, preferring ARTISTS over ARTIST without splitting any value.
 pub(super) fn artists(tag: &Tag) -> Vec<String> {
     one_or_many(Some(tag), Field::TrackArtist)
 }
 
-/// The folder an untagged track's album is keyed by. A disc folder such as `CD1` or `Disc 2`
-/// stands for the album folder above it, so a multi-disc rip still makes one album.
 fn album_folder(path: &Path) -> &Path {
     let Some(dir) = path.parent() else {
         return path;
@@ -769,7 +730,6 @@ fn cache_image_data(data: &[u8], media_type_or_ext: &str, cache_dir: &Path) -> O
     Some(format!("file://{}", dest.display()))
 }
 
-/// The release type MusicBrainz tags name, `None` when they name no type and no compilation flag.
 fn release_type<'a>(
     types: impl IntoIterator<Item = &'a str>,
     compilation: bool,
@@ -782,7 +742,6 @@ fn release_type<'a>(
         .then(|| ReleaseType::from_musicbrainz(types, compilation))
 }
 
-/// Whether a flag tag such as `COMPILATION` or `TCMP` is set, which taggers write as `1`.
 fn flagged(value: &str) -> bool {
     matches!(value.trim(), "1" | "true" | "True" | "TRUE")
 }

@@ -308,7 +308,6 @@ fun WrappedScreen(
                         }
                     }
                     when {
-                        // Either refresh may still supply plays absent from the current snapshot.
                         (loading && result == null) ||
                             (
                                 !loadFailed && (
@@ -403,7 +402,6 @@ fun WrappedScreen(
 
 private const val WRAPPED_CHAPTER_MILLIS = 10_000
 
-/** Height available to each chapter's artwork stage, sized so the headline and stats stay on screen. */
 private val LocalWrappedStage = staticCompositionLocalOf { 340.dp }
 
 @Composable
@@ -471,7 +469,6 @@ private fun WrappedReport(
     val chapterSongs = remember(snapshot, chapters) { wrappedChapterSongs(snapshot, chapters) }
     val soundtrack = rememberWrappedSoundtrack(playbackController, chapterSongs, pager.settledPage, desktopLayout)
     var soundtrackStarted by rememberSaveable { mutableStateOf(false) }
-    // The soundtrack starts by itself once, as soon as playback allows it; turning it off is respected.
     LaunchedEffect(soundtrack.available) {
         if (!soundtrackStarted && soundtrack.available) {
             soundtrackStarted = true
@@ -577,7 +574,6 @@ private fun WrappedReport(
     WrappedStatusBarAppearance(palette.background.luminance() > 0.5f)
     val retiredMessage = stringResource(Res.string.wrapped_home_card_dismissed, range.start.year.toString())
     LaunchedEffect(pager.settledPage) {
-        // Reaching the last chapter finishes Wrapped, so its December Home card has done its job.
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         if (pager.settledPage == chapters.lastIndex && wrappedHomeCardDue(today)) {
             Settings.shared.wrappedCardDismissedYear = today.year
@@ -596,7 +592,6 @@ private fun WrappedReport(
             progressPage = pager.settledPage
             progress.snapTo(0f)
         }
-        // Chapters advance on their own like stories. Holding still pauses one; scrolling through it runs 4x slower.
         if (!motionEnabled || (held && !scrolling) || pager.isScrollInProgress) return@LaunchedEffect
         val remaining = ((1f - progress.value) * WRAPPED_CHAPTER_MILLIS * if (reading) 4 else 1).toInt()
         progress.animateTo(1f, tween(remaining, easing = LinearEasing))
@@ -629,7 +624,6 @@ private fun WrappedReport(
                             held = true
                             try {
                                 val scrollingAtDown = scroll.isScrollInProgress || pager.isScrollInProgress
-                                // A press on artwork still holds the chapter until release; it just does not navigate.
                                 val consumedAtDown = down.isConsumed
                                 val up = waitForUpOrCancellation() ?: return@awaitEachGesture
                                 if (consumedAtDown) return@awaitEachGesture
@@ -640,7 +634,6 @@ private fun WrappedReport(
                                     return@awaitEachGesture
                                 }
                                 if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
-                                // The leading 30% goes back: the left edge in LTR, the right edge in RTL.
                                 val leading =
                                     if (direction == LayoutDirection.Ltr) {
                                         down.position.x < size.width * 0.3f
@@ -698,7 +691,6 @@ private fun WrappedReport(
     }
 }
 
-/** Picks the song that belongs to each chapter, so the soundtrack plays what the chapter is about. */
 private fun wrappedChapterSongs(
     snapshot: HistoryStatisticsSnapshot,
     chapters: List<WrappedChapter>,
@@ -716,7 +708,6 @@ private fun wrappedChapterSongs(
         snapshot.albums.firstOrNull()?.let { wanted ->
             songs.firstOrNull { song ->
                 val album = song.album ?: return@firstOrNull false
-                // An ID decides alone; a name only counts together with one of the album's artists.
                 if (wanted.id != null) {
                     album.id == wanted.id
                 } else {
@@ -828,7 +819,6 @@ private fun WrappedChapterContent(
 ) {
     val palette = wrappedPalette(chapter)
     CompositionLocalProvider(LocalContentColor provides palette.ink) {
-        // Short chapters sit in the middle of the screen like a poster; long ones scroll from the top.
         Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) {
             when (chapter) {
                 WrappedChapter.COVER -> WrappedCover(state, palette, visible, motionEnabled, spin)
@@ -841,7 +831,6 @@ private fun WrappedChapterContent(
     }
 }
 
-/** The stage that holds a chapter's artwork over its animated pattern; content receives the stage height. */
 @Composable
 private fun WrappedStage(
     pattern: WrappedPattern,
@@ -1013,7 +1002,6 @@ private fun WrappedLeaders(
             motionEnabled = motionEnabled,
         )
     }
-    // The artist chapter leads with its name; the others lead with their artwork.
     if (chapter == WrappedChapter.ARTISTS) {
         WrappedSticker(sticker, palette, visible, motionEnabled, Modifier.semantics { heading() }, tilt = 3f, delayMillis = 80)
         headline()
@@ -1075,7 +1063,6 @@ private fun WrappedLeaders(
     WrappedRankings(items.drop(1).take(4), 2, palette, visible, motionEnabled)
 }
 
-/** An album sleeve with its record sliding out to the end side, kept inside the stage. */
 @Composable
 private fun BoxScope.WrappedRecordSleeve(
     item: StatisticsItem,
@@ -1151,7 +1138,6 @@ private val WrappedMixShapes =
         MaterialShapes.Circle,
     )
 
-/** How wide the year's listening was: a collage of top artists, each in its own shape. */
 @Composable
 private fun WrappedMix(
     state: StatisticsUiState,
@@ -1166,7 +1152,6 @@ private fun WrappedMix(
     val rows = (artists.size + columns - 1) / columns
     WrappedStage(WrappedPattern.CHEVRONS, palette, motionEnabled, spin) { side ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Alternate columns drop by half a cell, and higher-ranked artists are larger.
             val drop = if (artists.size > 1) 0.5f else 0f
             val cell = minOf(maxWidth / columns, side / (rows + drop))
             val left = (maxWidth - cell * columns) / 2

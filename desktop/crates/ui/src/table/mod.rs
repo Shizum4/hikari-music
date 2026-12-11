@@ -33,14 +33,9 @@ pub const TABLE_CONTEXT: &str = "Table";
 
 const MIN_CELL: Pixels = px(24.);
 const GRIP: Pixels = px(9.);
-/// Rows kept ready past the visible ones: two below, and one above so a row emerging
-/// from behind the head is already drawn rather than popping in as the head lifts.
 const OVERSCAN: usize = 2;
 const OVERSCAN_ABOVE: usize = 1;
-/// How tall a skeleton bar stands against its row.
 const SKELETON_BAR: f32 = 0.3;
-/// How far a skeleton bar reaches across its cell, stepped by row and column so the column
-/// edges do not line up into a grid.
 const SKELETON_REACH: [f32; 5] = [0.6, 0.85, 0.45, 0.7, 0.55];
 
 pub const ROW_GROUP: &str = "table-row";
@@ -75,12 +70,9 @@ impl<F> Cell<F> {
     }
 }
 
-/// The room a table holds while its source loads with nothing to show yet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pending {
-    /// The source knows how many rows are coming.
     Rows(usize),
-    /// The count is unknown, so the skeletons fill the viewport.
     Screen,
 }
 
@@ -117,7 +109,6 @@ pub trait TableSource: 'static {
         a.cmp(&b)
     }
 
-    /// Rows without a sort value stay after dated or otherwise ranked rows in either direction.
     fn missing_sort_value(&self, _field: Self::Field, _row: usize, _cx: &App) -> bool {
         false
     }
@@ -126,13 +117,10 @@ pub trait TableSource: 'static {
         true
     }
 
-    /// The axes the filter menu draws. They describe the whole list rather than the rows in
-    /// view, so a choice that narrows the table to nothing still leaves every axis standing.
     fn filter_axes(&self, _cx: &App) -> Vec<Filter> {
         vec![]
     }
 
-    /// Returns `true` if the change was applied or `false` if it's not handled by this source
     fn filter(&mut self, _change: FilterChange, _cx: &App) -> bool {
         false
     }
@@ -149,8 +137,6 @@ pub trait TableSource: 'static {
         false
     }
 
-    /// The skeleton rows to draw while the source has no rows yet, so the page keeps the
-    /// height it is about to have. `None` leaves the table empty while it waits.
     fn pending(&self, _cx: &App) -> Option<Pending> {
         None
     }
@@ -178,11 +164,9 @@ pub struct TableDelegate<S: TableSource> {
     sort: Option<(S::Field, Sort)>,
     query: String,
     order: Vec<usize>,
-    /// Tall two-line rows with no header, for listings read like a playlist.
     roomy: bool,
 }
 
-/// The pitch of a roomy row: YouTube Music's 68 px two-line row and the 8 px under it.
 const ROOMY_ROW: f32 = 76.;
 
 impl<S: TableSource> TableDelegate<S> {
@@ -216,7 +200,6 @@ impl<S: TableSource> TableDelegate<S> {
         delegate
     }
 
-    /// Tall two-line rows with no header, for listings read like a playlist.
     pub fn roomy(mut self) -> Self {
         self.roomy = true;
         self
@@ -231,7 +214,6 @@ impl<S: TableSource> TableDelegate<S> {
 
     fn head_height(&self, window: &Window, cx: &App) -> Pixels {
         match self.roomy {
-            // No header to show, so nothing is held back for one.
             true => Pixels::ZERO,
             false => snapped(cx.theme().metrics.header, window),
         }
@@ -309,7 +291,6 @@ impl<S: TableSource> TableDelegate<S> {
         self.marked.clear();
     }
 
-    /// Restores picked rows after a data source has reordered its items.
     pub fn restore_picked(&mut self, rows: Vec<usize>) {
         self.clear_selection();
         self.selected = rows.last().copied();
@@ -600,9 +581,6 @@ impl Viewport {
         (self.height / row).ceil().max(0.) as usize + OVERSCAN + OVERSCAN_ABOVE
     }
 
-    /// The first row to draw: the one under the top edge of the viewport — the head's
-    /// band counts as in view, since the head is see-through on a glass window — and
-    /// `OVERSCAN_ABOVE` more before it.
     fn first(&self, head: Pixels, row: Pixels) -> usize {
         let under_edge = ((self.top - head) / row).floor().max(0.) as usize;
         under_edge.saturating_sub(OVERSCAN_ABOVE)
@@ -717,8 +695,6 @@ impl<S: TableSource> TableState<S> {
         cx.emit(TableEvent::Removed);
     }
 
-    /// Opens the row's menu where its button was pressed, the way a right click opens
-    /// it where it landed.
     pub fn open_menu(&mut self, row: usize, position: Point<Pixels>, cx: &mut Context<Self>) {
         if !self.delegate.holds(row) {
             self.delegate.pick(row, false, false);
@@ -737,7 +713,6 @@ impl<S: TableSource> TableState<S> {
         }
     }
 
-    /// A press the row keeps: unmodified, and not reaching for another click.
     fn plain(event: &MouseDownEvent) -> bool {
         event.click_count == 1
             && !event.modifiers.shift
@@ -796,8 +771,6 @@ impl<S: TableSource> TableState<S> {
         head + row * count as f32
     }
 
-    /// How many skeleton rows stand in for a source still loading its first rows, and zero
-    /// once it has rows or asks for none.
     fn placeholders(&self, row: Pixels, cx: &App) -> usize {
         if self.delegate.row_count() > 0 {
             return 0;
@@ -809,8 +782,6 @@ impl<S: TableSource> TableState<S> {
         }
     }
 
-    /// The skeleton rows in the virtualised window, one bar per column, laid out like the
-    /// rows that will replace them.
     fn skeletons(
         &self,
         head: Pixels,
@@ -1182,17 +1153,11 @@ impl<S: TableSource> TableState<S> {
                             if event.click_count >= 2 {
                                 cx.emit(TableEvent::DoubleClicked(display));
                             } else if Self::plain(event) {
-                                // A plain press plays the row, the way a double click
-                                // always has. Buttons and links in the row stop the
-                                // press, so they never play twice; modified presses
-                                // keep selecting.
                                 cx.emit(TableEvent::Activated(display));
                             }
                             cx.notify();
                         }),
                     )
-                    // Touch has no press the row sees, so a single tap plays here.
-                    // Mouse clicks already played on the press above.
                     .on_click(cx.listener(move |_, event: &ClickEvent, _, cx| {
                         let ClickEvent::Touch(tap) = event else {
                             return;
@@ -1308,10 +1273,6 @@ impl<S: TableSource> Render for TableState<S> {
         let height = self.height(head, row, self.delegate.row_count().max(placeholders));
         let pinned = snapped(self.viewport.top.clamp(Pixels::ZERO, height - head), window);
         let top = unpinned(self.corners, pinned);
-        // Nothing passes behind the head, so it needs nothing behind it either: on a
-        // see-through window it is the page plus its own tint, the same glass as the
-        // rest. An opaque window keeps the page painted under it, which is what the
-        // head's own alpha has always been mixed against.
         let backdrop = (!cx.theme().transparent).then(|| cx.theme().background);
         let context_menu = self.context_menu.clone().and_then(|(rows, position)| {
             let visible = self.delegate.visible();
@@ -1347,13 +1308,6 @@ impl<S: TableSource> Render for TableState<S> {
             .relative()
             .w_full()
             .h(height)
-            // Rows sit below the head rather than behind it: the band the head occupies
-            // is masked out of them, so a see-through head hides what it covers as
-            // completely as an opaque one ever did — no ghost of artwork, no glyph the
-            // text system culled while the quad beside it survived — and a row under
-            // there cannot be clicked either, because a content mask clips hitboxes
-            // too. The inner block is offset back up by the same amount, so every row
-            // keeps the position the virtualiser gave it.
             .child(
                 div()
                     .absolute()

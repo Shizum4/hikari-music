@@ -22,7 +22,6 @@ def resource_errors(content, path):
         if element.tag not in ("string", "item"):
             continue
         text = "".join(element.itertext())
-        # A percent sign written before a placeholder, as in Turkish "%%1$d", is literal text in Compose.
         if "\\'" in text or '\\"' in text or re.search(r"%%(?!\d+\$[ds])", text):
             yield f"{path}: {element.get('name', element.get('quantity'))}: Android-only escape"
 

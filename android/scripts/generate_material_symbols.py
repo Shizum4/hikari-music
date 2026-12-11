@@ -42,7 +42,6 @@ ALIASES = {
     "Liked": "favorite",
     "Downloaded": "download_for_offline",
 }
-# These Rounded entries already use solid glyphs, despite the family name.
 ROUNDED_FILLED = {"Favorite", "Lock", "LockOpen", "Mic", "Pause", "PlayArrow", "SkipNext", "SkipPrevious"}
 ENTRY_RE = re.compile(r'name = "([^"]+)",\s*pathData = "([^"]+)"')
 TASKBAR_ICONS = {"previous": "skip_previous", "play": "play_arrow", "pause": "pause", "next": "skip_next"}
@@ -71,7 +70,6 @@ def svg_path(svg: bytes) -> str:
     data = " ".join(path.attrib["d"] for path in paths)
     if root.get("viewBox") == "0 -960 960 960":
         return data
-    # Google's auto_awesome and push_pin SVGs still use a 24-unit grid.
     if root.get("viewBox") in (None, "0 0 24 24") and root.get("width") == root.get("height") == "24":
         from fontTools.pens.svgPathPen import SVGPathPen
         from fontTools.pens.transformPen import TransformPen

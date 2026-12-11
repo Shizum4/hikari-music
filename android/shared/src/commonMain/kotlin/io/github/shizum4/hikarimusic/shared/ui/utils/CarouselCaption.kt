@@ -18,7 +18,6 @@ internal fun Modifier.carouselCaption(info: CarouselItemDrawInfo?): Modifier =
             val caption = carouselCaptionLayout(info.maskRect, constraints.maxWidth)
             val placeable = measurable.measure(constraints.copy(minWidth = caption.width, maxWidth = caption.width))
             layout(constraints.maxWidth, placeable.height) {
-                // Mask coordinates are physical coordinates, including in RTL.
                 placeable.placeWithLayer(caption.left, 0) { alpha = caption.alpha }
             }
         }

@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 private val FloatingBarElementSize = 48.dp
 private val FloatingBarElementShadow = 4.dp
 
-/** Modifier that makes any 48dp action (such as the account button) look like a floating circle. */
 @Composable
 fun Modifier.floatingBarCircle(): Modifier =
     this
@@ -42,10 +41,6 @@ fun Modifier.floatingBarCircle(): Modifier =
         .shadow(FloatingBarElementShadow, CircleShape)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
 
-/**
- * Icon button used by the top bar. Renders as a plain [IconButton] in the classic top bar,
- * and as a separate floating circle in the floating top bar.
- */
 @Composable
 fun TopBarIconButton(
     onClick: () -> Unit,
@@ -78,10 +73,6 @@ fun TopBarIconButton(
     }
 }
 
-/**
- * Floating top bar: a rounded title pill followed by separate circular action buttons,
- * all floating above the content.
- */
 @Composable
 fun FloatingTopAppBar(
     title: @Composable () -> Unit,

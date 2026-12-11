@@ -140,7 +140,6 @@ private fun ParkedRoot(
                 .focusProperties { canFocus = active }
                 .focusGroup(),
     ) { measurables, constraints ->
-        // Do not measure hidden children: skipping only placement still pays for the whole root.
         val children = if (visible) measurables.map { it.measure(constraints) } else emptyList()
         layout(constraints.maxWidth, constraints.maxHeight) {
             children.forEach { it.place(0, 0) }

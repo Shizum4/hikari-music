@@ -465,7 +465,6 @@ fun PlaylistScreen(
         clearStagedCover()
         showRenameDialog = false
     }
-    // Observe options during composition so control changes also schedule this effect.
     val listeningTimes =
         if (sortType == PlaylistSongSort.LISTENING_TIME &&
             page?.hasMore != true
@@ -478,7 +477,6 @@ fun PlaylistScreen(
     SideEffect {
         viewModel.presentationOptions.value = presentationOptions
     }
-    // Scaffold subcomposition must use songs and keys from the same presentation.
     val presentation = viewModel.presentation.value
     val displayedSongs = presentation.songs
     val displayedIndexByKey = presentation.indexByKey

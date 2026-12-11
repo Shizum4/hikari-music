@@ -11,8 +11,6 @@ pub use fluent_bundle::FluentArgs;
 pub use language::{AUTO, Language, resolve};
 
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
-/// One bundle per locale, each parsed the first time a lookup needs it. An ordinary run only
-/// ever parses the active language and the English fallback.
 static BUNDLES: [OnceLock<FluentBundle<FluentResource>>; Language::ALL.len()] =
     [const { OnceLock::new() }; Language::ALL.len()];
 

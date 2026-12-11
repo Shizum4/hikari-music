@@ -13,24 +13,16 @@ use crate::{
 
 const GROUP_SIZE: usize = 10;
 const LIMIT: usize = GROUP_SIZE * 3;
-/// How long to wait before asking for the feed again after nothing of it arrived, per try;
-/// a provider that answers 503 for a moment is usually back by the second one.
 const RETRIES: [Duration; 3] = [
     Duration::from_secs(3),
     Duration::from_secs(10),
     Duration::from_secs(30),
 ];
 
-/// How many rows Quick picks holds at most: the provider's own recent items first, then its
-/// picks up to here.
 const PICKS_LIMIT: usize = 30;
 
-/// How many of the provider's recent items lead Quick picks at most, whatever the provider
-/// lists.
 const RECENT_LIMIT: usize = 10;
 
-/// The Fluent keys of the sections built from the profile's own likes and history, in the
-/// order `Vault::taste` returns them.
 const TASTE: [&str; 3] = [
     "home-from-your-likes",
     "home-played-most",
@@ -41,33 +33,21 @@ pub struct Home {
     library: Entity<Library>,
     session: Entity<Session>,
     io: Io,
-    /// What the provider listed as played lately, as it came.
     recent: Rc<Vec<GenreItem>>,
-    /// The tracks that follow the recent ones: the provider's Quick picks, or a mix from the
-    /// library when the provider has none.
     picks: Rc<Vec<Track>>,
-    /// `recent` and then `picks`, up to `PICKS_LIMIT`, which is what the page draws as Quick
-    /// picks.
     quick_picks: Rc<Vec<GenreItem>>,
     picks_seed: u64,
     sections: Rc<Vec<GenreSection>>,
     feeding: bool,
-    /// Why the last fetch brought nothing, kept until a lot lands.
     error: Option<String>,
-    /// How many fetches have ended with no feed at all since the last sign-in.
     failures: usize,
-    /// Whether the home page is on screen. While it is, a lot may add to the page but never
-    /// change what is already drawn, so nothing jumps under the user's eyes.
     visible: bool,
-    /// The last lot that would have changed something on screen, kept whole for the moment
-    /// the page is out of sight.
     pending: Option<HomeFeed>,
     task: Option<Task<()>>,
     discovery: Option<Task<()>>,
     related: Option<GenreSection>,
     naming: Option<Task<()>>,
     vault: Entity<Vault>,
-    /// The current profile's own sections: a Fluent key for the title and its songs.
     taste: Rc<Vec<(&'static str, Vec<GenreItem>)>>,
 }
 
@@ -96,7 +76,6 @@ impl Home {
         .detach();
 
         cx.observe(&library, |this, _, cx| this.mix(cx)).detach();
-        // A restore that ends offline sends no event of its own, and Quick picks wait for it.
         cx.observe(&session, |this, _, cx| {
             this.mix(cx);
             cx.notify();
@@ -139,13 +118,10 @@ impl Home {
         }
     }
 
-    /// The sections drawn from the current profile's likes and history, empty ones left out.
-    /// Each title is a Fluent key for the view to resolve.
     pub fn taste_sections(&self) -> Rc<Vec<(&'static str, Vec<GenreItem>)>> {
         self.taste.clone()
     }
 
-    /// Rebuilds the local sections from the vault, for the current profile.
     fn taste(&mut self, cx: &mut Context<Self>) {
         let lists = self.vault.update(cx, |vault, cx| vault.taste(cx));
         let taste: Vec<_> = TASTE
@@ -164,9 +140,6 @@ impl Home {
         self.feeding
     }
 
-    /// Why the page is empty, when the feed failed rather than came back empty. Nothing while
-    /// a fetch is in flight or the page has anything to draw, Quick picks mixed from the library
-    /// included, so the failure only shows where there is nothing else.
     pub fn error(&self) -> Option<&str> {
         match self.feeding || self.related.is_some() || !self.sections.is_empty() || !self.quick_picks.is_empty() {
             true => None,
@@ -174,7 +147,6 @@ impl Home {
         }
     }
 
-    /// Asks for the feed again after a failure, with the pauses between tries started over.
     pub fn retry(&mut self, cx: &mut Context<Self>) {
         self.failures = 0;
         self.task = None;
@@ -251,7 +223,6 @@ impl Home {
                 }
             };
 
-            // Every lot is the whole feed so far, so each one replaces the last on the page.
             while let Some(lot) = feed.recv().await {
                 let landed = this.update(cx, |this, cx| {
                     match lot {
@@ -299,10 +270,6 @@ impl Home {
         }));
     }
 
-    /// Puts a lot on the page. With the page in view only what is missing lands: a shelf
-    /// already drawn keeps its rows even when the lot has other ones for it, Quick picks may
-    /// only grow at their end, and the lot is kept whole to land once the page is out of
-    /// sight. Out of sight, the lot lands as it is.
     fn land(&mut self, feed: HomeFeed, cx: &mut Context<Self>) {
         self.error = None;
         Network::reached(cx);
@@ -346,13 +313,10 @@ impl Home {
         );
     }
 
-    /// Puts a lot on the page as it is.
     fn take(&mut self, feed: HomeFeed, cx: &mut Context<Self>) {
         let mut recent = feed.listen_again;
         recent.truncate(RECENT_LIMIT);
         self.recent = Rc::new(recent);
-        // A guest feed's picks are YouTube's popular songs: the profile's own mix leads instead,
-        // and the provider's shelves follow the personal ones on the page.
         if let Some(quick_picks) = feed.quick_picks
             && !self.session.read(cx).guest()
         {
@@ -363,8 +327,6 @@ impl Home {
         self.name_playlists(feed.sections, cx);
     }
 
-    /// Rebuilds what the page draws as Quick picks: the recent items, then the picks that are
-    /// not among them already, up to `PICKS_LIMIT`.
     fn merge(&mut self) {
         let mut seen = HashSet::new();
         let recent = self.recent.iter().filter_map(|item| match item {
@@ -379,12 +341,9 @@ impl Home {
             .collect());
     }
 
-    /// Tells the feed whether the home page is on screen. Leaving it lands whatever was held
-    /// back while it was, so the page comes back changed rather than changing in view.
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         self.visible = visible;
         if visible {
-            // plays are recorded without a vault notification, so catch up on them here
             self.taste(cx);
             return;
         }
@@ -394,8 +353,6 @@ impl Home {
         }
     }
 
-    /// The end of a fetch. One that brought nothing is tried again after a `RETRIES` pause,
-    /// since a provider's home is the kind of call that fails for a moment and then works.
     fn fed(&mut self, cx: &mut Context<Self>) {
         self.feeding = false;
         self.mix(cx);
@@ -441,16 +398,10 @@ impl Home {
         }));
     }
 
-    /// What the page draws as Quick picks: what the provider listed as played lately, mixed,
-    /// tracks beside albums, playlists and artists in the provider's own order, and after
-    /// them the provider's picks, up to `PICKS_LIMIT` rows in all.
     pub fn quick_picks(&self) -> Rc<Vec<GenreItem>> {
         self.quick_picks.clone()
     }
 
-    /// Whether Quick picks are still on their way: the account is still being restored, the
-    /// feed is in flight and nothing of it has landed yet, or the library the picks would
-    /// otherwise be mixed from is.
     pub fn is_loading(&self, cx: &App) -> bool {
         let shelf = self.shelf(cx);
         self.session.read(cx).is_pending()
@@ -458,9 +409,6 @@ impl Home {
             || self.library.read(cx).loading(shelf, LibraryPart::Tracks)
     }
 
-    /// Mixes picks from the library, but only in place of a provider's that never came: not
-    /// while the account is still being restored or the feed is in flight, and never over picks
-    /// already there. A signed-out run has no feed, so it mixes as soon as the library is ready.
     fn mix(&mut self, cx: &mut Context<Self>) {
         if !self.picks.is_empty() {
             return;

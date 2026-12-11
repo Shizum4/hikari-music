@@ -10,14 +10,10 @@ use crate::{Lyrics, LyricsHit, LyricsProvider, LyricsQuery};
 
 use super::{tags, wire};
 
-/// Wins a tie against most services without outranking a better kind of sheet.
 const TRUST: u32 = 100;
 
-/// Extensions a lyrics file beside the track may carry. Linux filesystems tell the two apart.
 const SIDECARS: [&str; 2] = ["lrc", "LRC"];
 
-/// Reads the lyrics of a local file: an `.lrc` file beside it, else what its own tags carry.
-/// Any other track gets no answer.
 pub struct LocalLyrics;
 
 #[async_trait]
@@ -53,8 +49,6 @@ impl LyricsProvider for LocalLyrics {
     }
 }
 
-/// The `.lrc` file of the same name wins, since someone put it there for this track; the tags are
-/// the fallback when the sidecar is missing or empty.
 fn read(path: &Path) -> Result<Option<Lyrics>> {
     match sidecar(path) {
         Some(lyrics) => Ok(Some(lyrics)),
@@ -62,7 +56,6 @@ fn read(path: &Path) -> Result<Option<Lyrics>> {
     }
 }
 
-/// Timed or plain lyrics from the file next to the audio.
 fn sidecar(path: &Path) -> Option<Lyrics> {
     let text = SIDECARS.iter().find_map(|extension| {
         let lrc_path = path.with_extension(extension);

@@ -51,7 +51,6 @@ fun VideoShelf(
     showDurationBadge: Boolean = false,
     state: CarouselState = rememberCarouselState { items.size + if (continuationContent != null) 1 else 0 },
 ) {
-    // Material 3 1.13 defaults to one item per fling; keep momentum with snapping.
     val carouselFling = CarouselDefaults.multiBrowseFlingBehavior(state)
     HorizontalMultiBrowseCarousel(
         state = state,

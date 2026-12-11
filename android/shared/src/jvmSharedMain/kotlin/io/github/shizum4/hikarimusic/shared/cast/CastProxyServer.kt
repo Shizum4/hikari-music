@@ -75,7 +75,6 @@ internal fun runCastProxyWorker(
         ) {
             Logger.d("CastProxy", "Client worker stopped ($kind)")
         } else {
-            // Exception messages can contain signed upstream URLs or the proxy token.
             PlaybackEventLog.error(
                 PlaybackEventKind.NETWORK,
                 "CastProxy",
@@ -137,7 +136,6 @@ internal class CastProxyServer(
             .newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
-            // Uncached tracks redirect to another googlevideo edge; follow only trusted media endpoints.
             .addInterceptor(DirectMediaRedirectInterceptor)
             .dns(PublicArtworkDns)
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -391,7 +389,6 @@ internal class CastProxyServer(
         closed = true
         runCatching {
             server.close()
-            // The JDK can defer closing the listener until the blocked accept call exits.
             if (Thread.currentThread() !== acceptThread) acceptThread.join(ACCEPT_THREAD_JOIN_TIMEOUT_MS)
         }
         workers.shutdownNow()

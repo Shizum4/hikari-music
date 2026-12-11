@@ -95,8 +95,6 @@ impl RenderOnce for InlineLinks {
         let empty = items.is_empty();
         let overrides = std::mem::take(base.style());
 
-        // A clipped list ellipsizes its text rather than hiding overflow, so a text shadow
-        // set on it is not cut off at the line box.
         let mut links = base
             .flex()
             .min_w_0()

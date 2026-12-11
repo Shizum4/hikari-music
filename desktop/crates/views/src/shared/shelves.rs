@@ -22,11 +22,9 @@ const ROWS: usize = 3;
 const STEADY: Pixels = px(0.5);
 const PENDING: usize = 3;
 const RAIL_GAP: Pixels = px(24.);
-/// YouTube Music's round shelf arrows and its More pill.
 pub(crate) const NAV_BUTTON: Pixels = px(36.);
 const STACK_GAP: Pixels = px(32.);
 const LANE_GAP: Pixels = px(8.);
-/// The tighter pitch of the explore genre rows.
 const GENRE_GAP: Pixels = px(4.);
 const HEADING_GAP: Pixels = px(12.);
 
@@ -56,7 +54,6 @@ impl Shelves {
         }
     }
 
-    /// Keeps the larger cards, for the home page.
     pub(crate) fn roomy(mut self) -> Self {
         self.roomy = true;
         self
@@ -168,8 +165,6 @@ impl Shelves {
                 let layout = self.layout(width);
                 let tall = Card::tile_height(layout.card, window, cx);
                 match self.roomy && self.expanded.get(place).is_some_and(|open| *open) {
-                    // Every card unwrapped: as many rows as full columns take, the
-                    // last one short when the shelf does not fill it.
                     true => {
                         let rows = section.items.len().div_ceil(layout.columns.max(1)).max(1);
                         tall * rows as f32 + layout.gap * rows.saturating_sub(1) as f32
@@ -300,9 +295,6 @@ impl Shelves {
             .into_any_element()
     }
 
-    /// A roomy rail pages by whole cards, quick-picks style, instead of gliding: with
-    /// one card size a page is always full cards, never a cut one. See all unwraps the
-    /// rail into every card at once.
     fn paged_rail(
         &self,
         place: usize,
@@ -563,8 +555,6 @@ pub(crate) fn plate(id: impl Into<ElementId>, genre: &music::Genre, cx: &App) ->
         .into_any_element()
 }
 
-/// One fixed palette, only here: genre rows need distinct hues no theme holds, and the
-/// row bodies stay themed so text keeps its contrast.
 const GENRE_COLORS: [u32; 12] = [
     0xe13300, 0xff8a00, 0xffc400, 0x148a08, 0x00a170, 0x00b3d7, 0x1e3264, 0x477d95, 0x8d67ab,
     0xe8115b, 0xba5d07, 0x7d4bff,
@@ -637,7 +627,6 @@ pub(crate) fn head(window: &Window, cx: &App) -> Pixels {
     snapped(title_size(window, cx) * TITLE_LEADING, window).max(theme.metrics.control_small)
 }
 
-/// Keeps shelf headings compact at both sizes of the content column.
 fn title_size(window: &Window, cx: &App) -> Pixels {
     let theme = cx.theme();
     match Chrome::content(window, cx) >= theme.zoomed(1200.) {
@@ -671,16 +660,12 @@ fn slide(handle: &ScrollHandle, glide: &Glide, forward: bool, window: &mut Windo
     glide.aim(handle, point(next, at.y), window);
 }
 
-/// One horizontal card rail outside a shelf page: a heading with paging arrows over a
-/// sideways scroller. Artist and album pages draw their recommendations with these, so
-/// neither rebuilds the scroll plumbing a shelf keeps for its sections.
 pub(crate) struct Rail {
     scroll: ScrollHandle,
     glide: Glide,
 }
 
 impl Rail {
-    /// A rail that reports its scrolls to `host`, the page holding it.
     pub(crate) fn new(host: EntityId) -> Self {
         let mut glide = Glide::default();
         glide.watch(host);
@@ -690,20 +675,14 @@ impl Rail {
         }
     }
 
-    /// Catches the glide up with its scroller before the frame draws it.
     pub(crate) fn sync(&self) {
         self.glide.sync(&self.scroll);
     }
 
-    /// Puts the rail back at its first card at once, for when it starts showing other cards.
     pub(crate) fn rewind(&self) {
         self.glide.jump(&self.scroll, Point::default());
     }
 
-    /// The rail under its heading: the title with paging arrows beside it while the cards
-    /// overflow, the kind pills when the rail has kinds to narrow by, and the cards in a
-    /// sideways scroller. `notify` repaints the page holding the rail, which the arrows
-    /// need to refresh themselves.
     pub(crate) fn render(
         &self,
         spec: RailSpec,
@@ -769,7 +748,6 @@ impl Rail {
             .into_any_element()
     }
 
-    /// The rail while its cards are still on their way: the heading over skeleton tiles.
     pub(crate) fn pending(
         title: SharedString,
         tile: Pixels,
@@ -807,9 +785,6 @@ impl Rail {
     }
 }
 
-/// What a rail draws: its heading and the cards behind it. `tile` is how wide one card
-/// stands and `columns` how many fit across, which is what decides whether the paging
-/// arrows show. `tabs` is the tab row, drawn between the heading and the cards.
 pub(crate) struct RailSpec {
     pub tag: &'static str,
     pub place: usize,
@@ -820,7 +795,6 @@ pub(crate) struct RailSpec {
     pub tabs: Option<AnyElement>,
 }
 
-/// The paging arrows of a rail head, which is what tells a crowded rail from a short one.
 fn arrows(
     tag: &'static str,
     place: usize,
@@ -894,8 +868,6 @@ fn slot(kind: &'static str, place: usize) -> ElementId {
     ElementId::NamedInteger(SharedString::new_static(kind), place as u64)
 }
 
-/// Whether a wheel event should glide a rail. Only a notched wheel moving sideways does, since a
-/// trackpad scrolls the rail itself and a vertical notch belongs to the page.
 fn sideways(event: &ScrollWheelEvent) -> bool {
     !event.delta.precise() && event.delta.pixel_delta(px(1.)).x != Pixels::ZERO
 }

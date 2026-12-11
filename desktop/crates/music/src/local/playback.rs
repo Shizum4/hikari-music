@@ -1,8 +1,3 @@
-//! Playback for files on disk: what [`crate::engine`] needs that is local's own.
-//!
-//! A track id names a file, so a load only reads its header for the length and its tags for the
-//! ReplayGain, and a decoder opens over the file itself. The threads, the queue, the preload, the
-//! gapless join and the loudness gain are the engine's.
 
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
@@ -16,8 +11,6 @@ use super::{tags, wire};
 use crate::engine::{self, Fetch, Loudness};
 use crate::{PlaybackConfig, PlaybackEvents, PlaybackFactory, Player};
 
-/// A file that opened and decodes, how long the decoder says it is, and the ReplayGain its tags
-/// carry.
 #[derive(Clone)]
 pub struct Loaded {
     length: Option<Duration>,
@@ -44,8 +37,6 @@ impl Fetch for Local {
         "local"
     }
 
-    /// Opens the file off the engine's runtime to check it decodes, and reads its length and
-    /// ReplayGain while it is there.
     async fn load(&self, id: &str) -> Result<Loaded> {
         let id = id.to_owned();
         tokio::task::spawn_blocking(move || {
@@ -82,9 +73,6 @@ impl Fetch for Local {
     }
 }
 
-/// A file read from `skip` on, with every position counted from there, so the decoder never
-/// sees the ID3v2 tag in front of the audio. A seek back to the first frame then lands on that
-/// frame, not inside the tag, where a cover picture can pass for a frame header.
 struct Audio {
     file: File,
     skip: u64,
@@ -106,7 +94,6 @@ impl Seek for Audio {
     }
 }
 
-/// Opens a local file and builds its decoder.
 fn decode(id: &str) -> Result<rodio::Decoder<BufReader<Audio>>> {
     let path =
         wire::path_from_track_id(id).ok_or_else(|| anyhow!("{id} is not a local track id"))?;

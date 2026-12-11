@@ -25,7 +25,6 @@ internal class AudioPositionDiagnostics {
             runCatching { Integer.toUnsignedLong(track.playbackHeadPosition) }.getOrNull()
         }
 
-    // Diagnostic only. Hidden APIs can be absent or blocked on the current Android release.
     @SuppressLint("PrivateApi")
     private val latencyMethod = runCatching { AudioTrack::class.java.getMethod("getLatency") }.getOrNull()
 
@@ -65,7 +64,6 @@ internal class AudioPositionDiagnostics {
                                 try {
                                     onOutputSignal(track.routedDevice.outputSignal())
                                 } catch (_: RuntimeException) {
-                                    // A vendor routing getter must not interrupt playback.
                                 }
                             }
                         }
@@ -142,7 +140,6 @@ internal class AudioPositionDiagnostics {
     }
 }
 
-// Mirrors Media3 1.12's PCM fallback calculation, without changing its position or timestamp choice.
 internal fun pcmFallbackLatencyUs(
     latencyMs: Int?,
     bufferDurationUs: Long?,

@@ -80,7 +80,6 @@ private class AndroidWrappedAudioLibrary(
         }
 
     init {
-        // Unplugged headphones cancel the session even while the opening song downloads.
         ContextCompat.registerReceiver(
             context,
             noisy,
@@ -89,7 +88,6 @@ private class AndroidWrappedAudioLibrary(
         )
     }
 
-    // Focus waits until regular playback is saved and paused; taking it earlier would pause that playback unrecorded.
     override fun activate() {
         if (closed || focused) return
         val granted =
@@ -132,7 +130,6 @@ private class AndroidWrappedAudioPlayer(
     private val onFailure: () -> Unit,
     initialVolume: Float,
 ) : WrappedAudioPlayer {
-    // The library owns focus once for both crossfading voices.
     private val player =
         ExoPlayer.Builder(AndroidContextProvider.applicationContext).build().apply {
             setAudioAttributes(

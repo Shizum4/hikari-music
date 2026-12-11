@@ -59,7 +59,6 @@ internal class AudioPlayoutTracker {
             override fun applyPlaybackParameters(playbackParameters: PlaybackParameters): PlaybackParameters =
                 processors.applyPlaybackParameters(playbackParameters).also { applied ->
                     processingParameters = applied
-                    // Media3 calls this only after writing the previous processors' tails to the output.
                     pendingCheckpoint?.let { checkpoint ->
                         checkpoint.endUs = output?.writtenDurationUs()
                         pendingCheckpoint = null

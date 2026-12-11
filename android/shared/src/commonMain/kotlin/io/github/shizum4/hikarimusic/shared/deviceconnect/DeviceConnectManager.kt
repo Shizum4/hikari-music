@@ -1,10 +1,3 @@
-/**
- * DeviceConnect manager (shared). Orchestrates:
- *  - a local WebSocket server (accepts peer links),
- *  - LAN service discovery (finds peers),
- *  - the encrypted ECDH + mutually confirmed pairing handshake,
- *  - heartbeat + logging for the debug UI.
- */
 
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 
@@ -161,7 +154,6 @@ class DeviceConnectManager
         private val peerById = mutableMapOf<String, PeerDevice>()
         private val discoveredEndpoints = DeviceConnectEndpoints()
 
-        // Keyed by connectionId for live links. Guarded by [stateMutex].
         private val connections = mutableMapOf<String, PeerSession>()
         private val pairStore = DevicePairStore(settings)
         private val pairStoreMutex = Mutex()
@@ -175,7 +167,6 @@ class DeviceConnectManager
         private var heartbeatJob: Job? = null
         private var localAddresses = emptySet<String>()
 
-        // Guarded by [stateMutex].
         private val autoConnectRetry = DeviceConnectAutoConnectRetry()
         private val autoConnectTimeSource = TimeSource.Monotonic.markNow()
 
@@ -199,7 +190,6 @@ class DeviceConnectManager
                 )
         }
 
-        // UI writes and Default-dispatcher reads require cross-thread visibility.
         @Volatile
         private var localInfo: DeviceInfoPayload? = null
 
@@ -239,7 +229,6 @@ class DeviceConnectManager
             }
         }
 
-        // Guarded by stateMutex; duplicate sockets represent one playback participant.
         private val playbackPeers = mutableSetOf<String>()
 
         suspend fun enable(context: Any?) {
@@ -324,7 +313,6 @@ class DeviceConnectManager
             }
         }
 
-        /** Caller must hold [lifecycleMutex]. */
         private suspend fun disposeLocked() {
             remote.stopAndAwait(pause = false)
             heartbeatJob?.cancel()
@@ -426,7 +414,6 @@ class DeviceConnectManager
                         }
                     }
                 var peer = candidate() ?: return@launch
-                // Both sides discover each other; the larger id yields so one link wins instead of two racing.
                 if (_state.value.localDeviceId > deviceId) {
                     delay(AUTO_CONNECT_YIELD.milliseconds)
                     peer = candidate() ?: return@launch
@@ -495,7 +482,6 @@ class DeviceConnectManager
 
                 val finalDeleteFailure =
                     runCatching {
-                        // PAIR_COMMIT can save after revocation; delete again once matching sessions stop.
                         pairStoreMutex.withLock { pairStore.forget(deviceId, identity) }
                     }.exceptionOrNull()
                 closeMatchingSessions()
@@ -910,7 +896,6 @@ class DeviceConnectManager
                 return
             }
             session.start()
-            // Returning would close the Ktor WebSocket; suspend until the link closes.
             session.awaitClosed()
         }
 
@@ -1256,7 +1241,6 @@ class DeviceConnectManager
 
             fun start() {
                 logInfo("$logTag ${if (isIncoming) "incoming" else "outgoing"} session started; sending HELLO commitment.")
-                // An undispatched collector still runs cleanup if disabling closes the session before work starts.
                 handshakeTimeoutJob =
                     scope.launch {
                         delay(HANDSHAKE_TIMEOUT.milliseconds)
@@ -2282,7 +2266,6 @@ class DeviceConnectManager
                 }
             }
 
-            /** Caller holds sendMutex so a chunk batch cannot interleave with any other frame. */
             private suspend fun sendEncryptedLocked(
                 type: String,
                 json: String,
@@ -2337,7 +2320,6 @@ class DeviceConnectManager
                     try {
                         if (notifyPeer) {
                             withTimeoutOrNull(500.milliseconds) { sendEncrypted(DcMessageTypes.BYE, ByePayload()) }
-                            // Give the peer time to consume BYE so it does not treat intentional closure as transport loss.
                             withTimeoutOrNull(500.milliseconds) { done.await() }
                         }
                         collectJob?.cancel()
@@ -2439,7 +2421,6 @@ class DeviceConnectManager
                 }
             }
 
-            // Called only while holding stateMutex, including when authentication and close race.
             private fun releaseIncomingAdmission() {
                 if (!incomingAdmissionHeld) return
                 incomingAdmissionHeld = false
@@ -2466,7 +2447,6 @@ class DeviceConnectManager
                         val matchingEndpoint = prev?.takeIf { it.host == device.host && (isIncoming || it.port == device.port) }
                         val host = device.host
                         val port = matchingEndpoint?.port?.takeIf { it != 0 } ?: device.port
-                        // A blank previous service name marks a withdrawn live endpoint; do not restore it on close.
                         val serviceName = matchingEndpoint?.serviceName ?: device.serviceName
                         val storedType =
                             _state.value.pairedDevices
@@ -2493,7 +2473,6 @@ class DeviceConnectManager
                             discoveredEndpoints.authenticated(device)
                             autoConnectRetry.reset(id)
                         }
-                        // Merge endpoint and authenticated IDs so one physical device does not appear twice.
                         val dup =
                             peerById.entries.firstOrNull {
                                 it.key != id && it.value.host == host && it.value.port == port && port != 0

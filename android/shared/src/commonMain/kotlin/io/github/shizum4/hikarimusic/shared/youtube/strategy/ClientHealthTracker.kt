@@ -143,7 +143,6 @@ class ClientHealthTracker(
         }
     }
 
-    /** A track that every client reports unavailable says nothing about the clients, so it must not cool them down. */
     fun forgivePlayabilityFailuresSince(sinceMs: Long) {
         synchronized(persistenceLock) {
             synchronized(lock) {

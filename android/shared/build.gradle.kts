@@ -40,7 +40,6 @@ compose {
     }
 }
 
-// Adoptium publishes no Windows ARM64 JDK 25; Microsoft's OpenJDK build is the one available there.
 val jdkVendor =
     if (System.getProperty("os.name").startsWith("Windows") && System.getProperty("os.arch") == "aarch64") {
         JvmVendorSpec.MICROSOFT
@@ -381,7 +380,6 @@ val generateBuildConfig =
         }
         inputs.property("lastFmKey", lastFmKey)
         inputs.property("lastFmSecret", lastFmSecret)
-        // shortcut: BuildConfig is per invocation, so an Izzy build leaves Lyprio out of every APK it assembles; build Izzy alone.
         inputs.property("lyprioBaseUrl", if (isIzzyTask) "" else lyprioBaseUrl)
         inputs.property("lyprioHmacKey", if (isIzzyTask) "" else lyprioHmacKey)
         val sourceRevision =

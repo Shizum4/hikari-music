@@ -52,7 +52,6 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Required by the user-initiated updater in direct-distribution builds. -->
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:ignore="RequestInstallPackagesPolicy" />
@@ -80,7 +79,6 @@
         </intent>
     </queries>
 
-    <!-- PiP is explicitly user-entered and replaces the player layout, so automatic entry and a persistent source rect do not apply. -->
     <application
         tools:ignore="PictureInPictureIssue"
         android:name="io.github.shizum4.hikarimusic.android.App"
@@ -99,7 +97,6 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
-        <!-- Media clients need exported artwork URIs; the provider checks callers and serves only approved artwork. -->
         <provider
             android:name="io.github.shizum4.hikarimusic.android.playback.MediaArtworkProvider"
             android:authorities="${applicationId}.media-artwork"
@@ -316,7 +313,6 @@
             android:name="io.github.shizum4.hikarimusic.android.playback.DownloadNotificationReceiver"
             android:exported="false" />
 
-        <!-- Shizuku delivers its binder through this provider; the permission limits callers to the system. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

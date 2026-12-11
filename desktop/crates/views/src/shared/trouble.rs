@@ -3,17 +3,10 @@ use i18n::t;
 use state::Network;
 use ui::{Button, Vacancy};
 
-/// Whether a page built from `id` cannot be read at all because the network is gone. A local
-/// id never is, since nothing about it leaves the machine.
 pub(crate) fn unreachable(id: &str, cx: &App) -> bool {
     !music::is_local_id(id) && Network::lost(cx)
 }
 
-/// The page-filling state for a screen that cannot load, with a button that tries again.
-/// `reason` is what a load came back with, or `None` when the app already knows the network is
-/// gone and the screen never tried. A reason that reads as a lost connection becomes the same
-/// No connection state; anything else keeps its own text under `label`, which is why every
-/// caller passes the caption for its own page rather than one shared line.
 pub(crate) fn lost(
     id: impl Into<ElementId>,
     label: SharedString,

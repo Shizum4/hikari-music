@@ -116,7 +116,6 @@ class ArtistTracksLoader(
                 }
             if (generation != loadGeneration) return@launch
             pending.forEach { id ->
-                // Let a later visibility callback retry missing metadata once, without polling or duplicate in-flight requests.
                 requestedMetadata[id] =
                     if (id !in updates && requestedMetadata[id] == MetadataRequest.INITIAL) {
                         MetadataRequest.RETRY_AVAILABLE

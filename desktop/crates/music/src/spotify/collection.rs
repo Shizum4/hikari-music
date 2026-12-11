@@ -76,10 +76,6 @@ pub(crate) async fn extended(
     Ok(entities)
 }
 
-/// Reads extended metadata a batch at a time and hands each batch to `take` before asking
-/// for the next one. A caller that turns the entities into its own models here never holds
-/// more than one batch of protobufs, which is what keeps a thousand-release discography from
-/// costing hundreds of megabytes.
 pub(crate) async fn batched(
     session: &Session,
     uris: &[String],

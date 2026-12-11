@@ -220,7 +220,6 @@ internal fun ExpressiveWordAnimation(
 
     val animationVisibility = rememberLyricsAnimationVisibility()
     LaunchedEffect(isActiveLine, isPlaying, animationVisibility) {
-        // The position is snapshot state, so a paused line still redraws when it moves; only the wave needs wall-clock frames.
         val animating = { if (isActiveLine) isPlaying else exitOpacity.value > 0f }
         if (animating()) {
             animateLyricsFrames(animationVisibility, shouldAnimate = animating) { frameWallTimeMs = it }
@@ -528,7 +527,6 @@ internal fun ExpressiveWordAnimation(
                 ExpressiveClusterStatics(visible, lineIdxArr, leftArr, topArr, widthArr, heightArr)
             }
 
-        // Android combines text shadows with paint shaders, causing ghost glyphs; draw a separate Alpha8 mask.
         val glowBlurPx = remember(fontSizePx, extraPaddingPx) { minOf(fontSizePx * 0.1f, extraPaddingPx * 0.5f).coerceAtLeast(1f) }
         val glowMaskCache = remember(letterLayouts, extraPaddingPx) { ClusterMaskCache(clusterCount, extraPaddingPx) }
         val glowCapable =

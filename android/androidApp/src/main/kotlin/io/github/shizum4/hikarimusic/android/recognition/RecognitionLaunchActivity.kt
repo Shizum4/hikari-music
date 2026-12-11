@@ -9,7 +9,6 @@ import io.github.shizum4.hikarimusic.android.MainActivity
 class RecognitionLaunchActivity : Activity() {
     override fun onResume() {
         super.onResume()
-        // Microphone foreground services must start while the activity is visible.
         if (MusicRecognitionService.hasRecordPermission(this)) {
             RecognitionWidgetService.start(
                 this,

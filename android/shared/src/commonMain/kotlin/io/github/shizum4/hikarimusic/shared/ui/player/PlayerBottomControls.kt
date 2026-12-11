@@ -114,7 +114,6 @@ internal fun PlayerBottomControls(
     isListenTogetherGuest: Boolean = false,
     onShowPlayerMenu: (() -> Unit)? = null,
 ) {
-    // ArchiveTune layout: a volume slider, then round queue/lyrics/sleep/shuffle/repeat buttons and the Connect pill.
     val hapticManager = rememberHikariHaptics()
     Column(
         modifier =
@@ -173,7 +172,6 @@ internal fun PlayerBottomControls(
                         },
                     )
                 }
-                // The phone player has the menu beside the title, the tablet layout keeps it here.
                 onShowPlayerMenu?.let { PlayerRoundButton(HikariIcons.Default.MoreVert, stringResource(Res.string.more_options), it) }
             }
             LocalPlayerPlatform.current.ConnectButton()
@@ -181,10 +179,8 @@ internal fun PlayerBottomControls(
     }
 }
 
-/** the room the volume row takes above the player's buttons */
 internal val NowPlayingTabsHeight = 56.dp
 
-/** A round translucent player button, as ArchiveTune draws its secondary controls. */
 @Composable
 internal fun PlayerRoundButton(
     icon: ImageVector,

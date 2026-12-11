@@ -5,11 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{Account, Link, Play, Secret, Service};
 
-/// The public instance. An account that names its own `server` is used instead, which is how a
-/// self-hosted ListenBrainz is reached without a second settings field.
 const API: &str = "https://api.listenbrainz.org";
 const SETTINGS: &str = "https://listenbrainz.org/settings/";
-/// How many listens the endpoint takes in one call.
 const BATCH: usize = 50;
 const CLIENT: &str = "Hikari Music";
 
@@ -74,7 +71,6 @@ impl Service for ListenBrainz {
     }
 }
 
-/// Where this account's instance lives. An empty `server` means the public one.
 fn api(account: &Account) -> &str {
     match account.server.is_empty() {
         true => API,
@@ -102,7 +98,6 @@ async fn submit(account: &Account, kind: &str, payload: &[Listen<'_>]) -> Result
     bail!("listenbrainz refused the request ({status}): {body}");
 }
 
-/// Builds one listen. `timed` is false for the now-playing report, which carries no start time.
 fn listen(play: &Play, timed: bool) -> Listen<'_> {
     Listen {
         listened_at: timed.then(|| play.timestamp()),

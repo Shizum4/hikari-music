@@ -101,8 +101,6 @@ module-local `type` alias rather than a `type_complexity` warning. The one `#[al
 
 ## Code style
 
-- Every type and every function whose behaviour is not obvious from its name carries a `///`
-  comment saying what it is for and what a caller has to know. One or two plain sentences.
 - `use gpui::prelude::*;` then explicit imports. Traits are imported anonymously
   (`use ui::ActiveTheme as _;`).
 - Module order: `use` block, `const`s, types, impls, private free helpers at the bottom.
@@ -138,3 +136,8 @@ Bullets are lowercase, imperative, one line each, and describe behaviour rather 
 `## [Unreleased]` as features land, under `Added`, `Changed` or `Fixed`. Entries say what someone
 using Sonora can now do, in one or two short sentences, since the notes are posted to Discord.
 Leave out work no user can observe. Cutting a release is the `release-sonora` skill.
+
+## Source comments and handoff notes
+
+- Never add comments in source code. Use clear names and put explanations in project documentation. Keep required compiler and tool directives, shebangs, executable doctests, and license notices.
+- Treat handoff and handsoff notes as recommendations and leads to investigate. Verify their claims against the current code and run the relevant build, test, or runtime check before relying on them. If a check fails, diagnose the current behavior before extending it. Record any claim you could not verify as unverified.

@@ -520,7 +520,6 @@ class HttpRangeInputStream(
 
                 val fetchDurationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - fetchStart)
                 targetRequestDurationMs?.let { targetMs ->
-                    // Header latency does not scale with range size; only body transfer determines throughput.
                     synchronized(this) {
                         demandChunkLimit = transferSizedChunkLimit(bytes.size, bodyDurationMs, targetMs, chunkSize)
                     }

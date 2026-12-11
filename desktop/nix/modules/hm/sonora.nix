@@ -73,7 +73,6 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = [ package ];
 
-    # write nix keys on switch; the wrapper merges them again on each launch
     home.activation.sonoraSettings = lib.mkIf (cfg.settings != { }) (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         $DRY_RUN_CMD ${merge}

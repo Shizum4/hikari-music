@@ -378,7 +378,6 @@ class App :
 
     private fun migrateCleartextIntegrations() {
         val serverUrl = Settings.shared.listenTogetherServerUrl
-        // 0.1.4 and older stored the upstream public server as the default; rooms now use the hub only.
         if (serverUrl.isNotEmpty() && (!isAllowedListenTogetherServerUrl(serverUrl) || serverUrl.contains("meowery.eu"))) {
             Settings.shared.listenTogetherServerUrl = Settings.DEFAULT_LISTEN_TOGETHER_SERVER_URL
         }
@@ -451,7 +450,6 @@ class App :
                 try {
                     TileService.requestListeningState(this@App, ComponentName(this@App, MusicRecognizerTileService::class.java))
                 } catch (_: IllegalArgumentException) {
-                    // Secondary profiles such as MIUI's Dual Apps (user 999) cannot host Quick Settings tiles.
                 }
             }
         }
@@ -464,7 +462,6 @@ class App :
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<HikariLibrary>().start(get<CoroutineScope>())
         val workersRenamed = getSharedPreferences(MIGRATIONS_PREFERENCES, MODE_PRIVATE)
-        // 0.1.4 stored its jobs under the old package names; replace them once so they run again.
         if (!workersRenamed.getBoolean(WORKERS_RENAMED_KEY, false)) {
             AutomaticBackupWorker.reschedule(
                 this,
@@ -476,13 +473,11 @@ class App :
         } else {
             KeepInSyncWorker.schedule(this)
         }
-        // Sync with the PC hub while the app is in front (docs/SYNC.md).
         ProcessLifecycleOwner.get().lifecycleScope.launch {
             ProcessLifecycleOwner.get().repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val sync = get<HubSync>()
                 launch {
                     sync.connectTargets().collect { target ->
-                        // An idle linked phone must be able to receive playback from the PC.
                         if (target != null) get<PlayerConnection>().ensureConnected()
                     }
                 }

@@ -21,7 +21,6 @@ internal class PromotedMediaNotificationProvider(
     private val context: Context,
     private val delegate: MediaNotification.Provider = DefaultMediaNotificationProvider(context),
 ) : MediaNotification.Provider {
-    // Session preferences in these slots remove the standard skip actions used by watches and lock screens.
     private fun transportButtons(): List<CommandButton> =
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             listOf(
@@ -90,8 +89,6 @@ internal class PromotedMediaNotificationProvider(
                 if (generation == requestGeneration) {
                     val promoted = updated.promoteIfPlaying(mediaSession)
                     cachedNotification = promoted
-                    // Media3 posts its callback to the main thread and may demote the service there.
-                    // Post the listener afterwards so room demand can restore foreground ownership.
                     latestCallback?.onNotificationChanged(promoted)
                     notificationUpdatedListener?.invoke(promoted)
                 }
@@ -109,7 +106,6 @@ internal class PromotedMediaNotificationProvider(
 
     private fun MediaNotification.promoteIfPlaying(mediaSession: MediaSession): MediaNotification {
         if (!mediaSession.player.isPlaying) return this
-        // Now-playing integrations such as Diffuse only track media notifications marked ongoing.
         notification.flags = notification.flags or Notification.FLAG_ONGOING_EVENT
         if (Build.VERSION.SDK_INT >= 36) notification.extras.putBoolean(NotificationCompat.EXTRA_REQUEST_PROMOTED_ONGOING, true)
         return this

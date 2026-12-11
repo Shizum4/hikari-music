@@ -4,7 +4,6 @@ import androidx.room3.RoomDatabase
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
-// v13 did not record edits of provider lyrics, so protect every surviving cache entry once.
 internal val PROTECT_LEGACY_LYRICS_SQL =
     """
     UPDATE lyrics SET isLegacyProtected = 1
@@ -19,7 +18,6 @@ internal object LegacyUserLyricsRecovery : RoomDatabase.Callback() {
 }
 
 internal fun SQLiteConnection.recoverLegacyUserLyrics() {
-    // Run on open too, because schema 65 installs can still contain v13 Manual rows.
     execSQL(
         """
         UPDATE lyrics

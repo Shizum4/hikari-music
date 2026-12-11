@@ -25,7 +25,6 @@ fun rememberPendingSeekPosition(
     val latestRenderedPosition by rememberUpdatedState(renderedPosition)
     LaunchedEffect(pending, pending.value) {
         val seek = pending.value ?: return@LaunchedEffect
-        // Release a rejected seek instead of leaving the slider pinned indefinitely.
         withTimeoutOrNull(5_000L) {
             snapshotFlow { seek.isAcknowledged(latestPosition(), latestRenderedPosition()) }.first { it }
         }

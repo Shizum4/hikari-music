@@ -409,7 +409,6 @@ class YouTubeRepository(
             }
             val raw = httpResponse.bodyAsTextLimited(SMALL_RESPONSE_LIMIT)
             if (innerTube.hasSapCookieAuth(requestSession) && repositoryJson.parseToJsonElement(raw).jsonObject.isYouTubeLoggedOut()) {
-                // Account reads also run at startup. A rejected request can recover on a later refresh.
                 failed()
                 return null
             }
@@ -436,7 +435,6 @@ class YouTubeRepository(
         var status: Int? = null
         return try {
             val requestSession = innerTube.sessionSnapshot()
-            // Use the www channel switcher, as the legacy app does; the Music host left testers with only the active account.
             val httpResponse = innerTube.accountsList(YouTubeClient.WEB)
             status = httpResponse.status.value
             requireCurrentSession(requestSession)
@@ -830,7 +828,6 @@ class YouTubeRepository(
             ?.loadOfflineArtist(channelId, offlineSongAvailabilityProvider()?.songIds())
             ?.let(BlockedContent::filterArtistPage) ?: ArtistPageResult(emptyMap())
 
-    // SoundCloud is optional (Koin binds it on Android only), so it is looked up per call.
     private val soundCloud: SoundCloudSource? get() = KoinPlatform.getKoinOrNull()?.getOrNull()
 
     private suspend fun combinedArtist(base: ArtistPageResult, cloud: ArtistPageResult): ArtistPageResult {
@@ -874,14 +871,11 @@ class YouTubeRepository(
             val matches = candidates.filter { artistNameKey(it.title) == name }.distinctBy { it.id }
             if (matches.isEmpty()) return primary
             return if (fromSoundCloud) {
-                // Merge YouTube into the SoundCloud page; prefer a YouTube artist with the same name.
                 val youtube = getYouTubeArtist(matches.first().id)
                 combinedArtist(youtube, primary).let { combined ->
                     combined.copy(sections = combined.sections + ("header" to primary.sections.getValue("header")))
                 }
             } else {
-                // Merge every matching SoundCloud artist's albums/tracks into the YouTube page so
-                // SoundCloud-only releases (e.g. an EP) show on the single combined profile.
                 var merged = primary
                 for (match in matches) {
                     merged = combinedArtist(merged, soundCloudArtist(match.id))
@@ -1110,7 +1104,6 @@ class YouTubeRepository(
         applyContentFilters: Boolean = true,
     ): PlaylistPage {
         if (!initial.hasMore) return initial.also { rememberPlaylistMembership(it, applyContentFilters) }
-        // Mix continuations keep generating songs and never end, so the loaded pages are the whole mix.
         val header = initial.sections["header"]?.filterIsInstance<PlaylistItem>()?.firstOrNull()
         if (header?.id?.isMixPlaylistId() == true) {
             requireCurrentSession(initial.session)
@@ -1438,7 +1431,6 @@ class YouTubeRepository(
 
     suspend fun getSavedEpisodesForSync(): List<EpisodeItem> {
         require(innerTube.hasSapCookieAuth()) { "YouTube Music sign-in is required" }
-        // YouTube omits contents for an empty Episodes for later list.
         val result = getAllBrowseItems("VLSE", includeRecommendations = false, missingContentsIsEmpty = true)
         check(result.complete) { "Saved episode pagination ended before the final page" }
         return result.items
@@ -1456,7 +1448,6 @@ class YouTubeRepository(
         saved: Boolean,
     ): Boolean =
         try {
-            // Podcast browse IDs use MPSP as an alias; like endpoints require the underlying PL playlist ID.
             val playlistId = podcastLikePlaylistId(podcastId)
             val response =
                 if (saved) {
@@ -1609,9 +1600,7 @@ class YouTubeRepository(
                 } else {
                     getPlaylistPlaybackPage(albumItem.playlistId ?: return loadLocal()).copy(album = albumItem)
                 }
-            // A failed playlist request falls back to downloaded tracks; storing them would replace the full album.
             if (playlistTracks.isOffline) return loadLocal()
-            // An album's playlist comes back empty when the account cannot play most of it; the browse shelf still lists every track.
             val shelfSongs =
                 if (playlistTracks.songs.isEmpty() && !playlistTracks.hasMore) secondaryContents.albumShelfSongs() else emptyList()
             val initialTracks =
@@ -1895,7 +1884,6 @@ class YouTubeRepository(
 
     suspend fun getSongPlayerInformation(videoId: String): SongPlayerInformation? =
         try {
-            // WEB can omit video details, so retain the ANDROID metadata fallback.
             val webResponse =
                 innerTube.player(YouTubeClient.WEB, videoId).bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             val response =
@@ -1959,7 +1947,6 @@ class YouTubeRepository(
                     ?.get("videoOwnerRenderer")
                     .asObject()
             val likeEntity = response.findFirstObject("likeCountEntity")
-            // WEB now sends an unset likeCountEntity; the exact count is only in the like button's accessibility text.
             val likeButton =
                 response
                     .findFirstObject("segmentedLikeDislikeButtonViewModel")
@@ -2141,7 +2128,6 @@ class YouTubeRepository(
             if (status in 200..299) {
                 UploadSongResult(true)
             } else if (status == HTTP_CONFLICT) {
-                // YouTube rejects files whose processed copy is already in the account's uploads.
                 UploadSongResult(false, UploadFailure.ALREADY_UPLOADED, status)
             } else {
                 UploadSongResult(false, UploadFailure.HTTP, status)
@@ -2661,7 +2647,6 @@ class YouTubeRepository(
 
                         fallback.songs.any { it.id == videoId } -> fallback
 
-                        // Playback from a pasted link can fall back to the seed metadata.
                         else -> fallback.copy(songs = listOf(firstPage.songs.first()) + fallback.songs)
                     }
                 } catch (cancelled: CancellationException) {
@@ -2780,7 +2765,6 @@ class YouTubeRepository(
         return resolved
     }
 
-    /** The browse id (MPTRt...) of YT Music's "Related" tab for a song, from the watch-next tabs; null when it has none. */
     suspend fun getRelatedBrowseId(videoId: String): String? =
         try {
             nextResponse(videoId = videoId)["contents"]
@@ -2973,7 +2957,6 @@ class YouTubeRepository(
 }
 
 internal fun artistSectionsWithLatestRelease(sections: Map<String, List<YTItem>>): Map<String, List<YTItem>> {
-    // shortcut: Year-only cards use server order for ties; use full dates when the API exposes them.
     val artist = sections["header"]?.filterIsInstance<ArtistItem>()?.firstOrNull()
     val latest =
         sections.values

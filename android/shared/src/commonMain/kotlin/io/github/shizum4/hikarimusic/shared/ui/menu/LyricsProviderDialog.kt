@@ -314,7 +314,6 @@ private fun providerCapabilities(
     provider: LyricsProvider,
     results: List<LyricsProviderResult>,
 ): String {
-    // Once results arrive, describe what was returned instead of what the provider can return.
     if (results.isNotEmpty()) {
         val returned = results.map { it.timingKind }.distinct().sortedDescending()
         return returned.map { timingLabel(it) }.joinToString(" · ")

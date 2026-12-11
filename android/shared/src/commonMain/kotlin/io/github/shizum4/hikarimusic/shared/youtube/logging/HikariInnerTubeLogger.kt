@@ -50,7 +50,6 @@ object HikariInnerTubeLogger : InnerTubeLogger {
             return
         }
 
-        // Keep InnerTubeX details (client, failure type, token timing): failure reports summarise them.
         PlaybackEventLog.captureYtLogger(
             level =
                 when (event.level) {

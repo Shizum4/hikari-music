@@ -15,7 +15,6 @@ internal fun sabrStreamingTokenSupplier(
 ): (suspend () -> ByteArray?)? {
     if (bootstrap.poToken != null || provider == null) return null
     val manifest = PlaybackClientCatalog.findManifest(profileId.substringBefore("__")) ?: return null
-    // Native tokenless profiles have no declared web-token rule; try page attestation and let rejection recover.
     val kinds =
         manifest.poTokens.gvs.providers
             .ifEmpty { setOf(PoTokenProviderKind.WEBPAGE_ATTESTATION) }

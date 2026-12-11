@@ -234,7 +234,6 @@ fun ExpandableSearchBar(
     }
 }
 
-// Part of the visible window to keep in view below an opened search bar, so its results show above the keyboard.
 @Composable
 private fun searchResultsRevealHeight(imeBottom: Int): Float = (LocalWindowInfo.current.containerSize.height - imeBottom) * 0.4f
 

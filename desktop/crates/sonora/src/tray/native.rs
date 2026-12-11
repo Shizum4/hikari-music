@@ -15,14 +15,10 @@ const PNG: &[u8] = match cfg!(target_os = "macos") {
 };
 const MENU_ON_CLICK: bool = cfg!(target_os = "macos");
 
-/// The tray icon and its menu. The status item is built the first time it goes into the tray, so
-/// a Sonora started with the icon off never shows it, not even for a frame.
 pub struct Icon {
-    /// The Sonora logo the status item is built with.
     logo: tray_icon::Icon,
     menu: Menu,
     icon: Option<TrayIcon>,
-    /// The last caption, for the tooltip of a status item built after it was shown.
     tooltip: String,
     caption: IconMenuItem,
     toggle: MenuItem,
@@ -114,13 +110,10 @@ impl Icon {
         })
     }
 
-    /// Whether there is a tray to bring Sonora back from, which Windows and macOS always have.
     pub fn hosted() -> bool {
         true
     }
 
-    /// Puts the icon in the tray, or takes it out. The status item stays alive once built, so the
-    /// menu and its handlers survive a round trip.
     pub fn place(&mut self, placed: bool) -> Result<()> {
         match &self.icon {
             Some(icon) => icon
@@ -132,7 +125,6 @@ impl Icon {
         Ok(())
     }
 
-    /// Builds the status item, which puts it in the tray.
     fn build(&self) -> Result<TrayIcon> {
         let icon = TrayIconBuilder::new()
             .with_icon(self.logo.clone())
@@ -148,8 +140,6 @@ impl Icon {
     }
 
     pub fn show(&mut self, shown: &Shown) {
-        // the status notifier hosts read the caption off the tooltip themselves; here it has to
-        // be pushed, or hovering the icon only ever says Sonora
         self.tooltip.clone_from(&shown.caption);
         if let Some(icon) = &self.icon
             && let Err(error) = icon.set_tooltip(Some(&shown.caption))
@@ -171,7 +161,6 @@ impl Icon {
     }
 }
 
-/// The cover as a menu icon. A cover that cannot be built is simply left off the row.
 fn cover(art: Option<&Art>) -> Option<MenuIcon> {
     let art = art?;
     match MenuIcon::from_rgba(art.data.clone(), art.width, art.height) {
@@ -183,9 +172,6 @@ fn cover(art: Option<&Art>) -> Option<MenuIcon> {
     }
 }
 
-/// Keeps the cover on the caption row. From macOS 27 AppKit decides on its own whether a menu
-/// item shows its image and typically hides it, so the caption asks for its image to stay. Older
-/// systems do not know the selector and always show it.
 #[cfg(target_os = "macos")]
 fn keep_cover(icon: &TrayIcon) {
     use objc2::runtime::NSObjectProtocol as _;

@@ -16,7 +16,6 @@ pub fn show(shown: bool) {
 #[cfg(not(target_os = "macos"))]
 pub fn show(_shown: bool) {}
 
-/// The right-click menu on the Dock icon: transport plus shuffle and repeat, mirroring the tray.
 #[cfg(target_os = "macos")]
 pub fn menu(shown: &crate::tray::Shown, cx: &mut gpui::App) {
     use gpui::MenuItem;

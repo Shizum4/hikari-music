@@ -22,11 +22,6 @@ internal fun shouldKeepPlaybackServiceInForeground(
 
 internal enum class RoomForegroundAction { NONE, PROMOTE, RELEASE_AND_REFRESH, REFRESH }
 
-/**
- * Tracks the foreground claim a Listen Together room holds outside Media3. Media3 cannot demote
- * a startForeground it never issued, so a direct promotion is released before Media3 refreshes
- * its notification when the room demand ends.
- */
 internal class RoomForegroundOwner {
     private var demandActive = false
     private var directPromotionHeld = false
@@ -63,7 +58,6 @@ internal suspend fun observePlaybackServiceLifetime(
         (removed && (stopOnClear || !required)) to stopOnClear
     }.distinctUntilChanged().collectLatest { (shouldStop, stopOnClear) ->
         if (shouldStop) {
-            // Allow focus recovery or a notification command to resume before releasing the player.
             if (!stopOnClear) delay(60_000)
             stop()
         }

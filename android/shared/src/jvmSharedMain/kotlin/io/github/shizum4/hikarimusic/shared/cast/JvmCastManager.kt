@@ -612,7 +612,6 @@ class JvmCastManager(
             devicesById.values.sortedWith(compareBy<CastDevice> { it.name.lowercase() }.thenBy { it.protocol.ordinal })
     }
 
-    // Logs each unreadable device once per session, since discovery repeats every few seconds.
     private val failedDlnaLocations = ConcurrentHashMap.newKeySet<String>()
 
     private suspend fun discoverDlna(
@@ -711,7 +710,6 @@ class JvmCastManager(
         const val SSDP_TIMEOUT_MS = 3_000
         const val MAX_DLNA_DEVICES = 32
 
-        // Sonos players answer ZonePlayer searches reliably; generic renderers answer MediaRenderer.
         val SSDP_SEARCH_TARGETS =
             listOf(
                 "urn:schemas-upnp-org:device:MediaRenderer:1",

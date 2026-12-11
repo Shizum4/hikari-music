@@ -44,39 +44,26 @@ const FULLSCREEN_VERSE_GROWTH: Pixels = px(3.);
 const LYRICS_HORIZONTAL_INSET_REM: f32 = 1.5;
 const PINNED_SHARE: f32 = 0.25;
 const PIN: f32 = 0.3;
-// how far a row falls behind, in verse sizes
 const LAG: f32 = 24.;
-// never past this share
 const LAG_SHARE: f32 = 0.28;
-// movement the last row skips
 const LAG_TRAIL: f32 = 0.9;
-// The first row's physical spring. Rows farther along the viewport keep the same damping ratio but
-// use a lower natural frequency, producing the cascading iMessage-like settle.
 const LAG_STAGGER: f32 = 0.35;
 const LAG_LEAST: Pixels = px(0.05);
 const LAG_STALL: f32 = 0.064;
-// Below this a blur is not worth a layer of its own.
 const HAZE_LEAST: Pixels = px(0.05);
-// How far a verse sinks while it is held.
 const PRESSED: f32 = 0.955;
-// The widest a line of lyrics is set, in multiples of its own size. Left to fill
-// a fullscreen panel, a lead verse and a background one end up at opposite edges.
 const REACH: f32 = 24.;
-// What a sheet settling on the best answer comes in through: it blurs and fades
-// on the way, once, on a curve that is the same going in as coming out.
 const RESOLVE_BLUR: f32 = 0.2;
 const RESOLVE_FADE: f32 = 0.5;
 const SETTLE: std::time::Duration = std::time::Duration::from_secs(4);
 const INSTRUMENTAL_BREAK: std::time::Duration = std::time::Duration::from_secs(5);
 const SWEEP_LEAST: std::time::Duration = std::time::Duration::from_millis(180);
-// karaoke sweep ceiling
 const KARAOKE_HZ: u32 = 45;
 const KARAOKE_FRAME: std::time::Duration =
     std::time::Duration::from_nanos(1_000_000_000 / KARAOKE_HZ as u64);
 const SWEEP_STRETCH: f32 = 1.4;
 const SWEPT: f32 = 0.98;
 const LANDING: f32 = 0.2;
-// what a lane row actually takes, plus the gaps between lanes
 const LANE_GAP_REM: f32 = 0.25;
 const LANE_SLACK: f32 = 0.25;
 
@@ -103,9 +90,6 @@ enum Slot {
     Track(QueuePosition),
 }
 
-/// The row counts the queue list is built from. `manual` is how many of the `upcoming` tracks
-/// the user queued by hand. They open the list under their own header, and the rest of the
-/// source follows under Up next, both indexed into the same upcoming list.
 #[derive(Clone, Copy)]
 struct Sections {
     past: usize,
@@ -189,15 +173,12 @@ impl Sections {
     }
 }
 
-/// A place in the sheet the pointer can be over: a verse, or the melody break
-/// above it. They share a line index, so they need telling apart.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Warm {
     Verse(usize),
     Break(usize),
 }
 
-/// How near the pointer a spot is, and how far it has been pressed.
 #[derive(Clone, Copy, Default)]
 struct Touch {
     warmth: f32,
@@ -413,8 +394,6 @@ impl Aside {
         self.tab
     }
 
-    /// Whether the pointer is parked on the panel's scrollbar. Fullscreen
-    /// reads this to keep its chrome awake while the reader holds it.
     pub(crate) fn scrollbar_active(&self, cx: &App) -> bool {
         match self.tab {
             SideTab::Lyrics => self.verse_bar.read(cx).hovered(),
@@ -438,8 +417,6 @@ impl Aside {
         cx.notify();
     }
 
-    /// How far a verse has sunk under the pointer, or risen back after being let
-    /// go of.
     fn sink_progress(&self, window: &mut Window) -> f32 {
         let span = Motion::Quick.span().as_secs_f32().max(f32::EPSILON);
         let progress = (self.sank.elapsed().as_secs_f32() / span).clamp(0., 1.);
@@ -547,13 +524,11 @@ impl Aside {
         self.drifts.clear();
     }
 
-    // the panel took the wheel
     fn flown(&mut self, goal: Pixels, from: Pixels) {
         self.flying = true;
         self.flew = goal <= from;
     }
 
-    // only automatic scrolls
     fn lagged(
         &mut self,
         scroll: &ScrollHandle,
@@ -565,7 +540,6 @@ impl Aside {
         let beat = now.duration_since(self.slid).as_secs_f32().min(LAG_STALL);
         self.slid = now;
 
-        // follow the seen position
         let offset = scroll.offset().y + presentation;
         let step = offset - self.seen;
         self.seen = offset;
@@ -584,8 +558,6 @@ impl Aside {
         }
     }
 
-    // A physical spring per row. Feeding the inverse scroll delta makes each row lag behind the
-    // sheet; retaining velocity lets it settle naturally and survive a retarget without restarting.
     fn dragged(&mut self, row: usize, along: f32, drag: Drag, window: &mut Window) -> Pixels {
         let held = self.drifts.get(&row).copied();
         if held.is_none() && drag.step == px(0.) {
@@ -866,7 +838,6 @@ impl Aside {
                         .flex()
                         .items_center()
                         .gap_1()
-                        // Only where a station exists to keep the queue going.
                         .when(
                             Sonora::global(cx).session.read(cx).capabilities().radio,
                             |this| {
@@ -934,8 +905,6 @@ impl Aside {
         )
     }
 
-    /// The trip back to the now-playing row, or to the top while nothing is playing, once the
-    /// queue has drifted far enough from it to want one.
     fn recall(&self, sections: Sections, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
         if self.tab != SideTab::Queue {
             return None;
@@ -950,7 +919,6 @@ impl Aside {
         Some(self.raised(perch))
     }
 
-    /// Lifts a floating control clear of the transport a stripped aside leaves underneath it.
     fn raised(&self, perch: Div) -> Div {
         match self.titled {
             true => perch,
@@ -1006,8 +974,6 @@ impl Aside {
                 .update(cx, |bar, _| bar.remember_offset(scroll.offset().y));
         } else if self.verse_take != take {
             self.verse_take = take;
-            // Nothing was on screen before, so there is no change to play: the
-            // sheet is simply put up.
             self.resolving = self.showed;
             self.forget_verse();
             self.anchor_verse();
@@ -1024,7 +990,6 @@ impl Aside {
             _ => None,
         };
 
-        // aim before reading
         if let Some(lines) = &lines {
             let live = active_lyrics_row(lines, position);
             let focus = match self.pinning {
@@ -1098,7 +1063,6 @@ impl Aside {
                 let hazing = effects() && self.settings.read(cx).blur_lyrics() && self.pinned;
                 let blur = verse * BLUR;
                 let sharpen = self.sharpen_progress(window);
-                // with motion turned down a press is simply on or off
                 let sink = match animations {
                     true => self.sink_progress(window),
                     false => 1.,
@@ -1125,7 +1089,6 @@ impl Aside {
                     let notes_touch = self.touch(Warm::Break(index), sharpen, sink);
                     let warmth = verse_touch.warmth;
                     let depth = verse_touch.depth;
-                    // whatever the pointer rests on comes back into focus
                     let clearing = |touch: Touch, depth: f32| match (touch.waking, touch.settling) {
                         (true, _) => depth * (1. - sharpen),
                         (false, true) => depth * sharpen,
@@ -1236,7 +1199,6 @@ impl Aside {
                     let active_size = active_verse_size(verse);
                     let small = verse / active_size;
                     let big = active_size / verse;
-                    // both ways land on 1
                     let lift = match (growing, shrinking) {
                         (true, _) => small + (1. - small) * ramp(self.arrived, window),
                         (_, true) => big - (big - 1.) * ramp(self.departed, window),
@@ -1507,8 +1469,6 @@ impl Aside {
             })
             .children(body);
 
-        // A sheet only ever replaces another once, when every source has
-        // answered, and that is the one change worth showing.
         match self.resolving && ui::motion::animates(cx) {
             true => sheet
                 .with_animation(
@@ -1550,10 +1510,6 @@ impl Aside {
         self.nudged = None;
     }
 
-    /// Seeks to a verse and holds the panel on the row it was asked for. The
-    /// clock takes a moment to report the new position, and until it does the
-    /// verse being sung is still the old one, which is where the panel would
-    /// otherwise fly off to.
     fn seek_verse(&mut self, row: usize, position: std::time::Duration, cx: &mut Context<Self>) {
         self.pinning = Some(row);
         self.seek_lyrics(position, cx);
@@ -1579,8 +1535,6 @@ impl Aside {
         }
         if !self.pinned {
             self.followed = sung;
-            // Keep the reader in charge for as long as they keep moving: the timer counts from the
-            // last scroll, not from the first one.
             if self.rested != Some(resting) {
                 self.rested = Some(resting);
                 self.nudged = Some(std::time::Instant::now());
@@ -1594,8 +1548,6 @@ impl Aside {
         if sung.is_none() {
             return;
         }
-        // The rows a verse sits among change on the very frame it starts being sung, and their
-        // bounds only settle once that frame has been laid out. Aim on the next one.
         if self.followed != sung {
             self.followed = sung;
             self.aiming = true;
@@ -1610,8 +1562,6 @@ impl Aside {
         };
         self.aiming = false;
         let view = scroll.bounds();
-        // Preserve the fractional target. Spring scrolls are presented by the compositor, so the
-        // text never has to walk the raster grid while the layer is settling.
         let goal = anchored_lyrics_offset(
             view.origin.y,
             item.origin.y,
@@ -1643,15 +1593,11 @@ impl Aside {
         self.anchor = false;
     }
 
-    /// How many rows `pin` keeps above the now-playing one, so it sits a quarter of the way down.
     fn rows_above(viewport: Pixels, window: &Window, cx: &App) -> usize {
         let row = snapped(cx.theme().metrics.list_row, window);
         (viewport * PINNED_SHARE / row).round() as usize
     }
 
-    /// Where the queue rests once `pin` has placed the now-playing row, in scrolled pixels,
-    /// clamped the way gpui clamps the deferred scroll. Zero while nothing is playing, so a
-    /// recall falls back to the top, and None before the list has been laid out.
     fn resting_offset(&self, sections: Sections, window: &Window, cx: &App) -> Option<Pixels> {
         let handle = self.scroll.0.borrow().base_handle.clone();
         let viewport = handle.bounds().size.height;
@@ -1667,8 +1613,6 @@ impl Aside {
         Some(goal.clamp(Pixels::ZERO, handle.max_offset().y))
     }
 
-    /// The name and page of the collection the current track was queued from. `None` for a track
-    /// added on its own or an origin without a name, so the header shows no source.
     fn playing_from(&self, cx: &App) -> Option<(SharedString, Destination)> {
         let origin = self.playback.read(cx).origin(cx)?;
         let id = SharedString::from(origin.id.clone());
@@ -1962,7 +1906,6 @@ fn fixed_lyrics_lane(rows: &[SharedString], voice: Voice, sung: Sung) -> Div {
         }))
 }
 
-// a lane with no measured plan of its own, split on the spot
 fn loose_plan(line: &str, words: &[music::LyricsWord]) -> Wrapped {
     let parts = karaoke_parts(line, words);
     let fragments = parts
@@ -2097,16 +2040,12 @@ fn revealed(
             continue;
         };
 
-        // a wide character or a phrase timed as one word fills at an even pace;
-        // the eased curve only reads as a flourish across Latin letters
         let even = plan.evenly.get(word).copied().unwrap_or(false);
         let share = match even {
             true => progress_between(start, end, position),
             false => swept(start, end, position, last),
         };
         if share > 0. {
-            // a word covering several fragments hands each its own slice of the
-            // sweep, and the edge follows whichever reaches furthest
             let (before, whole) = plan.spans.get(index).copied().unwrap_or((px(0.), mine));
             let part = match mine > px(0.) {
                 true => ((whole * share - before) / mine).clamp(0., 1.),
@@ -2120,10 +2059,6 @@ fn revealed(
         offset += mine;
     }
 
-    // The edge keeps one soft trail the whole way across a row, no wider than
-    // the text left to reveal. Letting it harden at every word would drag the
-    // visible edge back each time, and a word can end mid-word: providers split
-    // "nothing" into "no" and "thing".
     let landing = match fade > px(0.) {
         true => ((offset - front) / fade).min(1.),
         false => 0.,
@@ -2240,7 +2175,6 @@ fn karaoke_window(
     };
     let sung = word.end.max(start);
     let end = match words.get(index + 1) {
-        // a rest after a word ends its sweep there rather than dragging it along
         Some(next) => match sung > start {
             true => next.start.max(start).min(sung),
             false => next.start.max(start),
@@ -2331,8 +2265,6 @@ fn needs_space(left: &str, right: &str) -> bool {
         )
 }
 
-/// How far along a transition started at this moment is, asking for frames while
-/// it runs.
 fn ramp(at: std::time::Instant, window: &mut Window) -> f32 {
     let span = Motion::Base.span().as_secs_f32().max(f32::EPSILON);
     let progress = (at.elapsed().as_secs_f32() / span).clamp(0., 1.);
@@ -2342,7 +2274,6 @@ fn ramp(at: std::time::Instant, window: &mut Window) -> f32 {
     ease_out_expo(progress)
 }
 
-/// Scales one line of text without touching the space between it and the next.
 fn lifted(row: Div, sung: Sung) -> Div {
     match sung.lift == 1. {
         true => row,
@@ -2386,7 +2317,6 @@ fn plain_lyrics_fragments(line: &str) -> Vec<String> {
     fragments
 }
 
-// everything a line needs to lay out and light up, measured once per width
 #[derive(Clone)]
 struct Wrapped {
     fragments: Vec<SharedString>,
@@ -2415,9 +2345,6 @@ fn lyrics_wrap_rows(
         .map(|(text, _)| SharedString::from(text.clone()))
         .collect::<Vec<_>>();
     let spoken = parts.iter().map(|(_, word)| *word).collect::<Vec<_>>();
-    // one shaped line per verse rather than one per fragment: a line of wide
-    // characters is a shaping call each otherwise, and the widths that come back
-    // this way also carry the kerning across a boundary
     let whole = SharedString::from(
         parts
             .iter()
@@ -2470,7 +2397,6 @@ fn lyrics_wrap_rows(
     })
 }
 
-// a fragment's own slice of the word it belongs to
 fn word_spans(spoken: &[usize], widths: &[Pixels]) -> Vec<(Pixels, Pixels)> {
     let words = spoken.iter().copied().max().map_or(0, |last| last + 1);
     let mut wholes = vec![px(0.); words];
@@ -2505,7 +2431,6 @@ fn evenly_filled(fragments: &[SharedString], spoken: &[usize]) -> Vec<bool> {
 }
 
 fn separable(left: &str, right: &str) -> bool {
-    // spacing ends a row
     if right.starts_with(char::is_whitespace) {
         return false;
     }
@@ -2694,7 +2619,6 @@ fn lanes_room(
         })
         .sum::<usize>();
 
-    // a lane inherits the line height of the verse, not its own text size
     let gaps = window.rem_size() * LANE_GAP_REM * lanes.len().saturating_sub(1) as f32;
 
     leading * (rows as f32 + LANE_SLACK) + gaps
@@ -2705,7 +2629,6 @@ fn wrapped_rows(text: &str, size: Pixels, width: Pixels, window: &mut Window) ->
     lyrics_wrap_rows(&parts, size, width, window).map_or(1, |wrapped| wrapped.rows.len().max(1))
 }
 
-// culling needs layout
 fn adrift(row: impl Styled + IntoElement, shift: Pixels, window: &Window) -> Div {
     let grid = snapped(shift, window);
 
@@ -2722,7 +2645,6 @@ struct Place {
     along: f32,
 }
 
-// shift is drawn, not laid out
 fn viewport_place(
     scroll: &ScrollHandle,
     row: usize,
@@ -2783,7 +2705,6 @@ fn lag_spring(along: f32) -> SpringConfig {
     )
 }
 
-// incoming rows last
 fn viewport_along(scroll: &ScrollHandle, row: usize, view: Bounds<Pixels>, downward: bool) -> f32 {
     let Some(place) = viewport_place(scroll, row, view, px(0.)) else {
         return 0.;

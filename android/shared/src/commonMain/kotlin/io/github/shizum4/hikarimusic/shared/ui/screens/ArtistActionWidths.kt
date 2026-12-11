@@ -20,7 +20,6 @@ internal fun Density.artistActionWidths(
     radioLabelWidth: Int,
     showSubscribe: Boolean,
 ): ArtistActionWidths {
-    // Budget whole pixels so independently rounded widths cannot trigger ButtonGroup overflow.
     val gapCount = if (showSubscribe) 4 else 2
     val spacing = minOf(4.dp.roundToPx(), availableWidth / gapCount)
     val contentWidth = availableWidth - spacing * gapCount

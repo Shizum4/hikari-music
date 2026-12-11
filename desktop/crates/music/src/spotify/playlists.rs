@@ -349,9 +349,6 @@ async fn edit(session: &Session, playlist_id: &str, body: &ListChanges) -> Resul
     post(session, &endpoint, body).await
 }
 
-/// Reads one page of the signed-in account's rootlist. This stands in for librespot's
-/// `get_rootlist`, which pastes the username into the path unescaped, so an account whose name
-/// holds an ö gets a 400 back.
 pub async fn rootlist_page(session: &Session, from: usize, length: usize) -> Result<Vec<u8>> {
     let endpoint = format!(
         "/playlist/v2/user/{}/rootlist?decorate=revision,attributes,length,owner,capabilities,status_code&from={from}&length={length}",

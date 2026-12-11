@@ -2,7 +2,6 @@ package io.github.shizum4.hikarimusic.shared.youtube.playback
 
 import kotlin.time.Clock
 
-/** Searchable tags and a readable timeline of the player-client attempts behind a playback failure. */
 data class PlaybackResolveSummary(
     val tags: Map<String, String>,
     val extras: Map<String, String>,

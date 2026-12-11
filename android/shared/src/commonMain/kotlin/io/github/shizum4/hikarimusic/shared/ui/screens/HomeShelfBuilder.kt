@@ -70,7 +70,6 @@ object HomeShelfBuilder {
 
             val userPlaylistIds = state.userPlaylists.map { it.id.removePrefix("VL") }.toSet()
             if (isVisible("speed_dial", text.speedDial)) {
-                // Speed Dial recommendations are drawn from the other shelves, so hiding a shelf must hide its items here too.
                 val hiddenItemIds =
                     if (includeHidden) {
                         emptySet()
@@ -530,7 +529,6 @@ private val PERSONAL_SHELF_KEYS = setOf("keep_listening", "quick_picks", "forgot
 private val GENERIC_SHELF_KEYS = setOf("new_releases", "trending", "album_charts", "community_playlists", "recap_playlists", "podcasts", "moods")
 private val GENERIC_BROWSE_PREFIXES = listOf("FEmusic_charts", "FEmusic_new_releases", "FEmusic_community", "FEmusic_moods", "FEmusic_immersive")
 
-// Shizu: recommendations built from your own taste come first, popular/charts shelves last.
 internal fun homeShelfTier(shelf: HomeShelf): Int =
     when {
         shelf.key == "speed_dial" -> 0
@@ -585,11 +583,9 @@ class HomeShelfCache {
     }
 }
 
-// Title instead of params: YouTube rotates params between loads, while shelves sharing a browse ID differ by title.
 private val HomeSection.visibilityKey: String
     get() = "section:${browseId ?: headerBrowseId ?: title}:$title"
 
-// Key format before #5195, still read so sections hidden under it stay hidden.
 private val HomeSection.legacyVisibilityKey: String
     get() = "section:${browseId ?: headerBrowseId ?: title}:${params.orEmpty()}"
 
@@ -648,7 +644,6 @@ private fun HomeSection.toHomeShelf(
                     text.editorialPlaylists,
                 ).any { section.title.equals(it, ignoreCase = true) } ||
                     section.title.startsWith("${text.similarTo} ", ignoreCase = true) ||
-                    // shortcut: Match the moment shelf by title until the home API exposes a stable browse ID.
                     section.title.endsWith(
                         " tube of the moment",
                         ignoreCase = true,

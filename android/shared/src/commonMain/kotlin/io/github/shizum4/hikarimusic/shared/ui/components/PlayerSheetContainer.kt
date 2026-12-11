@@ -153,7 +153,6 @@ internal class PlayerSheetClipShape(
             }
 
             is Outline.Generic -> {
-                // Copy instead of translating the inner shape's path, which that shape may reuse.
                 Outline.Generic(Path().apply { addPath(outline.path, rect.topLeft) }.settled())
             }
         }

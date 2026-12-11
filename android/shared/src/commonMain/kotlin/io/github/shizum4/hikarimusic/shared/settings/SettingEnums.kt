@@ -44,11 +44,9 @@ enum class SliderStyle {
     LINEAR,
     LINEAR_WAVY,
 
-    // Last, since portable settings store the ordinal.
     DEFAULT_BUFFERED,
     ;
 
-    // Draws the stock Material 3 slider; DEFAULT_BUFFERED also shades the buffered part on it.
     val isStock: Boolean get() = this == DEFAULT || this == DEFAULT_BUFFERED
 }
 
@@ -96,7 +94,6 @@ enum class LibraryFilterType(
     ;
 
     companion object {
-        // Keep stored IDs stable and map the removed Owned filter to Playlists.
         fun fromStoredValue(value: Int): LibraryFilterType? = if (value == 4) PLAYLISTS else entries.firstOrNull { it.storedValue == value }
     }
 }

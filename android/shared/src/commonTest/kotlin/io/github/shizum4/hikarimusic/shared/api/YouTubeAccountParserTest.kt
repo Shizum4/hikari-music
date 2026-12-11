@@ -13,7 +13,6 @@ class YouTubeAccountParserTest {
 
     @Test
     fun musicResponsesReportAuthenticationWithoutMainAppWebContext() {
-        // Reduced from signed-in and signed-out WEB_REMIX Home responses captured on 2026-11-25.
         for ((value, loggedOut) in listOf("0" to true, "1" to false)) {
             val response =
                 json

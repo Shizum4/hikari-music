@@ -1,6 +1,5 @@
 package io.github.shizum4.hikarimusic.android.playback
 
-/** The saved position belongs to one queue occurrence, not every copy of the same song. */
 internal class PendingQueueRestorePosition {
     private var entryKey: Long? = null
     private var positionMs: Long? = null

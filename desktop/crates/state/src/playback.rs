@@ -14,32 +14,21 @@ use music::{
 use ui::{Pin, PinKind};
 
 type Fetch = std::pin::Pin<Box<dyn Future<Output = Result<Vec<Track>>> + Send>>;
-/// A collection fetched to become the queue, with the continuation a station goes on from.
 type Gathered =
     std::pin::Pin<Box<dyn Future<Output = Result<(Vec<Track>, Option<String>)>> + Send>>;
 
-/// Why the provider will play nothing more this session. Every later load fails the same way
-/// without asking the engine again.
 #[derive(Clone, Copy, PartialEq)]
 enum Refusal {
-    /// Spotify denied an audio key for the account.
     Keys,
-    /// The provider streams only to a signed-in listener.
     SignIn,
 }
 
-/// How a load came about, which decides its debounce and whether the engine may keep its queue.
 #[derive(Clone, Copy, PartialEq)]
 enum Start {
-    /// The user chose a track.
     Pick,
-    /// The user skipped once.
     Skip,
-    /// The user is skipping repeatedly; the load waits for the skipping to stop.
     Burst,
-    /// The queue moved on by itself, so a gapless engine keeps the tail of the last track.
     Segue,
-    /// The provider turned the last load down for now and the same track is asked for again.
     Retry,
 }
 
@@ -52,29 +41,21 @@ impl Start {
     }
 }
 
-/// What the user asked for last. It moves the moment they act, while `PlaybackState` waits for
-/// the engine to confirm, so a control can follow the intent without waiting on the network.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Intent {
     Play,
     Pause,
 }
 
-/// Where fetched tracks go in the queue.
 #[derive(Clone, Copy)]
 enum QueuePlacement {
-    /// Right after the current track.
     Next,
-    /// After the tracks queued by hand, ahead of the rest of the source.
     End,
-    /// After everything, once the source has run out.
     Last,
-    /// After this many upcoming tracks; a gap past the end appends.
     Gap(usize),
 }
 
 impl QueuePlacement {
-    /// The toast key for a placement worth announcing.
     fn toast(self, source: &str) -> Option<String> {
         match self {
             Self::Next => Some(format!("toast-next-{source}")),
@@ -92,61 +73,34 @@ use crate::{AppSettings, Io, Network, Outcome, Session, SessionEvent, Target, To
 
 const POSITION_INTERVAL: Duration = Duration::from_millis(500);
 const CLOCK_SETTLE: Duration = Duration::from_secs(1);
-/// Position reports that can still arrive from before a seek: one already in the channel and
-/// one for a packet decoded before the engine read the command. A successful seek keeps the
-/// engine busy, so more than this while one is in flight means it never left the old position.
 const STALE_POSITIONS: u8 = 2;
-/// How far before a seek target the engine may land and still be shown at the target. A decoder
-/// settles on the packet holding the target, a few tens of milliseconds early at most; showing
-/// the target keeps a lyric clicked at its first word on that line, not the one before.
 const SEEK_SNAP: Duration = Duration::from_millis(100);
 const PRELOAD_BEFORE_END: Duration = Duration::from_secs(10);
 const SKIP_DEBOUNCE: Duration = Duration::from_millis(250);
 const RESTART_WINDOW: Duration = Duration::from_secs(3);
 const KEY_COOLDOWN: Duration = Duration::from_secs(1);
-/// How many loads in a row may fail before the queue stops moving on by itself and waits for
-/// play.
 const FAILURE_LIMIT: u8 = 3;
-/// The wait before a track the provider turned down for now is asked for again. Each refusal in
-/// a row doubles it, up to `THROTTLE_CAP`.
 const THROTTLE_WAIT: Duration = Duration::from_secs(2);
 const THROTTLE_CAP: Duration = Duration::from_secs(30);
-/// How many refusals in a row a track is retried through before it is held paused until play.
 const THROTTLE_LIMIT: u8 = 6;
 const RESUME_STEP: Duration = Duration::from_secs(5);
-/// How long a pause may last before play reloads the track instead of resuming the engine. What
-/// an engine holds goes stale while paused, and resuming it plays out the queued audio and then
-/// reports the track as ended. Apple's license asks for renewal 13 minutes after it is issued,
-/// and that clock starts at the load rather than the pause, so this leaves room for a long track.
 const STALE_PAUSE: Duration = Duration::from_secs(5 * 60);
 const TAPER_DB: f32 = 50.;
 const SIMILAR_LIMIT: usize = 20;
 
-/// How few tracks may be left to play before radio asks for the next batch of suggestions.
-/// Asking this early keeps the wait for the station off the gap between two tracks.
 const RADIO_LOOKAHEAD: usize = 10;
 
-/// How many continuations in a row may bring nothing the queue has not heard before the station
-/// is dropped. An empty stretch lands with the queue still short, which asks for the next one
-/// straight away, so a provider serving the same tracks over would otherwise never be let go of.
 const STATION_DRY_LIMIT: u8 = 3;
 
-/// A track the engine was asked to fetch ahead, and whether it was also lined up to follow the
-/// current one gaplessly.
 struct Preloaded {
     id: String,
     segue: bool,
 }
 
-/// The position shown between the engine's reports. It runs on wall time from `reset` and is
-/// nudged toward each report by `correct`, spread over a moment so the progress bar and the
-/// lyrics glide instead of stepping. Parked, it holds `base`.
 struct LiveClock {
     base: Duration,
     since: Option<Instant>,
-    /// Seconds still to fold in from the last report, negative when the clock was ahead.
     correction: f64,
-    /// Seconds over which the correction is folded in.
     settle: f64,
 }
 
@@ -160,7 +114,6 @@ impl LiveClock {
         }
     }
 
-    /// Puts the clock at `at`, running from now or parked there.
     fn reset(&mut self, at: Duration, running: bool) {
         self.base = at;
         self.since = running.then(Instant::now);
@@ -168,7 +121,6 @@ impl LiveClock {
         self.settle = CLOCK_SETTLE.as_secs_f64();
     }
 
-    /// Folds a reported position in without a jump.
     fn correct(&mut self, toward: Duration) {
         self.correct_at(toward, Instant::now());
     }
@@ -178,8 +130,6 @@ impl LiveClock {
         self.base = shown;
         self.since = Some(now);
         self.correction = signed_gap(toward, shown);
-        // A negative correction is spread over longer than the discrepancy itself, which keeps
-        // the clock moving forward while it converges instead of ever snapping back.
         self.settle = CLOCK_SETTLE.as_secs_f64() + self.correction.abs();
     }
 
@@ -197,7 +147,6 @@ impl LiveClock {
     }
 }
 
-/// Seconds from `from` to `to`, negative when `to` is earlier.
 fn signed_gap(to: Duration, from: Duration) -> f64 {
     match to >= from {
         true => (to - from).as_secs_f64(),
@@ -205,7 +154,6 @@ fn signed_gap(to: Duration, from: Duration) -> f64 {
     }
 }
 
-/// `base` moved by `seconds`, never below zero.
 fn shifted(base: Duration, seconds: f64) -> Duration {
     match seconds >= 0. {
         true => base.saturating_add(Duration::from_secs_f64(seconds)),
@@ -213,8 +161,6 @@ fn shifted(base: Duration, seconds: f64) -> Duration {
     }
 }
 
-/// The linear gain for a volume level, on a decibel taper that spans `TAPER_DB` and is silent
-/// at zero.
 fn gain(level: f32) -> f32 {
     match level.clamp(0., 1.) {
         level if level <= 0. => 0.,
@@ -222,30 +168,22 @@ fn gain(level: f32) -> f32 {
     }
 }
 
-/// What the engine has confirmed. `Playing` means audio is reaching the output; a track being
-/// fetched, or a seek still buffering, reads `Loading`. What the user asked for lives in
-/// `Intent` and can run ahead of this.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlaybackState {
     Idle,
     Playing,
     Paused,
     Loading,
-    /// Nothing plays and this is why, in developer English.
     Failed(String),
 }
 
-/// What other entities hear from `Playback`: history records a start, the sheet closes on an
-/// end, and scrobbling tells the provider about every pause and seek.
 pub enum PlaybackEvent {
     StartedPlayback,
     EndedPlayback,
     Paused,
-    /// The engine landed a seek, playing or paused.
     Seeked,
 }
 
-/// A one-shot request to pause after wall-clock time or when the current track ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sleep {
     After(Duration),
@@ -261,7 +199,6 @@ pub enum Repeat {
     One,
 }
 
-/// What kind of collection a queued track came from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Whence {
@@ -273,9 +210,6 @@ pub enum Whence {
     Local,
 }
 
-/// The collection a queued track came from. While one of its tracks plays, its page shows a pause
-/// button and the queue names it. Two origins are the same collection when kind and id match, and
-/// the name is only for display.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Origin {
     pub whence: Whence,
@@ -343,21 +277,15 @@ impl From<&Pin> for Origin {
     }
 }
 
-/// A station the queue was started from, and the continuation its next stretch is fetched with.
 #[derive(Clone, PartialEq)]
 struct Station {
     origin: Origin,
     next: String,
 }
 
-/// Everything the UI knows about what is playing, and the only thing that drives an engine.
-/// Holds one engine for the streaming provider and one for local files, a `Queue` for what
-/// comes next, and a clock for the position between the engine's reports. Views act through
-/// its methods; the engine answers through `on_backend_event`; nothing else touches a `Player`.
 pub struct Playback {
     pub(crate) connect_queue_route: Option<crate::connect::QueueRoute>,
     state: PlaybackState,
-    /// The last position the engine reported, or the one asked of it.
     position: Duration,
     clock: LiveClock,
     track: Option<Track>,
@@ -370,63 +298,35 @@ pub struct Playback {
     level: f32,
     normalisation: bool,
     gapless: bool,
-    /// Shared with every engine started here, so a change reaches the output without a restart.
     equalizer: Equalizer,
-    /// Crossfade and skip silence, shared the same way.
     blend: Blend,
     repeat: Repeat,
     radio: bool,
-    /// The track the current similar-tracks suggestions were drawn from.
     seeded: Option<String>,
-    /// The station the queue is playing, while the provider has more of it.
     station: Option<Station>,
-    /// The fetch of the station's next stretch; done once it lands, so one runs at a time.
     topping: Option<Task<()>>,
-    /// Continuations in a row that brought no track the queue had not already heard.
     dry: u8,
-    /// The streaming engine's event pump; dropping it stops listening.
     task: Option<Task<()>>,
     local_task: Option<Task<()>>,
-    /// The pending load, held through its debounce; a newer load cancels it.
     load: Option<Task<()>>,
-    /// The collection being fetched to start or extend the queue.
     fetch: Option<Task<()>>,
     enqueue: Option<Task<()>>,
     suggest: Option<Task<()>>,
-    /// The track the engine was asked to fetch ahead, so it is asked once.
     preloaded: Option<Preloaded>,
-    /// When the user last skipped, for telling a burst of skips from one.
     skipped: Option<Instant>,
-    /// No load goes out before this after a track failed, so a bad key cannot be hammered.
     blocked_until: Option<Instant>,
-    /// Loads that failed since audio last played or the user last chose a track.
     failures: u8,
-    /// Loads the provider turned down for now since audio last played or the user last picked a
-    /// track. It sets how long the next retry waits.
     throttles: u8,
-    /// When the engine last reported a pause. It is wall-clock time so a suspend counts toward
-    /// `STALE_PAUSE`, and a clock set back counts as stale.
     paused_at: Option<SystemTime>,
     refused: Option<Refusal>,
-    /// Where the restored track resumes. Set until the engine has it ready or the user plays.
     resume_at: Option<Duration>,
-    /// The seek the engine is carrying out while playing. One is in flight at a time: the clock
-    /// waits at its target until the engine reports audio from there, and position reports
-    /// from before it are ignored.
     seek_in_flight: Option<Duration>,
-    /// The latest seek asked for while one was in flight. It goes out when that one lands, so
-    /// a burst of seeks costs the engine two rather than one per click.
     seek_next: Option<Duration>,
-    /// Position reports seen while a seek is in flight.
     stale_positions: u8,
-    /// Where the last seek asked to go, until the engine reports where it landed.
     seek_target: Option<Duration>,
     intent: Intent,
-    /// Whether the engine holds the restored track paused at `resume_at`, so play is instant.
     resume_ready: bool,
-    /// Whether playback stopped on a stale session and continues once it reconnects.
     awaiting_reconnect: bool,
-    /// The position last written to settings for resuming.
     stored: Duration,
     sleep: Option<Sleep>,
     sleep_task: Option<Task<()>>,
@@ -566,14 +466,12 @@ impl Playback {
             sleep_task: None,
             open: None,
         };
-        // Start the local engine at startup so files can play before the first scan.
         if let Some(factory) = playback.session.read(cx).local_playback() {
             playback.start_local_engine(factory, cx);
         }
         playback
     }
 
-    /// Plays a track the user picked, from its start.
     pub fn play(&mut self, track: &Track, cx: &mut Context<Self>) {
         if !self.connect_queue_route.as_ref().is_some_and(|route| route.start(std::slice::from_ref(track), 0)) {
             self.play_remote(track, cx);
@@ -605,7 +503,6 @@ impl Playback {
         cx.notify();
     }
 
-    /// The engine a track id belongs to: local files have their own.
     fn engine_for(&self, id: &str) -> Option<&dyn Player> {
         match music::is_local_id(id) {
             true => self.local_engine.as_deref(),
@@ -618,15 +515,12 @@ impl Playback {
         self.engine_for(self.source_id.as_deref()?)
     }
 
-    /// The playing engine's spectrum, set to hear the track before or after the volume as the
-    /// visualizer setting asks.
     pub fn spectrum(&self, cx: &App) -> Option<Spectrum> {
         let spectrum = self.active_engine()?.spectrum()?;
         spectrum.set_absolute(self.settings.read(cx).visualizer_absolute());
         Some(spectrum)
     }
 
-    /// Pauses the engine the new track does not belong to, so the two never sound at once.
     fn silence_other(&self, id: &str) {
         let other = match music::is_local_id(id) {
             true => self.engine.as_deref(),
@@ -643,8 +537,6 @@ impl Playback {
             && !music::spotify::is_track_id(id)
     }
 
-    /// Fetches a track ahead, as when the pointer rests on its row, so playing it starts at
-    /// once. Asked once per track; the current track is never preloaded.
     pub fn preload(&mut self, track: &Track, cx: &App) {
         self.preload_internal(track, false, cx);
     }
@@ -690,9 +582,6 @@ impl Playback {
         self.load_from(track, Duration::ZERO, start, cx);
     }
 
-    /// Loads a track to play from `at`, after the debounce `start` asks for. The state reads
-    /// Loading from here until the engine reports audio; a refusal or an unplayable track fails
-    /// without reaching the engine.
     fn load_from(&mut self, track: &Track, at: Duration, start: Start, cx: &mut Context<Self>) {
         let Some(id) = track.id.clone() else {
             return self.failed(format!("{} has no track id", track.name), cx);
@@ -789,7 +678,6 @@ impl Playback {
         }));
     }
 
-    /// Replaces the queue with `tracks` and plays the one at `index`.
     pub fn start(
         &mut self,
         tracks: Vec<Track>,
@@ -805,7 +693,6 @@ impl Playback {
         self.begin(tracks, index, origin, cx);
     }
 
-    /// Starts the queue received from another device in its existing play order.
     pub(crate) fn start_transferred(
         &mut self,
         tracks: Vec<Track>,
@@ -823,7 +710,6 @@ impl Playback {
         self.play_remote(&track, cx);
     }
 
-    /// Plays playlists in order. Other contexts use the current shuffle setting.
     pub fn start_any(
         &mut self,
         tracks: Vec<Track>,
@@ -835,7 +721,6 @@ impl Playback {
         self.start(tracks, index, origin, cx);
     }
 
-    /// Turn shuffle on and start the tracks from a random playable one.
     pub fn shuffle_any(
         &mut self,
         tracks: Vec<Track>,
@@ -854,7 +739,6 @@ impl Playback {
         }
     }
 
-    /// Which of `tracks` a collection opens with.
     fn opener(&self, tracks: &[Track], cx: &Context<Self>) -> Option<usize> {
         let playable = tracks
             .iter()
@@ -868,7 +752,6 @@ impl Playback {
         }
     }
 
-    /// Plays `seed` now and fills the queue behind it with its radio once that arrives.
     pub fn play_radio(&mut self, seed: &Track, cx: &mut Context<Self>) {
         if self.connect_queue_route.as_ref().is_some_and(|route| route.start(std::slice::from_ref(seed), 0)) {
             return;
@@ -917,8 +800,6 @@ impl Playback {
         }));
     }
 
-    /// Starts a station from its seed alone, the way a pinned radio is played: its first
-    /// stretch is the queue, the seed at the front, and its continuation is kept.
     fn play_radio_of(&mut self, origin: Origin, cx: &mut Context<Self>) {
         let id = origin.id.clone();
         self.gather(origin, cx, move |client| {
@@ -930,7 +811,6 @@ impl Playback {
         });
     }
 
-    /// Appends a track, or starts playing it when nothing is queued.
     pub fn enqueue(&mut self, track: Track, cx: &mut Context<Self>) {
         if self.route_connect_queue(std::slice::from_ref(&track), false) {
             return;
@@ -959,8 +839,6 @@ impl Playback {
         Toasts::linked(Outcome::Done, "toast-next-track", name, target, cx);
     }
 
-    /// Queues `tracks` from `origin` after the ones queued by hand, or starts playing them when
-    /// nothing is queued. `origin` is `None` for tracks the user picked one by one.
     pub fn enqueue_all(
         &mut self,
         tracks: Vec<Track>,
@@ -1013,7 +891,6 @@ impl Playback {
         }
     }
 
-    /// Queues a track after everything already lined up, or starts playing it when nothing is.
     pub fn play_last(&mut self, track: Track, cx: &mut Context<Self>) {
         if self.queue.read(cx).current().is_none() {
             self.begin(vec![track], 0, None, cx);
@@ -1043,10 +920,6 @@ impl Playback {
             .update(cx, |queue, cx| queue.append_last_all(tracks, origin, cx));
     }
 
-    /// Opens paths handed in from the OS (a file-association launch or hand-off). A single file
-    /// plays right away, since picking one is a request to hear it now; several play next,
-    /// right after whatever is already playing, whichever provider it came from — or start right
-    /// away if nothing is.
     pub fn open_paths(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         if paths.is_empty() {
             return;
@@ -1104,8 +977,6 @@ impl Playback {
         });
     }
 
-    /// Fetches a pinned collection and inserts it `gap` tracks ahead, or at the end. A pinned
-    /// song goes in on its own, without an origin.
     pub fn enqueue_pin(&mut self, pin: &Pin, gap: Option<usize>, cx: &mut Context<Self>) {
         let placement = QueuePlacement::Gap(gap.unwrap_or(usize::MAX));
         let id = pin.id.clone();
@@ -1314,9 +1185,6 @@ impl Playback {
         }
     }
 
-    /// Whether the provider that owns `id` can seed a station. Without one there is nothing to
-    /// keep a queue going, so the radio paths leave it alone rather than asking and getting
-    /// nothing back.
     fn stations(&self, id: &str, cx: &Context<Self>) -> bool {
         self.session
             .read(cx)
@@ -1324,9 +1192,6 @@ impl Playback {
             .radio
     }
 
-    /// Fetches tracks for the queue on the tokio runtime and places them on arrival. One fetch
-    /// at a time; a second request while one runs is dropped. The tracks keep `origin` as the
-    /// collection they were queued from.
     fn enqueue_from<F>(
         &mut self,
         source: &'static str,
@@ -1372,14 +1237,10 @@ impl Playback {
         }));
     }
 
-    /// The collection the current track was queued from. `None` when the user added it on its
-    /// own.
     pub fn origin<'a>(&self, cx: &'a App) -> Option<&'a Origin> {
         self.queue.read(cx).origin()
     }
 
-    /// What a play button for `origin` shows, read like `control`. `None` when the current track
-    /// came from somewhere else, so pressing it starts `origin` afresh.
     pub fn playing_from(&self, origin: &Origin, cx: &App) -> Option<bool> {
         match self.origin(cx) == Some(origin) {
             true => self.control(),
@@ -1387,16 +1248,12 @@ impl Playback {
         }
     }
 
-    /// Drops the station the queue was playing, continuation and fetch alike, once the queue
-    /// is something else.
     fn leave_station(&mut self) {
         self.station = None;
         self.topping = None;
         self.dry = 0;
     }
 
-    /// Hands a fetched collection to the queue, every track tagged with `origin`, and plays the
-    /// chosen one.
     fn begin(
         &mut self,
         tracks: Vec<Track>,
@@ -1414,9 +1271,6 @@ impl Playback {
         self.play_remote(&track, cx);
     }
 
-    /// Fetches a collection and starts the queue from it, keeping the continuation if it is a
-    /// station. Shows Loading only when nothing plays yet, so a failure mid-playback is logged
-    /// rather than shown.
     fn gather<F>(&mut self, origin: Origin, cx: &mut Context<Self>, tracks: F)
     where
         F: FnOnce(Arc<dyn MusicApi>) -> Gathered + Send + 'static,
@@ -1457,14 +1311,12 @@ impl Playback {
         }));
     }
 
-    /// Skips to the next playable track.
     pub fn next(&mut self, cx: &mut Context<Self>) {
         self.fetch = None;
         let start = self.burst();
         self.follow_queue(start, cx);
     }
 
-    /// Removing tracks from queue
     pub fn remove_from_queue(&mut self, ids: &[String], cx: &mut Context<Self>) {
         let current_removed = self
             .queue
@@ -1477,8 +1329,6 @@ impl Playback {
         self.next(cx);
     }
 
-    /// Notes a skip and says whether it is part of a burst, which loads only once the skipping
-    /// stops.
     fn burst(&mut self) -> Start {
         let now = Instant::now();
         let rapid = self
@@ -1491,8 +1341,6 @@ impl Playback {
         }
     }
 
-    /// Lines the next track up behind the current one once it is near its end, so a gapless
-    /// engine can join them. An engine that fetched it already only queues it here.
     fn preload_next(&mut self, position: Duration, cx: &Context<Self>) {
         let Some(duration) = self.track.as_ref().map(|track| track.duration) else {
             return;
@@ -1506,8 +1354,6 @@ impl Playback {
         self.preload_upcoming(true, cx);
     }
 
-    /// Asks the engine to fetch the track that plays after this one. With `segue` it is also
-    /// lined up to follow gaplessly, which waits for the end because the queue can still change.
     fn preload_upcoming(&mut self, segue: bool, cx: &Context<Self>) {
         let next = match self.repeat != Repeat::One {
             true => self.queue.read(cx).upcoming().next().cloned(),
@@ -1536,7 +1382,6 @@ impl Playback {
         }
     }
 
-    /// Plays one of the suggested similar tracks, making the suggestions the queue.
     pub fn play_similar(&mut self, index: usize, cx: &mut Context<Self>) {
         self.fetch = None;
         let Some(track) = self
@@ -1556,18 +1401,10 @@ impl Playback {
         cx.notify();
     }
 
-    /// The track the suggestions are drawn from, which is whatever is playing. It is the track
-    /// the listener chose and it is playable by definition, so a station is never seeded from
-    /// something at the end of the queue that will be skipped for being unavailable.
     fn seed(&self, cx: &Context<Self>) -> Option<Track> {
         self.queue.read(cx).current().cloned()
     }
 
-    /// Fetches the station's next stretch once fewer than `RADIO_LOOKAHEAD` tracks are left to
-    /// play, so the queue never reaches its end while the provider has more. What the queue
-    /// has already heard is left out. The station is the queue itself, so it goes on whether
-    /// or not radio suggestions are on; a fetch that fails drops the continuation and hands the
-    /// end of the queue back to `advance` through `stranded`.
     fn continue_station(&mut self, cx: &mut Context<Self>) {
         if self.topping.is_some() || self.queue.read(cx).upcoming().len() >= RADIO_LOOKAHEAD {
             return;
@@ -1629,9 +1466,6 @@ impl Playback {
         }));
     }
 
-    /// Picks playback back up when the station that was covering the end of the queue stops
-    /// answering, by putting the track that ended through `advance` again, which is where radio
-    /// takes over. Does nothing while anything is still playing or waiting to.
     fn stranded(&mut self, cx: &mut Context<Self>) {
         if self.track.is_some() || self.queue.read(cx).has_next() {
             return;
@@ -1640,10 +1474,6 @@ impl Playback {
         self.advance(ended, cx);
     }
 
-    /// Fills the suggestions from the current track's radio when radio is on and there are
-    /// none, and tops them up once fewer than `RADIO_LOOKAHEAD` tracks are left to play, so the
-    /// next batch has arrived long before the queue reaches it. What is already queued is left
-    /// out, and the provider's best `SIMILAR_LIMIT` of the rest are kept.
     fn suggest_similar(&mut self, cx: &mut Context<Self>) {
         if !self.radio {
             return;
@@ -1701,7 +1531,6 @@ impl Playback {
         self.repeat
     }
 
-    /// Switches the repeat mode and remembers it in settings.
     pub fn set_repeat(&mut self, repeat: Repeat, cx: &mut Context<Self>) {
         if self.repeat == repeat {
             return;
@@ -1721,8 +1550,6 @@ impl Playback {
         self.set_repeat(repeat, cx);
     }
 
-    /// A binary on/off flip for surfaces (tray, dock menu) that do not fit the three-way
-    /// cycle the player bar's button drives; `One` counts as on and flips straight to `Off`.
     pub fn toggle_repeat(&mut self, cx: &mut Context<Self>) {
         let repeat = match self.repeat {
             Repeat::Off => Repeat::All,
@@ -1731,8 +1558,6 @@ impl Playback {
         self.set_repeat(repeat, cx);
     }
 
-    /// Decides what follows a track that ended: the same one on repeat-one, the queue's start
-    /// on repeat-all, more radio when it is on and the queue ran out, else the next in line.
     fn advance(&mut self, ended: Option<Track>, cx: &mut Context<Self>) {
         match self.repeat {
             Repeat::One => match ended {
@@ -1745,7 +1570,6 @@ impl Playback {
                     self.follow_after(track, Start::Segue, cx);
                 }
             }
-            // The station's next stretch is on its way; playing resumes when it lands.
             _ if self.topping.is_some() && !self.queue.read(cx).has_next() => {
                 self.fetch = None;
             }
@@ -1767,7 +1591,6 @@ impl Playback {
         self.follow_queue(Start::Segue, cx);
     }
 
-    /// Appends the seed's radio to the queue and moves on, or just moves on if it fails.
     fn extend_radio(&mut self, seed: &Track, cx: &mut Context<Self>) {
         let Some(id) = seed.id.clone() else {
             return self.next(cx);
@@ -1808,8 +1631,6 @@ impl Playback {
         self.load_after(&track, start, cx);
     }
 
-    /// The next playable track the queue has, dropping the ones that are not. Reaching the
-    /// suggestions means radio has taken over from the station the queue was playing.
     fn playable_next(&mut self, cx: &mut Context<Self>) -> Option<Track> {
         loop {
             let suggested = self.queue.read(cx).next_is_suggested();
@@ -1838,8 +1659,6 @@ impl Playback {
         self.track.is_some() || self.queue.read(cx).has_previous()
     }
 
-    /// Whether the previous button restarts the track rather than going back: a few seconds
-    /// in, or nothing to go back to.
     fn restarts(&self, cx: &App) -> bool {
         self.track.is_some()
             && (self.live_position() > RESTART_WINDOW || !self.queue.read(cx).has_previous())
@@ -1879,8 +1698,6 @@ impl Playback {
         self.load_after(&track, Start::Pick, cx);
     }
 
-    /// Plays on. A restored track the engine does not hold yet, or one paused for longer than
-    /// `STALE_PAUSE`, is loaded afresh at its position.
     pub fn resume(&mut self, cx: &mut Context<Self>) {
         self.intent = Intent::Play;
         if let Some(at) = self.resume_at {
@@ -1914,8 +1731,6 @@ impl Playback {
         self.load_from(&track, at, Start::Pick, cx);
     }
 
-    /// Has the engine fetch the restored track and hold it paused at `resume_at`, so the first
-    /// play is instant. Until it says so, play loads the track instead.
     fn prepare_resume(&mut self, cx: &mut Context<Self>) {
         self.resume_ready = false;
         let Some(at) = self.resume_at else {
@@ -1950,8 +1765,6 @@ impl Playback {
         cx.notify();
     }
 
-    /// Restores the last session's track and queue from settings, paused where it stopped.
-    /// Only when nothing is playing or queued, and only for the provider that saved it.
     fn adopt(&mut self, cx: &mut Context<Self>) {
         if self.track.is_some() || !self.queue.read(cx).is_empty() {
             return;
@@ -1982,7 +1795,6 @@ impl Playback {
         self.prepare_resume(cx);
     }
 
-    /// Writes the position to settings for resuming, every few seconds or when `force`d.
     fn remember(&mut self, force: bool, cx: &mut Context<Self>) {
         let position = self.position;
         if !force && position.abs_diff(self.stored) < RESUME_STEP {
@@ -2013,7 +1825,6 @@ impl Playback {
         self.sleep
     }
 
-    /// Replaces the active sleep request, dropping its timer task when cancelled or superseded.
     pub fn set_sleep(&mut self, sleep: Option<Sleep>, cx: &mut Context<Self>) {
         self.sleep = sleep;
         self.sleep_task = match sleep {
@@ -2044,8 +1855,6 @@ impl Playback {
         self.prepare_resume(cx);
     }
 
-    /// Moves to the next playable track and holds it paused without fetching it, so play loads
-    /// it then. Leaves nothing loaded when the queue has run out.
     fn hold_next(&mut self, cx: &mut Context<Self>) {
         self.fetch = None;
         self.track = self.playable_next(cx);
@@ -2056,8 +1865,6 @@ impl Playback {
         }
     }
 
-    /// Keeps the current track paused at `at` without asking the engine for it, so play loads
-    /// it from there.
     fn hold(&mut self, at: Duration, cx: &mut Context<Self>) {
         self.intent = Intent::Pause;
         self.state = PlaybackState::Paused;
@@ -2068,15 +1875,10 @@ impl Playback {
         cx.notify();
     }
 
-    /// Whether the user wants the current track playing, whatever the engine has managed so
-    /// far. A transport control reads this; anything that follows the sound reads `state`.
     pub fn wants_playing(&self) -> bool {
         self.intent == Intent::Play && self.track.is_some()
     }
 
-    /// What a play button for the current track shows. `Some(true)` is pause and `Some(false)`
-    /// is play, and pressing either goes to `toggle_play`. `None` means nothing is loaded that a
-    /// press could resume, so the button starts its tracks instead.
     pub fn control(&self) -> Option<bool> {
         self.has_active_playback().then(|| self.wants_playing())
     }
@@ -2087,13 +1889,10 @@ impl Playback {
             Whence::Playlist => self.play_playlist_of(origin, cx),
             Whence::Artist => self.play_artist_of(origin, cx),
             Whence::Radio => self.play_radio_of(origin, cx),
-            // the table plays these
             Whence::Saved | Whence::Local => {}
         }
     }
 
-    /// The play button of a collection page: pauses or resumes when the queue came from it,
-    /// starts it otherwise.
     pub fn toggle_origin(&mut self, origin: &Origin, cx: &mut Context<Self>) {
         match self.playing_from(origin, cx) {
             Some(_) => self.toggle_play(cx),
@@ -2101,9 +1900,6 @@ impl Playback {
         }
     }
 
-    /// Moves to `position`. While playing, the clock parks there until the engine reports
-    /// audio from it, and a second seek meanwhile waits for the first to land. A restored track
-    /// not yet held by the engine only moves its resume point.
     pub fn seek(&mut self, position: Duration, cx: &mut Context<Self>) {
         if self.resume_at.is_some() {
             self.resume_at = Some(position);
@@ -2121,9 +1917,6 @@ impl Playback {
         if self.active_engine().is_none() {
             return;
         }
-        // The clock parks at the target; the engine's Seeked starts it again once audio from
-        // there is playing. A loading or paused engine takes the seek at once and reports the
-        // position with its Playing, so only a playing one needs the seek tracked.
         self.position = position;
         self.clock.reset(position, false);
         self.seek_target = Some(position);
@@ -2145,8 +1938,6 @@ impl Playback {
         }
     }
 
-    /// The position to show for where the engine reports it landed: the seek target itself
-    /// when the engine stopped just short of it on a packet boundary.
     fn landed(&mut self, at: Duration) -> Duration {
         match self.seek_target.take() {
             Some(target) if at < target && target - at < SEEK_SNAP => target,
@@ -2154,14 +1945,12 @@ impl Playback {
         }
     }
 
-    /// Sends the seek that queued up behind the one that just landed.
     fn follow_up_seek(&mut self, cx: &mut Context<Self>) {
         if let Some(next) = self.seek_next.take() {
             self.seek(next, cx);
         }
     }
 
-    /// Seeks to a share of the track, as the progress bar asks.
     pub fn seek_fraction(&mut self, fraction: f32, cx: &mut Context<Self>) {
         let Some(total) = self
             .track
@@ -2180,12 +1969,10 @@ impl Playback {
         &self.state
     }
 
-    /// The position as last reported or asked for. It only moves on events.
     pub fn position(&self) -> Duration {
         self.position
     }
 
-    /// The position right now: the clock while playing, else `position`. Never past the end.
     pub fn live_position(&self) -> Duration {
         let live = match self.state == PlaybackState::Playing {
             true => self.clock.now(),
@@ -2201,7 +1988,6 @@ impl Playback {
         self.track.as_ref()
     }
 
-    /// How far through the track `position` is, from 0 to 1.
     pub fn progress(&self) -> f32 {
         let Some(total) = self.track.as_ref().map(|track| track.duration) else {
             return 0.;
@@ -2216,7 +2002,6 @@ impl Playback {
         matches!(self.state, PlaybackState::Loading)
     }
 
-    /// Whether a track is loaded, whatever it is doing.
     fn has_active_playback(&self) -> bool {
         self.track.is_some()
             && matches!(
@@ -2259,8 +2044,6 @@ impl Playback {
         self.equalizer.gains()
     }
 
-    /// Turns the equalizer on or off. The engines pick the change up on their next frame and
-    /// glide to it, so no restart and no click.
     pub fn set_equalizer(&mut self, on: bool, cx: &mut Context<Self>) {
         self.equalizer.set_enabled(on);
         self.settings
@@ -2275,7 +2058,6 @@ impl Playback {
         cx.notify();
     }
 
-    /// Moves one band, leaving the rest of the curve as it is.
     pub fn set_equalizer_gain(&mut self, band: usize, gain: f32, cx: &mut Context<Self>) {
         let mut gains = self.equalizer.gains();
         let Some(slot) = gains.get_mut(band) else {
@@ -2285,12 +2067,10 @@ impl Playback {
         self.set_equalizer_gains(&gains, cx);
     }
 
-    /// Crossfade length in seconds, 0 for off.
     pub fn crossfade(&self) -> u32 {
         self.blend.crossfade_secs()
     }
 
-    /// Sets the crossfade, which applies from the next track change without a restart.
     pub fn set_crossfade(&mut self, secs: u32, cx: &mut Context<Self>) {
         self.blend.set_crossfade(secs);
         let secs = self.blend.crossfade_secs();
@@ -2303,7 +2083,6 @@ impl Playback {
         self.blend.skip_silence()
     }
 
-    /// Turns skip silence on or off, from the next track or seek on.
     pub fn set_skip_silence(&mut self, on: bool, cx: &mut Context<Self>) {
         self.blend.set_skip_silence(on);
         self.settings
@@ -2331,13 +2110,10 @@ impl Playback {
         self.restart_engine(cx);
     }
 
-    /// Whether the current track plays through the local engine.
     fn local_active(&self) -> bool {
         self.track.is_some() && self.source_id.as_deref().is_some_and(music::is_local_id)
     }
 
-    /// Rebuilds the streaming engine after a setting it was configured with changed, resuming
-    /// where it was unless a local track is playing.
     fn restart_engine(&mut self, cx: &mut Context<Self>) {
         let playback = match self.engine.is_some() {
             true => self.session.read(cx).playback(),
@@ -2353,8 +2129,6 @@ impl Playback {
         }
     }
 
-    /// Rebuilds the engine of the current track on the new default audio device and reloads
-    /// the track where the clock stood.
     fn restart_output(&mut self, cx: &mut Context<Self>) {
         let Some(track) = self.track.clone() else {
             return;
@@ -2385,8 +2159,6 @@ impl Playback {
         self.load_from(&track, at, Start::Pick, cx);
     }
 
-    /// Whether a track's failure is the session having gone stale, in which case the session
-    /// reconnects and playback continues from `rebind`.
     fn ask_for_reconnect(&mut self, cx: &mut Context<Self>) -> bool {
         if self.track.is_none() {
             return false;
@@ -2397,8 +2169,6 @@ impl Playback {
         self.awaiting_reconnect
     }
 
-    /// Moves playback onto a fresh engine, as after a reconnect, and resumes where it was if it
-    /// was playing or waiting to.
     fn rebind(&mut self, playback: Arc<dyn PlaybackFactory>, cx: &mut Context<Self>) {
         let resume = self.state == PlaybackState::Playing || self.awaiting_reconnect;
         self.awaiting_reconnect = false;
@@ -2416,7 +2186,6 @@ impl Playback {
         }
     }
 
-    /// Builds the streaming engine and starts pumping its events.
     fn start_engine(&mut self, playback: Arc<dyn PlaybackFactory>, cx: &mut Context<Self>) {
         let config = PlaybackConfig {
             normalisation: self.normalisation,
@@ -2456,7 +2225,6 @@ impl Playback {
         self.prepare_resume(cx);
     }
 
-    /// Pumps an engine's events into `on_backend_event` until the engine is dropped.
     fn listen(&mut self, mut events: Box<dyn PlaybackEvents>, local: bool, cx: &mut Context<Self>) {
         let task = Some(cx.spawn(async move |this, cx| {
             while let Some(event) = events.next().await {
@@ -2474,9 +2242,6 @@ impl Playback {
         }
     }
 
-    /// Applies what an engine reports. Events from the engine not playing the current track,
-    /// or about another track, are dropped, so a late event from a previous load cannot move
-    /// the clock.
     fn on_backend_event(&mut self, event: BackendEvent, local: bool, cx: &mut Context<Self>) {
         if local != self.local_active() {
             return;
@@ -2488,8 +2253,6 @@ impl Playback {
             return;
         }
         match event {
-            // A Loading with the current id is the engine restarting the load at a seek
-            // target, so a seek queued behind it must survive.
             BackendEvent::Position { .. }
             | BackendEvent::Length { .. }
             | BackendEvent::Downloaded { .. }
@@ -2646,8 +2409,6 @@ impl Playback {
         cx.notify();
     }
 
-    /// Drops the streaming engine and everything derived from its session on sign-out. A local
-    /// track keeps playing.
     fn teardown(&mut self, cx: &mut Context<Self>) {
         self.task = None;
         self.engine = None;
@@ -2683,16 +2444,12 @@ impl Playback {
         cx.notify();
     }
 
-    /// Stops with a reason the UI can show.
     fn failed(&mut self, problem: String, cx: &mut Context<Self>) {
         log::error!("playback: {problem}");
         self.state = PlaybackState::Failed(problem);
         cx.notify();
     }
 
-    /// Asks for the current track again after the provider turned it down for now. The wait
-    /// doubles with each refusal in a row and only the first one toasts. Past `THROTTLE_LIMIT`,
-    /// or once the user has paused, the track is held until play.
     fn throttled(&mut self, cx: &mut Context<Self>) {
         let Some(track) = self.track.clone() else {
             return;
@@ -2729,9 +2486,6 @@ impl Playback {
         self.load_from(&track, at, Start::Retry, cx);
     }
 
-    /// Turns down a track that has to be streamed while the network is gone. Whatever plays
-    /// keeps playing, since a local file needs nothing, and only a track the user picked says
-    /// so out loud: the queue moving on by itself would otherwise toast once a track.
     fn unreachable(&mut self, start: Start, cx: &mut Context<Self>) {
         log::warn!("playback: nothing streams while the network is gone");
         if start == Start::Pick {
@@ -2739,7 +2493,6 @@ impl Playback {
         }
     }
 
-    /// Records that the provider wants a signed-in listener and stops until sign-in.
     fn gate(&mut self, cx: &mut Context<Self>) {
         let first = self.refused.is_none();
         self.refused = Some(Refusal::SignIn);
@@ -2768,7 +2521,6 @@ impl Playback {
         cx.notify();
     }
 
-    /// Records that Spotify denied an audio key and stops for the rest of the session.
     fn refuse(&mut self, cx: &mut Context<Self>) {
         let first = self.refused.is_none();
         self.refused = Some(Refusal::Keys);
@@ -2789,7 +2541,6 @@ impl Playback {
     }
 }
 
-/// Keeps the playable tracks that are not among `heard`, the ids a queue already holds.
 fn unheard(tracks: &mut Vec<Track>, heard: &HashSet<String>) {
     tracks.retain(|track| {
         track.playable
@@ -2807,7 +2558,6 @@ fn song_target(track: &Track) -> Option<Target> {
         .map(|id| Target::Song(SharedString::from(id.to_owned())))
 }
 
-/// How long to wait before the retry that follows the `throttles`th refusal in a row.
 fn throttle_wait(throttles: u8) -> Duration {
     let doublings = u32::from(throttles.saturating_sub(1)).min(8);
     THROTTLE_WAIT

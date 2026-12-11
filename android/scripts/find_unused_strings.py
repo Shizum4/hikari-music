@@ -61,7 +61,6 @@ def audit(root: Path) -> dict:
         if "\0" in content:
             continue
         relative = str(path.relative_to(root))
-        # Do not let declarations or translation prose protect their own names.
         if path in catalog_paths:
             content = "\n".join(XML_REFERENCE.findall(content))
         for name in base - references.keys():
@@ -130,7 +129,6 @@ def prune_xml(data: bytes, names: set[str]) -> bytes:
 
 
 def apply(root: Path, names: set[str]) -> list[str]:
-    # Locale catalogs belong to Weblate; editing them here makes its rebase conflict.
     path = root / CATALOG / "values/strings.xml"
     original = path.read_bytes()
     updated = prune_xml(original, names)

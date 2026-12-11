@@ -22,8 +22,6 @@ pub(crate) struct SearchPopup {
 }
 
 impl SearchPopup {
-    /// `restore` is the handle the popup hands focus back to when it closes, which the
-    /// owning view has to track on an element it always draws.
     pub(crate) fn new(
         hint: &'static str,
         watcher: EntityId,
@@ -58,10 +56,6 @@ impl SearchPopup {
         self.scrollbar.read(cx).scroll().scroll_to_item(0);
     }
 
-    /// Follows the popover's open state: the search input takes focus while the popup
-    /// is open and gives it back to `restore` on close. Without that hand back focus
-    /// stays on an input that is no longer drawn, which leaves the dispatch path empty,
-    /// so an action raised by a later click reaches no handler at all.
     pub(crate) fn sync(
         &self,
         open: bool,
@@ -84,8 +78,6 @@ impl SearchPopup {
         }
     }
 
-    /// Moves the cursor to `selected` and scrolls it into view, for when the
-    /// list changes under an open popup; `None` goes back to the top.
     pub(crate) fn place(&self, selected: Option<usize>, cx: &App) {
         let selected = selected.unwrap_or_default();
         self.cursor.set(selected);

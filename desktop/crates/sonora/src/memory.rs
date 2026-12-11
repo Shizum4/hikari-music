@@ -3,22 +3,14 @@ use std::time::{Duration, Instant};
 use gpui::App;
 use state::Sonora;
 
-/// How often freed heap pages go back to the kernel. The first time comes after half of it, while
-/// startup is still settling.
 const INTERVAL: Duration = Duration::from_secs(10);
-/// When clean file pages are shed after launch: once the renderer and drivers are up, again once
-/// the first screen has loaded, and once more after the first minute.
 const FIRST_SHEDS: [Duration; 3] = [
     Duration::from_secs(5),
     Duration::from_secs(15),
     Duration::from_secs(60),
 ];
-/// How often clean file pages are shed after the first time.
 const SHED_EVERY: Duration = Duration::from_secs(600);
 
-/// Caps glibc at two malloc arenas and sends every block of 256 KiB or more straight to mmap.
-/// Without it each of the many worker threads keeps its own fragmented arena, and freed decode
-/// buffers stay resident. Call it first thing in `main`, before any thread exists.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 pub fn tune() {
     unsafe {
@@ -34,12 +26,6 @@ pub fn tune() {}
 const NVIDIA_ICD: &str = "/usr/share/vulkan/icd.d/nvidia_icd.json";
 const NVIDIA_EGL: &str = "/usr/share/glvnd/egl_vendor.d/10_nvidia.json";
 
-/// On a machine whose only GPU runs the NVIDIA driver, points the Vulkan loader and glvnd at
-/// NVIDIA alone. GPUI asks for Vulkan and GL adapters, so otherwise every installed ICD is
-/// loaded too: Mesa's radeon ICD maps libLLVM (~25 MiB) and Mesa EGL maps libgallium, for
-/// adapters that can never be picked. A user-set value always wins. Call it before any thread
-/// exists.
-/// shortcut: hybrid laptops (iGPU + NVIDIA) are left alone, the compositor may run on the iGPU.
 #[cfg(target_os = "linux")]
 pub fn only_gpu_driver() {
     if !nvidia_only(std::path::Path::new("/sys/class/drm")) {
@@ -51,7 +37,6 @@ pub fn only_gpu_driver() {
         ("__EGL_VENDOR_LIBRARY_FILENAMES", NVIDIA_EGL),
     ] {
         if std::env::var_os(key).is_none() && std::path::Path::new(file).exists() {
-            // Safe: called first thing in main, before any other thread reads the environment.
             unsafe { std::env::set_var(key, file) };
         }
     }
@@ -60,7 +45,6 @@ pub fn only_gpu_driver() {
 #[cfg(not(target_os = "linux"))]
 pub fn only_gpu_driver() {}
 
-/// Whether every `card*` under `drm` is bound to the `nvidia` driver, and there is one.
 #[cfg(target_os = "linux")]
 fn nvidia_only(drm: &std::path::Path) -> bool {
     let Ok(entries) = std::fs::read_dir(drm) else {
@@ -87,10 +71,6 @@ fn nvidia_only(drm: &std::path::Path) -> bool {
     !drivers.is_empty() && drivers.iter().all(|driver| driver == "nvidia")
 }
 
-/// Gives freed heap and clean file pages back to the kernel every `INTERVAL`, but only while
-/// nobody is watching the window. A trim holds a malloc arena locked while it walks the heap and
-/// every page it returns faults back in on the next allocation, so a trim under an animating
-/// window drops frames. Work skipped while the window is watched waits for the next quiet tick.
 pub fn watch(cx: &mut App) {
     cx.spawn(async move |cx| {
         let started = Instant::now();
@@ -292,7 +272,6 @@ fn mib(bytes: usize) -> String {
     format!("{:.1} MiB", bytes as f64 / (1024. * 1024.))
 }
 
-/// Returns the free pages of every malloc arena to the kernel.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 fn release() {
     unsafe { libc::malloc_trim(0) };
@@ -303,22 +282,12 @@ fn release() {
     unsafe extern "C" {
         fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
     }
-    // A null zone with no goal asks every zone to give back all it can.
     unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
 }
 
 #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
 fn release() {}
 
-/// Pages out the clean pages of every read-only file mapping from the resident set: code
-/// and data of the executable and its libraries that startup touched once. Whatever is still
-/// in use faults back in on its next access. A mapping holding any copied-on-write page is
-/// skipped.
-///
-/// Everything uses `PAGEOUT`, which never discards anything: the pages go to swap instead of
-/// being dropped, so this stays safe even if the backing file was replaced while running.
-/// `DONTNEED` was tried here before and crashed the process in `dlopen` (see the `shed`
-/// coredumps), so the `dlopen` hold this used to take on GPU drivers is gone too.
 #[cfg(target_os = "linux")]
 fn shed() {
     let Ok(smaps) = std::fs::read_to_string("/proc/self/smaps") else {

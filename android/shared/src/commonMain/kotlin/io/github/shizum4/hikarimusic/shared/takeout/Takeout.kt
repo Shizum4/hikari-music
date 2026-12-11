@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.takeout
 
@@ -15,12 +12,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Instant
 
-/**
- * A Google Takeout of YouTube and YouTube Music: library songs (imported as likes), playlists and
- * the YouTube Music part of the watch history. The PC reads the same files in
- * desktop/crates/music/src/takeout.rs. File names are translated per account language, so files
- * are recognised by their contents.
- */
 object Takeout {
     data class Song(
         val id: String,
@@ -42,11 +33,9 @@ object Takeout {
     data class Data(
         val likes: List<Song>,
         val playlists: List<Playlist>,
-        /** Newest first. */
         val plays: List<Play>,
     )
 
-    /** [files] maps each file's path inside the Takeout to its text. */
     fun parse(files: Map<String, String>): Data {
         val likes = mutableListOf<Song>()
         val titles = mutableListOf<String>()
@@ -72,7 +61,6 @@ object Takeout {
             playlistFiles.mapNotNull { (path, rows) ->
                 val stem = path.substringAfterLast('/').substringBeforeLast('.').removeSuffix("-videos")
                 val title = titles.firstOrNull { sanitized(it) == stem } ?: stem
-                // Watch later holds YouTube videos saved for later, not music.
                 if (title == "Watch later") return@mapNotNull null
                 val ids = rows.drop(1).mapNotNull { it.firstOrNull()?.trim()?.takeIf(::isVideoId) }
                 ids.takeIf { it.isNotEmpty() }?.let { Playlist(title, it) }
@@ -84,7 +72,6 @@ object Takeout {
 
     private fun isVideoId(id: String) = VIDEO_ID.matches(id)
 
-    /** Takeout replaces characters a file name cannot hold with `_`. */
     private fun sanitized(title: String) = title.map { if (it in "'\"/\\:*?<>|") '_' else it }.joinToString("")
 
     private fun library(rows: List<List<String>>): List<Song> {
@@ -95,7 +82,6 @@ object Takeout {
         val artists = header.indices.filter { header[it].startsWith("Artist Name") }
         return rows.drop(1).mapNotNull { row ->
             fun get(i: Int) = row.getOrNull(i).orEmpty()
-            // Takeout puts a space before ids that start with `-`, so a spreadsheet does not read them as formulas.
             val videoId = get(id).trim()
             if (!isVideoId(videoId)) return@mapNotNull null
             Song(videoId, get(title), artists.map(::get).filter(String::isNotEmpty).joinToString(", "), get(album))
@@ -107,7 +93,6 @@ object Takeout {
         return rows.drop(1).mapNotNull { it.getOrNull(title)?.takeIf(String::isNotEmpty) }
     }
 
-    /** RFC 4180 rows: quoted fields may hold commas, doubled quotes and newlines. */
     fun csv(text: String): List<List<String>> {
         val rows = mutableListOf<List<String>>()
         var row = mutableListOf<String>()
@@ -178,7 +163,6 @@ object Takeout {
             Play(Song(id, title, topic(artist)), at)
         }
 
-    /** `Artist - Topic` is YouTube's auto-generated artist channel. */
     private fun topic(channel: String) = channel.removeSuffix(" - Topic")
 
     private fun unescape(text: String) =
@@ -198,7 +182,6 @@ object Takeout {
             "MDT" to -6, "PST" to -8, "PDT" to -7, "JST" to 9, "KST" to 9, "CET" to 1, "CEST" to 2,
         )
 
-    /** `Nov 28, 2026, 10:16:39 PM EST` (English Takeout). Unknown zones count as UTC. */
     internal fun parseWhen(text: String): Long? {
         val parts = text.split(' ', ',').filter(String::isNotEmpty)
         if (parts.size < 6) return null

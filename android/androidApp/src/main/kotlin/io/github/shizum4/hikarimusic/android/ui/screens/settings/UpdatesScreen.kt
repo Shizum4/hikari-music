@@ -489,7 +489,6 @@ fun UpdateDetailsScreen(
             isRefreshing = current is AppUpdateState.Checking,
             onRefresh = { scope.launch { AppUpdateManager.check(context, crashRecovery = crashRecovery) } },
             modifier = Modifier.fillMaxSize().padding(paddingValues),
-            // The linear progress indicator below already shows the check.
             indicator = {},
         ) {
             Column(
@@ -578,7 +577,6 @@ fun UpdateDetailsScreen(
     }
 }
 
-// Per-app notification settings only exist from Android 8; older versions manage them on the app details page.
 private fun appNotificationSettingsIntent(context: Context): Intent =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)

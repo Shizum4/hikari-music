@@ -1,6 +1,3 @@
-/*
- * Some UI stuff inside of this file are using YouLyPlus code under MIT code
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.components.lyrics
 
@@ -810,7 +807,6 @@ internal fun InlineLyricsLine(
     val lyricsTextSize = Settings.shared.lyricsTextSize * textSizeMultiplier
     val lyricsLineSpacing = Settings.shared.lyricsLineSpacing
 
-    // Word-by-word highlighting needs lower line opacity for readability.
     val unlitAlpha = if (isPlusLighter) 0.2f else 0.35f
     val targetFocusedAlpha = unlitAlpha
     val targetAlpha = if (isActive) 1f else unlitAlpha

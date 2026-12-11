@@ -478,7 +478,6 @@ object LastFM {
                 val recent = checkNotNull(payload.jsonObject["recenttracks"] as? JsonObject)
                 val attr = checkNotNull(recent["@attr"] as? JsonObject)
                 check(attr["page"]?.jsonPrimitive?.intOrNull == page)
-                // Bound what the service can make us download and keep: a year of very heavy listening fits well inside.
                 val total = checkNotNull(attr["total"]?.jsonPrimitive?.intOrNull).also { check(it in 0..MAX_HISTORY_SCROBBLES) }
                 pages =
                     checkNotNull(attr["totalPages"]?.jsonPrimitive?.intOrNull).also {
@@ -501,7 +500,6 @@ object LastFM {
                             emptyList()
                         }
                     }
-                // One extra entry is allowed for the now-playing track that Last.fm prepends to the first page.
                 check(tracks.size <= HISTORY_PAGE_SIZE + 1)
                 for (element in tracks) {
                     val track = json.decodeFromJsonElement<LastFmRecentTrack>(element)
@@ -589,7 +587,6 @@ object LastFM {
 
     var renderedPageLoader: (suspend (String) -> String?)? = null
 
-    /** The content language as Last.fm's ISO 639 alpha-2 code. */
     fun contentLanguage(): String = primaryLanguage(GlobalYouTube.contentLocale.hl)
 
     internal fun primaryLanguage(tag: String): String = tag.substringBefore('-').substringBefore('_').lowercase()
@@ -693,7 +690,6 @@ object LastFM {
             .replace(Regex("""\s+-\s+.*$"""), "")
             .filter(Char::isLetterOrDigit)
 
-    /** Last.fm merges same-name artists; require shared chart titles to verify the YouTube Music match. */
     fun catalogsMatch(
         youTubeTitles: Collection<String>,
         lastFmTitles: Collection<String>,

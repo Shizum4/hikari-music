@@ -25,7 +25,6 @@ internal suspend fun writePendingPlaybackCheckpoints(
                 throw error
             } catch (error: Exception) {
                 onFailure(error)
-                // A paused position may not emit another checkpoint. A newer request cancels this delay.
                 if (attempt == 0) delay(1_000L)
             }
         }
@@ -36,7 +35,6 @@ internal fun shouldPersistPlaybackState(
     previous: PersistPlayerState?,
     current: PersistPlayerState?,
 ): Boolean {
-    // An empty live queue is not a clear: it may be a transient state during restoration or teardown.
     if (current == null) return false
     if (previous == null) return true
     return (!current.playWhenReady && current.currentPosition != previous.currentPosition) ||

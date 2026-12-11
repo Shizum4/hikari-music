@@ -76,7 +76,6 @@ object AudioSpectrumMeter {
             if (!collecting) reset()
         }
 
-    /** Consumes interleaved signed PCM16 samples after app audio processing. */
     fun accept(
         samples: ShortArray,
         count: Int,
@@ -114,7 +113,6 @@ object AudioSpectrumMeter {
         }
     }
 
-    /** Consumes interleaved float PCM from native audio backends. */
     fun accept(
         samples: FloatArray,
         count: Int,

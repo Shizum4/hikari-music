@@ -4,7 +4,6 @@ import io.github.shizum4.hikarimusic.shared.model.SongItem
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** Access is serialized by the download manager's queue mutex. */
 internal class IosDownloadQueue(
     encoded: String,
 ) {

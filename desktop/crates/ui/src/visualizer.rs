@@ -17,25 +17,18 @@ const FLOOR: f32 = 0.03;
 const STROKE: f32 = 2.;
 const CHANNELS: [f32; 2] = [0.62, 1.];
 const GLOW: f32 = 10.;
-/// How many of the glow's standard deviations its blur carries past the line. The glow is cut to
-/// a corner this much wider than the window's, so the blur runs out before the window's curve.
 const GLOW_REACH: f32 = 3.;
 const GLOW_STROKE: f32 = 2.4;
 const GLOW_OPACITY: f32 = 0.9;
-/// A share of the band's own height, not of the box: a fixed share of the box leaves the line
-/// floating over stubby bars on a quiet track.
 const BEDDED: f32 = 0.55;
 const RIDE: f32 = 0.4;
 const FILL: f32 = 0.22;
 const FILL_BASE: f32 = 0.05;
 const LINE_BLUR: f32 = 0.7;
 const CONTRAST: f32 = 0.34;
-/// How many straight edges stand in for a quarter circle when a shape is cut to a rounded corner.
 const ARC_STEPS: usize = 12;
-/// How many straight edges stand in for each span of the wave when it is flattened for cutting.
 const WAVE_STEPS: usize = 8;
 
-/// How the spectrum is drawn behind the fullscreen artwork.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VisualizerStyle {
     None,
@@ -70,7 +63,6 @@ impl VisualizerStyle {
         }
     }
 
-    /// The localized name. Resolved at render, never stored.
     pub fn label(self) -> SharedString {
         match self {
             Self::None => t!("settings-visualizer-style-none"),
@@ -89,7 +81,6 @@ impl VisualizerStyle {
     }
 }
 
-/// A frame of the spectrum as the visualizer draws it: one band set per channel.
 #[derive(Clone, Debug, Default)]
 pub struct Levels {
     pub left: Vec<f32>,
@@ -97,7 +88,6 @@ pub struct Levels {
 }
 
 impl Levels {
-    /// Both channels folded together, the louder of the two per band. What the bars draw.
     pub fn mixed(&self) -> Vec<f32> {
         let mut bands = self.left.clone();
         bands.resize(bands.len().max(self.right.len()), 0.);
@@ -133,9 +123,6 @@ impl Visualizer {
         }
     }
 
-    /// Rounds the box's bottom corners, for a visualizer that sits flush with the bottom of a
-    /// rounded window. GPUI clips only to rectangles, so every bar and the wave are cut to the
-    /// curve before they are painted.
     pub fn corner_radius(mut self, radius: Pixels) -> Self {
         self.corner = Some(radius);
         self
@@ -146,8 +133,6 @@ impl Visualizer {
         self
     }
 
-    /// Defaults to the theme's primary; a caller that knows what is actually behind the
-    /// visualizer — a cover-derived backdrop, say — passes its own.
     pub fn tint(mut self, tint: Hsla) -> Self {
         self.tint = Some(tint);
         self
@@ -209,8 +194,6 @@ impl RenderOnce for Visualizer {
     }
 }
 
-/// Paints the bars straight from their levels rather than laying out an element each, so the
-/// ones that reach a rounded corner can be cut to it.
 fn bars(
     levels: Levels,
     max: Pixels,
@@ -305,8 +288,6 @@ fn wave(
     });
 
     for (bands, weight) in channels.into_iter().zip(CHANNELS) {
-        // A band owns a column, not a fence post: its point goes at the middle of the bar the
-        // same band draws.
         let step = bounds.size.width / bands.len() as f32;
         let crest = |band: f32| floor - inset - span * band.clamp(FLOOR, 1.);
         let mut points = Vec::with_capacity(bands.len() + 2);
@@ -336,9 +317,6 @@ fn wave(
     }
 }
 
-/// The spans of a Catmull-Rom spline through `points`, as the start, the two control points
-/// and the end of a cubic each. Unlike a quadratic through the midpoints it passes through
-/// every point, so a crest lands on its band rather than shy of it.
 fn spans(points: &[Point<Pixels>]) -> impl Iterator<Item = [Point<Pixels>; 4]> + '_ {
     (0..points.len() - 1).map(move |index| {
         let before = points[index.saturating_sub(1)];
@@ -367,8 +345,6 @@ fn trace(builder: &mut PathBuilder, points: &[Point<Pixels>]) {
     }
 }
 
-/// The spline through `points` as a polyline, since a curve can only be cut once it is made of
-/// straight edges.
 fn flatten(points: &[Point<Pixels>]) -> Vec<Point<Pixels>> {
     let mut flat = vec![points[0]];
     for [from, first, second, to] in spans(points) {
@@ -453,8 +429,6 @@ fn fill(
     }
 }
 
-/// `bounds` with its bottom corners rounded by `radius`, as a convex polygon wound clockwise on
-/// screen, which is the side `cut` and `cut_line` keep.
 fn outline(bounds: Bounds<Pixels>, radius: Pixels) -> Vec<Point<Pixels>> {
     let radius = radius
         .min(bounds.size.width / 2.)
@@ -477,8 +451,6 @@ fn outline(bounds: Bounds<Pixels>, radius: Pixels) -> Vec<Point<Pixels>> {
     points
 }
 
-/// Keeps the part of the closed `shape` inside the convex `outline`, by Sutherland-Hodgman.
-/// The shape itself may be concave.
 fn cut(shape: Vec<Point<Pixels>>, outline: &[Point<Pixels>]) -> Vec<Point<Pixels>> {
     let mut kept = shape;
     for (index, &from) in outline.iter().enumerate() {
@@ -501,8 +473,6 @@ fn cut(shape: Vec<Point<Pixels>>, outline: &[Point<Pixels>]) -> Vec<Point<Pixels
     kept
 }
 
-/// Keeps the parts of the open line through `points` inside the convex `outline`, as the runs
-/// it breaks into. Each segment is cut by Cyrus-Beck.
 fn cut_line(points: &[Point<Pixels>], outline: &[Point<Pixels>]) -> Vec<Vec<Point<Pixels>>> {
     let mut runs: Vec<Vec<Point<Pixels>>> = Vec::new();
     let mut open = false;
@@ -532,8 +502,6 @@ fn cut_line(points: &[Point<Pixels>], outline: &[Point<Pixels>]) -> Vec<Vec<Poin
     runs
 }
 
-/// Which side of the edge from `from` to `to` a point is on. Positive or zero is inside an
-/// outline wound clockwise on screen.
 fn side(from: Point<Pixels>, to: Point<Pixels>, at: Point<Pixels>) -> f32 {
     (to.x - from.x).as_f32() * (at.y - from.y).as_f32()
         - (to.y - from.y).as_f32() * (at.x - from.x).as_f32()
@@ -555,7 +523,6 @@ fn polygon(points: &[Point<Pixels>], color: impl Into<Background>, window: &mut 
     }
 }
 
-/// Keeps `tint` readable on `behind` by pushing its lightness away from the surface's.
 fn legible(tint: Hsla, behind: Hsla) -> Hsla {
     let distance = (tint.l - behind.l).abs();
     if distance >= CONTRAST {

@@ -34,7 +34,6 @@ class AndroidDatabaseMigrationTest {
                 val outgoing = ProfileSettings(likedSongIds = "song", unlikeAction = "keep")
                 ProfileLibrary.claim(database, "first")
                 dao.hold("first", listOf("song"), 1)
-                // the Library is virtual: a held song is listed before its file lands
                 assertEquals(listOf("song"), dao.hikariLibrarySongs("first").first().map { it.id })
                 dao.upsert(
                     CachedAudioEntity(

@@ -1851,7 +1851,6 @@
     <string name="onboarding_playback_description">Elige si quieres reproducir música en televisores y bocinas.</string>
     <string name="play_music_videos_description">Muestra el video de las canciones que lo tengan (consume más datos)</string>
     <string name="cast_description">Reproduce música en tu televisor, Chromecast o bocinas Sonos conectados a la misma red Wi-Fi</string>
-    <!-- Statistics chart units and legend. -->
     <string name="statistics_chart_listens">Reproducciones</string>
     <string name="statistics_chart_less">Menos</string>
     <string name="statistics_chart_more">Más</string>

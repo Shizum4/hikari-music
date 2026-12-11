@@ -34,7 +34,6 @@ import timber.log.Timber
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
-/** One Hikari Music hub session for the linked profile, owned by the playback service. */
 internal class HubConnect(context: Context, private val sync: HubSync) {
     private val preferences = context.getSharedPreferences("hikari-connect", Context.MODE_PRIVATE)
     private val id = preferences.getString("id", null) ?: UUID.randomUUID().toString().also {

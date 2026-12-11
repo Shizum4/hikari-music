@@ -61,7 +61,6 @@ internal data class LegacyCacheSnapshot(
     val failures: List<Exception> = emptyList(),
 )
 
-// SimpleCache initialization can delete unindexed files. Read its v3 database and spans without opening a cache.
 internal fun readLegacyCache(
     context: Context,
     downloadDirectory: File,
@@ -272,7 +271,6 @@ internal class LegacyAudioSource(
 
     init {
         try {
-            // Open every span before cache clear can unlink files still needed by this playback.
             audio.spans.forEach { span -> files.getOrPut(span.path) { RandomAccessFile(span.path, "r") } }
         } catch (error: Exception) {
             files.values.forEach { it.close() }

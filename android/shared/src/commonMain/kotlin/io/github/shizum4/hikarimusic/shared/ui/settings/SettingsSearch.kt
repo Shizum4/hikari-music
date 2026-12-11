@@ -313,7 +313,6 @@ private fun highlightSearchMatches(
     }
 }
 
-// Lowercasing Turkish capital İ introduces a combining dot; keep ordinary dotted i searchable.
 private fun String.settingsSearchFold(): String = lowercase().replace("i\u0307", "i")
 
 @Composable

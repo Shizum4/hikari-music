@@ -73,8 +73,6 @@ pub fn register(lingers: bool, cx: &mut App) {
     cx.set_menus(menus());
 }
 
-/// The menu bar. Only macOS draws one, so only macOS gets the Edit and Window menus and the
-/// application-menu items Cocoa users expect; the other platforms keep the one Sonora menu.
 fn menus() -> Vec<Menu> {
     let app = match cfg!(target_os = "macos") {
         true => vec![

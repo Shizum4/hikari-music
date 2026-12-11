@@ -95,7 +95,6 @@ internal object MlxJsonParser {
                     },
                 lines =
                     source.lines.map { line ->
-                        // Untimed TTML paragraphs can inherit the song's end without a line start.
                         val lineEndMs = line.endMs?.takeIf { line.startMs != null }
                         val backgroundWords = line.backgroundWords.map { it.timestamp(background = true) }.toMutableList()
                         if (backgroundWords.isEmpty() && !line.backgroundText.isNullOrBlank()) {

@@ -28,9 +28,6 @@ pub use lyrics::YouTubeLyrics;
 
 const GUEST_ID: &str = "youtube-guest";
 
-/// Asks for the proof-of-origin token the client needs. Every answer comes out of
-/// `music::potoken`, which nothing fills since the webview minter went, so the client stays on
-/// its cold start token.
 struct Minter;
 
 #[async_trait]
@@ -40,8 +37,6 @@ impl ytmusic::Minter for Minter {
     }
 }
 
-/// YouTube Music. The app's session is always the guest one, so the Library stays the app's own;
-/// a connected account (see `account`) only signs the requests its mode allows.
 pub struct YouTubeProvider {
     player: PathBuf,
     soundcloud: Arc<SoundCloudClient>,
@@ -66,8 +61,6 @@ impl YouTubeProvider {
                 .cache_player(self.player.clone())
                 .mint_po_tokens(Arc::new(Minter)),
         );
-        // Downloads signs streams and downloads only; Full also reads and writes through it.
-        // Import never leaves cookies behind, and nothing here writes in the other modes.
         let account = account::load().filter(|account| account.mode != account::AccountMode::Import);
         let (api, stream, owner) = match &account {
             Some(account) => {
@@ -131,7 +124,6 @@ impl MusicProvider for YouTubeProvider {
         vec![SignIn::Anonymous]
     }
 
-    // Always on: the guest session needs nothing stored, so the app starts on it by itself.
     fn stored(&self) -> bool {
         true
     }

@@ -63,7 +63,6 @@ object AppFontManager {
                 } ?: error("Font could not be opened")
 
                 Typeface.createFromFile(temporaryFile)
-                // A new path invalidates both Compose's state and Android's path-based typeface cache.
                 val target = File(directory, "app_font_${UUID.randomUUID()}.$extension")
                 check(temporaryFile.renameTo(target)) { "Font could not be saved" }
                 ImportedFont(target.name, displayName)

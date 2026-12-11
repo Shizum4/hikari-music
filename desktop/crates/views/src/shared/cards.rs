@@ -11,8 +11,6 @@ use crate::shared::menus::{CardMenu, Item};
 use crate::shared::pins::Pinned as _;
 
 const BULLET: SharedString = SharedString::new_static("·");
-/// How many of a release's credits a card lists. Anything past this is clipped by the card's
-/// own width before it can be read.
 const CARD_LINKS: usize = 3;
 
 pub(crate) fn album_card(
@@ -80,9 +78,6 @@ pub(crate) fn playlist_card(
         .when_some(pin, Pinnable::pin)
 }
 
-/// The card of a track with nothing wired to play it: name, cover, explicit mark, pin and the
-/// shared context menu, tinted while it is the one playing. Whoever lists it adds the caption
-/// and the play and press it wants, and `track_status` tells them where playback stands.
 pub(crate) fn track_card(
     id: impl Into<ElementId>,
     track: &Track,
@@ -108,7 +103,6 @@ pub(crate) fn track_card(
         .when_some(track.pin(), Pinnable::pin)
 }
 
-/// Whether the track is the one in the player, and whether its play button shows pause.
 pub(crate) fn track_status(track: &Track, playback: &Entity<Playback>, cx: &App) -> (bool, bool) {
     let playback = playback.read(cx);
     let current = track.id.is_some()
@@ -117,7 +111,6 @@ pub(crate) fn track_status(track: &Track, playback: &Entity<Playback>, cx: &App)
     (current, current && playback.control() == Some(true))
 }
 
-/// The artists of a track as the small muted links under its name.
 pub(crate) fn track_artists(
     id: impl Into<SharedString>,
     track: &Track,
@@ -133,8 +126,6 @@ pub(crate) fn track_artists(
     .truncate()
 }
 
-/// A shelf item as a card, whatever it is: an album, playlist or artist opens its page and
-/// plays from its play control, a track starts its radio, a genre opens its page.
 pub(crate) fn item_card(
     id: impl Into<ElementId>,
     item: &GenreItem,
@@ -184,7 +175,6 @@ pub(crate) fn genre_card(id: impl Into<ElementId>, genre: &Genre) -> Card {
         .press(move |_, _, cx| navigate(Destination::Genre(opened.clone()), cx))
 }
 
-/// Which releases a release listing keeps: everything, or one kind of release.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReleaseFilter {
     All,
@@ -196,7 +186,6 @@ pub(crate) enum ReleaseFilter {
 impl ReleaseFilter {
     const ALL: [Self; 4] = [Self::All, Self::Singles, Self::Albums, Self::Eps];
 
-    /// The element id of the filter's pill.
     pub(crate) fn id(self) -> &'static str {
         match self {
             Self::All => "release-filter-all",
@@ -206,7 +195,6 @@ impl ReleaseFilter {
         }
     }
 
-    /// The pill's label, resolved for the active language.
     pub(crate) fn label(self) -> SharedString {
         match self {
             Self::All => t!("artist-filter-all"),
@@ -216,7 +204,6 @@ impl ReleaseFilter {
         }
     }
 
-    /// Whether a release of this kind passes the filter.
     pub(crate) fn matches(self, kind: ReleaseType) -> bool {
         self == Self::All
             || matches!(
@@ -228,8 +215,6 @@ impl ReleaseFilter {
     }
 }
 
-/// The filters a listing earns: all of them, and one per kind the listing holds. A local
-/// listing has none, since its files carry no release kinds to split by.
 pub(crate) fn release_filters(
     local: bool,
     releases: impl IntoIterator<Item = ReleaseType>,
@@ -246,9 +231,6 @@ pub(crate) fn release_filters(
         .collect()
 }
 
-/// A shelf item as one row of a list, at the plain weight of a listed row. Tracks, releases
-/// and playlists say what they are under their name, as in "Song · Artist", "EP · 2023 ·
-/// Artist" or "Playlist · Made for you · 50 songs".
 pub(crate) fn listed(
     id: impl Into<ElementId>,
     item: &GenreItem,
@@ -283,7 +265,6 @@ pub(crate) fn listed(
     }
 }
 
-/// A caption led by what kind of thing it captions: "Song · " and then the rest.
 fn tagged(kind: SharedString, rest: impl IntoElement, theme: &Theme) -> impl IntoElement {
     div()
         .flex()
@@ -296,9 +277,6 @@ fn tagged(kind: SharedString, rest: impl IntoElement, theme: &Theme) -> impl Int
         .child(div().min_w_0().truncate().child(rest))
 }
 
-/// The line under a playlist on a shelf: who it is by, and how many songs when that is known,
-/// so a recap reads "Made for you · 50 songs" the way its provider lists it. A library card
-/// keeps the owner alone.
 fn playlist_meta(playlist: &Playlist) -> SharedString {
     let owner = playlist.owner.as_str();
     match (owner.is_empty(), playlist.track_count) {
@@ -311,7 +289,6 @@ fn playlist_meta(playlist: &Playlist) -> SharedString {
     }
 }
 
-/// The i18n key naming a release kind.
 pub(crate) fn release_key(kind: ReleaseType) -> &'static str {
     match kind {
         ReleaseType::Album => "release-album",
@@ -323,13 +300,6 @@ pub(crate) fn release_key(kind: ReleaseType) -> &'static str {
     }
 }
 
-/// The line under an album: the year and the artists, or the kind of release in the year's
-/// place when the provider gave none, so a new single still says it is one.
-/// The eyebrow under a release's title: its year, or its kind when the year is unknown, and
-/// who it is credited to, up to `CARD_LINKS` of them. The line is clipped to the card's
-/// width, so a compilation's twentieth credit could never be read anyway, while every name
-/// past the first few costs the grid an interactive element and a string on every frame a
-/// scroll asks for.
 pub(crate) fn released(
     id: impl Into<SharedString>,
     year: i32,

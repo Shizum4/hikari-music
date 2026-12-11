@@ -1,4 +1,3 @@
-//! In-memory Listen Together rooms and the WebSocket handler for an admitted hub peer.
 
 use std::{
     collections::{HashMap, VecDeque},
@@ -20,7 +19,6 @@ const MAX_MEMBERS: usize = 20;
 const MAX_RESUME_IDS: usize = MAX_MEMBERS;
 const MAX_CHAT: usize = 50;
 pub(super) const MAX_TRACKS: usize = 500;
-// Allow even schema-sized queues encoded with JSON surrogate pairs.
 pub(super) const MAX_MESSAGE_BYTES: usize = 24 * 1024 * 1024;
 const ROOM_TTL: Duration = Duration::from_secs(30 * 60);
 pub(super) const JOIN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -31,7 +29,6 @@ const EVENT_BUFFER: usize = 8;
 
 type RoomError = &'static str;
 
-/// Share one handle across every listener serving the same hub.
 #[derive(Clone, Default)]
 pub struct Rooms(Arc<Mutex<HashMap<String, Room>>>);
 
@@ -45,7 +42,6 @@ struct Room {
     events: broadcast::Sender<Arc<ServerFrame>>,
 }
 
-/// Owns the membership until the socket exits, including task cancellation.
 struct Session {
     rooms: Rooms,
     room: String,
@@ -216,7 +212,6 @@ impl Rooms {
         now: u64,
     ) -> Result<(Session, ServerFrame), RoomError> {
         let mut rooms = self.0.lock().unwrap();
-        // Use monotonic time so wall-clock corrections cannot extend or shorten retention.
         rooms.retain(|_, room| {
             room.empty_since
                 .is_none_or(|since| since.elapsed() < ROOM_TTL)
@@ -252,8 +247,6 @@ impl Rooms {
         room.members.push((member.clone(), name.clone()));
         room.empty_since = None;
 
-        // Snapshot and subscription share the mutation lock. Existing members see the
-        // join immediately, and the joiner gets welcome before any later deltas.
         room.broadcast_members();
         let session = Session {
             rooms: self.clone(),
@@ -280,7 +273,6 @@ impl Rooms {
 }
 
 impl Session {
-    /// Returns false after an explicit leave, which also retires the resume ID.
     fn apply(&mut self, frame: ClientFrame, now: u64) -> Result<bool, RoomError> {
         let mut rooms = self.rooms.0.lock().unwrap();
         let room = rooms.get_mut(&self.room).expect("active room");
@@ -350,7 +342,6 @@ impl Drop for Session {
     }
 }
 
-/// Upgrade GET /api/together after the listener has applied its peer policy.
 pub fn upgrade(ws: WebSocketUpgrade, rooms: Rooms) -> Response {
     ws.read_buffer_size(8 * 1024)
         .max_frame_size(MAX_MESSAGE_BYTES)
@@ -441,7 +432,7 @@ async fn serve<E>(
                         break false;
                     }
                 }
-                Err(_) => break true, // Rejoining produces a fresh snapshot after lag.
+                Err(_) => break true,
             }
         }
     };
@@ -494,7 +485,6 @@ fn decode(text: &str) -> Result<ClientFrame, RoomError> {
     Ok(frame)
 }
 
-/// The schema allows these fields to be omitted, but rejects an explicit null.
 pub(super) fn present_string<'de, D: Deserializer<'de>>(
     value: D,
 ) -> Result<Option<String>, D::Error> {
@@ -793,8 +783,6 @@ mod tests {
         let welcome: Value = serde_json::from_str(welcome.as_str()).unwrap();
         assert_eq!(welcome["type"], "welcome");
 
-        // Wait for both replies before requesting leave. A validation error may
-        // be written before a buffered broadcast from the preceding message.
         let mut replies = Vec::new();
         for _ in 0..2 {
             let Message::Text(text) = receive(&mut outgoing).await else {

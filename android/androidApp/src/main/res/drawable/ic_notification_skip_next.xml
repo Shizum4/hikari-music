@@ -3,7 +3,6 @@
     android:height="24dp"
     android:viewportWidth="960"
     android:viewportHeight="960">
-    <!-- Scaled up to match the native Previous and Next glyph size in system media controls. -->
     <group
         android:pivotX="480"
         android:pivotY="-480"

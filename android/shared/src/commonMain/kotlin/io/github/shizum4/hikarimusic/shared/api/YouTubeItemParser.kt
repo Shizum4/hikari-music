@@ -55,7 +55,6 @@ internal object YouTubeItemParser {
         return (hours ?: 0L) * 3600L + (minutes ?: 0L) * 60L + (seconds ?: 0L)
     }
 
-    /** Episode rows list "views • date" in `subtitle` and the duration in `playbackProgress`; classify each piece by shape. */
     private fun episodeStats(item: JsonObject): Triple<String?, String?, Long?> {
         var views: String? = null
         var date: String? = null
@@ -432,7 +431,6 @@ internal object YouTubeItemParser {
     ): Boolean {
         if (renderer.string("musicItemRendererDisplayPolicy") != "MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT") return false
         if (title.isBlank()) return true
-        // Browse restrictions belong to that client; playback may succeed with another one.
         if ((duration ?: 0L) > 0L) return false
         val titleEndpoint =
             renderer["flexColumns"]
@@ -635,7 +633,6 @@ internal object YouTubeItemParser {
             if (albumCandidate != null) {
                 album = AlbumTiny(albumCandidate.first, albumCandidate.second)
             } else {
-                // Digit-prefixed unlinked album candidates are often localized play counts, unlike linked artists such as 2Pac.
                 names
                     .filterNot { name -> name.firstOrNull()?.isDigit() == true || artists.any { it.name == name } }
                     .firstOrNull()

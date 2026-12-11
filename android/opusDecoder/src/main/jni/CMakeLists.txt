@@ -4,8 +4,6 @@ project(opusV2JNI C CXX)
 
 set(CMAKE_CXX_STANDARD 11)
 
-# Decoder-only use: keep libopus static and let the linker drop the encoder and everything else
-# opus_jni.cc never reaches.
 set(OPUS_BUILD_SHARED_LIBRARY OFF CACHE BOOL "" FORCE)
 set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
@@ -14,11 +12,8 @@ set(OPUS_DRED OFF CACHE BOOL "" FORCE)
 set(OPUS_OSCE OFF CACHE BOOL "" FORCE)
 set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
-# libopus embeds `git describe` output as its version, which depends on clone depth and tags; skip it so
-# every checkout builds the same library.
 set(CMAKE_DISABLE_FIND_PACKAGE_Git ON)
 
-# libopus' hardening asserts embed __FILE__; map the checkout path away so builds are reproducible.
 set(opus_common_flags "-ffunction-sections -fdata-sections -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=.")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${opus_common_flags}")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${opus_common_flags}")

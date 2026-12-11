@@ -197,7 +197,6 @@ object MlxParser {
     ): List<LyricsEntry?> {
         val byTime = auxiliaryLines.indices.groupBy { auxiliaryLines[it].time }.mapValues { (_, indices) -> ArrayDeque(indices) }
         val reserved = BooleanArray(auxiliaryLines.size)
-        // Keep each timestamped match available to its own occurrence before applying the legacy positional fallback.
         val exact = mainLines.map { byTime[it.time]?.removeFirstOrNull()?.also { index -> reserved[index] = true } }
         return mainLines.mapIndexed { index, line ->
             val position = exact[index] ?: index.takeIf { it in auxiliaryLines.indices && !reserved[it] && line.time !in byTime }
@@ -550,7 +549,6 @@ object MlxParser {
         }
     }
 
-    /** Preserves syllable spacing; only trailing spaces move into WordTimestamp.hasTrailingSpace. */
     private fun parseContent(
         content: String,
         lineStartMs: Long?,
@@ -589,7 +587,6 @@ object MlxParser {
             val marker = markers[i]
             val markerMs = groupsToMs(marker.groupValues[1], marker.groupValues[2], marker.groupValues[3])
             if (i == 0) {
-                // The line tag can also start the first word in enhanced LRC.
                 pendingStartMs = lineStartMs?.coerceAtMost(markerMs) ?: markerMs
             }
 

@@ -96,9 +96,6 @@ impl RenderOnce for Face {
     }
 }
 
-/// The transport cell at the head of a row. `number` is the label the row rests at; `None`
-/// counts the rows, which is what a list with no numbering of its own wants. `playing` is the
-/// row's `Playback::control`, `None` for a row that is not the current one.
 pub(crate) fn index<F>(
     cell: &Cell<F>,
     playing: Option<bool>,
@@ -157,8 +154,6 @@ pub(crate) fn index<F>(
     )
 }
 
-/// The press of a row's transport cell. It pauses or resumes the current row and calls `start`
-/// for any other.
 pub(crate) fn toggle<F>(playback: &Entity<Playback>, playing: Option<bool>, start: F) -> Option<Tap>
 where
     F: Fn(&mut Playback, &mut Context<Playback>) + 'static,
@@ -311,7 +306,6 @@ pub(crate) fn dim<F>(cell: &Cell<F>, value: impl Into<SharedString>, muted: Hsla
         .into_any_element()
 }
 
-/// A track length in tabular digits, so the column reads as a monospace strip.
 pub(crate) fn length<F>(cell: &Cell<F>, value: Duration, muted: Hsla) -> AnyElement {
     line(cell, Some(muted))
         .font_features(tabular())
@@ -411,7 +405,6 @@ pub(crate) fn artwork<F>(cell: &Cell<F>, url: Option<String>) -> AnyElement {
         .into_any_element()
 }
 
-/// The cover of a tall two-line row, sized to the taller row rather than a standard one.
 pub(crate) fn artwork_large<F>(cell: &Cell<F>, url: Option<String>) -> AnyElement {
     cell.middle()
         .child(Thumb::large(cell.row, url))

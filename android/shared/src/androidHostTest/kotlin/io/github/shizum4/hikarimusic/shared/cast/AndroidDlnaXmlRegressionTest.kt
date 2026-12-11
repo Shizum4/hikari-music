@@ -17,7 +17,6 @@ class AndroidDlnaXmlRegressionTest : DlnaXmlContract() {
     @Before
     fun selectAndroidXmlImplementation() {
         previousFactory = System.getProperty(FACTORY_PROPERTY)
-        // The host JDK otherwise supplies Xerces, unlike Android's default Harmony factory.
         System.setProperty(FACTORY_PROPERTY, "org.apache.harmony.xml.parsers.DocumentBuilderFactoryImpl")
         assertEquals("org.apache.harmony.xml.parsers.DocumentBuilderFactoryImpl", DocumentBuilderFactory.newInstance().javaClass.name)
         assertEquals("com.android.org.kxml2.io.KXmlParser", Xml.newPullParser().javaClass.name)

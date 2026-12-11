@@ -100,7 +100,6 @@ class DirectCanvasProvider(
         val storefront = country().lowercase(Locale.ROOT)
         val lang = language()
         val key = listOf(title, artist, primaryArtist, duration, album, storefront, lang, login.isNotBlank(), includeAppleMusic)
-        // shortcut: One lock serializes cold lookups; use per-key jobs if artwork throughput becomes a problem.
         return mutex.withLock {
             cache[key]?.takeIf { it.second > now() }?.let { return@withLock it.first }
             val result =
@@ -140,8 +139,6 @@ class DirectCanvasProvider(
         duration: Long?,
         login: String,
     ): String? {
-        // Spotify returns no canvas to anonymous sessions. Signed-in import sessions ask Spotify first; everyone else
-        // finds the track anonymously and reads its canvas from public canvas indexes.
         val stored =
             login
                 .takeIf(String::isNotBlank)
@@ -157,7 +154,6 @@ class DirectCanvasProvider(
                     if (stored == null) {
                         anonymousSpotifySession = client.session
                     } else if (client.session != stored && session() == login) {
-                        // Persist refreshed tokens unless the import flow replaced or cleared the session meanwhile.
                         saveSession(json.encodeToString(client.session))
                     }
                 }

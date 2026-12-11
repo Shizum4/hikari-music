@@ -21,8 +21,6 @@ use sni::Icon;
 
 const CAPTION_LIMIT: usize = 26;
 
-/// The longest side of the cover handed to the menu. macOS draws it 18pt tall whatever it
-/// measures, Windows and the status notifier hosts draw it at its own size.
 const COVER: u32 = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +35,6 @@ pub enum Event {
     Quit,
 }
 
-/// The cover of the playing track, decoded and scaled for a menu row.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Art {
     pub data: Vec<u8>,
@@ -49,7 +46,6 @@ pub struct Art {
 pub struct Shown {
     pub artwork: Option<Art>,
     pub caption: String,
-    /// Whether the caption opens anything, so a row that leads nowhere stays inert.
     pub song: bool,
     pub toggle: String,
     pub previous: String,
@@ -64,8 +60,6 @@ pub struct Shown {
 }
 
 impl Shown {
-    /// What the Dock menu draws. GPUI keeps every action a Dock menu was built with for the life of
-    /// the app, so the menu is rebuilt only when this changes, never on a caption or cover alone.
     fn docked(&self) -> (&str, &str, &str, &str, bool, &str, bool) {
         (
             &self.toggle,
@@ -85,8 +79,6 @@ struct Installed {
 
 impl Global for Installed {}
 
-/// Sets up the tray icon and its menu. Returns whether Sonora may keep running once its window
-/// closes, which it only does when the desktop has a tray to bring it back from.
 pub fn install(show: impl Fn(&mut App) + 'static, cx: &mut App) -> bool {
     let (sender, receiver) = mpsc::unbounded_channel();
     let Some(icon) = Icon::new(sender) else {
@@ -100,9 +92,7 @@ pub fn install(show: impl Fn(&mut App) + 'static, cx: &mut App) -> bool {
 pub struct Tray {
     icon: Icon,
     shown: Shown,
-    /// Whether the icon is in the tray now, which `place` compares against the setting.
     placed: bool,
-    /// The cover the art below was loaded from, so a repeat of the same track loads nothing.
     cover: Option<String>,
     art: Option<Art>,
     artwork: Option<Task<()>>,
@@ -150,8 +140,6 @@ impl Tray {
             .detach();
         let queue = Sonora::global(cx).queue.clone();
         cx.observe(&queue, |this, _, cx| this.publish(cx)).detach();
-        // only `place` here: settings notifies on every window move, and rebuilding `Shown`
-        // allocates the caption and clones the cover each time
         let settings = Sonora::global(cx).settings.clone();
         cx.observe(&settings, |this, _, cx| this.place(cx)).detach();
 
@@ -172,8 +160,6 @@ impl Tray {
         tray
     }
 
-    /// Puts the icon in the tray, or takes it out, following `tray_icon` alone. An icon that cannot
-    /// be placed turns `tray_icon` off and says so.
     fn place(&mut self, cx: &mut Context<Self>) {
         let placed = Sonora::global(cx).settings.read(cx).tray_icon();
         if placed == self.placed {
@@ -192,8 +178,6 @@ impl Tray {
         if !placed {
             return;
         }
-        // the cover of whatever is playing went unfetched while the icon was out, so forget
-        // the one `follow` last saw and let it load again
         if self.art.is_none() {
             self.cover = None;
         }
@@ -213,8 +197,6 @@ impl Tray {
         self.shown = shown;
     }
 
-    /// Starts loading the cover of the track that is playing now. Dropping the task cancels the
-    /// load for the track that was playing before, so a run of skips only draws the last cover.
     fn follow(&mut self, cx: &mut Context<Self>) {
         let cover = Sonora::global(cx)
             .playback
@@ -227,7 +209,6 @@ impl Tray {
 
         self.cover = cover.clone();
         self.art = None;
-        // only the tray menu draws the cover, so an icon that is out of the tray fetches none
         self.artwork = match self.placed {
             true => cover.map(|cover| self.load(cover, cx)),
             false => None,
@@ -250,8 +231,6 @@ impl Tray {
     }
 }
 
-/// Opens the song page of whatever is playing. A track without an id is not an error: the caption
-/// row is only enabled when there is one.
 fn open(cx: &mut App) {
     let playing = Sonora::global(cx).playback.read(cx).track();
     let Some(id) = playing.and_then(|track| track.id.clone()) else {
@@ -260,8 +239,6 @@ fn open(cx: &mut App) {
     router::navigate(Destination::Song(id.into()), cx);
 }
 
-/// Reads a cover, over http or from the disk, and scales it down to a menu row. An unreadable
-/// cover leaves the caption on its own rather than holding up the rest of the menu.
 async fn art(cover: String, http: Arc<dyn HttpClient>) -> Result<Art> {
     let bytes = match cover.starts_with("http://") || cover.starts_with("https://") {
         true => fetch(&http, &cover).await?,
@@ -342,7 +319,6 @@ fn shown(artwork: Option<Art>, cx: &App) -> Shown {
     }
 }
 
-/// Truncates `text` to at most `limit` characters, appending an ellipsis if shortened.
 fn clip(text: &str, limit: usize) -> String {
     match text.char_indices().nth(limit) {
         Some(_) => {

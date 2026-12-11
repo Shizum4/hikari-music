@@ -421,7 +421,6 @@ class MediaSessionPlayer(
                 listeners.forEach { it.onSurfaceSizeChanged(width, height) }
             }
 
-            // Without a seek discontinuity Media3 keeps publishing the pre-seek position to the system media controls.
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
                 newPosition: Player.PositionInfo,
@@ -434,7 +433,6 @@ class MediaSessionPlayer(
             }
         }
 
-    // The backend player's indices and uids differ from the session timeline, so rebuild them from the session's view.
     private fun sessionPositionInfo(positionMs: Long): Player.PositionInfo {
         val timeline = getCurrentTimeline()
         val index = getCurrentMediaItemIndex()
@@ -484,7 +482,6 @@ class MediaSessionPlayer(
         }
         scope.launch {
             musicPlayer.currentSong.collectLatest {
-                // Media3 may repost a stale notification if it sees cleared metadata before the stop's idle state.
                 publishPlaybackState()
                 listeners.forEach {
                     it.onMediaItemTransition(getCurrentMediaItem(), Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
@@ -569,7 +566,6 @@ class MediaSessionPlayer(
 
     private fun publishTimeline(reason: Int) {
         val timeline = getCurrentTimeline()
-        // Media3 republishes the Auto queue for every timeline event, including identical metadata revisions.
         if (timeline == publishedTimeline) return
         publishedTimeline = timeline
         listeners.forEach { it.onTimelineChanged(timeline, reason) }
@@ -1124,7 +1120,6 @@ class MediaSessionPlayer(
         if (requested.size != entries.size || requested.map { it.entryKey }.toSet() != entries.map { it.key }.toSet()) return false
         val entriesByKey = entries.associateBy(MusicQueueEntry::key)
         if (requested.any { entriesByKey[it.entryKey]?.song?.id != it.songId }) return false
-        // shortcut: Moves use indexes; use keyed batches if large Auto queues make reordering slow.
         requested.forEachIndexed { targetIndex, item ->
             val currentIndex =
                 musicPlayer.queueState.value.entries

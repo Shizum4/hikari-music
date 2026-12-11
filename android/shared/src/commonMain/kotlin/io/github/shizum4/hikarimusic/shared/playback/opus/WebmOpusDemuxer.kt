@@ -347,7 +347,6 @@ internal object WebmOpusDemuxer {
     }
 }
 
-/** RFC 6716 section 3.1 packet duration at the Opus 48 kHz clock. */
 internal fun opusPacketSamples(packet: ByteArray): Int {
     require(packet.isNotEmpty()) { "Empty Opus packet" }
     val toc = packet[0].toInt() and 0xff

@@ -43,7 +43,6 @@ import io.github.shizum4.hikarimusic.shared.scrobble.PendingScrobble
 
 const val DATABASE_VERSION = 69
 
-// Hikari Music: per-profile download holders, stashed libraries of inactive profiles, swap state.
 internal val MIGRATION_68_69_SQL =
     listOf(
         "CREATE TABLE IF NOT EXISTS `hikari_download` (`profileId` TEXT NOT NULL, `songId` TEXT NOT NULL, `at` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `songId`))",
@@ -115,14 +114,14 @@ internal val MIGRATION_56_57_SQL =
         "UPDATE lyrics SET isUserSelected = 1 WHERE provider IN ('METROLIST_LOCAL', 'Local')",
     )
 
-// Add indexes in place: Room's table rebuild would cascade-delete playlist membership.
+
 internal val MIGRATION_55_56_SQL =
     listOf(
         "CREATE INDEX IF NOT EXISTS index_playlist_browseId ON playlist(browseId)",
         "CREATE INDEX IF NOT EXISTS index_history_provenance_legacyId_songId ON history_provenance(legacyId, songId)",
     )
 
-// Adds the index in place; a Room-generated rebuild of event would cascade-delete its children.
+
 internal val MIGRATION_54_55_SQL =
     listOf(
         "CREATE INDEX IF NOT EXISTS index_event_timestamp ON event(timestamp)",

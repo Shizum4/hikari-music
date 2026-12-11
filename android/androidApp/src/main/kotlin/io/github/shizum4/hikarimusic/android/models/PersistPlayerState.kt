@@ -64,7 +64,6 @@ internal class PlaybackPersistenceWriter(
     private val lock = Any()
     private val revision = AtomicLong()
 
-    // A null state is a skipped checkpoint; only requestClear discards the saved queue.
     fun request(state: PersistPlayerState?): Request = Request(revision.incrementAndGet(), state, clear = false)
 
     fun requestClear(): Request = Request(revision.incrementAndGet(), state = null, clear = true)

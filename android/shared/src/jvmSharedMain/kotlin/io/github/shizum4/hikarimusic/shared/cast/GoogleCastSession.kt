@@ -324,7 +324,6 @@ internal class GoogleCastSession(
     override suspend fun stop() = withContext(Dispatchers.IO) { sendMediaCommand("STOP") }
 
     private fun connectSocket() {
-        // Cast receivers use self-signed TLS certificates; the socket is scoped to the LAN address selected through discovery.
         val trustManager =
             object : X509TrustManager {
                 override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
@@ -436,7 +435,6 @@ internal class GoogleCastSession(
                     }
 
                     "LOAD_FAILED", "LOAD_CANCELLED" -> {
-                        // A superseded load can report failure after replacement playback has started.
                         val requestId = payload["requestId"]?.jsonPrimitive?.intOrNull
                         if (requestId != null && requestId == currentLoadRequestId) close()
                     }

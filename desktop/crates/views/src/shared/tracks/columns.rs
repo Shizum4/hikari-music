@@ -111,8 +111,6 @@ const ALBUM_DURATION: ColumnSpec<TrackField> = ColumnSpec {
 pub(crate) const LIBRARY_COLUMNS: &[ColumnSpec<TrackField>] =
     &[INDEX, COVER, TITLE, ARTISTS, ALBUM, ADDED_AT, DURATION];
 
-/// A playlist read as two-line rows: cover, a title of name over artists and album,
-/// and length. No index, no header.
 pub(crate) const PLAYLIST_COLUMNS_TALL: &[ColumnSpec<TrackField>] =
     &[COVER_LARGE, TITLE, ADDED_AT, DURATION];
 
@@ -141,7 +139,6 @@ pub(crate) const ARTIST_COLUMNS_LEAN: &[ColumnSpec<TrackField>] = &[
     DURATION,
 ];
 
-// YouTube Music's album rows: the number, the title over its artists, the length
 pub(crate) const ALBUM_COLUMNS: &[ColumnSpec<TrackField>] =
     &[INDEX, ALBUM_TITLE, ALBUM_PLAYCOUNT, ALBUM_DURATION];
 

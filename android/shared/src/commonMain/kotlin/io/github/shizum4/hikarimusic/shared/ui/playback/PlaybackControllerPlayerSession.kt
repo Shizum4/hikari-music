@@ -40,7 +40,6 @@ class PlaybackControllerPlayerSession(
 
     private fun PlaybackUiState.queuedEntries(): List<MusicQueueEntry> {
         if (queue != queuedSongs) {
-            // shortcut: Reordered duplicate songs may swap keys; use backend occurrence IDs to distinguish them.
             val previousKeys = queuedEntries.groupBy({ it.song.id }, { it.key }).mapValues { ArrayDeque(it.value) }
             queuedSongs = queue
             queuedEntries = queue.map { song -> MusicQueueEntry(previousKeys[song.id]?.removeFirstOrNull() ?: nextQueueKey++, song) }

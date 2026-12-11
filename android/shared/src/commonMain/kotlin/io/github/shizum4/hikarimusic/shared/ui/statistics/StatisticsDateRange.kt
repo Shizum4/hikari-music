@@ -21,7 +21,6 @@ data class StatisticsDateRange(
         require(start <= end)
     }
 
-    // History queries include both bounds; the next local midnight handles DST correctly.
     fun epochRange(zone: TimeZone = TimeZone.currentSystemDefault()): Pair<Long, Long> =
         start.atStartOfDayIn(zone).toEpochMilliseconds() to
             (end.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds() - 1)

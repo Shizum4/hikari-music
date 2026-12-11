@@ -104,13 +104,11 @@ impl Screen {
         Self::ALL.into_iter().find(|screen| screen.id() == id)
     }
 
-    /// Whether the screen shows account library data, and so stays empty in guest mode.
     pub fn needs_account(self) -> bool {
         match self {
             Self::Home => false,
             Self::Search => false,
             Self::History => false,
-            // Hikari Music's library is local and per profile, so it needs no account.
             Self::Songs => false,
             Self::Albums => false,
             Self::Playlists => false,
@@ -135,7 +133,6 @@ impl Screen {
     }
 }
 
-/// One category of the settings page. The page shows one at a time, in this order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsTab {
     General,
@@ -167,7 +164,6 @@ impl SettingsTab {
         }
     }
 
-    /// The Fluent key of the category's name.
     pub fn key(self) -> &'static str {
         match self {
             Self::General => "settings-tab-general",
@@ -179,7 +175,6 @@ impl SettingsTab {
         }
     }
 
-    /// The icon shown before the category's name in the category bar.
     pub fn icon(self) -> &'static str {
         match self {
             Self::General => "icons/settings.svg",
@@ -208,7 +203,6 @@ pub enum Destination {
     Downloading,
     Settings(SettingsTab),
     Fullscreen,
-    /// YouTube Music's now playing page, inside the shell.
     NowPlaying,
 }
 
@@ -253,7 +247,6 @@ pub fn navigate(destination: Destination, cx: &mut App) {
     trail(cx).update(cx, |navigation, cx| navigation.go(destination, cx));
 }
 
-/// Replaces the current destination so Back and Forward do not revisit a page that disappeared.
 pub fn replace(destination: Destination, cx: &mut App) {
     trail(cx).update(cx, |navigation, cx| navigation.replace(destination, cx));
 }

@@ -83,7 +83,6 @@ data class DcLocalPlaybackState(
     val explicitRadioQueue: Boolean = false,
 )
 
-/** The target device's playback at one instant; [playback] position is valid at [anchorTimeMs] on the target's clock. */
 @Serializable
 data class DcPlaybackSnapshot(
     val sessionId: String,

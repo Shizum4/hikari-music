@@ -319,7 +319,6 @@ fun MiniPlayer(
             }
     }
 
-    // At 73 percent sensitivity the multiplier is 1; it ranges from 1.73 at 0 to 0.73 at 100.
     val sensitivityFactor = (173f - Settings.shared.swipeSensitivity) / 100f
     val swipeThreshold = with(LocalDensity.current) { 100.dp.toPx() } * sensitivityFactor
 

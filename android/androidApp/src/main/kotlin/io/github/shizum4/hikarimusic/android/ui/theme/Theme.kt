@@ -32,7 +32,6 @@ import io.github.shizum4.hikarimusic.shared.ui.theme.animateColorScheme
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HikariTheme(
-    // Hikari Music is AMOLED pure black only, including screens that use the defaults (onboarding).
     darkTheme: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -49,7 +48,6 @@ fun HikariTheme(
     }
     val isTv = remember(context) { context.isAndroidTv() }
 
-    // Hikari's skin only: the seed, wallpaper and contrast paths are gone (AMOLED pure black, one scheme).
     val colorScheme = HikariColorScheme
 
     val motionScheme = remember { MotionScheme.expressive() }

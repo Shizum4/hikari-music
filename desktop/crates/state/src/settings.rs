@@ -1,9 +1,3 @@
-//! User preferences and runtime state
-//!
-//! Preferences a user sets on purpose go in `settings.json` as [`Values`]. Everything the app
-//! changes on its own while running, such as the window frame or the volume, goes in
-//! `state.sqlite` as [`StateValues`]. [`AppSettings`] holds both and saves each on its own
-//! debounce, so a sidebar drag never rewrites the preferences file.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -33,10 +27,6 @@ use crate::pins::PinSort;
 use crate::queue::{Resume, gap_target};
 use crate::{Outcome, Repeat, Sonora, Toasts};
 
-/// Which panel the right sidebar shows.
-/// What the Discord status calls itself. `Provider` asks the provider the track came from, so
-/// local files say Local Music rather than the provider's own name. `ArtistTitle` shows as
-/// "Artist - Title".
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum DiscordName {
@@ -132,8 +122,6 @@ pub enum SideTab {
     Lyrics,
 }
 
-/// The writing systems lyrics romanization applies to. Only CJK are enabled by default.
-/// A partial object in `settings.json` keeps the defaults for the scripts it leaves out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct RomanizationScripts {
@@ -186,7 +174,6 @@ impl Default for RomanizationScripts {
     }
 }
 
-/// A window's saved position and size in logical pixels, plus whether it was maximized.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 struct Frame {
@@ -210,7 +197,6 @@ impl Frame {
         }
     }
 
-    /// Rejects what a corrupt write could produce: a non-finite coordinate or an empty size.
     fn sane(self) -> bool {
         [self.x, self.y, self.width, self.height]
             .iter()
@@ -219,7 +205,6 @@ impl Frame {
             && self.height > 0.
     }
 
-    /// Turns the frame back into a gpui placement, never smaller than `least`.
     fn placement(self, least: Size<Pixels>) -> WindowBounds {
         let bounds = Bounds {
             origin: point(px(self.x), px(self.y)),
@@ -239,11 +224,9 @@ fn system_font() -> String {
     SYSTEM_FONT.to_owned()
 }
 
-/// How long a save waits after the last change, so a slider drag lands as one write.
 const SAVE_DELAY: Duration = Duration::from_millis(300);
 const SAVE_RETRY_DELAY: Duration = Duration::from_secs(1);
 const SAVE_RETRIES: usize = 3;
-/// How long the watcher waits for files to go quiet before reading them.
 const RELOAD_DELAY: Duration = Duration::from_millis(150);
 const RELOAD_RETRY_DELAY: Duration = Duration::from_secs(1);
 const RELOAD_RETRIES: usize = 3;
@@ -255,11 +238,8 @@ const DEFAULT_SIDEBAR_RIGHT_WIDTH: f32 = 254.;
 const DEFAULT_FONT_SIZE: f32 = 14.;
 const DEFAULT_LYRICS_SCALE: f32 = 1.;
 const DEFAULT_STARTUP: &str = "home";
-/// "Whatever the platform uses".
 pub const SYSTEM_FONT: &str = "auto";
 
-/// A pin together with the provider it belongs to. The pin is flattened so the stored JSON
-/// reads as a pin with one extra `slug` key.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Held {
     slug: String,
@@ -267,19 +247,14 @@ struct Held {
     pin: Pin,
 }
 
-/// Everything `settings.json` holds. Preferences a user sets on purpose, safe to edit by hand.
-/// Missing keys take their defaults, unknown keys are ignored.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 struct Values {
     normalisation: bool,
     gapless: bool,
-    /// Crossfade length in seconds, 0 for off.
     crossfade: u32,
     skip_silence: bool,
     equalizer: bool,
-    /// Per band gains in decibels, lowest band first. Kept even while `equalizer` is off, so
-    /// turning it back on restores the curve.
     equalizer_bands: Vec<f32>,
     sleep_timer: bool,
     discord_presence: bool,
@@ -292,8 +267,6 @@ struct Values {
     artwork_for_local_files: bool,
     lyrics_for_local_files: bool,
     prefer_local_lyrics: bool,
-    /// Set once Local has been added to a list saved before it existed, so a user who turns it
-    /// off afterwards is not given it back.
     local_lyrics_offered: bool,
     lyrics_providers: Vec<String>,
     karaoke_lyrics: bool,
@@ -304,14 +277,9 @@ struct Values {
     romanization_scripts: RomanizationScripts,
     adaptive_menu: bool,
     check_updates: bool,
-    /// The release whose update prompt was answered, so it pops up once per version.
     update_prompted: String,
-    /// Download a song the moment it is liked here (not likes from sync or imports).
     download_likes: bool,
-    /// What a YouTube Music account connected from now on is used for: import, downloads or
-    /// full (see `music::youtube::account`). The connected account keeps its own copy.
     ytm_account_mode: String,
-    /// The release whose What's new card was closed.
     whats_new_closed: String,
     close_to_tray: bool,
     tray_icon: bool,
@@ -329,8 +297,6 @@ struct Values {
     appearance: Appearance,
 }
 
-/// The `appearance` block of `settings.json`. Fixed choices are stored by id, removed variant
-/// falls back to the default instead of failing the parse.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 struct Appearance {
@@ -342,23 +308,16 @@ struct Appearance {
     song_ambience: std::collections::BTreeSet<String>,
     visualizer: bool,
     visualizer_style: String,
-    /// Whether the visualizer draws the track at its own level rather than at the volume.
     visualizer_absolute: bool,
     icons: String,
     rounding: String,
-    /// Whether the app paints its frosted treatments. The key kept its old name, which stood
-    /// for a blurred desktop behind the window, so a stored preference carries over.
     blur: bool,
-    /// Whether a see-through window asks the platform to blur the desktop behind it.
     blur_window: bool,
     font_size: f32,
     transparent: bool,
     transparency: f32,
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     server_side_decorations: bool,
-    /// The window's own corner rounding, independent of `rounding` (the UI element radius).
-    /// On Windows this maps onto DWM's two fixed presets; on Linux/FreeBSD it only has an
-    /// effect with client-side decorations, since server-side ones are the compositor's call.
     #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
     window_rounding: String,
     window_controls: bool,
@@ -373,7 +332,6 @@ struct Appearance {
     os_fullscreen: bool,
 }
 
-/// A valid custom theme, identified by its filename stem.
 #[derive(Clone, Debug, PartialEq)]
 struct CustomTheme {
     id: String,
@@ -381,7 +339,6 @@ struct CustomTheme {
     theme: ThemeOverrides,
 }
 
-/// A theme scan result and whether transient I/O failures merit another scan.
 struct LoadedThemes {
     themes: Vec<CustomTheme>,
     retry: bool,
@@ -395,7 +352,6 @@ struct ThemeFile {
     theme: ThemeOverrides,
 }
 
-/// Which watched sources may have changed in one filesystem event.
 #[derive(Clone, Copy, Default)]
 struct FileChanges {
     settings: bool,
@@ -418,7 +374,6 @@ impl FileChanges {
     }
 }
 
-/// The result of trying to reload `settings.json`.
 #[derive(Clone, Copy)]
 enum SettingsReload {
     Unchanged,
@@ -426,7 +381,6 @@ enum SettingsReload {
     Retry,
 }
 
-/// Whether a settings save should be tried again after a transient failure.
 enum SettingsSave {
     Complete,
     Retry,
@@ -447,7 +401,6 @@ impl Default for Values {
             discord_show_paused: false,
             discord_badge: false,
             discord_without_details: false,
-            // off: the button still points at Sonora's site until Hikari Music has one
             discord_sonora_button: false,
             discord_provider_button: true,
             artwork_for_local_files: true,
@@ -490,16 +443,12 @@ impl Default for Values {
     }
 }
 
-/// One narrowed filter axis as stored per table: a flag that is on, or a range the user
-/// shrank. Whole ranges and flags that are off read as untouched and take no space.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum FilterValue {
     Flag(bool),
     Range(f32, f32),
 }
 
-/// Everything `state.sqlite` holds under the `runtime` key: values the app changes on its own
-/// while running, so saving them never rewrites `settings.json`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 struct StateValues {
@@ -558,7 +507,6 @@ impl Default for StateValues {
     }
 }
 
-/// The `runtime` row of the `app_state` table: one JSON blob, replaced whole on every save.
 #[derive(Clone)]
 struct StateStore {
     database: Database,
@@ -640,8 +588,6 @@ impl Default for Appearance {
     }
 }
 
-/// Preferences from `settings.json` and runtime state from `state.sqlite`, each saved on its own
-/// debounce. `broken` prevents an invalid JSON file from being overwritten with defaults.
 pub struct AppSettings {
     values: Values,
     state: StateValues,
@@ -652,29 +598,21 @@ pub struct AppSettings {
     save_state: Option<Task<()>>,
     watch: Option<Subscription>,
     writable: bool,
-    /// What `settings.json` held when it was last read or written, so the watcher can tell our
-    /// own writes from another program's.
     disk: Option<Vec<u8>>,
-    /// The line of the parse error while `settings.json` does not parse.
     broken: Option<usize>,
-    /// The watch on the config folder. Dropping it ends the watch.
     watcher: Option<RecommendedWatcher>,
     reload: Option<Task<()>>,
 }
 
-/// Emitted after settings reload or the selected custom palette changes.
-/// Theme owners repaint because a reload never calls `Theme::set` itself.
 pub struct Reloaded;
 
 impl EventEmitter<Reloaded> for AppSettings {}
 
 impl AppSettings {
-    /// Loads from the standard config and data paths.
     pub fn load(database: Database) -> Self {
         Self::load_from(settings_path(), StateStore::new(database))
     }
 
-    /// A missing or unreadable `state.sqlite` row yields the default runtime state.
     fn load_from(path: PathBuf, store: StateStore) -> Self {
         let (bytes, writable) = match fs::read(&path) {
             Ok(bytes) => (Some(bytes), true),
@@ -721,8 +659,6 @@ impl AppSettings {
         }
     }
 
-    /// Tells the user that `settings.json` does not parse and that changes are not saved until
-    /// it does. Does nothing while the file is fine.
     pub fn report_broken(&self, cx: &mut App) {
         if let Some(line) = self.broken {
             Toasts::about(
@@ -758,8 +694,6 @@ impl AppSettings {
         self.values.equalizer
     }
 
-    /// The stored curve, padded flat or cut to the band count and clamped into range, so a file
-    /// written by another version still loads.
     pub fn equalizer_gains(&self) -> Gains {
         let stored = &self.values.equalizer_bands;
         let gains = std::array::from_fn(|band| stored.get(band).copied().unwrap_or(0.));
@@ -770,43 +704,34 @@ impl AppSettings {
         self.values.sleep_timer
     }
 
-    /// Whether the playing track is published to a local Discord client.
     pub fn discord_presence(&self) -> bool {
         self.values.discord_presence
     }
 
-    /// What the Discord status names itself after "listening to".
     pub fn discord_name(&self) -> DiscordName {
         self.values.discord_name
     }
 
-    /// Whether the Discord status stays up while the track is paused.
     pub fn discord_show_paused(&self) -> bool {
         self.values.discord_show_paused
     }
 
-    /// Whether the Discord status carries the badge of the provider the track came from.
     pub fn discord_badge(&self) -> bool {
         self.values.discord_badge
     }
 
-    /// Whether the Discord status leaves the track out and only says that music is playing.
     pub fn discord_without_details(&self) -> bool {
         self.values.discord_without_details
     }
 
-    /// Whether the Discord status carries a button that opens the Sonora project page.
     pub fn discord_sonora_button(&self) -> bool {
         self.values.discord_sonora_button
     }
 
-    /// Whether the Discord status carries a button that opens the track on its provider.
     pub fn discord_provider_button(&self) -> bool {
         self.values.discord_provider_button
     }
 
-    /// Whether a local file's artist and album may be sent to a public catalogue to find a cover
-    /// for its Discord status. Streamed tracks are looked up regardless.
     pub fn artwork_for_local_files(&self) -> bool {
         self.values.artwork_for_local_files
     }
@@ -910,17 +835,14 @@ impl AppSettings {
         self.values.tray_icon
     }
 
-    /// Whether music keeps the system awake and, in fullscreen, the display.
     pub fn stay_awake(&self) -> bool {
         self.values.stay_awake
     }
 
-    /// Every linked scrobbling account, keyed by its service slug.
     pub fn scrobbling(&self) -> &BTreeMap<String, Account> {
         &self.values.scrobbling
     }
 
-    /// One service's account, blank when it was never linked.
     pub fn account(&self, service: &str) -> Account {
         self.values
             .scrobbling
@@ -949,8 +871,6 @@ impl AppSettings {
         self.state.sidebar_right_tab
     }
 
-    /// The panel the fullscreen view last showed beside the cover, or `None` when it showed the
-    /// artwork alone.
     pub fn fullscreen_tab(&self) -> Option<SideTab> {
         self.state.fullscreen_tab
     }
@@ -991,19 +911,16 @@ impl AppSettings {
         &self.values.appearance.theme
     }
 
-    /// Yields custom theme identifiers with their display names.
     pub fn custom_themes(&self) -> impl Iterator<Item = (&str, &str)> {
         self.themes
             .iter()
             .map(|theme| (theme.id.as_str(), theme.name.as_str()))
     }
 
-    /// Always off: Hikari Music is pure black only, a cover never colours it.
     pub fn adaptive_theme(&self) -> bool {
         false
     }
 
-    /// Whether fullscreen paints the ambient background sampled from the cover.
     pub fn play_videos(&self) -> bool {
         self.values.appearance.play_videos
     }
@@ -1030,20 +947,14 @@ impl AppSettings {
         self.values.appearance.ambient
     }
 
-    /// Whether the ambient background drifts. Off leaves it a still gradient, which is what
-    /// the system reduce-motion preference does too.
     pub fn ambient_motion(&self) -> bool {
         self.values.appearance.ambient_motion
     }
 
-    /// Whether the playing cover should colour the theme. The ambient background is painted out
-    /// of the tint, so the tint follows the ambient setting as well as adaptive theme.
     pub fn cover_tint(&self, _fullscreen: bool) -> bool {
         self.adaptive_theme() || self.ambient()
     }
 
-    /// The visualizer's style, `None` when it is off. The old `visualizer` switch is still the
-    /// off state, so a settings file written before the two were one setting keeps its answer.
     pub fn visualizer_style(&self) -> ui::VisualizerStyle {
         match self.values.appearance.visualizer {
             true => ui::VisualizerStyle::from_id(&self.values.appearance.visualizer_style),
@@ -1051,7 +962,6 @@ impl AppSettings {
         }
     }
 
-    /// Whether the visualizer ignores Sonora's volume and draws the track at its own level.
     pub fn visualizer_absolute(&self) -> bool {
         self.values.appearance.visualizer_absolute
     }
@@ -1068,7 +978,6 @@ impl AppSettings {
         &self.values.appearance.rounding
     }
 
-    /// Whether the app paints its frosted treatments. See `ui::blurring`.
     pub fn blur(&self) -> bool {
         self.values.appearance.blur
     }
@@ -1077,7 +986,6 @@ impl AppSettings {
         self.values.appearance.blur_window
     }
 
-    /// Whether opening the fullscreen view also puts the window into OS fullscreen.
     pub fn os_fullscreen(&self) -> bool {
         self.values.appearance.os_fullscreen
     }
@@ -1161,13 +1069,10 @@ impl AppSettings {
             .clamp(0., ui::MAX_TRANSPARENCY)
     }
 
-    /// Combines the selected theme file with legacy overrides from `settings.json`.
-    /// Theme files are ignored: the only look is Hikari on pure black.
     pub fn theme_overrides(&self) -> ThemeOverrides {
         ThemeOverrides::default()
     }
 
-    /// Creates and returns the folder that holds custom themes.
     pub fn ensure_themes_directory(&self) -> PathBuf {
         let path = themes_path(&self.path);
         if let Err(error) = fs::create_dir_all(&path) {
@@ -1355,7 +1260,6 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    /// Stores a linked account, or forgets the service when the account carries no session.
     pub fn set_account(&mut self, service: &str, account: Account, cx: &mut Context<Self>) {
         match account.linked() {
             true => {
@@ -1368,7 +1272,6 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    /// Turns submissions to one linked service on or off, leaving the link itself alone.
     pub fn set_scrobbling(&mut self, service: &str, enabled: bool, cx: &mut Context<Self>) {
         let Some(account) = self.values.scrobbling.get_mut(service) else {
             return;
@@ -1413,13 +1316,10 @@ impl AppSettings {
         self.schedule_state_save(cx);
     }
 
-    /// The narrowed filter axes stored under a table key, if any.
     pub fn filters(&self, table: &str) -> Option<HashMap<String, FilterValue>> {
         self.state.filters.get(table).cloned()
     }
 
-    /// Stores the narrowed filter axes of a table. An empty map drops the entry, so resetting
-    /// a table clears its stored filters on the next store.
     pub fn set_filters(
         &mut self,
         table: &str,
@@ -1447,7 +1347,6 @@ impl AppSettings {
         self.state.resume.as_ref()
     }
 
-    /// Records where playback picks up on the next launch. See `carry` for what survives.
     pub fn set_resume(&mut self, resume: Option<Resume>, cx: &mut Context<Self>) {
         let mut resume = resume;
         if let Some(next) = resume.as_mut() {
@@ -1460,7 +1359,6 @@ impl AppSettings {
         self.schedule_state_save(cx);
     }
 
-    /// Saves quietly, since playback calls this on every position tick.
     pub fn set_resume_position(&mut self, position: f32, cx: &mut Context<Self>) {
         let Some(resume) = self.state.resume.as_mut() else {
             return;
@@ -1472,8 +1370,6 @@ impl AppSettings {
         self.save_state_quietly(cx);
     }
 
-    /// Pins at `gap`, a slot counted among the pins of the providers in `slugs`. An existing pin
-    /// moves instead of duplicating, and nothing is saved when it already sits there.
     pub fn pin(
         &mut self,
         slug: &str,
@@ -1559,7 +1455,6 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    /// Whether the sidebar's pinned section is expanded. Collapsed on a first run.
     pub fn sidebar_pinned_open(&self) -> bool {
         self.state.sidebar_pinned_open
     }
@@ -1569,7 +1464,6 @@ impl AppSettings {
         self.schedule_state_save(cx);
     }
 
-    /// Whether the sidebar lists the rest of the library under the pins.
     pub fn sidebar_full_library(&self) -> bool {
         self.state.sidebar_full_library
     }
@@ -1598,8 +1492,6 @@ impl AppSettings {
         self.schedule_state_save(cx);
     }
 
-    /// Rewrites the pins of `slugs` into `order`, leaving another provider's pins in their slots.
-    /// Nothing happens unless `order` holds exactly the pins already there.
     pub fn rearrange(&mut self, order: &[Pin], slugs: &[&str], cx: &mut Context<Self>) {
         let slots: Vec<usize> = shown(&self.state.pinned, slugs)
             .map(|(index, _)| index)
@@ -1676,8 +1568,6 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    /// Picking a style turns the visualizer on; picking `None` turns it off and leaves the style
-    /// behind it alone, so the old choice comes back with it.
     pub fn set_visualizer_style(&mut self, style: ui::VisualizerStyle, cx: &mut Context<Self>) {
         self.values.appearance.visualizer = style.shown();
         if style.shown() {
@@ -1799,7 +1689,6 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    /// Saves the window frame now and on every move or resize.
     pub fn watch_window(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.keep_frame(window, cx);
         self.watch = Some(cx.observe_window_bounds(window, |this, window, cx| {
@@ -1816,13 +1705,11 @@ impl AppSettings {
         self.schedule_state_save(cx);
     }
 
-    /// Wakes observers and debounces a `settings.json` write.
     fn schedule_save(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         self.save_quietly(cx);
     }
 
-    /// Debounces a `settings.json` write. Replacing the task restarts the delay.
     fn save_quietly(&mut self, cx: &mut Context<Self>) {
         self.save = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
@@ -1838,13 +1725,11 @@ impl AppSettings {
         }));
     }
 
-    /// Wakes observers and debounces a `state.sqlite` write.
     fn schedule_state_save(&mut self, cx: &mut Context<Self>) {
         cx.notify();
         self.save_state_quietly(cx);
     }
 
-    /// Debounces a `state.sqlite` write without waking observers, for state no view renders.
     fn save_state_quietly(&mut self, cx: &mut Context<Self>) {
         self.save_state = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
@@ -1858,7 +1743,6 @@ impl AppSettings {
         }
     }
 
-    /// Writes `settings.json` now, or logs why it cannot.
     fn save_now(&mut self) -> SettingsSave {
         if !self.writable {
             return SettingsSave::Complete;
@@ -1901,7 +1785,6 @@ impl AppSettings {
         SettingsSave::Complete
     }
 
-    /// Watches the config and themes folders for changes made by another program.
     pub fn watch_files(&mut self, cx: &mut Context<Self>) {
         let (Some(folder), Some(settings_name)) = (self.path.parent(), self.path.file_name())
         else {
@@ -2027,7 +1910,6 @@ impl AppSettings {
         trigger.send(FileChanges::ALL).ok();
     }
 
-    /// Reloads changed sources together so a theme and its selection appear at once.
     fn reload_files(&mut self, changed: FileChanges, cx: &mut Context<Self>) -> FileChanges {
         let previous_theme = self.theme_overrides();
         let (themes_changed, themes_retry) = if changed.themes {
@@ -2057,7 +1939,6 @@ impl AppSettings {
         }
     }
 
-    /// Accepts a valid external settings write and protects a broken file from app saves.
     fn reload_settings(&mut self, cx: &mut Context<Self>) -> SettingsReload {
         let bytes = match fs::read(&self.path) {
             Ok(bytes) => bytes,
@@ -2106,7 +1987,6 @@ impl AppSettings {
         SettingsReload::Changed
     }
 
-    /// Pushes the globals that the setters push themselves, for whatever a reload changed.
     fn push_globals(&self, previous: &Values, cx: &mut App) {
         let (before, now) = (&previous.appearance, &self.values.appearance);
         if previous.language != self.values.language {
@@ -2122,7 +2002,6 @@ impl AppSettings {
     }
 }
 
-/// The saved window frame and its display, if its centre still lands on a connected display.
 pub fn window_placement(least: Size<Pixels>, cx: &App) -> Option<(WindowBounds, DisplayId)> {
     let frame = Sonora::global(cx).settings.read(cx).state.window?;
     if !frame.sane() {
@@ -2137,13 +2016,11 @@ pub fn window_placement(least: Size<Pixels>, cx: &App) -> Option<(WindowBounds, 
         .map(|display| (placement, display.id()))
 }
 
-/// Starts saving the window frame for the next launch.
 pub fn remember_window(window: &mut Window, cx: &mut App) {
     let settings = Sonora::global(cx).settings.clone();
     settings.update(cx, |settings, cx| settings.watch_window(window, cx));
 }
 
-/// Loads every valid direct JSON child, retaining a previous value during a broken write.
 fn load_themes(directory: &Path, previous: &[CustomTheme]) -> LoadedThemes {
     match fs::symlink_metadata(directory) {
         Ok(metadata) if metadata.file_type().is_dir() => {}
@@ -2264,13 +2141,10 @@ fn load_themes(directory: &Path, previous: &[CustomTheme]) -> LoadedThemes {
     LoadedThemes { themes, retry }
 }
 
-/// The JSON in a file without the UTF-8 byte order mark that Notepad and PowerShell can put in
-/// front of it on Windows, which serde_json rejects as an unexpected character.
 fn json(bytes: &[u8]) -> &[u8] {
     bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes)
 }
 
-/// Parses one theme file and assigns the identifier derived from its path.
 fn parse_theme(bytes: &[u8], path: &Path, id: &str) -> Result<CustomTheme> {
     let value: serde_json::Value = serde_json::from_slice(json(bytes))
         .with_context(|| format!("cannot parse {}", path.display()))?;
@@ -2320,7 +2194,6 @@ fn themes_path(settings: &Path) -> PathBuf {
         .join(THEMES_DIRECTORY)
 }
 
-/// Classifies one notify event without relying on backend-specific path spelling.
 fn changed_files(
     event: &Event,
     settings: &[PathBuf],
@@ -2425,15 +2298,12 @@ fn settings_path() -> PathBuf {
         .join("settings.json")
 }
 
-/// The pins of the given providers, in stored order.
 fn gather(pinned: &[Held], slugs: &[&str]) -> Vec<Pin> {
     shown(pinned, slugs)
         .map(|(_, held)| held.pin.clone())
         .collect()
 }
 
-/// The pins of `slugs` with their index in the full list. Other providers' pins are skipped, not
-/// removed, so they keep their place.
 fn shown<'a>(
     pinned: &'a [Held],
     slugs: &'a [&str],
@@ -2444,7 +2314,6 @@ fn shown<'a>(
         .filter(move |(_, held)| slugs.contains(&held.slug.as_str()))
 }
 
-/// Removes one pin and reports whether it was there.
 fn take(pinned: &mut Vec<Held>, slug: &str, pin: &Pin) -> bool {
     let Some(index) = pinned
         .iter()
@@ -2456,8 +2325,6 @@ fn take(pinned: &mut Vec<Held>, slug: &str, pin: &Pin) -> bool {
     true
 }
 
-/// Carries the position over from the previous record while the same track is current on the
-/// same provider.
 fn carry(previous: Option<&Resume>, next: &mut Resume) {
     let playing = |resume: &Resume| resume.current.as_ref().map(|stub| stub.id.clone());
     let same = previous.filter(|old| old.provider == next.provider);
@@ -2466,8 +2333,6 @@ fn carry(previous: Option<&Resume>, next: &mut Resume) {
         .map_or(0., |old| old.position);
 }
 
-/// Inserts or moves `pin` into the `gap`th slot among the pins of `slugs`. `None` or a gap past
-/// the end means the end. Returns false when nothing moved.
 fn place(pinned: &mut Vec<Held>, slug: &str, pin: Pin, gap: Option<usize>, slugs: &[&str]) -> bool {
     let visible: Vec<usize> = shown(pinned, slugs).map(|(index, _)| index).collect();
     let gap = gap.unwrap_or(visible.len()).min(visible.len());

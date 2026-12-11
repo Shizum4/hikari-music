@@ -172,7 +172,6 @@ fun Modifier.cursorContextMenu(
     state: CursorContextMenuState,
     openOnSecondaryClick: Boolean = true,
 ): Modifier =
-    // Let focused cards select their menu item before the container handles the key.
     onKeyEvent { event ->
         val opensMenu = event.key == Key.Menu || (event.key == Key.F10 && event.isShiftPressed)
         if (event.type == KeyEventType.KeyDown && opensMenu) {
@@ -227,7 +226,6 @@ fun Modifier.onSecondaryClick(onClick: (() -> Unit)?): Modifier =
     }
 
 internal suspend fun AwaitPointerEventScope.awaitSecondaryDown(): PointerInputChange {
-    // Compose's awaitFirstDown accepts only the primary mouse button on desktop.
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Initial)
         if (event.buttons.isSecondaryPressed) {

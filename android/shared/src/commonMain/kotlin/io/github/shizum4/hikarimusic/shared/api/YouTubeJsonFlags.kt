@@ -26,7 +26,6 @@ internal fun JsonElement.rendererFlags(): RendererFlags {
     return flags
 }
 
-// Inspect both keys and values to retain support for unfamiliar renderer envelopes.
 internal fun JsonElement.anyJsonText(predicate: (String) -> Boolean): Boolean =
     when (this) {
         is JsonObject -> entries.any { (key, value) -> predicate(key) || value.anyJsonText(predicate) }

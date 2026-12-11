@@ -108,7 +108,6 @@ fun LiveBadge(
     color: Color = MaterialTheme.colorScheme.error,
 ) {
     val shown by LocalVisualWorkActive.current.collectAsState()
-    // The pulse clock exists only while the window shows content; a hidden badge draws a still dot.
     val dotAlpha =
         if (shown) {
             rememberInfiniteTransition(label = "LiveBadgePulse").animateFloat(
@@ -138,7 +137,6 @@ fun LiveBadge(
             modifier =
                 Modifier
                     .size(dotSize)
-                    // Reading the alpha while drawing repaints only the dot, without recomposing the badge.
                     .drawBehind { drawCircle(color.copy(alpha = dotAlpha?.value ?: 1f)) },
         )
         Text(

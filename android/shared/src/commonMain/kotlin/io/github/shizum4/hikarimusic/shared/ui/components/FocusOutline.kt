@@ -45,7 +45,6 @@ fun FocusOutlineProvider(
     val fallback = LocalIndication.current
     val colors = MaterialTheme.colorScheme
     val inputModeManager = LocalInputModeManager.current
-    // Retain focus interactions while artwork theme colors animate.
     val color = rememberUpdatedState(colors.primary)
     val contrastColor = rememberUpdatedState(colors.onPrimary)
     val indication =
@@ -90,7 +89,6 @@ private fun DrawScope.drawFocusOutline(
     contrastColor: Color,
     borderWidth: Dp = 3.dp,
 ) {
-    // Keep both strokes inside the target so scroll containers cannot clip the ring.
     val width = borderWidth.coerceAtLeast(3.dp).toPx()
     val outerWidth = width + 2.dp.toPx()
     if (size.minDimension <= outerWidth) return

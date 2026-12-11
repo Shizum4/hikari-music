@@ -63,7 +63,6 @@ fun WordLevelLyrics(
     useFixedTone: Boolean = true,
 ) {
     val vocalRange = remember(words) { lyricsWordAnimationRangeMs(words) }
-    // Scroll focus can leave a row before its last word finishes.
     val isVocalActive by remember(isActiveLine, vocalRange, positionProvider) {
         derivedStateOf { isActiveLine || vocalRange?.contains(positionProvider()) == true }
     }

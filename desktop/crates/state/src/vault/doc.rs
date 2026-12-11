@@ -1,12 +1,8 @@
-//! The protocol's profile document (`protocol/schema/profile-doc.json`, version 1), stored as
-//! is so Phase 3 sync reads and merges it without a mapping. Unknown keys are refused, like
-//! the protocol tests ask.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-/// One profile's library: likes, own playlists, play history, wanted downloads, settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileDoc {
@@ -22,7 +18,6 @@ pub struct ProfileDoc {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocProfile {
-    /// The sync id, a lowercase UUID. Local profile ids (`default`, `p1`) never leave the PC.
     pub id: String,
     pub name: String,
     pub photo: String,
@@ -38,7 +33,6 @@ pub struct Likes {
     pub artists: BTreeMap<String, Entry<DocRef>>,
 }
 
-/// A last-writer-wins register: the item with when it was set, or a tombstone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Entry<T> {
@@ -86,7 +80,6 @@ pub struct Setting {
     pub value: serde_json::Value,
 }
 
-/// The protocol's `track`. Key = `source:id`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocTrack {
@@ -101,7 +94,6 @@ pub struct DocTrack {
     pub cover: Option<String>,
 }
 
-/// The protocol's `ref`: an album, artist or remote playlist.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DocRef {
@@ -114,7 +106,6 @@ pub struct DocRef {
     pub cover: Option<String>,
 }
 
-/// The most play events a document keeps, per the schema.
 pub const HISTORY_LIMIT: usize = 5000;
 
 impl<T> Entry<T> {
@@ -147,7 +138,6 @@ impl PlaylistEntry {
 }
 
 impl ProfileDoc {
-    /// An empty document for a new profile, with a fresh sync id.
     pub fn new(name: &str, at: u64) -> Self {
         Self {
             v: 1,
@@ -178,7 +168,6 @@ impl DocRef {
     }
 }
 
-/// A random version 4 UUID in lowercase.
 pub fn uuid() -> String {
     let mut bytes: [u8; 16] = fastrand::u128(..).to_le_bytes();
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
@@ -200,8 +189,6 @@ mod tests {
 
     const PROTOCOL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../protocol");
 
-    /// Every valid profile-doc fixture parses with unknown keys refused and serializes back to
-    /// the same JSON value.
     #[test]
     fn protocol_fixtures_round_trip() {
         let mut seen = 0;

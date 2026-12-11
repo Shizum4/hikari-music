@@ -12,15 +12,11 @@ use crate::theme::ActiveTheme as _;
 const MARGIN: Pixels = px(8.);
 const OFFSET: Pixels = px(6.);
 
-/// Where a tooltip sits relative to the pointer that summoned it.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub enum Perch {
-    /// Below and to the left of the pointer, fixed where the hover delay ended.
     #[default]
     Pointer,
-    /// Centred above the pointer, clear of a small control under it.
     Above,
-    /// Placed like `Pointer`, but shown the moment the pointer arrives and moved along with it.
     Follow,
 }
 
@@ -31,11 +27,8 @@ pub struct Tooltip {
     at: Point<Pixels>,
 }
 
-/// Attaches a tooltip to an element with the show delay its perch calls for.
 pub trait Tipped: Sized {
-    /// Shows the Fluent string `key` on hover.
     fn tip(self, key: impl Into<SharedString>, perch: Perch) -> Self;
-    /// Shows `text` on hover as it is, without a Fluent lookup.
     fn tip_label(self, text: impl Into<SharedString>, perch: Perch) -> Self;
 }
 
@@ -132,7 +125,6 @@ impl Render for Tooltip {
     }
 }
 
-/// Drops the hover delay for a perch that has to be there the moment the pointer arrives.
 fn timed<E: StatefulInteractiveElement>(element: E, perch: Perch) -> E {
     match perch {
         Perch::Follow => element.tooltip_show_delay(Duration::ZERO),
@@ -140,7 +132,6 @@ fn timed<E: StatefulInteractiveElement>(element: E, perch: Perch) -> E {
     }
 }
 
-/// Redraws the window on every pointer move so a following tooltip renders at the new position.
 fn tracker() -> impl IntoElement {
     canvas(
         |_, _, _| {},

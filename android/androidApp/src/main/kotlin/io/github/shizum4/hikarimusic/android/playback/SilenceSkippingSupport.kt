@@ -116,7 +116,6 @@ internal class SilenceSkippingSupport(
                     timeline: Timeline,
                     reason: Int,
                 ) {
-                    // A newly available duration can allow the pending silence seek.
                     detector.signalSilence()
                 }
             }
@@ -244,7 +243,6 @@ internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
                 }
             }
         }
-        // A separate cursor keeps upstream from reusing the PCM until downstream drains this view.
         pendingInput = inputBuffer
         pendingOutput = inputBuffer.duplicate().order(inputBuffer.order())
     }

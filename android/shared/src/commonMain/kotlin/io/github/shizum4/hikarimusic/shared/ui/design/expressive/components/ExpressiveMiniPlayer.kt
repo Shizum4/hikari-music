@@ -1,6 +1,3 @@
-/**
- * Expressive design: ported from Expressive's MiniPlayerContentInternal.
- */
 
 package io.github.shizum4.hikarimusic.shared.ui.design.expressive.components
 
@@ -254,7 +251,6 @@ fun ExpressiveMiniPlayer(
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop,
                             )
-                            // Darkens the artwork only behind the white loading indicator.
                             if (showProgress && isLoading && active) {
                                 Box(
                                     Modifier

@@ -1,6 +1,3 @@
-/**
- * Hikari Music, GPL-3.0
- */
 
 package io.github.shizum4.hikarimusic.shared.auth
 
@@ -23,12 +20,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
-/**
- * Reads a YouTube Music account into the local Library once: likes, playlists with their songs,
- * saved albums and subscribed artists. Everything merges with what is already there (same video,
- * playlist name, album or artist id is not added twice) and nothing downloads or goes back to
- * Google. In IMPORT mode the account is forgotten afterwards.
- */
 class YouTubeAccountImport(
     private val database: MusicDatabase,
 ) {
@@ -77,10 +68,8 @@ class YouTubeAccountImport(
     }
 
     companion object {
-        /** Liked music is imported as likes; "Episodes for later" is not music. */
         private val SKIPPED_PLAYLISTS = setOf("LM", "SE")
 
-        /** Drops the stored cookie and account ids; local likes and playlists stay as they are. */
         suspend fun forget() {
             AuthManager().clearAllCredentials()
             Settings.shared.innerTubeCookie = ""

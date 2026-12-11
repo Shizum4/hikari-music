@@ -62,7 +62,6 @@ object SongMetadataState {
                 ++bindingGeneration
             }
         collectionJob =
-            // Desktop's application scope runs on Main; building these maps for a large library must not.
             scope.launch(Dispatchers.Default) {
                 launch {
                     database
@@ -162,7 +161,6 @@ object SongMetadataState {
 
     fun isInLibrary(song: SongItem): Boolean {
         val current = synchronized(snapshotLock) { snapshot }
-        // History and playlist caching create rows without inLibrary, so only a saved row adds to the remote token.
         return current.libraryMemberships[song.id] == true || song.libraryRemoveToken != null
     }
 }

@@ -13,7 +13,7 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.material3.dynamicColorScheme
 import io.github.shizum4.hikarimusic.shared.ui.theme.orIfIllegible
 
-/** Samsung system roles can be stale; use wallpaper tonal palettes instead of Android 14+ roles. */
+
 @RequiresApi(Build.VERSION_CODES.S)
 internal fun systemDynamicColorScheme(
     context: Context,
@@ -39,7 +39,7 @@ internal fun systemDynamicColorScheme(
 
     val suffix = if (darkTheme) "dark" else "light"
 
-    @SuppressLint("DiscouragedApi") // OEMs can omit system color roles; resolve each name before using the Compose fallback.
+    @SuppressLint("DiscouragedApi")
     fun role(
         name: String,
         fallback: Color,

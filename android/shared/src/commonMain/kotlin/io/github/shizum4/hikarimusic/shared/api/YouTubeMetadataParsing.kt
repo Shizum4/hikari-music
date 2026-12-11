@@ -1,7 +1,6 @@
 package io.github.shizum4.hikarimusic.shared.api
 
 internal fun parseDurationSeconds(text: String?): Long? {
-    // Some locales (e.g. Indonesian) format durations as 3.42 instead of 3:42.
     val parts = text?.trim()?.split(':', '.') ?: return null
     if (parts.size !in 2..3 || parts.drop(1).any { it.length != 2 }) return null
     val values = parts.map { it.toLongOrNull() ?: return null }

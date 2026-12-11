@@ -189,9 +189,6 @@ impl CatalogSource {
         self.catalogues.peek(id)
     }
 
-    /// The rest of the artist page, which the provider fetches once the overview is up. It is
-    /// cached beside the artist, so opening the same page again fills it without asking the
-    /// provider twice.
     pub(crate) async fn artist_catalogue(
         &self,
         id: &str,
@@ -220,9 +217,6 @@ impl CatalogSource {
         self.album_catalogues.peek(id)
     }
 
-    /// The rest of the album page, which the provider fetches once the tracks are up. It is
-    /// cached beside the album, so opening the same page again fills its rails without
-    /// asking the provider twice.
     pub(crate) async fn album_catalogue(
         &self,
         album_id: &str,

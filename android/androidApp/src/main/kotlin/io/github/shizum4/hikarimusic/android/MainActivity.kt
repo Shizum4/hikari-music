@@ -215,7 +215,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Main.immediate can deadlock Compose resource loading inside the startup completion event loop.
         lifecycleScope.launch(Dispatchers.Main) {
             if (!awaitStartup()) return@launch
             app.recovery.run {

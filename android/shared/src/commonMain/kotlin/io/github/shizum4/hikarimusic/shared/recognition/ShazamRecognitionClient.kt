@@ -117,7 +117,6 @@ object ShazamRecognitionClient {
             client.post(
                 "https://amp.shazam.com/discovery/v5/$resolvedHl/$resolvedGl/android/-/tag/${Uuid.random().toString().uppercase()}/${Uuid.random()}?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&video=v3",
             ) {
-                // Matches the old Android client: 35 s read, plus 15 s each for connect and write.
                 timeout {
                     socketTimeoutMillis = 35_000
                     requestTimeoutMillis = 65_000

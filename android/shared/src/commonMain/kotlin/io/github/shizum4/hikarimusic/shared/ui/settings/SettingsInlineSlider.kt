@@ -81,7 +81,6 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
                     onSettingValueChanged()
                 },
                 enabled = enabled,
-                // Dense steps draw a row of touching dots; keep the snapping but hide the ticks.
                 colors =
                     if (steps > MAX_VISIBLE_SLIDER_TICKS) {
                         SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)

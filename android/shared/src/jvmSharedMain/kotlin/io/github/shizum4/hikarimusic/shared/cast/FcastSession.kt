@@ -341,7 +341,6 @@ internal class FcastSession(
                                 durationMs,
                             )
                     if (hasEnded && !current.hasEnded) replayPositionMs = 0L
-                    // shortcut: FCast sends no media ID; replace this heuristic if the protocol adds one.
                     if (
                         !isCurrentFcastPlaybackUpdate(
                             awaitingCurrentMediaUpdate,

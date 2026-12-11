@@ -17,9 +17,6 @@ use crate::theme::ActiveTheme as _;
 
 const BACKDROP: f32 = 0.8;
 const WIDTH: f32 = 2.4;
-/// How many times the theme radius a dialog's corners take. A surface this large reads square at
-/// the radius a button uses, and scaling it keeps a dialog square when corners are set to square.
-/// The scaled radius never passes what Rounded gives, since Round doubled bulges a dialog.
 const ROUNDING: f32 = 2.;
 
 type Dismiss = Rc<dyn Fn(&(), &mut Window, &mut App)>;
@@ -82,9 +79,6 @@ impl Modal {
         self
     }
 
-    /// Draws a cross in the top corner, which dismisses the modal the same way clicking
-    /// outside it does. For a modal the user is meant to be able to walk away from without
-    /// reading the buttons.
     pub fn close_button(mut self) -> Self {
         self.close_button = true;
         self
@@ -95,7 +89,6 @@ impl Modal {
         self
     }
 
-    /// Sends the body of an open modal back to the top, for a caller that swapped its content.
     pub fn rewind(id: impl Into<ElementId>, cx: &mut App) {
         let id = id.into();
         let Some(bar) = cx
@@ -130,8 +123,6 @@ impl RenderOnce for Modal {
             close_button,
         } = self;
         let outside = dismiss.clone();
-        // with no action row under it the body carries the bottom padding itself, so the
-        // panel is inset by the same amount all the way round
         let tail = match actions.is_empty() {
             true => room,
             false => pad,
@@ -142,9 +133,6 @@ impl RenderOnce for Modal {
         scroller.read(cx).sync();
         let body_id = SharedString::from(format!("modal-body-{id:?}"));
 
-        // The window is the modal's frame, not the pane that raised it: anchored to window
-        // coordinates and deferred, so a page with chrome floating over it cannot cover the
-        // modal or crop it. The title bar stays reachable, the way a menu leaves it.
         let chrome = snapped(theme.metrics.title_bar, window);
         let viewport = window.viewport_size();
         let frame = div()
@@ -286,8 +274,6 @@ impl RenderOnce for Modal {
     }
 }
 
-/// The dialog's corner radius for a theme radius: `ROUNDING` times it, capped at what the Rounded
-/// setting gives.
 fn corners(radius: Pixels) -> Pixels {
     (radius * ROUNDING).min(Rounding::Rounded.radius() * ROUNDING)
 }

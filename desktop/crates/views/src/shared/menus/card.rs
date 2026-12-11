@@ -5,15 +5,11 @@ use ui::{Popup, Scrollbar};
 
 use crate::shared::menus::{Item, ItemMenu};
 
-/// The one context menu every album, playlist, artist and track card opens, drawn once at the
-/// root of the workspace. A card factory attaches it, so no screen has to keep menu state of
-/// its own for a card to have one.
 pub(crate) struct CardMenu {
     menus: ItemMenu,
     open: Option<Opened>,
 }
 
-/// The item a menu is open on, the playback its entries act through, and where it was asked for.
 struct Opened {
     item: Item,
     playback: Entity<Playback>,
@@ -40,7 +36,6 @@ impl CardMenu {
         cx.global::<Installed>().0.clone()
     }
 
-    /// The right-click handler a card takes, which opens the menu of `item` where the pointer is.
     pub(crate) fn opener(
         item: Item,
         playback: Entity<Playback>,

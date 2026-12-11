@@ -20,7 +20,6 @@ data class LyricsEntity(
     @ColumnInfo(defaultValue = "0") val isLegacyProtected: Boolean = false,
     val userLyrics: String? = null,
     val userLyricsDraft: String? = null,
-    // A User fork set aside by choosing a provider, kept so the user can restore it.
     val stashedUserLyrics: String? = null,
     val stashedUserLyricsDraft: String? = null,
     val missLookupKey: String? = null,

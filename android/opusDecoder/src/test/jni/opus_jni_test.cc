@@ -59,7 +59,6 @@ void DecodeInitializesOutputOnce(JNIEnv* env, bool outputFloat, int channels) {
   assert(initCalls == 0);
   assert(context.errorCode == OPUS_INVALID_PACKET);
 
-  // Six 20 ms CBR frames make a valid maximum-duration packet.
   uint8_t longPacket[] = {0xfb, 6, 0xff, 0xfe, 0xff, 0xfe, 0xff, 0xfe,
                          0xff, 0xfe, 0xff, 0xfe, 0xff, 0xfe};
   expectedOutputSize = 5760 * bytesPerFrame;
@@ -69,7 +68,7 @@ void DecodeInitializesOutputOnce(JNIEnv* env, bool outputFloat, int channels) {
   assert(initCalls == 1);
   assert(context.errorCode == OPUS_OK);
 
-  longPacket[1] = 7;  // Over the 120 ms maximum.
+  longPacket[1] = 7;
   initCalls = 0;
   assert(opusDecode(env, nullptr, nativeContext, 123,
                     reinterpret_cast<jobject>(longPacket), sizeof(longPacket),
@@ -92,7 +91,7 @@ void DecodeInitializesOutputOnce(JNIEnv* env, bool outputFloat, int channels) {
   assert(directBufferCalls == 1);
   opus_multistream_decoder_destroy(context.decoder);
 }
-}  // namespace
+}
 
 int main() {
   JNINativeInterface_ functions = {};

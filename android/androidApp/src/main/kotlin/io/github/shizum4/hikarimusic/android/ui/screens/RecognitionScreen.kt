@@ -339,7 +339,6 @@ fun RecognitionScreen(
             )
             AnimatedContent(
                 targetState = status,
-                // Keep one composable across Ready and Listening so the blob animation continues.
                 contentKey = { target ->
                     when (target) {
                         RecognitionStatus.Ready, RecognitionStatus.Listening -> "capture"
@@ -699,7 +698,6 @@ private val HeroTotalHeight = 336.dp
 
 private val HeroBlobCenterOffset = 216.dp
 
-/** Keep the blob outside content transitions so state changes preserve its animation. */
 @Composable
 private fun RecognitionHero(
     kind: HeroKind,
@@ -1175,7 +1173,6 @@ private fun connectedShapes(
         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
     }
 
-/** ToggleButton supplies connected shapes; unchecked actions expose Button semantics. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ConnectedResultButton(

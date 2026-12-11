@@ -8,8 +8,6 @@ import sys
 from xml.etree import ElementTree
 
 
-# Category facts from Unicode CLDR 48, including languages not yet bundled.
-# https://github.com/unicode-org/cldr-json/blob/48.0.0/cldr-json/cldr-core/supplemental/plurals.json
 CATEGORY_GROUPS = {
     'one few many other': (
         'be cs lt pl ru sk uk'
@@ -48,7 +46,6 @@ CATEGORY_GROUPS = {
     ),
 }
 
-# These categories identify exactly one integer, so the count may be spelled out.
 FIXED_INTEGER_CATEGORIES = {
     'one': (
         'af an ar ars asa ast az bal bem bez bg blo brx ca ce cgg chr ckb cs cv cy da de dv ee el en eo es et '
@@ -71,7 +68,6 @@ CATEGORIES = {
     for locale in locales.split()
 }
 FORMAT = re.compile(r"%(?:(\d+)\$([-#+ 0,(<]*\d*(?:\.\d+)?)|([-#+0,(<]*\d*(?:\.\d+)?))([a-zA-Z])")
-# Plurals normally format their selection count first. These callers pass it second.
 COUNT_ARGUMENT = {"download_notification_progress": 2, "queued_songs": 2, "import_playlists_notice": 2}
 
 
@@ -171,7 +167,6 @@ def catalog_errors(catalog, base, directory):
             except ValueError as error:
                 yield f"{label}: {error}"
                 continue
-            # A translated single/dual form may spell out its selection count.
             optional_count = locale in FIXED_INTEGER_CATEGORIES.get(quantity, [])
             missing = expected.keys() - actual.keys()
             if optional_count:

@@ -1,14 +1,6 @@
-/**
- * DeviceConnect cryptography contract.
- *
- * The actual implementations use platform javax.crypto (Android + Desktop JVM),
- * so no external crypto dependency is required. All functions operate on
- * platform-neutral types (ByteArray / String) so the common code stays pure.
- */
 
 package io.github.shizum4.hikarimusic.shared.deviceconnect
 
-/** Public keys use X.509 encoding despite the publicKeyUncompressed property name; private keys use PKCS#8. */
 class EcKeyPair(
     val publicKeyUncompressed: ByteArray,
     val privateKeyPkcs8: ByteArray,
@@ -28,7 +20,6 @@ expect object DeviceCrypto {
         info: ByteArray,
     ): ByteArray
 
-    /** AES/GCM/NoPadding encryption. Output = 12-byte IV || ciphertext (with GCM tag). */
     fun aesGcmEncrypt(
         key: ByteArray,
         plaintext: ByteArray,

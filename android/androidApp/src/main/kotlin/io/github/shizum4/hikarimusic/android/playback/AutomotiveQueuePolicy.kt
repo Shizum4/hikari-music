@@ -47,7 +47,6 @@ internal suspend fun offlineAutomotiveQueue(
     )
 }
 
-// Selects inside the active queue so going offline never trims it to the downloaded songs.
 internal suspend fun offlineQueueEntryIndex(
     entries: List<MusicQueueEntry>,
     startIndex: Int,

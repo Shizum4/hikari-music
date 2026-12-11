@@ -43,7 +43,6 @@ import kotlin.math.max
 internal const val ARTWORK_TEXTURE_SIZE = 128
 internal const val ARTWORK_TEXTURE_PADDING = 48
 
-// Shared SkSL/AGSL: texture coordinates include the preblurred, transparent layer border.
 internal val artworkBackgroundShader =
     """
     uniform shader artwork;
@@ -217,7 +216,6 @@ internal fun BlurredArtworkBackground(
     )
 }
 
-// Coil keys ignore size; add a discriminator so this reduced image cannot replace the full-size one.
 internal fun artworkBackdropRequest(
     context: PlatformContext,
     url: String?,

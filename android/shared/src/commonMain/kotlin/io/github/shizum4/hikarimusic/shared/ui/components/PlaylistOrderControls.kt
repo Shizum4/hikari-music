@@ -84,7 +84,6 @@ fun PlaylistOrderControls(
                 leadingButton = {
                     SplitButtonDefaults.TonalLeadingButton(
                         onClick = {
-                            // Touch-mode buttons reject focus; release the search field in that case.
                             if (!leadingFocusRequester.requestFocus()) focusManager.clearFocus()
                             sortMenuExpanded = true
                         },

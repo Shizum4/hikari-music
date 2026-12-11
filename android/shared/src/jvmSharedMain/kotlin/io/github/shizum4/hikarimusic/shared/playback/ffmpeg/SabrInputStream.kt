@@ -92,7 +92,6 @@ class SabrInputStream(
 
     fun shareCachedDataFrom(source: SabrInputStream) {
         if (source === this || mediaSize != source.mediaSize) return
-        // Only unopened replacements can acquire backing; no replacement-to-source lock nesting.
         val snapshot =
             synchronized(source.stateLock) {
                 if (source.closed || source.failure != null) return
@@ -287,7 +286,6 @@ class SabrInputStream(
         synchronized(cacheLock) {
             if (closed) return -1
             if (Thread.currentThread().isInterrupted) throw InterruptedIOException("SABR read interrupted")
-            // Media3 interrupts cancelled loads. FileChannel would close the shared cache on interruption.
             cacheFile.seek(position)
             cacheFile.readFully(buffer, offset, count)
         }

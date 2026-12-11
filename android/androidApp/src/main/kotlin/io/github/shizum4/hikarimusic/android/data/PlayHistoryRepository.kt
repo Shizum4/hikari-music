@@ -327,15 +327,12 @@ class PlayHistoryRepository(
             playTimeMs,
             song.artists.size,
         )
-        // Keep the optional network fetch out of the ordered history writes.
         if (Settings.shared.useLocalHomeRecommendations) {
             relatedSongsScope.launch { recordRelatedSongs(song.id) }
         }
     }
 
-    /** Stores the songs YouTube relates to [songId] for history-based Quick picks. */
     private suspend fun recordRelatedSongs(songId: String) {
-        // Local files have no YouTube watch id, so their relations cannot be fetched.
         if (songId.startsWith("local_")) return
         try {
             if (dao.hasRelatedSongs(songId)) return
@@ -347,8 +344,6 @@ class PlayHistoryRepository(
                     .take(RELATED_SONGS_LIMIT)
             if (related.isEmpty()) return
             database.withDatabaseTransaction {
-                // Recheck inside the transaction: overlapping qualified plays of the
-                // same seed could both pass the check above before either write.
                 if (dao.hasRelatedSongs(songId)) return@withDatabaseTransaction
                 related.forEach { relatedSong ->
                     dao.upsertHistorySong(relatedSong)

@@ -1,5 +1,3 @@
-//! The lyrics the services answered with, kept in the cache database one track at a time, so
-//! only the sheets something asks for are ever read into memory.
 
 use std::collections::HashMap;
 use std::fs;
@@ -13,8 +11,6 @@ const VERSION: u32 = 3;
 const PASSING: bool = cfg!(debug_assertions);
 const CAPACITY: usize = 500;
 
-/// The single json file the sheets were kept in before they moved into the cache database.
-/// Read once, to move its entries over.
 #[derive(Deserialize)]
 struct Vault {
     version: u32,
@@ -51,14 +47,11 @@ struct Held {
     writers: Vec<String>,
 }
 
-/// One track's answer on its way to the database.
 pub(crate) struct Unsaved {
     key: String,
     kept: Kept,
 }
 
-/// The stored sheets. Every method blocks on sqlite and json, so a caller runs it off the main
-/// thread. Debug builds neither read nor write them, so a lookup always reaches the services.
 #[derive(Clone)]
 pub(crate) struct Sheets {
     cache: storage::Cache,
@@ -69,8 +62,6 @@ impl Sheets {
         Self { cache }
     }
 
-    /// The hits stored for `key` from the sources still in `known`, and whether the track was
-    /// found to be instrumental. `None` when nothing usable is stored.
     pub(crate) fn get(&self, key: &str, known: &[&'static str]) -> Option<(Vec<LyricsHit>, bool)> {
         if PASSING {
             return None;
@@ -92,7 +83,6 @@ impl Sheets {
         (!hits.is_empty() || instrumental).then_some((hits, instrumental))
     }
 
-    /// An answer to store under `key`, stamped with the time it was found.
     pub(crate) fn unsaved(key: String, hits: &[LyricsHit], instrumental: bool) -> Unsaved {
         Unsaved {
             key,
@@ -104,7 +94,6 @@ impl Sheets {
         }
     }
 
-    /// Writes `unsaved` and drops the oldest sheets past the capacity.
     pub(crate) fn save(&self, unsaved: Vec<Unsaved>) {
         if PASSING || unsaved.is_empty() {
             return;
@@ -114,8 +103,6 @@ impl Sheets {
         }
     }
 
-    /// Moves the sheets out of the old `lyrics.json` and deletes it. The file stays when the
-    /// move fails, so the next start tries again and nothing is lost.
     pub(crate) fn migrate(&self) {
         if PASSING {
             return;
@@ -133,8 +120,6 @@ impl Sheets {
             .inspect_err(|error| log::warn!("lyrics: cannot read the old cached sheets: {error}"))
             .ok();
         drop(bytes);
-        // A file of another version or one that does not parse was never going to be read
-        // again, which is what the single file did with it too.
         if let Some(vault) = vault.filter(|vault| vault.version == VERSION) {
             let moved = vault.entries.len();
             if let Err(error) = self.keep(vault.entries) {

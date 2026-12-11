@@ -31,16 +31,9 @@ use ui::{
     VisualizerStyle,
 };
 
-/// How wide the settings column, the search field and the category bar grow at most.
 const WIDTH: Pixels = px(640.);
-/// How much a query found in a setting's title counts over one found in its detail.
 const TITLE_WEIGHT: u32 = 2;
-/// How far the rows are blurred where they pass under the header. One blur pass serves every
-/// strip, so this is also the widest the haze gets. The renderer cuts a kernel off at 24 taps
-/// on a quarter-resolution frame, so past about 32px a wider radius only flattens the curve.
 const HEADER_BLUR: Pixels = px(1.);
-/// How far past the header the rows keep dissolving, so the handoff under the blur has
-/// no hard edge where sharp content emerges from the haze.
 const HEADER_FADE_TAIL: Pixels = px(48.);
 const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
 
@@ -53,9 +46,7 @@ const LANGUAGES: &str = "languages";
 const TYPEFACES: &str = "typefaces";
 const TYPEFACE_LIMIT: usize = 200;
 const TYPEFACE_LEAD: usize = 2;
-// faces previewed before a measurement
 const TYPEFACE_GUESS: usize = 24;
-// faces loaded per frame
 const TYPEFACE_BATCH: usize = 3;
 const STARTUP: &str = "startup";
 const ENTRIES: &str = "entries";
@@ -68,7 +59,6 @@ const PACE: &str = "pace";
 const SAVER: &str = "saver";
 const SLEEP: &str = "sleep";
 const EQUALIZER_PRESETS: &str = "equalizer-presets";
-// the step a dragged band snaps to, in decibels
 const EQUALIZER_STEP: f32 = 0.5;
 const SLEEP_MAX_MINUTES: u64 = 120;
 const SLEEP_MAGNETS: [u64; 4] = [15, 30, 45, 60];
@@ -76,33 +66,19 @@ const SLEEP_MAGNET_WEIGHT: usize = 4;
 const SLEEP_LAST: usize =
     SLEEP_MAX_MINUTES as usize + SLEEP_MAGNETS.len() * (SLEEP_MAGNET_WEIGHT - 1) + 1;
 
-/// How tall one line of `step` text stands. The deck needs every row's height before it
-/// builds anything, so wherever a height is summed from text, that text pins itself to this
-/// leading and truncates to one line.
 fn line(theme: &Theme, step: Text) -> Pixels {
     px((theme.text(step) / px(1.) * LEADING).round())
 }
 
-/// How tall a standard row draws: its padding over one title line and one detail line, the
-/// layout `SettingsView::row` builds.
 fn standard_height(theme: &Theme) -> Pixels {
     SECTION_GAP + line(theme, Text::Body) + ROW_GAP + line(theme, Text::Small) + SECTION_GAP
 }
 
-/// The deck draws only the rows in view, so every row's height is fixed by construction:
-/// standard rows and titles keep one height each, separators are one pixel, and the three
-/// composite rows sum theirs from fixed parts in `SettingsView::slot_height`.
 const SEPARATOR_HEIGHT: Pixels = px(1.);
-/// `gap_1`, the breathing room inside a summed row.
 const ROW_GAP: Pixels = px(4.);
-/// `gap_2`, the step between stacked buttons and band labels.
 const BLOCK_GAP: Pixels = px(8.);
-/// `gap_3` and `py_3`, the step between blocks of a composite row.
 const SECTION_GAP: Pixels = px(12.);
 
-/// One row of the settings page, described without building anything. The deck scores and
-/// measures slots and only builds the ones in view, so typing a search or scrolling never
-/// constructs the rows it does not show.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Slot {
     Title(&'static str),
@@ -178,16 +154,12 @@ enum Slot {
     License,
 }
 
-/// One setting on the page: the row that draws it, and the title and detail a search is
-/// matched against.
 struct Setting {
     title: SharedString,
     detail: SharedString,
     element: AnyElement,
 }
 
-/// One field of the scrobbling link dialog: which hint it carries, what it starts with, and
-/// whether it holds a secret and so is drawn as dots.
 struct Field {
     hint: &'static str,
     value: String,
@@ -201,37 +173,24 @@ pub struct SettingsView {
     updates: Entity<Updates>,
     tab: SettingsTab,
     search: Entity<Input>,
-    /// The search field's text, trimmed. Empty means the page shows one category.
     query: String,
-    /// How tall the header floating over the page measured last, so the rows start beneath it.
     header_height: Pixels,
-    /// Whether the header has measured itself at least once. Until then the height is a
-    /// zero stand-in, and the page stays hidden rather than flashing unpadded for a frame.
     header_measured: bool,
-    /// How wide the rows measured last. The Widevine row wraps its explanation to this width
-    /// and needs it before the deck is built, so the first frame falls back to the widest the
-    /// column can be.
     column: Option<Pixels>,
     scrollbar: Entity<Scrollbar>,
     sleep: ScrubberState,
-    /// One slider per equalizer band, lowest first.
     bands: Vec<ScrubberState>,
     pending_sleep: Option<Option<Sleep>>,
     popovers: Popovers,
     scrobbling: Entity<Scrobbling>,
     scrobble_first: Entity<Input>,
     scrobble_second: Entity<Input>,
-    /// The service whose link dialog is open, by slug.
     scrobble_prompt: Option<&'static str>,
-    /// The YouTube Music cookie paste, while its dialog is up.
     account_input: Entity<Input>,
     account_prompt: bool,
     account_task: Option<Task<()>>,
     account_error: Option<SharedString>,
-    /// Holds the key focus while a dialog is up, so escape reaches the page and closes it,
-    /// and is where the language and typeface pickers put it back when they close.
     focus: FocusHandle,
-    /// Whether the focus has already been taken for the dialog that is up.
     grabbed: bool,
     languages: SearchPopup,
     typefaces: SearchPopup,
@@ -277,14 +236,10 @@ impl SettingsView {
             Input::new("settings-search", cx)
                 .icon("icons/search.svg")
                 .clearable()
-                // the field floats over the rows the page scrolls beneath it, so it frosts
-                // them the way the category bar under it does
                 .blurred()
         });
         cx.observe(&search, |this, input, cx| {
             let query = input.read(cx).text().trim().to_owned();
-            // A search swaps the rows for hits from every category, so wherever the page was
-            // scrolled to answers for nothing once one starts.
             if this.query.is_empty() && !query.is_empty() {
                 this.scrollbar.update(cx, |bar, _| bar.place(Pixels::ZERO));
             }
@@ -335,7 +290,6 @@ impl SettingsView {
         }
     }
 
-    /// Shows one category and ends any search, so a route always lands on a plain page.
     pub(crate) fn select(&mut self, tab: SettingsTab, cx: &mut Context<Self>) {
         self.tab = tab;
         self.popovers.close();
@@ -349,9 +303,6 @@ impl SettingsView {
         !self.query.is_empty()
     }
 
-    /// Takes the header's measured height. The header floats over the page, so the rows pad
-    /// themselves by this much and scroll beneath it, and the scrollbar starts below it so
-    /// the bar never slides under the blur.
     fn set_header_height(&mut self, height: Pixels, cx: &mut Context<Self>) {
         if self.header_height == height {
             return;
@@ -364,7 +315,6 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// Takes the rows' measured width, which only the Widevine row's height depends on.
     fn set_column(&mut self, width: Pixels, cx: &mut Context<Self>) {
         if self.column == Some(width) {
             return;
@@ -373,9 +323,6 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// The rows of the page as a deck: the current category's, or, while a search is on,
-    /// every category's that answers it, best match first and without the group titles. Only
-    /// the rows in view are ever built.
     fn panel(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let bare = match self.searching() {
             false => self.tab_slots(self.tab, cx),
@@ -414,8 +361,6 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// Every setting of every category that answers the query, best match first. Ties keep
-    /// the order of the categories. Only titles and details are read; no row is built.
     fn found(&self, cx: &App) -> Vec<Slot> {
         let mut hits: Vec<(u32, Slot)> = SettingsTab::ALL
             .into_iter()
@@ -429,8 +374,6 @@ impl SettingsView {
         hits.into_iter().map(|(_, slot)| slot).collect()
     }
 
-    /// How well the slot answers `query`, or `None` when it does not. The query may span
-    /// the title and the detail, and a hit in the title alone counts on top.
     fn slot_score(&self, slot: Slot, query: &str, cx: &App) -> Option<u32> {
         let (title, detail) = self.slot_meta(slot, cx)?;
         let both = format!("{} {}", title, detail);
@@ -553,8 +496,6 @@ impl SettingsView {
         }
     }
 
-    /// The title and detail a search is matched against, without building the row. Kept next
-    /// to the builders by key: a new row needs its pair here to be found.
     #[allow(
         clippy::too_many_lines,
         reason = "one arm per row keeps the keys beside the rows"
@@ -760,8 +701,6 @@ impl SettingsView {
         Some(meta)
     }
 
-    /// How tall the slot draws. Standard rows share one height with the row builder, and
-    /// the composite rows sum theirs from the same fixed parts their elements are built of.
     fn slot_height(&self, slot: Slot, window: &Window, cx: &App) -> Pixels {
         let theme = *cx.theme();
         match slot {
@@ -782,7 +721,6 @@ impl SettingsView {
         }
     }
 
-    /// The local folder block: the header over one line per watched folder.
     fn local_height(&self, theme: &Theme, cx: &App) -> Pixels {
         let mut total = standard_height(theme);
         let paths = self.session.read(cx).local_paths().len();
@@ -795,7 +733,6 @@ impl SettingsView {
         total
     }
 
-    /// Builds the slot's row. Asked only for the rows in view, every frame they are.
     fn slot_element(&self, slot: Slot, cx: &mut Context<Self>) -> AnyElement {
         match slot {
             Slot::Title(key) => div()
@@ -908,8 +845,6 @@ impl SettingsView {
             Slot::Side,
             Slot::TrafficLights,
         ];
-        // Server-side decorations put the compositor in charge of the frame, so window
-        // rounding is only ever this app's call with client-side ones.
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         if !self.settings.read(cx).server_side_decorations() {
             slots.push(Slot::WindowRounding);
@@ -959,7 +894,6 @@ impl SettingsView {
         )
     }
 
-    /// Settings > Downloads > When unliked or removed: Delete (default) or Keep, per profile.
     fn unlike_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -996,9 +930,6 @@ impl SettingsView {
         )
     }
 
-    /// Settings > Downloads > Import folder: pick a folder, confirm, then move its audio files
-    /// into the music folder (verified before anything is deleted).
-    /// Settings > Downloads > Music folder: where downloads live, with a way to move them.
     fn music_folder_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let vault = Sonora::global(cx).vault.read(cx);
@@ -1063,8 +994,6 @@ impl SettingsView {
         )
     }
 
-    /// Settings > Downloads > YouTube Music Takeout: likes, playlists and plays from a Google
-    /// Takeout folder. Liked and listed songs are downloaded like any other like.
     fn takeout_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -1259,8 +1188,6 @@ impl SettingsView {
             let mut budget = TYPEFACE_BATCH;
             let mut faced = self.typeface_faced.borrow_mut();
 
-            // forget the faces that scrolled out of view, so scrolling back spends
-            // the per-frame budget on them again rather than facing them all at once
             faced.retain(|name| {
                 entries
                     .iter()
@@ -1534,8 +1461,6 @@ impl SettingsView {
     fn profile(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
-        // The service the account belongs to, named next to the region so the card says which
-        // provider it is rather than a bare country code.
         let provider = self
             .session
             .read(cx)
@@ -1635,7 +1560,6 @@ impl SettingsView {
         )
     }
 
-    /// How the spectrum is drawn behind the fullscreen artwork, off included.
     fn visualizer_style_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -1942,7 +1866,6 @@ impl SettingsView {
         )
     }
 
-    /// A stepper from off to `MAX_CROSSFADE` seconds, shaped like the lyrics size row.
     fn crossfade_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -2043,8 +1966,6 @@ impl SettingsView {
         )
     }
 
-    /// The preset picker. It reads the current curve back, so a band moved by hand shows as
-    /// Custom and a curve that happens to match a preset shows that preset's name.
     fn equalizer_preset_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let muted = theme.muted_foreground;
@@ -2078,9 +1999,6 @@ impl SettingsView {
         )
     }
 
-    /// One vertical slider per band with its gain above and its frequency below. Shown only
-    /// while the equalizer is on. Dragging writes straight through to the engines, so the
-    /// change is heard as it is made.
     fn equalizer_bands_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let gains = self.playback.read(cx).equalizer_gains();
@@ -2186,8 +2104,6 @@ impl SettingsView {
         )
     }
 
-    /// The slider that arms the timer: off at the left, end of track at the right, minutes in
-    /// between, with the quarter hours widened.
     fn sleep_dial(&self, cx: &mut Context<Self>) -> MenuItem {
         let theme = *cx.theme();
         let current = self
@@ -2237,7 +2153,6 @@ impl SettingsView {
         MenuItem::new("sleep-dial", "").content(dial)
     }
 
-    /// Shows the current operation and its next available action.
     fn updates_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let updates = self.updates.read(cx);
@@ -2313,7 +2228,6 @@ impl SettingsView {
         )
     }
 
-    /// Settings > YouTube Music account: who is connected and in which use, or Connect.
     fn account_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let account = music::youtube::account::load();
@@ -2398,7 +2312,6 @@ impl SettingsView {
         )
     }
 
-    /// Settings > Spotify account: use Spotify's library or copy its songs into Hikari.
     fn spotify_account_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let session = self.session.read(cx);
@@ -2480,7 +2393,6 @@ impl SettingsView {
         )
     }
 
-    /// Settings > YouTube Music account > Use: import once, downloads only, or everything.
     fn account_mode_row(&self, cx: &mut Context<Self>) -> Setting {
         use music::youtube::account::AccountMode;
         let theme = *cx.theme();
@@ -2527,7 +2439,6 @@ impl SettingsView {
         )
     }
 
-    /// The cookie paste: YouTube Music's Network tab steps, then Continue.
     fn account_modal(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let provider = "YouTube Music";
@@ -2608,7 +2519,6 @@ impl SettingsView {
                     Ok(account) => {
                         this.account_error = None;
                         reconnect_youtube(cx);
-                        // Downloads only imports on request
                         if account.mode != AccountMode::Downloads {
                             Sonora::global(cx)
                                 .vault
@@ -2703,8 +2613,6 @@ impl SettingsView {
         )
     }
 
-    /// Opens the current log file in whatever the system reads text with.
-    /// The button is disabled when the platform names no state or cache folder to log into.
     fn log_row(&self, cx: &mut Context<Self>) -> Setting {
         let theme = *cx.theme();
         let path = state::log_file();
@@ -3180,8 +3088,6 @@ impl SettingsView {
 
         let scan = Scan::global(cx).read(cx);
         let scanning = scan.progress();
-        // Until the walk is over there is no total to be a fraction of, and on a network share
-        // that is the longest part, so it says so rather than showing nothing.
         let note = match (scanning, scan.done()) {
             (Some(progress), _) => Some(match progress.percent() {
                 Some(percent) => t!("settings-scan-progress", percent = percent),
@@ -3306,7 +3212,6 @@ impl SettingsView {
             });
     }
 
-    /// One row per scrobbling service, in the order `music::scrobble` lists them.
     fn scrobble_slots(&self, cx: &App) -> Vec<Slot> {
         let services = self.scrobbling.read(cx).rows().len();
         (0..services).map(Slot::Scrobble).collect()
@@ -3385,8 +3290,6 @@ impl SettingsView {
         self.row(title, detail, muted, small, action)
     }
 
-    /// Starts a link. A service with nothing to type goes straight to the browser; the rest put
-    /// up the dialog with whatever was stored last time already in the fields.
     fn open_scrobble(&mut self, service: &'static str, link: Link, cx: &mut Context<Self>) {
         let account = self.settings.read(cx).account(service);
         let (first, second) = match link {
@@ -3525,7 +3428,6 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// Closes the dialog that is up, the way clicking outside it does.
     fn escape(&mut self, cx: &mut Context<Self>) {
         if self.scrobble_prompt.is_some() {
             self.close_scrobble(cx);
@@ -3583,8 +3485,6 @@ impl SettingsView {
         small: Pixels,
         action: gpui::AnyElement,
     ) -> Setting {
-        // The deck measures this row from `standard_height`, so both lines pin themselves to
-        // that leading and truncate to one, and an empty detail still keeps its line.
         let detail_line = px((small / px(1.) * LEADING).round());
         let element = div()
             .flex()
@@ -3657,7 +3557,6 @@ fn samples(pack: &'static icons::Pack, tint: gpui::Hsla) -> impl IntoElement {
         }))
 }
 
-/// Hands a file to the system's default application for it, without waiting on that program.
 fn open_path(path: &Path) -> std::io::Result<()> {
     #[cfg(target_os = "windows")]
     Command::new("cmd")
@@ -3677,7 +3576,6 @@ fn open_path(path: &Path) -> std::io::Result<()> {
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let searching = self.searching();
-        // a search can list the typeface row from any category
         let in_appearance = self.tab == SettingsTab::Appearance || searching;
         let picking_typefaces = self.popovers.shows(TYPEFACES);
         if (in_appearance || picking_typefaces) && self.installed.is_none() && !self.loading_fonts {
@@ -3693,8 +3591,6 @@ impl Render for SettingsView {
                     this.installed = Some(names);
                     this.loading_fonts = false;
                     this.font_task = None;
-                    // the picker may already be open on an empty list: put the
-                    // cursor on the chosen face now that it can be found
                     if this.popovers.shows(TYPEFACES) {
                         let chosen = this.settings.read(cx).font();
                         let place = this
@@ -3733,7 +3629,6 @@ impl Render for SettingsView {
             self.typefaces.sync(false, None, window, cx);
         }
 
-        // a dialog takes the key focus, since escape only reaches the page from inside it
         let dialog = self.scrobble_prompt.is_some() || self.account_prompt;
         match (dialog, self.grabbed) {
             (true, false) => {
@@ -3756,18 +3651,12 @@ impl Render for SettingsView {
                 cx.stop_propagation();
                 this.escape(cx);
             }))
-            // the padding, the fade and the scrollbar all hang off the header's measured
-            // height, so the page sits out the first frame rather than snapping into place
             .when(!self.header_measured, |this| this.invisible())
             .child(
                 Scroller::new("settings", &self.scrollbar)
                     .flex()
                     .flex_col()
                     .items_center()
-                    // the rows dissolve over the header's height as they scroll up beneath
-                    // it, the way the verse sheet fades its edges, so no sharp content ever
-                    // sits over the blur. The tail reaches past the header so the handoff
-                    // has no hard edge.
                     .when(effects(), |this| {
                         this.fade_edges(self.header_height + HEADER_FADE_TAIL, px(0.))
                     })
@@ -3781,8 +3670,6 @@ impl Render for SettingsView {
                             .px_6()
                             .pb_6()
                             .pt(self.header_height)
-                            // every child stretches across the column, so the widest is the
-                            // width the rows are laid out at
                             .on_children_prepainted(move |bounds, _, cx| {
                                 let Some(width) = bounds
                                     .iter()
@@ -3810,14 +3697,8 @@ impl Render for SettingsView {
     }
 }
 
-/// The search field and the category bar over the settings page. `Workspace` floats it over
-/// the page, outside the transition, so a category switch fades the rows and nothing else, and
-/// the rows scroll beneath it. It reads the page's state, writes back through
-/// `SettingsView::select`, and reports its height so the page can start below it.
 pub struct SettingsHeader {
     view: Entity<SettingsView>,
-    /// The category clicked last, kept free of the hover shade until the pointer leaves it,
-    /// so the change of selection never flashes.
     calm: Option<SettingsTab>,
 }
 
@@ -3839,8 +3720,6 @@ impl Render for SettingsHeader {
         let view = self.view.clone();
         let theme = *cx.theme();
 
-        // a search lights no category, since its rows come from all of them, and picking
-        // one ends the search
         let categories = TabBar::new("settings-categories")
             .max_w_full()
             .blurred()
@@ -3870,17 +3749,12 @@ impl Render for SettingsHeader {
             .flex()
             .justify_center()
             .px_6()
-            // the veil is absolute and takes the header's own size, so the last child, the
-            // column, is the one to measure
             .on_children_prepainted(move |bounds, _, cx| {
                 let Some(height) = bounds.last().map(|bounds| bounds.size.height) else {
                     return;
                 };
                 view.update(cx, |view, cx| view.set_header_height(height, cx));
             })
-            // The haze follows the window: a see-through page has content of its own passing
-            // under the header and reads worse without it. Only the flat fallback is dropped
-            // there, since a solid band over a see-through page is a slab.
             .when(effects() || !theme.transparent, |this| {
                 this.child(veil(
                     Edge::Top,
@@ -3988,7 +3862,6 @@ fn preset_key(preset: Preset) -> &'static str {
     }
 }
 
-/// A band gain as the readout shows it: signed, with the decimal only when it is not zero.
 fn decibels(gain: f32) -> String {
     match gain == 0. {
         true => "0".to_owned(),
@@ -3996,7 +3869,6 @@ fn decibels(gain: f32) -> String {
     }
 }
 
-/// A band's centre frequency in hertz below a kilohertz and in kilohertz from there on.
 fn hertz(frequency: f32) -> SharedString {
     match frequency >= 1_000. {
         true => t!(
@@ -4007,7 +3879,6 @@ fn hertz(frequency: f32) -> SharedString {
     }
 }
 
-/// Asks for a new music folder, then moves every download there once the listener confirms.
 fn change_music_folder(cx: &mut App) {
     let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
         files: false,
@@ -4039,7 +3910,6 @@ fn change_music_folder(cx: &mut App) {
     .detach();
 }
 
-/// Asks for an extracted Takeout folder and imports it into the current profile.
 fn import_takeout(cx: &mut App) {
     let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
         files: false,
@@ -4062,8 +3932,6 @@ fn import_takeout(cx: &mut App) {
     .detach();
 }
 
-/// Asks for a folder, counts its audio files, and imports it once the listener confirms the
-/// folder and the count.
 fn import_folder(cx: &mut App) {
     let profile = Sonora::global(cx).vault.read(cx).profile(cx);
     let executor = cx.background_executor().clone();
@@ -4114,7 +3982,6 @@ fn import_folder(cx: &mut App) {
     .detach();
 }
 
-/// Rebuilds the YouTube session, so a connected, changed or forgotten account takes effect.
 fn reconnect_youtube(cx: &mut App) {
     let session = Sonora::global(cx).session.clone();
     session.update(cx, |session, cx| {

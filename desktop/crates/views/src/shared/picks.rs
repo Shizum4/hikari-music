@@ -46,8 +46,6 @@ impl Shape {
     }
 }
 
-/// What the deck lists: a run of tracks that queue together, or shelf items of any kind that
-/// each stand alone.
 enum Rows {
     Tracks(Rc<Vec<Track>>),
     Mixed(Rc<Vec<GenreItem>>),
@@ -62,7 +60,6 @@ impl Rows {
     }
 }
 
-/// A framed deck of list rows in up to three columns, paged with the arrows in its head.
 #[derive(IntoElement)]
 pub(crate) struct Picks {
     id: &'static str,
@@ -109,8 +106,6 @@ impl Picks {
         }
     }
 
-    /// A deck of shelf items rather than tracks: each row plays or opens on its own, so
-    /// `on_start` goes unused, and `on_context_menu` still names the row by its place.
     pub(crate) fn mixed(
         id: &'static str,
         items: Rc<Vec<GenreItem>>,
@@ -142,7 +137,6 @@ impl Picks {
         self
     }
 
-    /// The small line over the title, already worded: a key looked up at render, or a name.
     pub(crate) fn eyebrow(mut self, label: impl Into<SharedString>) -> Self {
         self.eyebrow = Some(label.into());
         self
@@ -153,7 +147,6 @@ impl Picks {
         self
     }
 
-    /// How many rows one page holds. Quick picks shows two; anything else keeps five.
     pub(crate) fn rows(mut self, rows: usize) -> Self {
         self.rows_per_column = rows.max(1);
         self
@@ -221,7 +214,6 @@ impl RenderOnce for Picks {
             .flex_col()
             .overflow_hidden()
             .gap_4()
-            // headed like every other shelf, YouTube Music draws no box around Quick picks
             .child(
                 div()
                     .flex()

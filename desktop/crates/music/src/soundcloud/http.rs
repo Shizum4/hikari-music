@@ -67,7 +67,6 @@ impl Host {
                 && url.as_str().len() <= MAX_URL,
             "untrusted SoundCloud URL"
         );
-        // SoundCloud uses "preview" in the CDN path for cut-down objects.
         if matches!(self, Self::Audio) {
             ensure!(
                 !url.path().to_ascii_lowercase().contains("preview"),
@@ -222,7 +221,6 @@ impl Http {
             .context("SoundCloud client ID discovery timed out")??;
         key.value = Some(value.clone());
         if rejected.is_none() {
-            // A freshly discovered key may already have rotated. Allow one immediate refresh.
             key.last_attempt = None;
         }
         Ok(value)

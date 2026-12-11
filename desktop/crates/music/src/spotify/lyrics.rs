@@ -16,7 +16,6 @@ use crate::{
 
 const SOURCE: &str = "Spotify";
 
-/// A lyrics-only connection, independent of the selected playback provider.
 pub struct SpotifyLyrics {
     config: auth::AuthConfig,
     connection: Mutex<Option<Connection>>,
@@ -60,7 +59,6 @@ impl SpotifyLyrics {
         let Some(session) = auth::restore(&self.config).await? else {
             return Ok(None);
         };
-        // Restore can refresh the credential file itself.
         let modified = std::fs::metadata(file)?.modified()?;
         *held = Some(Connection {
             modified,

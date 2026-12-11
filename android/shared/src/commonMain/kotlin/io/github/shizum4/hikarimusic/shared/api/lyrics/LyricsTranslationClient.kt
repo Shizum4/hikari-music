@@ -526,7 +526,6 @@ class LyricsTranslationClient(
                 put(
                     "reasoning",
                     buildJsonObject {
-                        // Disable reasoning when supported so free models do not exhaust max_tokens before emitting JSON.
                         if (isKilo || AiProviderPresets.openRouterOfflineModels.any { it.id == model }) {
                             put("enabled", JsonPrimitive(false))
                         }
@@ -1186,7 +1185,6 @@ class LyricsTranslationClient(
         opening: Char,
         closing: Char,
     ): JsonElement? {
-        // Ignore prose and fences outside JSON without changing quoted lyric text.
         for (start in content.indices.filter { content[it] == opening }) {
             var depth = 0
             var quoted = false
@@ -1549,7 +1547,6 @@ class LyricsTranslationClient(
         }
 
     private companion object {
-        // AI models can spend 30 seconds reasoning before returning content.
         const val AI_REQUEST_TIMEOUT_MS = 120_000L
     }
 

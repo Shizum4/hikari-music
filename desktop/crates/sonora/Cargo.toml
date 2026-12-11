@@ -10,7 +10,6 @@ name = "hikari-music"
 path = "src/main.rs"
 
 [features]
-# the gpui frame overlay and repaint wash, off in normal builds
 profiler = ["gpui/profiler"]
 bundled-sqlite = ["state/bundled-sqlite"]
 

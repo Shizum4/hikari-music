@@ -75,8 +75,6 @@ class ModalSheetState internal constructor(
             return anchorsState.currentValue != SheetValue.Hidden || anchorsState.targetValue != SheetValue.Hidden || isAnimationRunning
         }
 
-    // Input follows the target anchor: a visible sheet stays interactive while it slides in or settles.
-    // A sheet moving to Hidden keeps swallowing input, except while the user is still dragging it.
     internal val acceptsInput: Boolean by derivedStateOf {
         isDragging || anchorsState.targetValue != SheetValue.Hidden
     }
@@ -97,7 +95,6 @@ class ModalSheetState internal constructor(
                     SheetValue.PartiallyExpanded at fullHeight / 2f
                 }
             }
-        // Keep anchors stable under Foundation's drag lock, including animations that target a removed anchor.
         if (isDragging || animation != null) pendingAnchors = anchors else applyAnchors(anchors)
     }
 
@@ -117,7 +114,6 @@ class ModalSheetState internal constructor(
             pendingAnchors = null
             val offset = anchorsState.offset
             applyAnchors(anchors)
-            // Settling follows a drag; keep the finger's position until that animation starts.
             if (preserveOffset) anchorsState.dispatchRawDelta(offset - anchorsState.offset)
         }
     }
@@ -168,7 +164,6 @@ class ModalSheetState internal constructor(
         scope: CoroutineScope,
     ): Float {
         val consumed = scrollBy(delta)
-        // Wheel events have no fling callback; settle after the last event in the burst.
         wheelSettling =
             scope.launch {
                 delay(150)

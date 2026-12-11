@@ -32,7 +32,6 @@ internal class CarouselScrollSettler(
         cancel()
         job =
             scope.launch {
-                // Wheel gestures have no release event.
                 delay(150)
                 settle()
             }
@@ -71,7 +70,6 @@ fun Modifier.carouselScroll(
     }
     if (!enabled) return this
 
-    // Desktop containers animate wheel input and settle snapping through Compose Foundation.
     val wheelModifier =
         if (isDesktop) {
             this

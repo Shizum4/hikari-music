@@ -7,7 +7,6 @@ import io.github.shizum4.hikarimusic.shared.settings.Settings
 object SentryManager {
     fun initialize(application: Application) = Unit
 
-    // Keeps the launch counter and stored counts bounded; debug builds never send them.
     suspend fun reportPlaybackClientStats() {
         PlaybackClientStats.takeReportOnLaunch()
     }

@@ -53,8 +53,6 @@ pub fn read(path: &Path) -> Result<TrackTags> {
     })
 }
 
-/// The ReplayGain a file's tags carry, from whichever of its tags has it. The track gain wins,
-/// and the album gain stands in when that is all the file was tagged with.
 pub fn loudness(path: &Path) -> Option<Loudness> {
     let tagged = Probe::open(path)
         .ok()?
@@ -77,7 +75,6 @@ pub fn loudness(path: &Path) -> Option<Loudness> {
     })
 }
 
-/// A timed `SYLT` frame wins over the lyrics text, which is timed only when it parses as LRC.
 pub fn lyrics(path: &Path) -> Result<Option<Lyrics>> {
     if let Some(lines) = synchronized(path) {
         return Ok(Some(Lyrics::Synced {
@@ -98,7 +95,6 @@ pub fn lyrics(path: &Path) -> Result<Option<Lyrics>> {
     }))
 }
 
-/// Only millisecond stamps are read: MPEG frame stamps would need the stream's frame length.
 fn synchronized(path: &Path) -> Option<Vec<LyricsLine>> {
     let probe = Probe::open(path).ok()?.guess_file_type().ok()?;
     if probe.file_type() != Some(FileType::Mpeg) {
@@ -119,7 +115,6 @@ fn synchronized(path: &Path) -> Option<Vec<LyricsLine>> {
             SynchronizedTextFrame::parse(&binary.data, frame.flags()).ok()
         })
         .filter(|synced| synced.timestamp_format == TimestampFormat::MS)
-        // Many taggers never set the type, so untyped frames stay; chords and events do not.
         .filter(|synced| {
             matches!(
                 synced.content_type,
@@ -132,8 +127,6 @@ fn synchronized(path: &Path) -> Option<Vec<LyricsLine>> {
     (!lines.is_empty()).then_some(lines)
 }
 
-/// A newline at either end of an entry breaks the line, which is how a frame timed by syllable
-/// marks its lines; a frame without any is timed by line.
 fn sylt_lines(content: Vec<(u32, String)>) -> Vec<LyricsLine> {
     let worded = content
         .iter()
@@ -224,9 +217,6 @@ pub fn write_year(path: &Path, value: &str) -> Result<()> {
     update(path, |tag| set_year(tag, value))
 }
 
-/// Applies `change` to every tag the file holds, adding its primary tag when it has none, so a
-/// player that reads a secondary tag such as ID3v1 sees the edit too. A leading ID3v2.3 tag is
-/// saved as ID3v2.3 again, since players that cannot read ID3v2.4 fall back to the stale ID3v1.
 fn update(path: &Path, change: impl Fn(&mut Tag)) -> Result<()> {
     let mut tagged = Probe::open(path)
         .with_context(|| format!("cannot open {}", path.display()))?
@@ -264,9 +254,6 @@ fn leads_with_id3v23(path: &Path) -> bool {
         .is_ok_and(|()| header == *b"ID3\x03")
 }
 
-/// Removes every ID3v2 tag that directly follows the first one. Lofty reads stacked tags as one,
-/// letting the later ones win, but saves only the first, so a stale tag behind it would undo the
-/// edit on the next read. The saved tag already holds every frame merged from the others.
 fn drop_stacked_id3v2(path: &Path) -> Result<()> {
     let bytes = std::fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
     let Some(first) = id3v2_len(&bytes) else {
@@ -286,8 +273,6 @@ fn drop_stacked_id3v2(path: &Path) -> Result<()> {
         .with_context(|| format!("cannot drop the stacked tags in {}", path.display()))
 }
 
-/// Writes the year, leaving the date alone while its year reads the same, so a month and day
-/// survive, and so does a date the editor showed no year for.
 fn set_year(tag: &mut Tag, value: &str) {
     let wanted = year(value);
     if wanted == tag.date().map(|date| date.year) {
@@ -316,7 +301,6 @@ fn held(tag: &Tag, key: ItemKey) -> String {
     tag.get_string(key).map(str::to_owned).unwrap_or_default()
 }
 
-/// A ReplayGain value such as `-7.23 dB`, read as its number of decibels.
 fn decibels(value: &str) -> Option<f32> {
     value
         .trim()
@@ -333,7 +317,6 @@ fn number(value: Option<u32>) -> String {
         .unwrap_or_default()
 }
 
-/// The full length of the ID3v2 tag at the start of `bytes`, header and footer included.
 fn id3v2_len(bytes: &[u8]) -> Option<usize> {
     let header = bytes.get(..10)?;
     if &header[..3] != b"ID3" || header[6..].iter().any(|byte| *byte >= 0x80) {
@@ -353,8 +336,6 @@ fn year(value: &str) -> Option<u16> {
     value.trim().parse().ok().filter(|year| *year > 0)
 }
 
-/// Writes one field, leaving it alone when it already reads as `value`, so a key the file holds
-/// several values under is not cut down to the first one the editor showed.
 fn set(tag: &mut Tag, key: ItemKey, value: &str) {
     let value = value.trim();
     if tag.get_string(key).map(str::trim) == Some(value) {
@@ -370,8 +351,6 @@ fn set(tag: &mut Tag, key: ItemKey, value: &str) {
     }
 }
 
-/// Writes one value per artist under both artist keys. An unchanged list leaves the original
-/// credit untouched when editing another field.
 fn set_artists(tag: &mut Tag, artists: &[String]) {
     let artists: Vec<String> = artists
         .iter()
@@ -449,7 +428,6 @@ pub(super) mod tests {
         assert_eq!(lines[1].start, Duration::from_millis(1000));
     }
 
-    /// Writes a FLAC file holding no audio and the Vorbis comments given, each as `KEY=value`.
     pub(in crate::local) fn flac(path: &Path, comments: &[&str]) {
         let mut info = vec![0x10, 0x00, 0x10, 0x00, 0, 0, 0, 0, 0, 0];
         let packed: u64 = (44_100 << 44) | (1 << 41) | (15 << 36);

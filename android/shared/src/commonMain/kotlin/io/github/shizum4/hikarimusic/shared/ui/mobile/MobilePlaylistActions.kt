@@ -99,7 +99,6 @@ internal fun MobilePlaylistActions(
             songIds,
         ).collect { membership = it }
     }
-    // Starts empty and loads separately so saved online playlists never delay the sheet or the selectable highlights.
     val savedPlaylists by database.dao().playlistsByCreateDateAsc().collectAsState(initial = emptyList())
     val readOnlyPlaylists =
         remember(savedPlaylists, signedIn, hiddenVersion, Settings.shared.hiddenLibraryPlaylistsJson) {
@@ -156,7 +155,6 @@ internal fun MobilePlaylistActions(
                 )
             },
         ) {
-            // Full height from the first frame, so playlists that load or sync later cannot leave the sheet half open.
             PlaylistChooser(
                 playlists = editablePlaylists,
                 playtimes = playtimes + readOnlyPlaytimes,

@@ -12,10 +12,8 @@ use tokio::sync::mpsc;
 use super::{BUS_NAME, Command, DISPLAY_NAME};
 use crate::{PlaybackState, Repeat};
 
-/// The desktop entry a native install ships, `hikari-music.desktop`.
 const DESKTOP_ENTRY: &str = "hikari-music";
 
-/// A change to publish on the MPRIS player, applied in the order it was sent.
 enum Update {
     Metadata(Metadata),
     Playback(PlaybackStatus, Time),
@@ -25,16 +23,12 @@ enum Update {
     Loop(LoopStatus),
 }
 
-/// The MPRIS player on the session bus. It lives on the main thread because `mpris_server`
-/// hands out a `!Send` player, and every setter only queues an update for it.
 pub struct Controls {
     updates: mpsc::UnboundedSender<Update>,
     _server: Task<()>,
 }
 
 impl Controls {
-    /// Claims the bus name in the background. A failure there is logged and leaves the
-    /// setters as no-ops, since the bus is only reached once the player is built.
     pub fn new(
         _hwnd: Option<*mut c_void>,
         commands: mpsc::UnboundedSender<Command>,
@@ -103,8 +97,6 @@ impl Controls {
     }
 }
 
-/// Registers `org.mpris.MediaPlayer2.sonora` and routes every request the player accepts
-/// into `commands`.
 async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::Result<Player> {
     let desktop_entry = std::env::var("FLATPAK_ID").unwrap_or_else(|_| DESKTOP_ENTRY.to_owned());
     let player = Player::builder(BUS_NAME)
@@ -157,7 +149,6 @@ async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::
             }
         }
     });
-    // the spec has a position for another track dropped as stale, and a negative one ignored
     player.connect_set_position({
         let send = send.clone();
         move |player, track, at| {
@@ -228,8 +219,6 @@ fn metadata(track: &Track, cover: Option<&str>) -> Metadata {
     metadata
 }
 
-/// An object path standing for the track, which MPRIS needs to match a seek to the track it
-/// was aimed at. Provider ids carry characters a path cannot, so the path holds their hash.
 fn track_id(track: &Track) -> TrackId {
     let mut hasher = DefaultHasher::new();
     track.id.as_ref().unwrap_or(&track.name).hash(&mut hasher);

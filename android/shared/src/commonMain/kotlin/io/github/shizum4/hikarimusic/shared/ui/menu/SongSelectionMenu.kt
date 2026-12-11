@@ -31,11 +31,6 @@ import io.github.shizum4.hikarimusic.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * Menu for a multi-selection of songs. Mirrors the Android `SelectionSongMenu` layout:
- * header toggle + play, primary grid (shuffle / add to playlist), then grouped actions.
- * Every action is optional; a null callback hides the entry.
- */
 @Composable
 fun songSelectionMenuModel(
     songs: List<SongItem>,
@@ -131,10 +126,6 @@ fun SongSelectionMenuSheet(
     }
 }
 
-/**
- * Separate menu for the history screen: history entries are not [SongItem]s and only support
- * deletion, so they get their own short menu instead of the song selection menu.
- */
 @Composable
 fun historySelectionMenuModel(
     count: Int,

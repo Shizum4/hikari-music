@@ -17,8 +17,6 @@ pub enum Instance {
     Failed,
 }
 
-/// `args` is every non-flag command-line argument of this launch: a lone `spotify:`/web link, or
-/// one or more file paths from an "Open With" selection.
 pub fn claim(args: &[String], sender: UnboundedSender<Vec<String>>) -> Instance {
     let name = match SOCKET.to_ns_name::<GenericNamespaced>() {
         Ok(name) => name,
@@ -32,13 +30,10 @@ pub fn claim(args: &[String], sender: UnboundedSender<Vec<String>>) -> Instance 
         Ok(listener) => listener,
 
         Err(error) => {
-            // Windows reports an occupied pipe with an error other than
-            // AddrInUse, so any failure may mean another Hikari Music owns the socket.
             if hand_over(name.clone(), args) {
                 return Instance::Running;
             }
 
-            // Only a filesystem socket can leave a stale AddrInUse behind.
             if error.kind() != ErrorKind::AddrInUse {
                 log::error!("single: cannot own the instance socket: {error:#}");
                 return Instance::Failed;
@@ -95,7 +90,6 @@ fn hand_over(name: Name<'_>, args: &[String]) -> bool {
     stream.write_all(args.join("\n").as_bytes()).is_ok()
 }
 
-/// The listener for the instance socket, open to every Sonora launched at the desktop.
 fn options(name: Name<'_>) -> ListenerOptions<'_> {
     let options = ListenerOptions::new().name(name);
     #[cfg(windows)]
@@ -109,11 +103,6 @@ fn options(name: Name<'_>) -> ListenerOptions<'_> {
     options
 }
 
-/// Access to the pipe for anyone at the desktop, whichever token they hold. Windows owns an
-/// elevated process's objects as Administrators and denies that group to the same user's
-/// unelevated processes, so with the default descriptor a Sonora the updater relaunched
-/// elevated is out of reach for one launched from the taskbar: the hand-off fails and the second
-/// launch exits without ever showing a window. `None` keeps the default, and is logged.
 #[cfg(windows)]
 fn reachable() -> Option<interprocess::os::windows::security_descriptor::SecurityDescriptor> {
     use interprocess::os::windows::security_descriptor::SecurityDescriptor;

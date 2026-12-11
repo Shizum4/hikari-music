@@ -32,30 +32,19 @@ import androidx.media3.exoplayer.audio.DecoderAudioRenderer;
 import androidx.media3.extractor.VorbisUtil;
 import com.google.common.primitives.ImmutableIntArray;
 
-/** Decodes and renders audio using the native Opus decoder. */
 @UnstableApi
 public class LibopusAudioRenderer extends DecoderAudioRenderer<OpusDecoder> {
 
   private static final String TAG = "LibopusAudioRenderer";
 
-  /** The number of input and output buffers. */
   private static final int NUM_BUFFERS = 16;
 
-  /** The default input buffer size. */
   private static final int DEFAULT_INPUT_BUFFER_SIZE = 960 * 6;
 
   public LibopusAudioRenderer() {
-    this(/* eventHandler= */ null, /* eventListener= */ null);
+    this( null,  null);
   }
 
-  /**
-   * Creates a new instance.
-   *
-   * @param eventHandler A handler to use when delivering events to {@code eventListener}. May be
-   *     null if delivery of events is not required.
-   * @param eventListener A listener of events. May be null if delivery of events is not required.
-   * @param audioProcessors Optional {@link AudioProcessor}s that will process audio before output.
-   */
   public LibopusAudioRenderer(
       @Nullable Handler eventHandler,
       @Nullable AudioRendererEventListener eventListener,
@@ -63,14 +52,6 @@ public class LibopusAudioRenderer extends DecoderAudioRenderer<OpusDecoder> {
     super(eventHandler, eventListener, audioProcessors);
   }
 
-  /**
-   * Creates a new instance.
-   *
-   * @param eventHandler A handler to use when delivering events to {@code eventListener}. May be
-   *     null if delivery of events is not required.
-   * @param eventListener A listener of events. May be null if delivery of events is not required.
-   * @param audioSink The sink to which audio will be output.
-   */
   public LibopusAudioRenderer(
       @Nullable Handler eventHandler,
       @Nullable AudioRendererEventListener eventListener,

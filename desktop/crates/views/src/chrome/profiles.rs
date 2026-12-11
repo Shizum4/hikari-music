@@ -1,5 +1,3 @@
-//! The profile picker at the top right: an avatar that opens a menu to switch, add or edit a
-//! profile, and the dialog that names a profile and picks its photo.
 
 use std::path::PathBuf;
 
@@ -13,12 +11,9 @@ use router::{Destination, SettingsTab, navigate};
 use state::{ProfileEntry, Sonora};
 use ui::{ActiveTheme as _, Button, Dismiss, FORM_CONTEXT, Input, Menu, MenuItem, Modal, Submit};
 
-/// The avatar's size in the top bar, as on YouTube Music.
 pub(crate) const AVATAR: Pixels = px(32.);
-/// The preview's size in the dialog.
 const PREVIEW: Pixels = px(72.);
 
-/// A round photo, or the first letter of the name on the accent when there is no photo.
 pub(crate) fn avatar(entry: &ProfileEntry, size: Pixels, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let base = div()
@@ -50,7 +45,6 @@ pub(crate) fn avatar(entry: &ProfileEntry, size: Pixels, cx: &App) -> AnyElement
     }
 }
 
-/// The avatar menu: every profile (the current one checked), add, edit, then settings.
 pub(crate) fn menu(cx: &App) -> Menu {
     let profiles = Sonora::global(cx).profiles.clone();
     let read = profiles.read(cx);
@@ -88,7 +82,6 @@ pub(crate) fn menu(cx: &App) -> Menu {
         )
 }
 
-/// The add / edit dialog. `editing` is the profile being edited, `None` while adding one.
 pub(crate) struct ProfileEditor {
     open: bool,
     editing: Option<String>,
@@ -183,7 +176,6 @@ impl ProfileEditor {
         .detach();
     }
 
-    /// What the preview shows: the photo just picked, else the profile's own.
     fn preview(&self, cx: &App) -> ProfileEntry {
         let profiles = Sonora::global(cx).profiles.read(cx);
         let mut entry = self

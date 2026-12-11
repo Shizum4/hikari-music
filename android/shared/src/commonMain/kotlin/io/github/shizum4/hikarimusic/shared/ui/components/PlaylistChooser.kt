@@ -92,7 +92,6 @@ internal fun PlaylistChooser(
             playtime = { playtimes[it.id] },
         )
     }
-    // Read-only rows follow every selectable playlist, each group in the picker's order.
     val sortedPlaylists =
         remember(playlists, readOnlyPlaylists, sort, direction, librarySorting, manualOrder, playtimes) {
             inPickerOrder(playlists) + inPickerOrder(readOnlyPlaylists)
@@ -147,11 +146,9 @@ fun PlaylistChooserContent(
     busy: Boolean = false,
     failed: Boolean = false,
     disabledIds: Set<String> = emptySet(),
-    // Shown for membership only: greyed out and never selectable.
     readOnlyIds: Set<String> = emptySet(),
     onCancel: (() -> Unit)? = null,
     statusContent: @Composable () -> Unit = {},
-    // A bottom sheet dismisses by drag, back or scrim, so it drops the close button and fills its full height.
     sheet: Boolean = false,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -327,5 +324,4 @@ fun PlaylistChooserContent(
     }
 }
 
-// Material's opacity for disabled content.
 private const val READ_ONLY_CONTENT_ALPHA = 0.38f

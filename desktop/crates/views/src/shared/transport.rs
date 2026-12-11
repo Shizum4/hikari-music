@@ -52,9 +52,6 @@ pub(crate) fn like(track: Option<music::Track>, cx: &App) -> Button {
         })
 }
 
-/// `big` is only true in fullscreen, where these buttons float over the ambient
-/// background and so blur their hover fills. Without that background, and on
-/// the flat player bar, the blur would show nothing.
 pub(crate) fn transport(
     playback: &Entity<Playback>,
     queue: &Entity<Queue>,
@@ -74,8 +71,6 @@ pub(crate) fn transport(
         .child(repeat(playback, frosted, cx))
 }
 
-/// YouTube Music's bar controls: previous and next at 40 px around a 52 px play button.
-/// Shuffle and repeat sit on the bar's right side instead.
 pub(crate) fn bar_transport(playback: &Entity<Playback>, queue: &Entity<Queue>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let (step, glyph, play, play_glyph) =

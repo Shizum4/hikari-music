@@ -1,6 +1,5 @@
 package io.github.shizum4.hikarimusic.android.ui.components
 
-// All transitions run on the artwork player's looper.
 internal class CanvasPlaybackRecovery(
     private val initialSource: CanvasPlaybackSource,
     private var fallback: CanvasPlaybackSource?,

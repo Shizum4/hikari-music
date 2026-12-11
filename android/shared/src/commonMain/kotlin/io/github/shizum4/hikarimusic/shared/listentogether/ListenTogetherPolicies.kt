@@ -200,11 +200,6 @@ internal fun reconcileHostQueue(
 private const val MAX_PUBLISHED_QUEUE_TRACKS = 1_000
 private const val MAX_PUBLISHED_QUEUE_BYTES = 200 * 1024
 
-/**
- * Keeps the published upcoming queue within metroserver's queue limits so every snapshot fits the
- * clients' 256 KiB envelope. The byte estimate matches the server's queueWireSize. Tracks past the
- * limit stay in the host's local queue because reconcileHostQueue keeps unpublished entries.
- */
 internal fun publishableQueue(queue: List<TrackInfo>): List<TrackInfo> {
     var bytes = 0
     val count =

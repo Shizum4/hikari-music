@@ -9,9 +9,7 @@ use crate::glass::{blurring, glass};
 use crate::scrollbar::{Scrollbar, activate_middle_scroll, cancel_middle_scroll};
 use crate::theme::ActiveTheme as _;
 
-/// How far a region has to be scrolled before the trip back is worth a button, in rows.
 const REACH: f32 = 3.;
-/// How far a perched control floats off the bottom of its region.
 const PERCH: Pixels = px(12.);
 
 #[derive(IntoElement)]
@@ -37,9 +35,6 @@ impl Scroller {
         }
     }
 
-    /// A region whose child scrolls itself, a `uniform_list` above all. The surface still
-    /// carries the wheel, the middle button and the bar, and leaves the offset to the handle
-    /// the child tracks.
     #[track_caller]
     pub fn listing(id: impl Into<ElementId>, bar: &Entity<Scrollbar>) -> Self {
         Self {
@@ -48,8 +43,6 @@ impl Scroller {
         }
     }
 
-    /// Lets a caller merge the scroll presentation into child transforms, avoiding nested
-    /// compositor sampling when those children already have their own spring motion.
     pub fn manual_presentation(mut self) -> Self {
         self.present_surface = false;
         self
@@ -122,9 +115,6 @@ impl RenderOnce for Scroller {
     }
 }
 
-/// Adds browser-style middle-button auto-scrolling to a scrollable surface. A middle click
-/// turns the mode on until the next press of any button. A middle press that is held and
-/// dragged scrolls only while held, and `Root` ends it on the release.
 pub fn middle_scroll(surface: Div, bar: &Entity<Scrollbar>) -> Div {
     surface
         .capture_any_mouse_down({
@@ -162,9 +152,6 @@ pub fn middle_scroll(surface: Div, bar: &Entity<Scrollbar>) -> Div {
         })
 }
 
-/// The shape every control that floats over a scrolling region takes: a round bordered pill,
-/// centred along the bottom. It swallows clicks meant for it rather than the rows behind, and
-/// still lets the wheel through. The caller places it with `bottom_*`.
 pub fn perched(button: Button, cx: &App) -> Div {
     let theme = *cx.theme();
     let button = match blurring(cx) {
@@ -190,24 +177,14 @@ pub fn perched(button: Button, cx: &App) -> Div {
         )
 }
 
-/// The room a scrolling region has to keep under its last row for a perched control to float in
-/// without covering it.
 pub fn perch_room(cx: &App) -> Pixels {
     PERCH * 2. + cx.theme().metrics.control_small
 }
 
-/// A perched button that glides a scrolling region back to its top. It stays away until the
-/// region has been scrolled far enough for the trip to be worth one. The parent has to be
-/// `relative`.
 pub fn return_top(id: impl Into<ElementId>, bar: &Entity<Scrollbar>, cx: &App) -> Option<Div> {
     return_to(id, bar, Pixels::ZERO, "nav-return-top", cx)
 }
 
-/// A perched button that glides a scrolling region back to a resting offset, in either
-/// direction. It stays away until the region has drifted far enough from that spot for the trip
-/// to be worth one. `goal` is how far down the region should sit, in the positive pixels
-/// `Scrollbar::offset` reports, and is turned into gpui's negative offset before it is aimed at.
-/// `tooltip` is an i18n key. The parent has to be `relative`.
 pub fn return_to(
     id: impl Into<ElementId>,
     bar: &Entity<Scrollbar>,
