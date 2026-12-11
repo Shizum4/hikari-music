@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- themed icon: the same note and sparkle in one colour -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M41,59 a8,8 0,1 0,0 16 a8,8 0,1 0,0 -16 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M46,36 L50,36 L50,67 L46,67 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M50,36 C54,42 62,43 62,52 C59,47 55,46 50,46 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M69,26 L71,31 76,33 71,35 69,40 67,35 62,33 67,31 Z"/>
+</vector>
