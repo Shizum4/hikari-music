@@ -1266,6 +1266,33 @@ impl Shell {
         self.route_progress = Some(1.0);
     }
 
+    // a few made-up modules in the store, for snapshots that can't wait on the network
+    pub fn snapshot_fake_store(&mut self) {
+        let entry = |name: &str, kind: &str, desc: &str| mochy_core::modules::StoreEntry {
+            module_id: name.to_lowercase().replace(' ', "-"),
+            name: name.into(),
+            version: "1.0".into(),
+            author: "Community".into(),
+            description: desc.into(),
+            kind: kind.into(),
+            icon: None,
+            preview: None,
+            zip: String::new(),
+        };
+        self.modules.asked = true;
+        self.modules.store_asked = true;
+        self.modules.store = Some(Ok(vec![
+            entry("Lyric Source", "source", "Finds timed lyrics from another place when the usual ones are missing"),
+            entry("Studio Noir", "player", "Editorial now-playing screen with a big cover and a thick seek bar"),
+            entry("Glass Vinyl", "player", "A record spinning behind frosted glass"),
+        ]));
+    }
+
+    // the player in one of its two styles, for snapshots
+    pub fn snapshot_player_style(&mut self, style: &str) {
+        settings_prefs::set_pref(&mut self.settings, &["appearance", "playerStyle"], serde_json::json!(style));
+    }
+
     // the library on one of its tabs, for snapshots
     pub fn snapshot_library_filter(&mut self, filter: usize) {
         let _ = self.library.handle(LibraryAction::Filter(filter), &self.backend);

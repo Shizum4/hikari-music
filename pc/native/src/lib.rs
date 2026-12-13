@@ -1658,7 +1658,7 @@ mod diag {
     }
 }
 
-// --snapshot out.png saves a frame, --bench n times n, and both take --scale --time --size --scroll --filter (library tab) --open-playlist id --scroll-collection --sidebar --pane --tab --pick --open --full --full-at --queue --pointer x,y and --phone with --insets top,bottom and --lyrics for the iphone layout
+// --snapshot out.png saves a frame (--skip-onboarding keeps the first-run welcome off it), --bench n times n, and both take --scale --time --size --scroll --filter (library tab) --open-playlist id --scroll-collection --sidebar --pane --tab --pick --open --full --full-at --queue --pointer x,y and --phone with --insets top,bottom and --lyrics for the iphone layout
 fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
     let value = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1));
     let number = |name: &str, default: f32| value(name).and_then(|v| v.parse().ok()).unwrap_or(default);
@@ -1691,6 +1691,10 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
         );
     }
     shell.sidebar_open = args.iter().any(|a| a == "--sidebar");
+    // a snapshot of any page but the first-run ones shouldn't be covered by the first-run welcome
+    if args.iter().any(|a| a == "--skip-onboarding") {
+        shell.onboarding.auto_checked = true;
+    }
     shell.phone |= args.iter().any(|a| a == "--phone");
     if let Some((top, bottom)) = pair("--insets") {
         shell.insets = shell::Insets { top, bottom, ..Default::default() };
@@ -1844,6 +1848,14 @@ fn headless(args: &[String], gpu_prefs: &gfx::GpuPrefs) -> Result<(), String> {
             std::thread::sleep(Duration::from_millis(50));
             draw(&mut ui, &mut shell, time - 1.9);
         }
+        draw(&mut ui, &mut shell, time - 1.8);
+    }
+    if flag("--fake-store") {
+        shell.snapshot_fake_store();
+        draw(&mut ui, &mut shell, time - 1.8);
+    }
+    if let Some(style) = value("--player-style") {
+        shell.snapshot_player_style(style);
         draw(&mut ui, &mut shell, time - 1.8);
     }
     if let Some(filter) = value("--filter").and_then(|v| v.parse::<usize>().ok()) {

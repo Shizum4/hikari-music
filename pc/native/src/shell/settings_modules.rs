@@ -19,7 +19,7 @@ pub(crate) struct ModulesUi {
     drafts: std::collections::HashMap<(String, String), String>,
     // the store, read once from its index when the page first opens, with the search, the filter chip and how many rows are showing
     pub store: Option<Result<Vec<StoreEntry>, String>>,
-    store_asked: bool,
+    pub(super) store_asked: bool,
     query: String,
     filter: usize,
     shown: usize,

@@ -214,14 +214,15 @@ pub(super) fn bar_compact<'a>(shell: &mut Shell, ui: &mut Ui) -> El<'a> {
         .align_center()
         .child(icon(speaker, 14.0, Color::WHITE.with_alpha(0.7)))
         .child(
-            div()
-                .id(me)
-                .grow(1.0)
-                .h(BAR_HEIGHT)
-                .radius(BAR_HEIGHT * 0.5)
-                .clip()
-                .bg(Color::WHITE.with_alpha(0.12 + 0.05 * lit))
-                .child(div().absolute(Some(0.0), None, Some(0.0), Some(0.0)).w_pct(level).bg(Color::WHITE.with_alpha(0.85))),
+            div().id(me).grow(1.0).h(16.0).child(
+                div()
+                    .absolute(Some(5.5), Some(0.0), None, Some(0.0))
+                    .h(5.0)
+                    .radius(2.5)
+                    .clip()
+                    .bg(Color::WHITE.with_alpha(0.14 + 0.05 * lit))
+                    .child(div().absolute(Some(0.0), None, Some(0.0), Some(0.0)).w_pct(level).bg(Color::WHITE.with_alpha(0.85))),
+            ),
         )
 }
 
