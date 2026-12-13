@@ -1,17 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- status bar icon, the Hikari note and sparkle in a single colour -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="200dp"
-    android:width="200dp"
-    android:viewportWidth="35.0"
-    android:viewportHeight="35.0">
-    <group
-        android:scaleX="0.7"
-        android:scaleY="0.7"
-        android:translateX="5.2"
-        android:translateY="5.3">
-        <path
-            android:fillColor="#00000000"
-            android:pathData="M11.7,17.037L5.907,22.83C5.517,23.22 5.517,23.853 5.907,24.244L11.493,29.83C11.883,30.22 12.517,30.22 12.907,29.83L18.907,23.83C19.095,23.642 19.2,23.388 19.2,23.122V6.004C19.2,5.115 20.274,4.668 20.905,5.295L30.2,14.536"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="5.0" />
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="-27" android:translateY="-22">
+        <path android:fillColor="#FFFFFF" android:pathData="M41,59 a8,8 0,1 0,0 16 a8,8 0,1 0,0 -16 Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M46,36 L50,36 L50,67 L46,67 Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M50,36 C54,42 62,43 62,52 C59,47 55,46 50,46 Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M69,26 L71,31 76,33 71,35 69,40 67,35 62,33 67,31 Z"/>
     </group>
 </vector>
