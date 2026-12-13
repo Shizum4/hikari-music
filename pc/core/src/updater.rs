@@ -156,7 +156,7 @@ fn unpack(file: &Path, into: &Path) -> Result<PathBuf, String> {
     find_app(into).ok_or_else(|| "The update didn't have the app inside it.".into())
 }
 
-// the app inside what was unpacked, a .app bundle, an .exe or the mochy program file
+// the app inside what was unpacked, a .app bundle, an .exe or the hikari program file
 fn find_app(dir: &Path) -> Option<PathBuf> {
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -170,10 +170,10 @@ fn find_app(dir: &Path) -> Option<PathBuf> {
                 stack.push(p);
                 continue;
             }
-            if cfg!(target_os = "windows") && name.ends_with(".exe") && name.contains("mochy") {
+            if cfg!(target_os = "windows") && name.ends_with(".exe") && (name.contains("hikari") || name.contains("mochy")) {
                 return Some(p);
             }
-            if cfg!(all(unix, not(target_os = "macos"))) && name.starts_with("mochy") && !name.contains('.') {
+            if cfg!(all(unix, not(target_os = "macos"))) && (name.starts_with("hikari") || name.starts_with("mochy")) && !name.contains('.') {
                 return Some(p);
             }
         }
