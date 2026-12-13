@@ -64,6 +64,9 @@ constructor(
     val query = savedStateHandle.get<String>("query").orEmpty()
     val filter = MutableStateFlow<com.mochyy.mochymusic.module.catalog.SearchFilter?>(null)
     var soundCloudTracks by mutableStateOf<List<SongItem>>(emptyList())
+    var soundCloudAlbums by mutableStateOf<List<com.mochyy.mochymusic.module.catalog.AlbumItem>>(emptyList())
+    var soundCloudPlaylists by mutableStateOf<List<com.mochyy.mochymusic.module.catalog.PlaylistItem>>(emptyList())
+    var soundCloudArtists by mutableStateOf<List<com.mochyy.mochymusic.module.catalog.ArtistItem>>(emptyList())
         private set
     var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
     var summaryFailed by mutableStateOf(false)
@@ -101,6 +104,9 @@ constructor(
         serviceResult = null
         summaryPage = null
         soundCloudTracks = emptyList()
+        soundCloudAlbums = emptyList()
+        soundCloudPlaylists = emptyList()
+        soundCloudArtists = emptyList()
         viewStateMap.clear()
         start(id)
     }
@@ -151,7 +157,11 @@ constructor(
             if (summaryPage != null || summaryFailed) return
             kotlinx.coroutines.coroutineScope {
                 launch {
-                    soundCloudTracks = CatalogBackend.searchSoundCloud(query).getOrDefault(emptyList())
+                    val found = CatalogBackend.searchSoundCloudAll(query)
+                    soundCloudTracks = found.tracks
+                    soundCloudAlbums = found.albums
+                    soundCloudPlaylists = found.playlists
+                    soundCloudArtists = found.artists
                 }
                 loadYouTubeSummary()
             }

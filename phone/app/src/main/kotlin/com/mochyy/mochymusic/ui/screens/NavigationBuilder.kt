@@ -835,6 +835,21 @@ fun NavGraphBuilder.navigationBuilder(
         ArtistItemsScreen(navController, scrollBehavior)
     }
 
+    // a soundcloud album, playlist or artist found in search
+    composable(
+        route = "soundcloud/{kind}/{id}",
+        arguments = listOf(
+            navArgument("kind") { type = NavType.StringType },
+            navArgument("id") { type = NavType.StringType },
+        ),
+        enterTransition = { fadeIn(tween(300)) },
+        exitTransition = { fadeOut(tween(200)) },
+        popEnterTransition = { fadeIn(tween(300)) },
+        popExitTransition = { fadeOut(tween(200)) },
+    ) {
+        com.mochyy.mochymusic.ui.screens.search.SoundCloudCollectionScreen(navController)
+    }
+
     composable(
         route = "online_playlist/{playlistId}",
         arguments = listOf(

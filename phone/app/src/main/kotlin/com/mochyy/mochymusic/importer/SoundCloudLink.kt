@@ -2,7 +2,10 @@
 
 package com.mochyy.mochymusic.importer
 
+import com.mochyy.mochymusic.module.catalog.AlbumItem
+import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.CatalogArtistRef
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.music.innertube.NewPipeExtractor
 import io.ktor.client.statement.bodyAsText
@@ -41,22 +44,128 @@ internal object SoundCloudLink {
     suspend fun searchTracks(query: String): List<SongItem> {
         val response = api("$API/search/tracks?q=${URLEncoder.encode(query, "UTF-8")}&limit=30").obj()
         return response?.get("collection").array().mapNotNull { entry ->
-            val track = entry.obj()?.takeIf { it.isPlayableTrack() } ?: return@mapNotNull null
-            val id = track.long("id") ?: return@mapNotNull null
-            val title = track.string("title") ?: return@mapNotNull null
-            val user = track["user"].obj()
-            val metadata = track["publisher_metadata"].obj()
-            val artist = metadata?.string("artist")?.takeIf(String::isNotBlank) ?: user?.string("username")
-            SongItem(
-                id = "$TRACK_PREFIX$id",
+            entry.obj()?.takeIf { it.isPlayableTrack() }?.toSongItem()
+        }.distinctBy { it.id }
+    }
+
+    // ---- albums, playlists and artists, which carry their own "sc:kind:id" ids so the app knows to open them here ----
+
+    const val ALBUM = "album"
+    const val PLAYLIST = "playlist"
+    const val ARTIST = "artist"
+
+    /** the kind and soundcloud id inside a "sc:album:123" style id, or null for anything else */
+    fun collectionOf(id: String): Pair<String, String>? {
+        val parts = id.split(':')
+        if (parts.size != 3 || parts[0] != "sc" || parts[1] !in setOf(ALBUM, PLAYLIST, ARTIST)) return null
+        return parts[1] to parts[2]
+    }
+
+    suspend fun searchAlbums(query: String): List<AlbumItem> =
+        search("albums", query).mapNotNull { set ->
+            val id = set.long("id") ?: return@mapNotNull null
+            val title = set.string("title") ?: return@mapNotNull null
+            val artist = set["user"].obj()?.string("username")
+            AlbumItem(
+                browseId = "sc:$ALBUM:$id",
+                playlistId = "sc:$ALBUM:$id",
                 title = title,
                 artists = listOfNotNull(artist?.let { CatalogArtistRef(it) }),
-                duration = (track.long("full_duration") ?: track.long("duration"))?.div(1000)?.toInt(),
-                thumbnail = (track.string("artwork_url") ?: user?.string("avatar_url"))
-                    ?.replace("-large.", "-t500x500.").orEmpty(),
-                externalShareUrl = track.string("permalink_url"),
+                year = set.string("release_date")?.take(4)?.toIntOrNull(),
+                thumbnail = set.cover().orEmpty(),
+                externalShareUrl = set.string("permalink_url"),
             )
-        }.distinctBy { it.id }
+        }
+
+    suspend fun searchPlaylists(query: String): List<PlaylistItem> =
+        search("playlists_without_albums", query).mapNotNull { set ->
+            val id = set.long("id") ?: return@mapNotNull null
+            val title = set.string("title") ?: return@mapNotNull null
+            val count = set.long("track_count")
+            PlaylistItem(
+                id = "sc:$PLAYLIST:$id",
+                title = title,
+                author = set["user"].obj()?.string("username")?.let { CatalogArtistRef(it) },
+                songCountText = count?.let { "$it songs" },
+                thumbnail = set.cover(),
+                externalShareUrl = set.string("permalink_url"),
+            )
+        }
+
+    suspend fun searchArtists(query: String): List<ArtistItem> =
+        search("users", query).mapNotNull { user ->
+            val id = user.long("id") ?: return@mapNotNull null
+            val name = user.string("username") ?: return@mapNotNull null
+            ArtistItem(
+                id = "sc:$ARTIST:$id",
+                title = name,
+                thumbnail = user.string("avatar_url")?.replace("-large.", "-t500x500."),
+                externalShareUrl = user.string("permalink_url"),
+            )
+        }
+
+    private suspend fun search(kind: String, query: String, limit: Int = 12): List<JsonObject> =
+        api("$API/search/$kind?q=${URLEncoder.encode(query, "UTF-8")}&limit=$limit").obj()
+            ?.get("collection").array().mapNotNull { it.obj() }
+
+    /** what a soundcloud album, playlist or artist page shows */
+    class Collection(
+        val title: String,
+        val subtitle: String?,
+        val cover: String?,
+        val shareUrl: String?,
+        val tracks: List<SongItem>,
+        /** albums and playlists can be saved into the library like a pasted link, an artist's top songs can't */
+        val saveable: Boolean,
+    )
+
+    suspend fun collection(kind: String, id: String): Collection {
+        if (kind == ARTIST) {
+            val user = api("$API/users/$id").obj() ?: throw LinkImportException("SoundCloud sent something we couldn't read.")
+            val tracks = api("$API/users/$id/tracks?limit=50").obj()?.get("collection").array()
+                .mapNotNull { it.obj()?.takeIf { track -> track.isPlayableTrack() }?.toSongItem() }
+                .ifEmpty {
+                    api("$API/users/$id/toptracks?limit=50").obj()?.get("collection").array()
+                        .mapNotNull { it.obj()?.takeIf { track -> track.isPlayableTrack() }?.toSongItem() }
+                }
+            return Collection(
+                title = user.string("username") ?: "SoundCloud artist",
+                subtitle = user.long("followers_count")?.let { "$it followers" },
+                cover = user.string("avatar_url")?.replace("-large.", "-t500x500."),
+                shareUrl = user.string("permalink_url"),
+                tracks = tracks,
+                saveable = false,
+            )
+        }
+        val set = api("$API/playlists/$id").obj() ?: throw LinkImportException("SoundCloud sent something we couldn't read.")
+        val tracks = readTrackObjects(set["tracks"].array()).mapNotNull { it.toSongItem() }
+        return Collection(
+            title = set.string("title") ?: "SoundCloud playlist",
+            subtitle = set["user"].obj()?.string("username"),
+            cover = set.cover() ?: tracks.firstOrNull()?.thumbnail?.takeIf { it.isNotBlank() },
+            shareUrl = set.string("permalink_url"),
+            tracks = tracks,
+            saveable = true,
+        )
+    }
+
+    private fun JsonObject.cover(): String? =
+        (string("artwork_url") ?: this["user"].obj()?.string("avatar_url"))?.replace("-large.", "-t500x500.")
+
+    private fun JsonObject.toSongItem(): SongItem? {
+        val id = long("id") ?: return null
+        val title = string("title") ?: return null
+        val user = this["user"].obj()
+        val metadata = this["publisher_metadata"].obj()
+        val artist = metadata?.string("artist")?.takeIf(String::isNotBlank) ?: user?.string("username")
+        return SongItem(
+            id = "$TRACK_PREFIX$id",
+            title = title,
+            artists = listOfNotNull(artist?.let { CatalogArtistRef(it) }),
+            duration = (long("full_duration") ?: long("duration"))?.div(1000)?.toInt(),
+            thumbnail = cover().orEmpty(),
+            externalShareUrl = string("permalink_url"),
+        )
     }
 
     suspend fun resolveAudio(mediaId: String, progressiveOnly: Boolean = false): AudioStream = withContext(Dispatchers.IO) {
@@ -125,7 +234,11 @@ internal object SoundCloudLink {
     }
 
     /** the songs in playlist order, looking up the ones soundcloud only sent as ids */
-    private suspend fun readTracks(entries: List<JsonElement>, album: String?): List<ImportedTrack> {
+    private suspend fun readTracks(entries: List<JsonElement>, album: String?): List<ImportedTrack> =
+        readTrackObjects(entries).mapNotNull { it.toTrack(album) }
+
+    /** the tracks of a playlist as full objects in playlist order, looking up the ones soundcloud only sent as ids */
+    private suspend fun readTrackObjects(entries: List<JsonElement>): List<JsonObject> {
         val full = HashMap<String, JsonObject>()
         val missing = mutableListOf<String>()
         entries.forEach { element ->
@@ -140,7 +253,7 @@ internal object SoundCloudLink {
             }
         }
         // a removed or blocked song never comes back from the lookup, so it's just left out
-        return entries.mapNotNull { element -> element.obj()?.idString("id")?.let(full::get)?.toTrack(album) }
+        return entries.mapNotNull { element -> element.obj()?.idString("id")?.let(full::get) }
     }
 
     private fun JsonObject.toTrack(album: String?): ImportedTrack? {

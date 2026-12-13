@@ -111,6 +111,8 @@
     <string name="remove_all_from_library">Remove all from library</string>
     <string name="action_download">Download</string>
     <string name="downloading">Downloading</string>
+    <string name="download_run_title">Downloading %1$d/%2$d</string>
+    <string name="download_run_failed">%1$d failed</string>
     <string name="saving">Saving</string>
     <string name="saved">Saved</string>
     <string name="remove_download">Remove download</string>
@@ -517,6 +519,8 @@
     <string name="mixit_need_two_songs">Add at least 2 songs to customize transitions</string>
     <string name="settings_section_streaming">Streaming Link Resolver</string>
     <string name="search_category_soundcloud">SoundCloud</string>
+    <string name="soundcloud_save">Save to library</string>
+    <string name="soundcloud_saved">Saving to your library</string>
     <string name="hikari_library_mode_title">Choose your library</string>
     <string name="hikari_library_mode_local">Hikari library</string>
     <string name="hikari_library_mode_local_description">Search, stream, download, and import music. Likes and playlists stay in Hikari Music.</string>

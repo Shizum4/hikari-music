@@ -229,15 +229,26 @@ fun OnlineSearchResult(
                 }
             }
 
-            is AlbumItem -> navController.navigate("album/${item.id}")
-            is ArtistItem -> navController.navigate("artist/${item.id}")
-            is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+            // soundcloud albums, playlists and artists have their own page
+            is AlbumItem, is ArtistItem, is PlaylistItem -> {
+                val soundCloud = com.mochyy.mochymusic.importer.SoundCloudLink.collectionOf(item.id)
+                if (soundCloud != null) {
+                    navController.navigate("soundcloud/${soundCloud.first}/${soundCloud.second}")
+                } else when (item) {
+                    is AlbumItem -> navController.navigate("album/${item.id}")
+                    is ArtistItem -> navController.navigate("artist/${item.id}")
+                    is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                    else -> Unit
+                }
+            }
         }
     }
 
     val onItemLongClick: (CatalogItem) -> Unit = { item ->
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        menuState.show {
+        // the youtube menus don't know soundcloud's albums, playlists and artists, which open on a tap
+        val soundCloudPage = item !is SongItem && com.mochyy.mochymusic.importer.SoundCloudLink.collectionOf(item.id) != null
+        if (!soundCloudPage) menuState.show {
             when (item) {
                 is SongItem -> YouTubeSongMenu(item, navController, menuState::dismiss)
                 is AlbumItem -> YouTubeAlbumMenu(item, navController, menuState::dismiss)
@@ -565,12 +576,44 @@ fun OnlineSearchResult(
                         }
                     }
                     val soundCloudRows = viewModel.soundCloudTracks.chunked(columns)
-                    if (soundCloudRows.isNotEmpty()) {
+                    val scArtistRows = viewModel.soundCloudArtists.take(4).chunked(columns)
+                    val scAlbumRows = viewModel.soundCloudAlbums.take(6).chunked(columns)
+                    val scPlaylistRows = viewModel.soundCloudPlaylists.take(6).chunked(columns)
+                    if (soundCloudRows.isNotEmpty() || scArtistRows.isNotEmpty() || scAlbumRows.isNotEmpty() || scPlaylistRows.isNotEmpty()) {
                         item(key = "soundcloud_header") {
                             SearchSectionHeader(title = stringResource(R.string.search_category_soundcloud), ruleAbove = true)
                         }
-                        items(soundCloudRows, key = { chunk -> "soundcloud_${chunk.first().id}" }) { rowItems ->
-                            ResultRowChunk(rowItems, columns, mediaMetadata?.id, onItemClick, onItemLongClick)
+                        if (scArtistRows.isNotEmpty()) {
+                            item(key = "soundcloud_artists_header") {
+                                SearchSectionHeader(title = stringResource(R.string.search_category_artist), ruleAbove = false)
+                            }
+                            items(scArtistRows, key = { chunk -> "soundcloud_artist_${chunk.first().id}" }) { rowItems ->
+                                ResultRowChunk(rowItems, columns, mediaMetadata?.id, onItemClick, onItemLongClick)
+                            }
+                        }
+                        if (scAlbumRows.isNotEmpty()) {
+                            item(key = "soundcloud_albums_header") {
+                                SearchSectionHeader(title = stringResource(R.string.search_category_album), ruleAbove = false)
+                            }
+                            items(scAlbumRows, key = { chunk -> "soundcloud_album_${chunk.first().id}" }) { rowItems ->
+                                ResultRowChunk(rowItems, columns, mediaMetadata?.id, onItemClick, onItemLongClick)
+                            }
+                        }
+                        if (soundCloudRows.isNotEmpty()) {
+                            item(key = "soundcloud_songs_header") {
+                                SearchSectionHeader(title = stringResource(R.string.search_category_music), ruleAbove = false)
+                            }
+                            items(soundCloudRows, key = { chunk -> "soundcloud_${chunk.first().id}" }) { rowItems ->
+                                ResultRowChunk(rowItems, columns, mediaMetadata?.id, onItemClick, onItemLongClick)
+                            }
+                        }
+                        if (scPlaylistRows.isNotEmpty()) {
+                            item(key = "soundcloud_playlists_header") {
+                                SearchSectionHeader(title = stringResource(R.string.search_category_playlist), ruleAbove = false)
+                            }
+                            items(scPlaylistRows, key = { chunk -> "soundcloud_playlist_${chunk.first().id}" }) { rowItems ->
+                                ResultRowChunk(rowItems, columns, mediaMetadata?.id, onItemClick, onItemLongClick)
+                            }
                         }
                     }
                 } else {

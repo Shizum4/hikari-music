@@ -276,6 +276,13 @@ constructor(
                                 set(download.request.id, download)
                             }
                         }
+                        val runId = download.request.id
+                        when (download.state) {
+                            Download.STATE_COMPLETED -> { runIds += runId; runDone += runId; runFailed -= runId }
+                            Download.STATE_FAILED -> { runIds += runId; runFailed += runId; runDone -= runId }
+                            Download.STATE_QUEUED, Download.STATE_DOWNLOADING -> runIds += runId
+                            else -> Unit
+                        }
 
                         scope.launch {
                             when (download.state) {
@@ -317,6 +324,9 @@ constructor(
                             if (id in map) map.toMutableMap().apply { remove(id) } else map
                         }
                         clearRetryState(id)
+                        runIds -= id
+                        runDone -= id
+                        runFailed -= id
                     }
                 }
             )
@@ -557,6 +567,83 @@ constructor(
         }
     }
 
+    // ---- starting downloads in chunks ----
+    // a playlist of thousands used to hand the manager every song at once, which froze the phone, so requests wait here and go in a few at a time as the running ones finish
+
+    private val pendingRequests = java.util.ArrayDeque<Pair<androidx.media3.exoplayer.offline.DownloadRequest, Int>>()
+    private val pendingIds = HashSet<String>()
+    private var feeding = false
+
+    // the songs of the current run of downloads, so the notification can say 274/2958 instead of flickering song by song
+    private val runIds = LinkedHashSet<String>()
+    private val runDone = HashSet<String>()
+    private val runFailed = HashSet<String>()
+
+    /** how many songs of this run are finished, failed and in all, and the title of one being fetched now */
+    class RunSummary(val done: Int, val failed: Int, val total: Int, val current: String?)
+
+    /** called on the main thread by the download service for every add request it gets */
+    fun enqueueDownload(request: androidx.media3.exoplayer.offline.DownloadRequest, stopReason: Int) {
+        val id = request.id
+        if (id in pendingIds) return
+        if (downloads.value[id]?.isUnderWay == true) return
+        // a new run starts once the last one has settled
+        if (pendingRequests.isEmpty() && downloads.value.values.none { it.isUnderWay }) {
+            runIds.clear()
+            runDone.clear()
+            runFailed.clear()
+        }
+        runIds += id
+        runDone -= id
+        runFailed -= id
+        pendingIds += id
+        pendingRequests.addLast(request to stopReason)
+        kickFeeder()
+    }
+
+    /** a cancel from the notification or a menu also empties what hasn't been handed over yet */
+    fun cancelPending(id: String? = null) {
+        if (id == null) {
+            pendingRequests.clear()
+            pendingIds.clear()
+            runIds.clear()
+            runDone.clear()
+            runFailed.clear()
+        } else if (pendingIds.remove(id)) {
+            pendingRequests.removeAll { it.first.id == id }
+            runIds -= id
+        }
+    }
+
+    fun runSummary(): RunSummary {
+        val current = downloadManager.currentDownloads.firstOrNull { it.state == Download.STATE_DOWNLOADING }
+            ?.request?.data?.takeIf { it.isNotEmpty() }?.decodeToString()
+        val total = maxOf(runIds.size, runDone.size + runFailed.size, 1)
+        return RunSummary(runDone.size, runFailed.size, total, current)
+    }
+
+    private fun kickFeeder() {
+        if (feeding) return
+        feeding = true
+        scope.launch(Dispatchers.Main) {
+            try {
+                while (pendingRequests.isNotEmpty()) {
+                    val active = downloadManager.currentDownloads.count { it.isUnderWay }
+                    if (active <= ChunkRefillBelow) {
+                        repeat(ChunkSize) {
+                            val next = pendingRequests.pollFirst() ?: return@repeat
+                            pendingIds.remove(next.first.id)
+                            downloadManager.addDownload(next.first, next.second)
+                        }
+                    }
+                    delay(700)
+                }
+            } finally {
+                feeding = false
+            }
+        }
+    }
+
     private val Download.isUnderWay: Boolean
         get() = state == Download.STATE_QUEUED || state == Download.STATE_DOWNLOADING || state == Download.STATE_RESTARTING
 
@@ -589,5 +676,9 @@ constructor(
 
     private companion object {
         const val LOG_TAG = "MochyDownload"
+
+        // songs handed to the download manager at a time, and how few may still be running before the next chunk goes in
+        const val ChunkSize = 20
+        const val ChunkRefillBelow = 8
     }
 }

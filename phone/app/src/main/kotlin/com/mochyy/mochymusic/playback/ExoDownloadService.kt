@@ -12,6 +12,7 @@ import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadNotificationHelper
+import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.PlatformScheduler
 import androidx.media3.exoplayer.scheduler.Scheduler
@@ -31,7 +32,20 @@ class ExoDownloadService : DownloadService(
     lateinit var downloadUtil: DownloadUtil
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // adds wait in the util and go to the manager a chunk at a time, so a huge playlist can't flood it
+        if (intent?.action == DownloadService.ACTION_ADD_DOWNLOAD) {
+            val request = androidx.core.content.IntentCompat.getParcelableExtra(intent, DownloadService.KEY_DOWNLOAD_REQUEST, DownloadRequest::class.java)
+            if (request != null) {
+                downloadUtil.enqueueDownload(request, intent.getIntExtra(DownloadService.KEY_STOP_REASON, Download.STOP_REASON_NONE))
+                // the service still starts the normal way, just without adding the song itself
+                return super.onStartCommand(Intent(this, ExoDownloadService::class.java).setAction(DownloadService.ACTION_INIT), flags, startId)
+            }
+        }
+        if (intent?.action == DownloadService.ACTION_REMOVE_DOWNLOAD) {
+            intent.getStringExtra(DownloadService.KEY_CONTENT_ID)?.let { downloadUtil.cancelPending(it) }
+        }
         if (intent?.action == REMOVE_ALL_PENDING_DOWNLOADS) {
+            downloadUtil.cancelPending()
             downloadManager.currentDownloads.forEach { download ->
                 downloadManager.removeDownload(download.request.id)
             }
@@ -48,34 +62,42 @@ class ExoDownloadService : DownloadService(
 
     override fun getScheduler(): Scheduler = PlatformScheduler(this, JOB_ID)
 
+    // one steady notification for the whole run, the count of finished songs out of all of them, rather than one per song that restarts as each finishes
     override fun getForegroundNotification(
         downloads: MutableList<Download>,
         notMetRequirements: Int
-    ): Notification =
-        Notification.Builder.recoverBuilder(
-            this, downloadUtil.downloadNotificationHelper.buildProgressNotification(
-                this,
-                R.drawable.download,
-                null,
-                if (downloads.size == 1) Util.fromUtf8Bytes(downloads[0].request.data)
-                else resources.getQuantityString(R.plurals.n_song, downloads.size, downloads.size),
-                downloads,
-                notMetRequirements
+    ): Notification {
+        val run = downloadUtil.runSummary()
+        val finished = run.done + run.failed
+        val text = buildString {
+            run.current?.let { append(it) }
+            if (run.failed > 0) {
+                if (isNotEmpty()) append(" · ")
+                append(getString(R.string.download_run_failed, run.failed))
+            }
+        }
+        return Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.download)
+            .setContentTitle(getString(R.string.download_run_title, finished, run.total))
+            .setContentText(text.ifEmpty { null })
+            .setProgress(run.total, finished.coerceAtMost(run.total), false)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.close),
+                    getString(android.R.string.cancel),
+                    PendingIntent.getService(
+                        this,
+                        0,
+                        Intent(this, ExoDownloadService::class.java).setAction(REMOVE_ALL_PENDING_DOWNLOADS),
+                        PendingIntent.FLAG_IMMUTABLE
+                    )
+                ).build()
             )
-        ).addAction(
-            Notification.Action.Builder(
-                Icon.createWithResource(this, R.drawable.close),
-                getString(android.R.string.cancel),
-                PendingIntent.getService(
-                    this,
-                    0,
-                    Intent(this, ExoDownloadService::class.java).setAction(
-                        REMOVE_ALL_PENDING_DOWNLOADS
-                    ),
-                    PendingIntent.FLAG_IMMUTABLE
-                )
-            ).build()
-        ).build()
+            .build()
+    }
 
     class TerminalStateNotificationHelper(
         private val context: Context,

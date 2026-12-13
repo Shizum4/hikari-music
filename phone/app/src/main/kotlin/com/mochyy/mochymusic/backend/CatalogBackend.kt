@@ -1,11 +1,13 @@
 package com.mochyy.mochymusic.backend
 
 import com.mochyy.mochymusic.importer.SoundCloudLink
+import kotlinx.coroutines.async
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CatalogSessionConfig
 import com.mochyy.mochymusic.module.catalog.AccountInfo
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.AlbumPage
+import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.ArtistItemsContinuationPage
 import com.mochyy.mochymusic.module.catalog.ArtistItemsPage
 import com.mochyy.mochymusic.module.catalog.ArtistPage
@@ -16,6 +18,7 @@ import com.mochyy.mochymusic.module.catalog.BrowseEndpoint
 import com.mochyy.mochymusic.module.catalog.BrowseResult
 import com.mochyy.mochymusic.module.catalog.CaptionCue
 import com.mochyy.mochymusic.module.catalog.CaptionTrackInfo
+import com.mochyy.mochymusic.module.catalog.CatalogItem
 import com.mochyy.mochymusic.module.catalog.CatalogLocale
 import com.mochyy.mochymusic.module.catalog.ChartsPage
 import com.mochyy.mochymusic.module.catalog.ExplorePage
@@ -28,6 +31,7 @@ import com.mochyy.mochymusic.module.catalog.MediaInfo
 import com.mochyy.mochymusic.module.catalog.MoodAndGenres
 import com.mochyy.mochymusic.module.catalog.NextResult
 import com.mochyy.mochymusic.module.catalog.PlaylistContinuationPage
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.PlaylistPage
 import com.mochyy.mochymusic.module.catalog.RelatedPage
 import com.mochyy.mochymusic.module.catalog.SearchFilter
@@ -263,6 +267,35 @@ object CatalogBackend {
         }
     }
 
+    /** soundcloud's songs, albums, playlists and artists for one search, each kind on its own so one failing leaves the rest */
+    class SoundCloudResults(
+        val tracks: List<SongItem> = emptyList(),
+        val albums: List<AlbumItem> = emptyList(),
+        val playlists: List<PlaylistItem> = emptyList(),
+        val artists: List<ArtistItem> = emptyList(),
+    ) {
+        /** the artists and albums that match lead, then the songs, the playlists after */
+        fun asItems(): List<CatalogItem> = artists.take(3) + albums.take(6) + tracks + playlists.take(6)
+    }
+
+    suspend fun searchSoundCloudAll(query: String): SoundCloudResults {
+        if (offline) return SoundCloudResults()
+        return kotlinx.coroutines.coroutineScope {
+            suspend fun <T> safe(block: suspend () -> List<T>): List<T> = try {
+                block()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                emptyList()
+            }
+            val tracks = async { safe { SoundCloudLink.searchTracks(query) } }
+            val albums = async { safe { SoundCloudLink.searchAlbums(query) } }
+            val playlists = async { safe { SoundCloudLink.searchPlaylists(query) } }
+            val artists = async { safe { SoundCloudLink.searchArtists(query) } }
+            SoundCloudResults(tracks.await(), albums.await(), playlists.await(), artists.await())
+        }
+    }
+
     suspend fun searchSuggestions(query: String): Result<SearchSuggestions> =
         withPublicCatalog { it.searchSuggestions(query) }
 
@@ -270,7 +303,7 @@ object CatalogBackend {
         withPublicCatalog { it.searchSummary(query) }
 
     suspend fun search(query: String, filter: SearchFilter): Result<SearchResult> =
-        if (filter == soundCloudFilter) searchSoundCloud(query).map { SearchResult(it, null) }
+        if (filter == soundCloudFilter) runCatching { searchSoundCloudAll(query).asItems() }.map { SearchResult(it, null) }
         else withPublicCatalog { it.search(query, filter) }
 
     suspend fun searchContinuation(continuation: String): Result<SearchResult> =
