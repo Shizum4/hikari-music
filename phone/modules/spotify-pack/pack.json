@@ -16,7 +16,7 @@
       "capabilities": ["playlist", "canvas", "integration"],
       "defaultPriority": 80,
       "requiresAccount": true,
-      "enabledByDefault": false
+      "enabledByDefault": true
     }
   ]
 }

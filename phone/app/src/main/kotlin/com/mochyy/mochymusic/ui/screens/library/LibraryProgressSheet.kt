@@ -102,7 +102,7 @@ private fun ColumnScope.TransferSheetContent(kind: TransferKind, batch: Transfer
     Spacer(Modifier.height(8.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = if (batch.isEmpty) "0" else stringResource(R.string.lib_transfer_n_of_m, batch.doneCount, batch.items.size),
+            text = if (batch.isEmpty) "0" else stringResource(R.string.lib_transfer_n_of_m, batch.doneCount, batch.total),
             color = SearchColors.Primary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,

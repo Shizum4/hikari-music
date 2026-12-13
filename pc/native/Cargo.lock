@@ -2485,7 +2485,7 @@ dependencies = [
 
 [[package]]
 name = "mochy-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2511,7 +2511,7 @@ dependencies = [
 
 [[package]]
 name = "mochy-native"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "arboard",
  "block2 0.6.2",

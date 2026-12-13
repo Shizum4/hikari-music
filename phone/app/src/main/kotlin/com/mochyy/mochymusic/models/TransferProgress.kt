@@ -25,18 +25,25 @@ data class TransferItem(
 
 /** Every song of one batch, in the order they were started. */
 @Immutable
-data class TransferBatch(val items: List<TransferItem> = emptyList()) {
-    val isEmpty: Boolean get() = items.isEmpty()
+data class TransferBatch(
+    val items: List<TransferItem> = emptyList(),
+    /** songs of the run still waiting their turn to be handed to the downloader, counted but never loaded */
+    val queued: Int = 0,
+) {
+    val isEmpty: Boolean get() = items.isEmpty() && queued == 0
+
+    /** every song of the run, the ones shown and the ones still waiting */
+    val total: Int get() = items.size + queued
 
     val isRunning: Boolean
-        get() = items.any { it.state == TransferState.Waiting || it.state == TransferState.Running }
+        get() = queued > 0 || items.any { it.state == TransferState.Waiting || it.state == TransferState.Running }
 
     val doneCount: Int get() = items.count { it.state == TransferState.Done }
 
     /** How far the whole batch is, 0..1. A failed song counts as finished, so the bar still fills. */
     val fraction: Float
         get() {
-            if (items.isEmpty()) return 0f
+            if (total == 0) return 0f
             val sum = items.sumOf { item ->
                 when (item.state) {
                     TransferState.Done, TransferState.Failed -> 1.0
@@ -44,7 +51,7 @@ data class TransferBatch(val items: List<TransferItem> = emptyList()) {
                     TransferState.Waiting -> 0.0
                 }
             }
-            return (sum / items.size).toFloat()
+            return (sum / total).toFloat()
         }
 
     /** The songs that made it into the library, for saving the batch as a playlist. */

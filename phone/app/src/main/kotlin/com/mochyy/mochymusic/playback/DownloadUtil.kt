@@ -511,7 +511,9 @@ constructor(
                     if (downloads.value.values.none { it.isUnderWay }) break
                 }
                 // the manager may only be read on the thread it was made on
+                var waiting = 0
                 val running = kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    waiting = pendingRequests.size
                     downloadManager.currentDownloads.filter { it.isUnderWay }
                 }
                 running.forEach { ids += it.request.id }
@@ -519,10 +521,12 @@ constructor(
                 // cancelled or deleted part way: it leaves the batch rather than showing as failed
                 ids.retainAll { id -> known[id]?.state.let { it != null && it != Download.STATE_REMOVING } }
                 ids.forEach { id -> if (id !in songs) songs[id] = database.song(id).first() }
+                // the songs not handed over yet only count, so the percentage is songs finished out of every song in the run
                 _batch.value = TransferBatch(
                     ids.map { id -> transferItem(id, running.firstOrNull { it.request.id == id } ?: known[id], songs[id]) },
+                    queued = waiting,
                 )
-                if (running.isEmpty()) break
+                if (running.isEmpty() && waiting == 0) break
                 delay(500)
             }
             // a batch that ended on an out-of-date entry in downloads can't spin this loop
@@ -573,6 +577,10 @@ constructor(
     private val pendingRequests = java.util.ArrayDeque<Pair<androidx.media3.exoplayer.offline.DownloadRequest, Int>>()
     private val pendingIds = HashSet<String>()
     private var feeding = false
+
+    // the songs still waiting to be handed over, so the menus and the progress still count them as on their way
+    private val _queued = MutableStateFlow<Set<String>>(emptySet())
+    val queued: StateFlow<Set<String>> = _queued.asStateFlow()
 
     // the songs of the current run of downloads, so the notification can say 274/2958 instead of flickering song by song
     private val runIds = LinkedHashSet<String>()
@@ -628,6 +636,7 @@ constructor(
         scope.launch(Dispatchers.Main) {
             try {
                 while (pendingRequests.isNotEmpty()) {
+                    _queued.value = HashSet(pendingIds)
                     val active = downloadManager.currentDownloads.count { it.isUnderWay }
                     if (active <= ChunkRefillBelow) {
                         repeat(ChunkSize) {
@@ -640,6 +649,7 @@ constructor(
                 }
             } finally {
                 feeding = false
+                _queued.value = emptySet()
             }
         }
     }

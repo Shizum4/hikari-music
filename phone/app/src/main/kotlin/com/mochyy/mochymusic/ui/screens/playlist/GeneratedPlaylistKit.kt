@@ -253,12 +253,13 @@ fun rememberSongsDownloadState(songIds: List<String>): Int {
     androidx.compose.runtime.LaunchedEffect(songIds) {
         if (songIds.isEmpty()) return@LaunchedEffect
         // walked off the main thread: liked songs can run to thousands and the map changes with every song that finishes
-        downloadUtil.downloads.collect { downloads ->
+        kotlinx.coroutines.flow.combine(downloadUtil.downloads, downloadUtil.queued) { downloads, queued -> downloads to queued }.collect { (downloads, queued) ->
             state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 when {
                     songIds.all { downloads[it]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED } ->
                         androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-                    songIds.all { downloads[it]?.state in OnTheirWay } -> androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
+                    // a song still waiting its turn to be handed to the downloader is on its way too
+                    songIds.all { downloads[it]?.state in OnTheirWay || it in queued } -> androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
                     else -> androidx.media3.exoplayer.offline.Download.STATE_STOPPED
                 }
             }

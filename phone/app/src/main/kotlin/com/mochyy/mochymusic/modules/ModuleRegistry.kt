@@ -292,8 +292,11 @@ class ModuleRegistry @Inject constructor(
     // mochy essentials comes inside the app, so it goes in on the first start without anyone picking it
     private fun preinstall() {
         runCatching {
-            val prepared = PreinstalledPacks.due(context, prefs) ?: return
-            if (installPack(prepared) != null) PreinstalledPacks.markChecked(context, prefs) else prepared.stagedFile.delete()
+            // one at a time, since checking one clears the folder the last one was staged in
+            for (asset in PreinstalledPacks.AssetPaths) {
+                val prepared = PreinstalledPacks.due(context, prefs, asset) ?: continue
+                if (installPack(prepared) != null) PreinstalledPacks.markChecked(context, prefs, asset) else prepared.stagedFile.delete()
+            }
         }.onFailure { Timber.w(it, "Couldn't put the preinstalled pack in") }
     }
 
