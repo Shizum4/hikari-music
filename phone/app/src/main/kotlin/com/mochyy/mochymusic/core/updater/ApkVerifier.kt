@@ -63,7 +63,9 @@ object ApkVerifier {
         val host = parsed.host.lowercase().trimEnd('.')
         val repoPrefix = "/$GithubOwner/$GithubRepo/".lowercase()
         if (host == "github.com") {
-            return parsed.encodedPath.lowercase().startsWith("${repoPrefix}releases/")
+            // updates come from Hikari Music's own releases, the original Mochy repo is kept only so older links still verify
+            val path = parsed.encodedPath.lowercase()
+            return path.startsWith("/shizum4/hikari-music-updates/releases/") || path.startsWith("${repoPrefix}releases/")
         }
         if (host in GithubReleaseHosts) return true
         if (allowNightlyLink) {

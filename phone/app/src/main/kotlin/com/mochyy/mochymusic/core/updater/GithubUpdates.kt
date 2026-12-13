@@ -15,6 +15,10 @@ import java.net.URL
 const val GithubOwner = "realidkroo"
 const val GithubRepo = "Mochy-Music"
 
+// Hikari Music's own pages, where the app's own buttons and update checks go
+const val HikariRepoUrl = "https://github.com/Shizum4/hikari-music"
+const val HikariProfileUrl = "https://github.com/Shizum4"
+
 const val GithubProfileUrl = "https://github.com/$GithubOwner"
 const val GithubRepoUrl = "https://github.com/$GithubOwner/$GithubRepo"
 const val InstagramUrl = "https://www.instagram.com/furfurrfoxx/"
@@ -224,7 +228,7 @@ private suspend fun fetchReleases(): Result<List<ParsedRelease>> = withContext(D
                             tag = tag,
                             version = displayVersion,
                             body = release.optString("body").orEmpty(),
-                            htmlUrl = release.optString("html_url").orEmpty().ifBlank { "$GithubRepoUrl/releases" },
+                            htmlUrl = release.optString("html_url").orEmpty().ifBlank { HikariReleasePage },
                             apkUrl = apkUrl,
                             apkName = apkName,
                             apkSizeBytes = apkSize,

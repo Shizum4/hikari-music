@@ -184,3 +184,18 @@ Hikari keeps that, and adds Nova.
 6. Is the colour from the table, and is the accent used once?
 7. Would it still read right if the page were just greys? (colour is spice)
 8. Does it say Hikari, and is the sparkle note where the old mark was?
+9. If I added an option that changes how something looks, is the choice shown as a picture?
+
+## 10. Choices about looks are shown, never only named
+
+When a setting changes something visual (a player style, a layout, a theme, a density, a shape), the
+choice itself must be a small picture of the result, not a word. Think of Player style in Now playing on the
+phone, where each option is a tiny screen showing how the player will look. The desktop does the same for
+Island and Classic, two miniature windows with the player drawn where it would sit.
+
+- Each option is a miniature card, the one in use is outlined in white, the others have a hairline.
+- The miniature uses the real proportions and the same greys as the app, so it reads as a thumbnail of it.
+- A card is pressable like any other (hover lift, press dip), and picking one applies at once.
+- The name goes under the picture in one short word. Any description goes above, never inside.
+- A setting that only changes behaviour (a switch, a number) stays a plain row. Pictures are for looks.
+- Add this to the checklist: if I added an option that changes how something looks, is it shown?

@@ -131,6 +131,12 @@ private val LeadDevs =
 private val BaseCredits =
     listOf(
         CreditEntry(
+            name = "Hikari Music",
+            subtitle = "Made by Shizu, with Nova as its most appreciated contributor.",
+            githubUser = "Shizum4",
+            url = "https://github.com/Shizum4/hikari-music",
+        ),
+        CreditEntry(
             name = "Mochy Music",
             subtitle = "Hikari Music for Android is a port of Mochy Music by realidkroo and contributors.",
             githubUser = "realidkroo",

@@ -651,7 +651,9 @@ suspend fun checkForUpdate(
             var isNightlyUpdate = false
             var nightlyRunObject: JSONObject? = null
 
-            if (betaEnabled) {
+            // Hikari Music has no nightly builds, so the nightly check that used to read Mochy's stays off
+            val nightlyEnabled = false
+            if (nightlyEnabled) {
                 try {
                     val nightlyUrl = URL("https://api.github.com/repos/Shizum4/hikari-music-updates/actions/workflows/nightly.yml/runs?status=success&per_page=1")
                     val nightlyJson = nightlyUrl.openStream().bufferedReader().use { it.readText() }

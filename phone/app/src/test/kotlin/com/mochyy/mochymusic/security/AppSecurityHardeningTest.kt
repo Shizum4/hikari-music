@@ -173,6 +173,8 @@ class AppSecurityHardeningTest {
     @Test
     fun apkVerifierUrlAllowlistAndSafeFilename() {
         assertTrue(ApkVerifier.isAllowedUpdateUrl("https://github.com/realidkroo/Mochy-Music/releases/download/v8.4.0/mochy.apk"))
+        assertTrue(ApkVerifier.isAllowedUpdateUrl("https://github.com/Shizum4/hikari-music-updates/releases/download/v0.3.1/Hikari-Music.apk"))
+        assertFalse(ApkVerifier.isAllowedUpdateUrl("https://github.com/someone-else/hikari-music-updates/releases/download/v0.3.1/Hikari-Music.apk"))
         assertTrue(ApkVerifier.isAllowedUpdateUrl("https://objects.githubusercontent.com/github-production-release-asset/mochy.apk"))
         assertTrue(ApkVerifier.isAllowedUpdateUrl("https://release-assets.githubusercontent.com/abc/mochy.apk"))
 
