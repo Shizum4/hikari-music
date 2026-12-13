@@ -31,6 +31,10 @@ object ServiceLinkResolver {
 
     /** the first link the app graph's share stack can make for [song], a YouTube Music link as the floor */
     suspend fun resolvePreferredSongLink(context: Context, song: MediaMetadata): String? {
+        // a soundcloud song is shared as its soundcloud page, never as a youtube link it doesn't have
+        if (song.id.startsWith(com.mochyy.mochymusic.importer.SoundCloudLink.TRACK_PREFIX)) {
+            return com.mochyy.mochymusic.importer.SoundCloudLink.permalink(song.id)
+        }
         for (source in AppRoutes.shareSources()) {
             if (source == SlotItems.Catalog) return youtubeFallback(song)
             resolveLinkFor(source, song)?.let { return it }
@@ -63,7 +67,8 @@ object ServiceLinkResolver {
     }
 
     fun youtubeFallback(song: MediaMetadata): String? =
-        if (song.localUri != null || song.id.startsWith("LOCAL_")) null
+        if (song.id.startsWith(com.mochyy.mochymusic.importer.SoundCloudLink.TRACK_PREFIX)) com.mochyy.mochymusic.importer.SoundCloudLink.cachedPermalink(song.id)
+        else if (song.localUri != null || song.id.startsWith("LOCAL_")) null
         else "https://music.youtube.com/watch?v=${song.id}"
 
     fun providerDisplayName(url: String?): String? = when {

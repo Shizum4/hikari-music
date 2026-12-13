@@ -179,6 +179,7 @@ import com.mochyy.mochymusic.constants.PureBlackKey
 import com.mochyy.mochymusic.constants.SelectedThemeColorKey
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.SearchHistory
+import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.extensions.toEnum
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.playback.DownloadUtil
@@ -1640,10 +1641,20 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (importSharedAudio(intent)) return
-        val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
+        // a shared message is often a sentence with the link inside it, so the link is picked out
+        val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.let { text ->
+            Regex("""https?://\S+""").find(text)?.value?.trimEnd('.', ',', ')', '"', '\'', '>', ']')?.toUri() ?: text.toUri()
+        } ?: return
         intent.data = null
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
+
+        // spotify and soundcloud links play right here
+        val linkHost = uri.host?.lowercase().orEmpty()
+        if (linkHost == "open.spotify.com" || linkHost == "spotify.link" || linkHost == "soundcloud.com" || linkHost.endsWith(".soundcloud.com")) {
+            openServiceLink(uri.toString(), navController)
+            return
+        }
 
         fun safeRouteId(raw: String?): String? =
             raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && !it.contains('/') && !it.contains("..") && !it.contains('?') && !it.contains('#') && !it.any(Char::isWhitespace) }
@@ -1720,6 +1731,43 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // a song, album or playlist from a spotify or soundcloud link: soundcloud plays itself, spotify is matched to its youtube music songs, and with spotify linked the player takes the spotify version of each
+    private fun openServiceLink(link: String, navController: NavHostController) {
+        lifecycle.coroutineScope.launch(Dispatchers.IO) {
+            fun say(text: String) = runOnUiThread { android.widget.Toast.makeText(this@MainActivity, text, android.widget.Toast.LENGTH_LONG).show() }
+            try {
+                if (link.contains("soundcloud.com", ignoreCase = true)) {
+                    when (val target = com.mochyy.mochymusic.importer.SoundCloudLink.target(link)) {
+                        is com.mochyy.mochymusic.importer.SoundCloudLink.Target.Track -> withContext(Dispatchers.Main) {
+                            playerConnection?.playQueue(
+                                com.mochyy.mochymusic.playback.queues.ListQueue(title = target.song.title, items = listOf(target.song.toMediaItem())),
+                            )
+                        }
+                        is com.mochyy.mochymusic.importer.SoundCloudLink.Target.Page -> withContext(Dispatchers.Main) {
+                            navController.navigate("soundcloud/${target.kind}/${target.id}")
+                        }
+                        null -> say("That SoundCloud link can't be opened here.")
+                    }
+                } else {
+                    val songs = com.mochyy.mochymusic.importer.IncomingLinks.spotifySongs(this@MainActivity, link)
+                    if (songs.isEmpty()) {
+                        say("That song isn't on YouTube Music, so there's nothing to play it from.")
+                    } else {
+                        withContext(Dispatchers.Main) {
+                            playerConnection?.playQueue(
+                                com.mochyy.mochymusic.playback.queues.ListQueue(title = songs.first().title, items = songs.map { it.toMediaItem() }),
+                            )
+                        }
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say(e.message?.takeIf { it.isNotBlank() } ?: "That link couldn't be opened.")
             }
         }
     }

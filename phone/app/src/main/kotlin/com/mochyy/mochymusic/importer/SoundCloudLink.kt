@@ -21,6 +21,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import java.net.HttpURLConnection
+import java.net.URL
 import java.net.URLEncoder
 
 /** reads a public soundcloud playlist or album through the api its own website uses, with the client id that website hands every visitor */
@@ -40,6 +42,54 @@ internal object SoundCloudLink {
 
     const val TRACK_PREFIX = "sc:"
     const val PROVIDER_NAME = "SoundCloud"
+
+    // the soundcloud.com page of each track seen so far, so sharing one never has to guess a link
+    private val permalinks = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** the page of a track seen this run, null when it hasn't been */
+    fun cachedPermalink(mediaId: String): String? = permalinks[mediaId]
+
+    /** the page of a track, asked of soundcloud when this run hasn't seen it */
+    suspend fun permalink(mediaId: String): String? {
+        permalinks[mediaId]?.let { return it }
+        val id = mediaId.removePrefix(TRACK_PREFIX).toLongOrNull() ?: return null
+        val url = runCatching { api("$API/tracks/$id").obj()?.string("permalink_url") }.getOrNull()
+            ?.takeIf { it.startsWith("https://soundcloud.com/") } ?: return null
+        permalinks[mediaId] = url
+        return url
+    }
+
+    /** what a soundcloud link points at: one track to play, or an album, playlist or artist with a page of its own */
+    sealed interface Target {
+        data class Track(val song: SongItem) : Target
+        data class Page(val kind: String, val id: String) : Target
+    }
+
+    /** reads a soundcloud link, a short on.soundcloud.com one too, into what it opens, null when it isn't something playable */
+    suspend fun target(link: String): Target? = withContext(Dispatchers.IO) {
+        var page = link.trim().substringBefore('#')
+        if (Regex("^https?://on\\.soundcloud\\.com/", RegexOption.IGNORE_CASE).containsMatchIn(page)) {
+            page = runCatching {
+                val connection = URL(page).openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = true
+                connection.connectTimeout = 8000
+                connection.readTimeout = 8000
+                try { connection.connect(); connection.url.toString() } finally { connection.disconnect() }
+            }.getOrDefault(page)
+        }
+        page = page.substringBefore('?')
+        if (!Regex("^https?://(www\\.|m\\.)?soundcloud\\.com/[^/]+", RegexOption.IGNORE_CASE).containsMatchIn(page)) return@withContext null
+        val found = runCatching { api("$API/resolve?url=${URLEncoder.encode(page, "UTF-8")}").obj() }.getOrNull() ?: return@withContext null
+        when (found.string("kind")) {
+            "track" -> found.toSongItem()?.let { Target.Track(it) }
+            "playlist" -> found.idString("id")?.let { id ->
+                val album = (found["is_album"] as? JsonPrimitive)?.booleanOrNull == true
+                Target.Page(if (album) ALBUM else PLAYLIST, id)
+            }
+            "user" -> found.idString("id")?.let { Target.Page(ARTIST, it) }
+            else -> null
+        }
+    }
 
     suspend fun searchTracks(query: String): List<SongItem> {
         val response = api("$API/search/tracks?q=${URLEncoder.encode(query, "UTF-8")}&limit=30").obj()
@@ -158,6 +208,7 @@ internal object SoundCloudLink {
         val user = this["user"].obj()
         val metadata = this["publisher_metadata"].obj()
         val artist = metadata?.string("artist")?.takeIf(String::isNotBlank) ?: user?.string("username")
+        string("permalink_url")?.let { permalinks["$TRACK_PREFIX$id"] = it }
         return SongItem(
             id = "$TRACK_PREFIX$id",
             title = title,

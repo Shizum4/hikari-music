@@ -5353,7 +5353,8 @@ class MusicService :
             val resolved = com.mochyy.mochymusic.backend.ServiceLinkResolver.resolvePreferredSongLink(
                 this@MusicService,
                 songData.toMediaMetadata(),
-            ) ?: "https://music.youtube.com/watch?v=$songId"
+            ) ?: songId.takeUnless { it.startsWith("sc:") }?.let { "https://music.youtube.com/watch?v=$it" }
+            if (resolved == null) return@launch
             withContext(Dispatchers.Main) {
                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -5961,12 +5962,36 @@ class MusicService :
         return null
     }
 
+    // the same song on YouTube Music found by its title and artist, or null when there is no confident match
+    private suspend fun soundCloudOnYouTube(mediaId: String): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
+        val track = trackQueryOf(mediaId) ?: return null
+        fun key(text: String) = text.lowercase().filter { it.isLetterOrDigit() }
+        val query = (listOf(track.title) + track.artists.take(1)).joinToString(" ")
+        val found = CatalogBackend.search(query, com.mochyy.mochymusic.module.catalog.SearchFilter.FILTER_SONG)
+            .getOrNull()?.items?.filterIsInstance<SongItem>().orEmpty()
+        val wanted = key(track.title)
+        val match = found.firstOrNull { candidate ->
+            val title = key(candidate.title)
+            val sameTitle = title.isNotEmpty() && wanted.isNotEmpty() && (title.contains(wanted) || wanted.contains(title))
+            val length = track.durationMs?.div(1000)?.toInt()
+            val closeLength = length == null || candidate.duration == null || kotlin.math.abs(candidate.duration!! - length) <= 20
+            sameTitle && closeLength
+        } ?: return null
+        val route = ForcedRoute(providerId = com.mochyy.mochymusic.modules.SourceModules.YouTubeId, freshStream = null, forcedVideoId = match.id)
+        return forcedYouTubeStream(mediaId, route)
+    }
+
     // the first provider in the order that is on, hasn't failed on this song and has it, null hands it to the backend and none left throws
     private suspend fun routeStream(mediaId: String): com.mochyy.mochymusic.playback.custom.CustomStreamResult? {
         // offline no provider is asked, the song plays if cached and is skipped if not
         if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return null
         if (mediaId.startsWith(SoundCloudLink.TRACK_PREFIX)) {
-            val stream = SoundCloudLink.resolveAudio(mediaId)
+            val stream = runCatching { SoundCloudLink.resolveAudio(mediaId) }.getOrNull()
+            if (stream == null) {
+                // a preview-only, blocked or region locked track has nothing to play, so the same song on YouTube Music takes over when it has one
+                soundCloudOnYouTube(mediaId)?.let { return it }
+                throw com.mochyy.mochymusic.playback.custom.NoProviderException("This SoundCloud track can't be played, and YouTube Music doesn't have it either")
+            }
             val cacheKey = "${ModuleCacheKeyPrefix}soundcloud|$mediaId"
             resolvedSourceIds[mediaId] = "soundcloud"
             notePlayingFrom(mediaId, PlayingFrom("soundcloud", SoundCloudLink.PROVIDER_NAME))
