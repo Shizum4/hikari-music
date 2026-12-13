@@ -1,0 +1,7 @@
+Hikari Music for PC is a fork of Mochy Desktop (https://github.com/ryukeicii/Mochy-Desktop), the
+desktop app of Mochy Music by realidkroo (https://github.com/realidkroo/mochy-music). It is
+free software under the GNU General Public License v3, see LICENSE. Mochy Desktop is itself built
+on the work credited in its README. Changes here: Hikari branding, the Hikari logo on the welcome
+art, its own data folder, and an update check that no longer points at Mochy's releases.
+
+Hikari Music is made by Shizu (Shizum4), with Nova.
