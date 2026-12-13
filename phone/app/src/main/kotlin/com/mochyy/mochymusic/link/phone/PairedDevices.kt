@@ -39,9 +39,9 @@ data class PairedDevice(
     // a tv's library is replaced by this phone's and kept in step
     val mirrorLibrary: Boolean = true,
 ) {
-    // only a paired tv syncing or streaming from this phone can use the link while mochy is closed, phones, tablets and computers steer it only while mochy is open or its music plays
+    // a paired tv or computer syncing or streaming from this phone needs it reachable while the app is away, or the computer says the phone can't be found as soon as the screen turns off
     val needsBackgroundLink: Boolean
-        get() = kind.isTv && (mirrorLibrary || streamLocal)
+        get() = (kind.isTv || kind == DeviceKind.Desktop) && (mirrorLibrary || streamLocal)
 
     // a phone, tablet or computer allowed to play, skip and change things on this phone
     val steersThis: Boolean

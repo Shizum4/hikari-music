@@ -122,9 +122,9 @@ class PhoneLinkHost @Inject constructor(
             _menuShown.value = value
         }
 
-    // the background switch lives here too so the boot receiver can read it without the settings store, opt in and off by default so closing mochy doesn't keep the process and connected device notification alive in ram
+    // the background switch lives here too so the boot receiver can read it without the settings store, on by default now, so a paired computer still finds the phone when the app is away, while a phone with no paired computer or tv keeps the process and connected device notification alive in ram
     var staysReachable: Boolean
-        get() = prefs.getBoolean(StayKey, false)
+        get() = prefs.getBoolean(StayKey, true)
         set(value) {
             prefs.edit { putBoolean(StayKey, value) }
             syncBackgroundService()

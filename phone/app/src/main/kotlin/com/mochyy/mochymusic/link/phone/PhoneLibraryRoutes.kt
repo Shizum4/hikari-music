@@ -153,6 +153,11 @@ internal class PhoneLibraryRoutes(
             changes.optJSONArray("added").forEachId { db.execSQL("UPDATE song SET inLibrary = ? WHERE id = ? AND inLibrary IS NULL", arrayOf<Any?>(now, it)) }
             changes.optJSONArray("removed").forEachId { db.execSQL("UPDATE song SET inLibrary = NULL WHERE id = ?", arrayOf<Any?>(it)) }
             changes.optJSONArray("playlists")?.let { mirrorPlaylists(db, it, fromDevice) }
+            // playlists the computer deleted from its own list of this phone's playlists
+            changes.optJSONArray("deletedPlaylists").forEachId {
+                db.execSQL("DELETE FROM playlist_song_map WHERE playlistId = ?", arrayOf<Any?>(it))
+                db.execSQL("DELETE FROM playlist WHERE id = ?", arrayOf<Any?>(it))
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
