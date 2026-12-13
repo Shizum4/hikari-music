@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.profiles
 import android.app.Application
 import android.content.Context
 import android.util.Log
-import com.mochyy.mochymusic.importer.transfer.TransferRestore
 import com.mochyy.mochymusic.utils.isMainProcess
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,7 +18,7 @@ object ProfileSwap {
     private const val TrashName = "trash"
     private const val IconName = "app_icon.xml"
 
-    // the system's own folders, the shared profile folder and a waiting import stay where they are
+    // System folders and the profile registry are shared. A staged restore belongs to the profile that requested it.
     private val Fixed = setOf("lib", "code_cache", "profiles")
 
     /** asks the next start to put [from] away (or throw it out when [drop]) and open [to]; [externalLeftovers] are song folders to delete once it's done */
@@ -46,19 +45,25 @@ object ProfileSwap {
             nextFile.delete()
         } ?: return
         nextFile.delete()
-        runCatching { swap(app, journal, journalFile) }
+        val testDriveSwap = listOf(journal.getString("from"), journal.getString("to")).any {
+            Profiles.byId(it)?.testDriveFrom != null
+        }
+        val swapped = runCatching { swap(app, journal, journalFile, testDriveSwap) }
             .onFailure { Log.e(Tag, "Couldn't finish switching profiles", it) }
-        emptyTrashLater(app, journal.optJSONArray("leftovers"))
+        // Retry from the journal before opening any of the real profile's files.
+        if (testDriveSwap) swapped.getOrThrow()
+        if (swapped.isSuccess) emptyTrashLater(app, journal.optJSONArray("leftovers"))
     }
 
-    private fun swap(app: Application, journal: JSONObject, journalFile: File) {
+    private fun swap(app: Application, journal: JSONObject, journalFile: File, testDriveSwap: Boolean) {
         val from = journal.getString("from")
         val to = journal.getString("to")
         val drop = journal.optBoolean("drop")
         val data = app.dataDir
         val root = Profiles.root(app)
         val trash = File(root, "$TrashName/${System.nanoTime()}")
-        val fixed = Fixed + TransferRestore.stagingDir(app).name
+        val enteringTestDrive = Profiles.byId(to)?.testDriveFrom == from
+        val leavingTestDrive = Profiles.byId(from)?.testDriveFrom == to
         if (from == to) {
             journalFile.delete()
             return
@@ -67,15 +72,17 @@ object ProfileSwap {
         if (journal.optInt("phase", 1) == 1) {
             // the launcher icon is the phone's, not a profile's, so its setting travels with every switch
             val icon = File(data, "shared_prefs/$IconName")
-            if (icon.exists()) icon.copyTo(File(root, IconName), overwrite = true) else File(root, IconName).delete()
             val parked = Profiles.parkedDir(app, from)
+            if (!leavingTestDrive && !File(parked, "shared_prefs").exists()) {
+                if (icon.exists()) icon.copyTo(File(root, IconName), overwrite = true) else File(root, IconName).delete()
+            }
             for (entry in data.listFiles().orEmpty()) {
-                if (entry.name in fixed) continue
-                // nobody's cache is kept: it would grow forever where android can't clear it
-                val keep = !drop && entry.name != "cache"
+                if (entry.name in Fixed) continue
+                // Preserve the original profile’s caches while it is parked for a test drive.
+                val keep = !drop && (entry.name != "cache" || enteringTestDrive)
                 // one already parked is the real data, and this one what a start after a failed swap made in its place
                 val parkedAlready = keep && File(parked, entry.name).exists()
-                moveInto(entry, if (keep && !parkedAlready) parked else trash)
+                moveInto(entry, if (keep && !parkedAlready) parked else trash, strict = testDriveSwap)
             }
             writeAtomically(journalFile, journal.put("phase", 2).toString())
         }
@@ -83,11 +90,15 @@ object ProfileSwap {
         val waiting = Profiles.parkedDir(app, to)
         for (entry in waiting.listFiles().orEmpty()) {
             // anything here of the same name was made by a start that came before this swap finished, the parked one is real
-            File(data, entry.name).takeIf { it.exists() }?.let { moveInto(it, trash) }
-            moveInto(entry, data)
+            File(data, entry.name).takeIf { it.exists() }?.let { moveInto(it, trash, strict = testDriveSwap) }
+            moveInto(entry, data, strict = testDriveSwap)
         }
         waiting.delete()
-        File(root, IconName).takeIf { it.exists() }?.copyTo(File(data, "shared_prefs/$IconName").apply { parentFile?.mkdirs() }, overwrite = true)
+        if (!enteringTestDrive) {
+            File(root, IconName).takeIf { it.exists() }?.copyTo(
+                File(data, "shared_prefs/$IconName").apply { parentFile?.mkdirs() }, overwrite = true,
+            )
+        }
 
         if (drop) {
             Profiles.remove(app, from)
@@ -98,9 +109,12 @@ object ProfileSwap {
     }
 
     // a rename inside the app's own storage: instant, even for gigabytes of downloads; it never deletes, a clash is sorted out by the caller
-    private fun moveInto(entry: File, folder: File) {
+    private fun moveInto(entry: File, folder: File, strict: Boolean = false) {
         folder.mkdirs()
-        if (!entry.renameTo(File(folder, entry.name))) Log.w(Tag, "Couldn't move ${entry.name} into ${folder.name}")
+        if (entry.renameTo(File(folder, entry.name))) return
+        val message = "Couldn't move ${entry.name} into ${folder.name}"
+        check(!strict) { message }
+        Log.w(Tag, message)
     }
 
     // thrown out data and a deleted profile's songs on a card go away in the background, the app starts without waiting for them

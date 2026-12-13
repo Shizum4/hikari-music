@@ -8,6 +8,7 @@ import android.os.Build
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.CloudBackupKeepKey
 import com.mochyy.mochymusic.db.InternalDatabase
+import com.mochyy.mochymusic.importer.HikariLibraryFile
 import com.mochyy.mochymusic.importer.transfer.TransferArchive
 import com.mochyy.mochymusic.importer.transfer.TransferException
 import com.mochyy.mochymusic.importer.transfer.TransferExporter
@@ -67,6 +68,48 @@ class CloudBackupManager @Inject constructor(
 
     /** the scheduled run: quiet, and skipped when nothing a backup holds has changed since the last one */
     suspend fun backUpOnSchedule(): BackupOutcome = backUp(automatic = true)
+
+    /** puts the Hikari library csv in the Dropbox folder, replacing the one there; false when Dropbox isn't connected or it didn't go */
+    suspend fun sendLibraryFile(csv: String): Boolean = withContext(Dispatchers.IO) {
+        val account = accounts.current() ?: return@withContext false
+        if (account.kind != CloudKind.Dropbox) return@withContext false
+        val file = File(workDir(), HikariLibraryFile.FileName)
+        try {
+            file.writeText(csv, Charsets.UTF_8)
+            val cloud = cloudFor(account)
+            // dropbox renames a second upload with the same name, so the old one goes first
+            cloud.list().filter { it.name == HikariLibraryFile.FileName }.forEach { runCatching { cloud.delete(it) } }
+            cloud.upload(file, file.name) {}
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(Tag).w(e, "Couldn't put the library file in the cloud")
+            false
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** the Hikari library csv from the cloud, or null when there isn't one or it couldn't be fetched */
+    suspend fun fetchLibraryFile(): String? = withContext(Dispatchers.IO) {
+        val account = accounts.current() ?: return@withContext null
+        if (account.kind != CloudKind.Dropbox) return@withContext null
+        val file = File(workDir(), "library-download.csv")
+        try {
+            val cloud = cloudFor(account)
+            val found = cloud.list().filter { it.name == HikariLibraryFile.FileName }.maxByOrNull { it.modifiedAt } ?: return@withContext null
+            cloud.download(found, file) {}
+            file.readText(Charsets.UTF_8).takeIf { it.isNotBlank() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag(Tag).w(e, "Couldn't fetch the library file from the cloud")
+            null
+        } finally {
+            file.delete()
+        }
+    }
 
     /** every backup in the cloud, from any phone, newest first */
     suspend fun backups(): Result<List<CloudBackupFile>> = runCatching {
@@ -209,7 +252,15 @@ class CloudBackupManager @Inject constructor(
             Timber.tag(Tag).w(e, "Backup to the cloud failed")
             val problem = when (e) {
                 is CloudException -> e.problem
-                is TransferException -> CloudProblem.NoRoom
+                is TransferException -> {
+                    val isSpaceError = generateSequence<Throwable>(e) { it.cause }.any {
+                        val m = it.message.orEmpty()
+                        m.contains("ENOSPC", ignoreCase = true) ||
+                            m.contains("No space left", ignoreCase = true) ||
+                            m.contains("free space", ignoreCase = true)
+                    }
+                    if (isSpaceError) CloudProblem.NoRoom else CloudProblem.Busy
+                }
                 is IOException -> CloudProblem.Offline
                 else -> CloudProblem.Busy
             }

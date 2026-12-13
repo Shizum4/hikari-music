@@ -483,6 +483,10 @@ private fun ColumnScope.AboutSheetContent(
 ) {
     val context = LocalContext.current
     val installed = shortVersion(BuildConfig.VERSION_NAME)
+    val developerMode = com.mochyy.mochymusic.utils.rememberPreference(
+        com.mochyy.mochymusic.ui.screens.settings.DeveloperModeKey, false,
+    )
+    var versionTaps by remember { mutableStateOf(0) }
     val scrollState = rememberScrollState()
     val ringScrollRangePx = with(LocalDensity.current) { 180.dp.toPx() }
     var contributors by remember { mutableStateOf(cachedContributors ?: FallbackContributors) }
@@ -555,6 +559,13 @@ private fun ColumnScope.AboutSheetContent(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = stringResource(R.string.about_mochy_music_version, installed),
+                    modifier = if (developerMode.value) Modifier else Modifier.clickable {
+                        versionTaps++
+                        if (versionTaps == 3) {
+                            developerMode.value = true
+                            com.mochyy.mochymusic.ui.component.TopToaster.show(context.getString(R.string.dev_mode_unlocked))
+                        }
+                    },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp,
@@ -595,7 +606,42 @@ private fun ColumnScope.AboutSheetContent(
             }
 
             Spacer(Modifier.height(18.dp))
-            SectionHeader(stringResource(R.string.about_meet_lead_dev))
+            SectionHeader(stringResource(R.string.about_hikari_section))
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MenuRowSurface)
+                        .padding(vertical = 6.dp),
+            ) {
+                PersonRow(
+                    name = "Shizu",
+                    subtitle = stringResource(R.string.about_hikari_dev_role),
+                    avatarUrl = githubAvatarUrl("Shizum4"),
+                    showArrow = false,
+                    onClick = { context.openUrl("https://github.com/Shizum4") },
+                )
+                PersonRow(
+                    name = "Nova",
+                    subtitle = stringResource(R.string.about_hikari_top_contributor_role),
+                    avatarUrl = "",
+                    fallbackRes = R.drawable.about_nova_avatar,
+                    showArrow = false,
+                    onClick = {},
+                )
+            }
+
+            Spacer(Modifier.height(26.dp))
+            SectionHeader(stringResource(R.string.about_mochy_section))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.about_meet_lead_dev),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White.copy(alpha = 0.65f),
+            )
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier =
@@ -646,6 +692,27 @@ private fun ColumnScope.AboutSheetContent(
             )
 
             Spacer(Modifier.height(18.dp))
+            SectionHeader(stringResource(R.string.about_cool_contributors))
+            Spacer(Modifier.height(8.dp))
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MenuRowSurface)
+                        .padding(vertical = 6.dp),
+            ) {
+                contributors.forEach { contributor ->
+                    PersonRow(
+                        name = contributor.login,
+                        subtitle = null,
+                        avatarUrl = contributor.avatarUrl,
+                        showArrow = false,
+                        onClick = { context.openUrl(contributor.profileUrl) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_license))
             Spacer(Modifier.height(8.dp))
             val offlineGplTitle = stringResource(R.string.about_license_offline_title)
@@ -675,27 +742,6 @@ private fun ColumnScope.AboutSheetContent(
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
-            SectionHeader(stringResource(R.string.about_cool_contributors))
-            Spacer(Modifier.height(8.dp))
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MenuRowSurface)
-                        .padding(vertical = 6.dp),
-            ) {
-                contributors.forEach { contributor ->
-                    PersonRow(
-                        name = contributor.login,
-                        subtitle = null,
-                        avatarUrl = contributor.avatarUrl,
-                        showArrow = false,
-                        onClick = { context.openUrl(contributor.profileUrl) },
-                    )
-                }
-            }
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -1133,6 +1179,15 @@ private fun GithubAvatar(
                 .build()
         }
     val fallback = fallbackRes?.let { painterResource(it) }
+    if (url.isEmpty() && fallback != null) {
+        androidx.compose.foundation.Image(
+            painter = fallback,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.size(size).clip(CircleShape),
+        )
+        return
+    }
     Box(
         modifier =
             modifier

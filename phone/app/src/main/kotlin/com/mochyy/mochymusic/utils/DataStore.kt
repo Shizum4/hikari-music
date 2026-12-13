@@ -83,19 +83,31 @@ operator fun <T> DataStore<Preferences>.get(key: Preferences.Key<T>): T? =
 fun <T> DataStore<Preferences>.get(
     key: Preferences.Key<T>,
     defaultValue: T,
-): T = PreferencesCache.current(this)[key] ?: defaultValue
+): T = PreferencesCache.current(this).valueOrDefault(key, defaultValue)
+
+@Suppress("UNCHECKED_CAST")
+private fun <T> Preferences.valueOrDefault(key: Preferences.Key<T>, defaultValue: T): T {
+    // Earlier Hikari releases can store a different type under the same preference name.
+    val stored = asMap()[key] ?: return defaultValue
+    return when {
+        defaultValue == null -> stored as T
+        defaultValue is Set<*> && stored is Set<*> -> stored as T
+        (defaultValue as Any).javaClass.isInstance(stored) -> stored as T
+        else -> defaultValue
+    }
+}
 
 fun <T> preference(
     context: Context,
     key: Preferences.Key<T>,
     defaultValue: T,
-) = ReadOnlyProperty<Any?, T> { _, _ -> context.dataStore[key] ?: defaultValue }
+) = ReadOnlyProperty<Any?, T> { _, _ -> context.dataStore.get(key, defaultValue) }
 
 inline fun <reified T : Enum<T>> enumPreference(
     context: Context,
     key: Preferences.Key<String>,
     defaultValue: T,
-) = ReadOnlyProperty<Any?, T> { _, _ -> context.dataStore[key].toEnum(defaultValue) }
+) = ReadOnlyProperty<Any?, T> { _, _ -> (PreferencesCache.current(context.dataStore).asMap()[key] as? String).toEnum(defaultValue) }
 
 @Composable
 fun <T> rememberPreference(
@@ -107,10 +119,10 @@ fun <T> rememberPreference(
     PreferencesCache.current(store)
 
     val valueState = remember(key, defaultValue) {
-        derivedStateOf { PreferencesCache.snapshot.value[key] ?: defaultValue }
+        derivedStateOf { PreferencesCache.snapshot.value.valueOrDefault(key, defaultValue) }
     }
 
-    return remember(key, store) {
+    return remember(key, store, defaultValue) {
         object : MutableState<T> {
             override var value: T
                 get() = valueState.value
@@ -132,10 +144,10 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
     PreferencesCache.current(store)
 
     val valueState = remember(key, defaultValue) {
-        derivedStateOf { PreferencesCache.snapshot.value[key].toEnum(defaultValue) }
+        derivedStateOf { (PreferencesCache.snapshot.value.asMap()[key] as? String).toEnum(defaultValue) }
     }
 
-    return remember(key, store) {
+    return remember(key, store, defaultValue) {
         object : MutableState<T> {
             override var value: T
                 get() = valueState.value

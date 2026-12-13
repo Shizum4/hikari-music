@@ -108,7 +108,7 @@ internal object TransferArchive {
     )
 
     // top-level folders in the files folder that hold songs: downloads and songs shared into mochy; a backup leaves them out to stay small
-    val SongFolders = setOf(StoredKind.Downloads.folder, "shared_audio")
+    val SongFolders = setOf(StoredKind.Downloads.folder, "shared_audio", "download", "legacy-audio")
 
     /** true for a top-level name in the files folder that goes into the zip */
     fun carriesFile(name: String): Boolean = name !in FilesLeftBehind &&

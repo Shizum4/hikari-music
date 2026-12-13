@@ -17,13 +17,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.RememberObserver
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -43,6 +46,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.mochyy.mochymusic.ui.theme.LocalDetailAccentEntry
+import com.mochyy.mochymusic.ui.theme.LocalDetailAccentState
+import kotlin.math.abs
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 
@@ -102,6 +108,7 @@ private class MorphingCornerClip(
     private val key: String,
     private val startRadius: Dp,
     private val endRadiusPx: () -> Float,
+    private val onBounds: ((Rect, Float) -> Unit)? = null,
 ) : SharedTransitionScope.OverlayClip {
     private val path = Path()
 
@@ -118,6 +125,7 @@ private class MorphingCornerClip(
         } else {
             1f
         }
+        onBounds?.invoke(bounds, t)
         val start = ContainerTransformRegistry.sourceRadii[key] ?: startRadius
         val radius = lerp(with(density) { start.toPx() }, endRadiusPx(), t)
         path.rewind()
@@ -127,10 +135,14 @@ private class MorphingCornerClip(
 }
 
 @Composable
-private fun rememberMorphingCornerClip(key: String, startRadius: Dp): MorphingCornerClip {
+private fun rememberMorphingCornerClip(
+    key: String,
+    startRadius: Dp,
+    onBounds: ((Rect, Float) -> Unit)? = null,
+): MorphingCornerClip {
     val view = LocalView.current
-    return remember(key, startRadius, view) {
-        MorphingCornerClip(key, startRadius) { screenCornerRadiusPx(view) }
+    return remember(key, startRadius, view, onBounds) {
+        MorphingCornerClip(key, startRadius, { screenCornerRadiusPx(view) }, onBounds)
     }
 }
 

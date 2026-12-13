@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.Preferences
 import com.mochyy.mochymusic.constants.AuthUserKey
 import com.mochyy.mochymusic.constants.DataSyncIdKey
 import com.mochyy.mochymusic.constants.PageIdKey
+import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
+import com.mochyy.mochymusic.constants.PlayerBackgroundStyleKey
 import com.mochyy.mochymusic.constants.DeeplApiKey
 import com.mochyy.mochymusic.constants.DiscordAccessTokenKey
 import com.mochyy.mochymusic.constants.DiscordLoginStateKey
@@ -50,7 +52,7 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
     // upgrade plain or old enc1 secrets to the new random-key vault on boot
     suspend fun sealLeftovers() {
         val stored = raw.data.first()
-        if (SecretKeys.none { key -> stored[key]?.let { SecretVault.needsUpgrade(it) } == true }) return
+        if (SecretKeys.none { key -> (stored.asMap()[key] as? String)?.let { SecretVault.needsUpgrade(it) } == true }) return
         raw.updateData { seal(unsealMemoized(it), it) }
     }
 
@@ -80,9 +82,12 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
         // open secrets for the app and keep SecretGuard updated so modules can't smuggle them out
         fun unseal(stored: Preferences): Preferences {
             val out = stored.toMutablePreferences()
+            legacyPlayerBackground(stored.asMap()[PlayerBackgroundStyleKey])?.let {
+                out[PlayerBackgroundStyleKey] = it.name
+            }
             val active = ArrayList<String>(SecretKeys.size)
             for (key in SecretKeys) {
-                val value = stored[key] ?: continue
+                val value = stored.asMap()[key] as? String ?: continue
                 val plain = SecretVault.open(value, SecretVault.SettingsDomain)
                 if (plain == null) {
                     out.remove(key)
@@ -98,8 +103,8 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
         fun seal(plain: Preferences, stored: Preferences): Preferences {
             val out = plain.toMutablePreferences()
             for (key in SecretKeys) {
-                val value = plain[key] ?: continue
-                val before = stored[key]
+                val value = plain.asMap()[key] as? String ?: continue
+                val before = stored.asMap()[key] as? String
                 out[key] = if (before != null && !SecretVault.needsUpgrade(before) && SecretVault.open(before, SecretVault.SettingsDomain) == value) {
                     before
                 } else {
@@ -109,4 +114,12 @@ class SecretPreferences(private val raw: DataStore<Preferences>) : DataStore<Pre
             return out
         }
     }
+}
+
+// Previous Hikari builds stored this appearance setting using the old enum's ordinal.
+internal fun legacyPlayerBackground(value: Any?): PlayerBackgroundStyle? = when (value) {
+    0, 2, "BLURRED_ARTWORK", "GRADIENT" -> PlayerBackgroundStyle.COVER_GRADIENT
+    1 -> PlayerBackgroundStyle.SOLID
+    3, 4, "ANIMATED_GRADIENT", "LIQUID" -> PlayerBackgroundStyle.AMBIENT
+    else -> null
 }

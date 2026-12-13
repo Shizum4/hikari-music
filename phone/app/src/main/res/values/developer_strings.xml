@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dev_mode">Developer mode</string>
+    <string name="dev_mode_unlocked">Developer mode unlocked in Settings</string>
+    <string name="dev_replay_onboarding">Replay new-user onboarding</string>
+    <string name="dev_preview_returning">Preview returning-user setup</string>
+    <string name="dev_preview_upgrade">Preview library upgrade</string>
+    <string name="dev_close_preview">Close preview</string>
+    <string name="dev_offline_detail">Use downloads and cached tracks to check playback without streaming.</string>
+    <string name="dev_start_test_drive">Start test drive</string>
+    <string name="dev_end_test_drive">End test drive</string>
+    <string name="dev_test_drive_detail">Restart with default settings and an empty library. End the test drive to return to your profile.</string>
+    <string name="dev_test_drive_failed">Couldn’t switch test drive</string>
+</resources>

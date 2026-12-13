@@ -107,6 +107,7 @@ import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.joinByBullet
 import com.mochyy.mochymusic.utils.makeTimeString
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 import androidx.compose.runtime.compositionLocalOf
@@ -141,10 +142,15 @@ private fun rememberThumbnailRequest(url: String?, sizePx: Int): Any? {
 // its own scope so download progress updates recompose only this icon instead of the whole row
 @Composable
 private fun DownloadBadge(songId: String, downloadState: Int?) {
-    if (downloadState != null) {
+    val downloadUtil = LocalDownloadUtil.current
+    val legacy by remember(downloadUtil, songId) {
+        downloadUtil.legacyDownloadIds.map { songId in it }
+    }.collectAsState(initial = songId in downloadUtil.legacyDownloadIds.value)
+    if (legacy) {
+        Icon.Download(STATE_COMPLETED)
+    } else if (downloadState != null) {
         Icon.Download(downloadState)
     } else {
-        val downloadUtil = LocalDownloadUtil.current
         val download by remember(downloadUtil, songId) {
             downloadUtil.getDownload(songId)
         }.collectAsState(initial = null)
@@ -944,7 +950,7 @@ fun YouTubeListItem(
     badges: @Composable RowScope.() -> Unit = {
         if (isLiked == true) Icon.Favorite()
         if (item.explicit) Icon.Explicit()
-        if (item is SongItem && downloadState != null) Icon.Download(downloadState)
+        if (item is SongItem) DownloadBadge(item.id, downloadState)
     },
     shape: Shape = RectangleShape,
     drawHighlight: Boolean = true,
@@ -1006,7 +1012,7 @@ fun YouTubeGridItem(
     badges: @Composable RowScope.() -> Unit = {
         if (isLiked == true) Icon.Favorite()
         if (item.explicit) Icon.Explicit()
-        if (item is SongItem && downloadState != null) Icon.Download(downloadState)
+        if (item is SongItem) DownloadBadge(item.id, downloadState)
     },
     thumbnailRatio: Float = if (item is SongItem) 16f / 9 else 1f,
     isActive: Boolean = false,

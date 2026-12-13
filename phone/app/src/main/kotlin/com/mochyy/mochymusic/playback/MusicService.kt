@@ -432,7 +432,8 @@ class MusicService :
     }
 
     private var scope = CoroutineScope(Dispatchers.Main) + Job()
-    private val legacyDownloads by lazy { HikariLegacyDownloads(applicationContext) }
+    @Inject
+    lateinit var legacyDownloads: HikariLegacyDownloads
 
     private val binder = MusicBinder()
 
@@ -1307,7 +1308,7 @@ class MusicService :
 
                     val mediaId = player.currentMediaItem?.mediaId ?: return@collect
                     // a downloaded song plays its own file, so the new quality only applies to what streams from now on
-                    if (isFullyDownloaded(mediaId)) return@collect
+                    if (isFullyDownloaded(mediaId) || mediaId in legacyDownloads.ids.value) return@collect
                     val currentPosition = player.currentPosition
                     val wasPlaying = player.playWhenReady
                     val currentIndex = player.currentMediaItemIndex
@@ -2214,6 +2215,13 @@ class MusicService :
     private fun failStream() {
         player.pause()
         announceStreamFailure()
+        val item = player.currentMediaItem
+        val error = lastPlaybackError
+        if (item != null && item.mediaId !in listeningOnlyStreams && !playsOffline(item) &&
+            error?.errorCode == PlaybackException.ERROR_CODE_REMOTE_ERROR
+        ) {
+            notifyPlaybackError(failedSongTitle(item.mediaId), plainReason(error))
+        }
         clearStreamFailure()
         if (dataStore.get(DontSkipOnFailureKey, false)) {
             // staying on it retries every few seconds until it plays, loading it again ends this job and a failure starts the next wait
@@ -2315,7 +2323,8 @@ class MusicService :
     }
 
     private fun updateNotification() {
-        mediaSession.setCustomLayout(
+        // the extra buttons stay in the overflow, as a custom layout the heart slid into next's spot whenever next was missing for a moment and a tap meant to skip liked the song
+        mediaSession.setMediaButtonPreferences(
             listOf(
                 CommandButton
                     .Builder()
@@ -2333,6 +2342,7 @@ class MusicService :
                     .setIconResId(if (currentSong.value?.song?.liked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
                     .setSessionCommand(CommandToggleLike)
                     .setEnabled(currentSong.value != null)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton
                     .Builder()
@@ -2354,18 +2364,21 @@ class MusicService :
                             else -> throw IllegalStateException()
                         },
                     ).setSessionCommand(CommandToggleRepeatMode)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton
                     .Builder()
                     .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
                     .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
                     .setSessionCommand(CommandToggleShuffle)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton.Builder()
                     .setDisplayName(getString(R.string.start_radio))
                     .setIconResId(R.drawable.radio)
                     .setSessionCommand(CommandToggleStartRadio)
                     .setEnabled(currentSong.value != null)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
             ),
         )
@@ -3419,6 +3432,7 @@ class MusicService :
         reason: Int,
     ) {
         clearStreamFailure()
+        lastPlaybackError = null
         // a gapless change is already playing, only a song that has to load gets timed
         songLoadingSince = if (player.playbackState == Player.STATE_READY) 0L else android.os.SystemClock.elapsedRealtime()
         if (!promotingCrossmix) crossmixDirector.onItemChanged()
@@ -3911,7 +3925,7 @@ class MusicService :
             }
 
             // a song on the phone gets the usual retry below, the internet coming back would never fix it
-            isNetworkRelatedError(error) || (!isNetworkConnected.value && !onPhone) -> {
+            !onPhone && (isNetworkRelatedError(error) || !isNetworkConnected.value) -> {
                 Timber.tag(TAG).d("Network-related error detected, waiting for connection")
                 waitOnNetworkError()
                 return
@@ -4387,6 +4401,17 @@ class MusicService :
         }
     }
 
+    // names the song that couldn't play, without it a song skipped or dropped from a playlist left no clue which one it was
+    private fun failedSongTitle(mediaId: String): String {
+        val title = currentMediaMetadata.value?.takeIf { it.id == mediaId }?.title
+            ?: runCatching { runBlocking(Dispatchers.IO) { database.song(mediaId).first()?.song?.title } }.getOrNull()
+        return if (title.isNullOrBlank()) {
+            getString(R.string.error_stream_unavailable_title)
+        } else {
+            getString(R.string.error_stream_unavailable_song_title, title)
+        }
+    }
+
     private fun notifyPlaybackError(title: String, message: String) {
         runCatching {
             val nm = getSystemService(NotificationManager::class.java) ?: return
@@ -4417,8 +4442,11 @@ class MusicService :
         // songs already on the phone are read straight from their file; only what comes over the network goes through the caches
         val upstream = LocalBypassDataSource.Factory(
             DefaultDataSource.Factory(this), createCacheDataSource(), { HikariLegacyAudioDataSource(this) },
+            { com.mochyy.mochymusic.spotify.SpotifyDataSource(com.mochyy.mochymusic.spotify.SpotifyPlayback.get(this)) },
         )
         return ResolvingDataSource.Factory(upstream) { dataSpec ->
+            // a spotify song was already resolved to its own address, there's nothing to look up
+            if (dataSpec.uri.scheme == com.mochyy.mochymusic.spotify.SpotifyPlayback.Scheme) return@Factory dataSpec
             if (LocalBypassDataSource.isOnPhone(dataSpec.uri)) return@Factory dataSpec
             // a stream a module or backend resolved to a real url has no media id, so its fetched as it is
             val mediaId = dataSpec.key ?: run {
@@ -4447,8 +4475,16 @@ class MusicService :
 
             val shouldBypassCache = bypassCacheForQualityChange.contains(mediaId)
 
+            if (holdsWhole(downloadCache, mediaId, dataSpec)) {
+                scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
+                return@Factory dataSpec
+            }
+            if (!forcedRoutes.containsKey(mediaId)) {
+                legacyDownloads.validatedUri(mediaId)?.let { return@Factory dataSpec.withUri(it) }
+            }
+
             if (!shouldBypassCache) {
-                if (holdsWhole(downloadCache, mediaId, dataSpec) || holdsWhole(playerCache, mediaId, dataSpec)) {
+                if (holdsWhole(playerCache, mediaId, dataSpec)) {
                     scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                     return@Factory dataSpec
                 }
@@ -4467,6 +4503,9 @@ class MusicService :
             }
 
             if (com.mochyy.mochymusic.utils.OfflineMode.isOn) throw java.io.IOException("Offline mode is enabled")
+
+            // with the spotify library chosen, a song that has a spotify version plays from there, and anything else carries on to youtube below
+            spotifyUriFor(mediaId)?.let { return@Factory dataSpec.withUri(it) }
 
             Timber.tag("MusicService").i("FETCHING STREAM: $mediaId | quality=$streamQuality")
             val playbackData = runBlocking(Dispatchers.IO) {
@@ -4493,9 +4532,6 @@ class MusicService :
 
                     else -> {
                         val reason = friendlyReason(throwable)
-                        if (mediaId !in listeningOnlyStreams) {
-                            notifyPlaybackError(getString(R.string.error_stream_unavailable_title), reason)
-                        }
                         throw PlaybackException(
                             reason,
                             throwable,
@@ -4557,6 +4593,22 @@ class MusicService :
                     .withUri(streamUrl.toUri())
                     .withRequestHeaders(dataSpec.httpRequestHeaders + nonNullPlayback.headers)
             }
+        }
+    }
+
+    /** the address of [mediaId]'s spotify version when the spotify library is chosen and signed in, otherwise null so the song plays from youtube */
+    private fun spotifyUriFor(mediaId: String): android.net.Uri? {
+        val spotify = com.mochyy.mochymusic.spotify.SpotifyPlayback.get(this)
+        if (!spotify.ready) return null
+        return runBlocking(Dispatchers.IO) {
+            runCatching {
+                if (!dataStore.get(com.mochyy.mochymusic.constants.SpotifyConnectedLibraryKey, false)) return@runCatching null
+                val song = database.song(mediaId).first() ?: return@runCatching null
+                val artists = song.artists.joinToString(", ") { it.name }
+                spotify.match(mediaId, song.song.title, artists, song.song.duration.takeIf { it > 0 }?.toLong())
+                    ?.takeUnless { spotify.hasFailed(it.id) }
+                    ?.let(com.mochyy.mochymusic.spotify.SpotifyPlayback::uri)
+            }.onFailure { Timber.tag("MusicService").w(it, "No Spotify version of $mediaId") }.getOrNull()
         }
     }
 
@@ -5861,12 +5913,14 @@ class MusicService :
             else -> null
         }
         if (file != null) {
+            resolvedSourceIds.remove(mediaId)
             forgetModuleFacts(mediaId)
             notePlayingFrom(mediaId, PlayingFrom(PlayingFrom.Device, "This device"))
             // announced as "Playing from this device"
             return com.mochyy.mochymusic.playback.custom.CustomStreamResult(streamUrl = file, source = "this device")
         }
         if (isFullyDownloaded(mediaId)) {
+            resolvedSourceIds.remove(mediaId)
             forgetModuleFacts(mediaId)
             notePlayingFrom(mediaId, PlayingFrom(PlayingFrom.Downloads, "Your downloads"))
             // the same item: the data source finds the download under its media id
@@ -5876,6 +5930,7 @@ class MusicService :
             )
         }
         legacyDownloads.uri(mediaId)?.let { download ->
+            resolvedSourceIds.remove(mediaId)
             forgetModuleFacts(mediaId)
             notePlayingFrom(mediaId, PlayingFrom(PlayingFrom.Downloads, "Your downloads"))
             return com.mochyy.mochymusic.playback.custom.CustomStreamResult(
@@ -6178,7 +6233,7 @@ class MusicService :
     private fun playsOffline(item: androidx.media3.common.MediaItem): Boolean {
         val scheme = item.localConfiguration?.uri?.scheme
         return scheme == "content" || scheme == "file" || item.mediaId.startsWith("LOCAL_") ||
-            isFullyDownloaded(item.mediaId) || isFullyCached(item.mediaId)
+            item.mediaId in legacyDownloads.ids.value || isFullyDownloaded(item.mediaId) || isFullyCached(item.mediaId)
     }
 
     /** every byte of the song is in the player's own cache, from having played it */

@@ -175,7 +175,10 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
     val profiles by Profiles.profiles.collectAsState()
     val activeId by Profiles.activeId.collectAsState()
     val activeProfile = profiles.firstOrNull { it.id == activeId } ?: Profiles.active()
-    val otherProfiles = remember(profiles, activeId) { profiles.filter { it.id != activeId } }
+    val otherProfiles = remember(profiles, activeProfile) {
+        if (activeProfile?.testDriveFrom != null) emptyList()
+        else profiles.filter { it.id != activeId && it.testDriveFrom == null }
+    }
 
     val (localUsername) = rememberPreference(UsernameKey, "")
     val (profilePicUri) = rememberPreference(ProfilePicUriKey, "")

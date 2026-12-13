@@ -649,7 +649,7 @@ class MainActivity : ComponentActivity() {
                 val rootMaxWidth = maxWidth
                 val glassState = remember { GlassState().also { rootGlassState = it } }
                 val hideAppChrome = remember { mutableStateOf(false) }
-                val detailAccentColor = remember { mutableStateOf<Color?>(null) }
+                val detailAccentState = remember { com.mochyy.mochymusic.ui.theme.DetailAccentState() }
                 val focusManager = LocalFocusManager.current
                 val density = LocalDensity.current
                 val cutoutInsets = WindowInsets.displayCutout
@@ -932,7 +932,10 @@ class MainActivity : ComponentActivity() {
                 val profileName by rememberPreference(com.mochyy.mochymusic.constants.UsernameKey, "")
                 val migratedLibrary = remember(context) { context.getDatabasePath("song.db").isFile }
                 val needsUpgradeProfile = setupCompleted && migratedLibrary && profileName.isBlank()
-                var forceShowSetup by remember { mutableStateOf(false) }
+                var onboardingPreview by remember {
+                    mutableStateOf<com.mochyy.mochymusic.ui.screens.settings.OnboardingPreview?>(null)
+                }
+                val testDrive = com.mochyy.mochymusic.profiles.Profiles.active()?.testDriveFrom != null
                 // seeded once per process since a restored backup can say setup is done on an install that never showed the wizard, kept as state so finishing the wizard dismisses it right away
                 var onboardedHere by remember { mutableStateOf(hasOnboardedOnThisInstall(context)) }
                 // with more than one profile, who's listening is asked before the intro plays
@@ -953,7 +956,7 @@ class MainActivity : ComponentActivity() {
                     LocalPlayerConnection provides playerConnection,
                     LocalGlassState provides glassState,
                     LocalHideAppChrome provides hideAppChrome,
-                    LocalDetailAccentColor provides detailAccentColor,
+                    com.mochyy.mochymusic.ui.theme.LocalDetailAccentState provides detailAccentState,
                     LocalArtworkColor provides themeColor,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
                     LocalDownloadUtil provides downloadUtil,
@@ -987,11 +990,26 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     com.mochyy.mochymusic.ui.screens.donate.DonatePromptScheduler(
-                        enabled = setupCompleted && onboardedHere && !forceShowSetup && !finishingSetup && !needsUpgradeProfile,
+                        // the support sheet no longer pops up by itself, it only opens from the buttons
+                        enabled = false,
                     )
                         SetupWizardContainer(
-                            isVisible = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || needsUpgradeProfile,
-                            onSetupCompleted = { username, uri ->
+                            isVisible = !setupCompleted || !onboardedHere || onboardingPreview != null || finishingSetup || needsUpgradeProfile,
+                            preview = onboardingPreview,
+                            onEndTestDrive = if (testDrive) {
+                                {
+                                    coroutineScope.launch {
+                                        com.mochyy.mochymusic.ui.screens.settings.changeTestDrive(context) {
+                                            com.mochyy.mochymusic.profiles.ProfileActions.endTestDrive(context, playerConnection?.service)
+                                        }
+                                    }
+                                }
+                            } else null,
+                            onSetupCompleted = setupDone@{ username, uri ->
+                                if (onboardingPreview != null) {
+                                    onboardingPreview = null
+                                    return@setupDone
+                                }
                                 markOnboardedOnThisInstall(context)
                                 onboardedHere = true
                                 finishingSetup = false
@@ -1012,7 +1030,6 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                forceShowSetup = false
                             }
                         ) {
                             Scaffold(
@@ -1102,14 +1119,9 @@ class MainActivity : ComponentActivity() {
                                     Box {
 
                                         if (!hideAppChrome.value) {
-                                        // keep the detail-accent colour fade in its own scope so opening a coloured page never recomposes BottomSheetPlayer or the nav bar
+                                        // keep the detail-accent colour fade in its own scope and read it at draw time so transitions never recompose BottomSheetPlayer or the nav bar
                                         com.mochyy.mochymusic.ui.utils.OwnScope {
-                                            val detailAccent = if (com.mochyy.mochymusic.ui.theme.LookTheme.noCoverTint) null else LocalDetailAccentColor.current.value
-                                            val navScrimTint by androidx.compose.animation.animateColorAsState(
-                                                targetValue = detailAccent ?: com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black,
-                                                animationSpec = tween(500),
-                                                label = "navScrimTint"
-                                            )
+                                            val detailAccent = com.mochyy.mochymusic.ui.theme.LocalDetailAccentState.current
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomCenter)
@@ -1117,16 +1129,25 @@ class MainActivity : ComponentActivity() {
                                                     .fillMaxWidth()
                                                     .height(bottomInset + navPadding + 40.dp)
                                                     .drawWithCache {
-                                                        val tint = navScrimTint
-                                                        val brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                        detailAccent.scrimHeightPx = size.height
+                                                        val mask = androidx.compose.ui.graphics.Brush.verticalGradient(
                                                             colors = listOf(
                                                                 Color.Transparent,
-                                                                tint.copy(alpha = 0.5f),
-                                                                tint.copy(alpha = 0.9f),
-                                                                tint
+                                                                Color.White.copy(alpha = 0.5f),
+                                                                Color.White.copy(alpha = 0.9f),
+                                                                Color.White
                                                             )
                                                         )
-                                                        onDrawBehind { drawRect(brush) }
+                                                        onDrawBehind {
+                                                            val baseTint = com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black
+                                                            drawRect(
+                                                                brush = mask,
+                                                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
+                                                                    detailAccent.scrimColor(baseTint),
+                                                                    androidx.compose.ui.graphics.BlendMode.Modulate,
+                                                                ),
+                                                            )
+                                                        }
                                                     }
                                                     .graphicsLayer {
                                                         val progress = playerBottomSheetState.progress.coerceIn(0f, 1f)
@@ -1355,7 +1376,8 @@ class MainActivity : ComponentActivity() {
                                             navController = navController,
                                             scrollBehavior = topAppBarScrollBehavior,
                                             activity = this@MainActivity,
-                                            snackbarHostState = snackbarHostState
+                                            snackbarHostState = snackbarHostState,
+                                            onOnboardingPreview = { onboardingPreview = it },
                                         )
                                     }
                                     }
@@ -1393,6 +1415,9 @@ class MainActivity : ComponentActivity() {
 
                     // action feedback ("Added to Queue", "Undo"...) drops in over the sheets too
                     com.mochyy.mochymusic.ui.component.TopToastHost()
+
+                    // a module's site check (monochrome's) comes up here only when it wants a tap
+                    com.mochyy.mochymusic.ui.component.WebCheckCardHost()
 
                     // "share song" from any menu opens here, over the app and the player
                     com.mochyy.mochymusic.ui.player.share.song.SongShareHost()

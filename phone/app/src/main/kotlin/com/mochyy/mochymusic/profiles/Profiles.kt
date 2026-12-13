@@ -37,6 +37,7 @@ data class MochyProfile(
     val identityPending: Boolean = false,
     val failedTries: Int = 0,
     val lockedUntil: Long = 0L,
+    val testDriveFrom: String? = null,
 ) {
     val hasPasscode: Boolean get() = passcode != null
     val hasBackupQuestion: Boolean get() = question != null && answer != null
@@ -181,6 +182,7 @@ object Profiles {
                 identityPending = json.optBoolean("identityPending"),
                 failedTries = json.optInt("failedTries"),
                 lockedUntil = json.optLong("lockedUntil"),
+                testDriveFrom = json.optString("testDriveFrom").takeIf(String::isNotBlank),
             )
         }
     }
@@ -199,6 +201,7 @@ object Profiles {
         .put("identityPending", profile.identityPending)
         .put("failedTries", profile.failedTries)
         .put("lockedUntil", profile.lockedUntil)
+        .put("testDriveFrom", profile.testDriveFrom)
 
     private fun hashOf(json: JSONObject): SaltedHash? {
         val salt = json.optString("salt").ifBlank { return null }

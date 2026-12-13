@@ -63,6 +63,10 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var musicDatabase: com.mochyy.mochymusic.db.MusicDatabase
 
+    // keeps the library csv in Documents/Hikari Music up to date; built a little after start so opening the app stays quick
+    @Inject
+    lateinit var librarySaver: dagger.Lazy<com.mochyy.mochymusic.importer.HikariLibrarySaver>
+
     // only built once a tv is paired, it pulls in the downloads
     @Inject
     lateinit var phoneLink: dagger.Lazy<com.mochyy.mochymusic.link.phone.PhoneLinkHost>
@@ -95,6 +99,12 @@ class App : Application(), SingletonImageLoader.Factory {
         if (!isTelevision() && isMainProcess(this)) AppFonts.start(this, applicationScope)
         // tokens saved before the vault existed are sealed on the first start after the update
         applicationScope.launch(kotlinx.coroutines.Dispatchers.IO) { (dataStore as? com.mochyy.mochymusic.utils.SecretPreferences)?.sealLeftovers() }
+        if (!isTelevision() && isMainProcess(this)) {
+            applicationScope.launch(Dispatchers.IO) {
+                kotlinx.coroutines.delay(10_000)
+                librarySaver.get().start(applicationScope)
+            }
+        }
         com.mochyy.mochymusic.utils.NotRecommended.init(this)
         com.mochyy.mochymusic.utils.AiMusicFilter.init(this)
 
@@ -350,6 +360,7 @@ class App : Application(), SingletonImageLoader.Factory {
             components {
                 add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { AppProxy.sharedClient }))
                 add(SvgDecoder.Factory())
+                add(com.mochyy.mochymusic.utils.HikariDownloadArtwork(this@App))
                 add(com.mochyy.mochymusic.utils.ImageRetry)
             }
             // covers ease in as they arrive; coil skips the fade for ones already in memory, so scrolling back never flickers

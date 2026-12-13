@@ -37,6 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.mochyy.mochymusic.importer.HikariLibraryFile
 import timber.log.Timber
 import java.io.File
 import java.net.HttpURLConnection
@@ -87,9 +88,25 @@ class OnboardingViewModel @Inject constructor(
     fun isHikariUpgrade(): Boolean = context.getDatabasePath("song.db").isFile
 
     suspend fun chooseLibraryMode(connectYouTube: Boolean) {
-        context.dataStore.edit { it[com.mochyy.mochymusic.constants.YouTubeConnectedLibraryKey] = connectYouTube }
+        context.dataStore.edit {
+            it[com.mochyy.mochymusic.constants.YouTubeConnectedLibraryKey] = connectYouTube
+            it[com.mochyy.mochymusic.constants.SpotifyConnectedLibraryKey] = false
+        }
         com.mochyy.mochymusic.backend.CatalogBackend.accountWritesAllowed = connectYouTube
     }
+
+    /** The Spotify-connected library: nothing is written back to YouTube, and Spotify is remembered as the playback source. */
+    suspend fun chooseSpotifyLibrary() {
+        context.dataStore.edit {
+            it[com.mochyy.mochymusic.constants.YouTubeConnectedLibraryKey] = false
+            it[com.mochyy.mochymusic.constants.SpotifyConnectedLibraryKey] = true
+        }
+        com.mochyy.mochymusic.backend.CatalogBackend.accountWritesAllowed = false
+    }
+
+    /** Signs in to Spotify in the browser so songs can play from there; if it fails or is skipped, songs just keep playing from YouTube. */
+    suspend fun connectSpotifyPlayback(): Boolean =
+        runCatching { com.mochyy.mochymusic.spotify.SpotifyPlayback.get(context).connect() }.isSuccess
 
     fun startProvider(service: AccountService) {
         session?.cancel()
@@ -121,6 +138,28 @@ class OnboardingViewModel @Inject constructor(
             }
             // its own scope: keeps going after onboarding closes
             youTubeSync.syncNow()
+        }
+    }
+
+    // ---- the library file a reinstall finds ----
+
+    /** the saved Hikari library, only when it says setup was finished before (a csv exported by hand has no such mark) */
+    suspend fun savedLibrary(): String? = withContext(Dispatchers.IO) {
+        runCatching { HikariLibraryFile.read(context) }.getOrNull()
+            ?.takeIf { HikariLibraryFile.metaOf(it)["onboarding done"] == "true" }
+    }
+
+    /** brings the saved library back in the background and marks setup as done, so only the name and the photo are left to ask */
+    suspend fun restoreSavedLibrary(text: String) {
+        val saved = HikariLibraryFile.metaOf(text)
+        runCatching {
+            val parsed = parseImportCsv(text, fallbackPlaylistName = "Imported playlist")
+            if (parsed.totalSongs > 0 || parsed.totalPlaylists > 0) importService.startImport(parsed)
+        }.onFailure { Timber.e(it, "Couldn't read the saved library") }
+        // a connected library needs signing in again, so it comes back as the plain Hikari library
+        chooseLibraryMode(connectYouTube = false)
+        saved["terms accepted"]?.toIntOrNull()?.takeIf { it > 0 }?.let { version ->
+            context.dataStore.edit { it[AppTermsAcceptedKey] = version }
         }
     }
 

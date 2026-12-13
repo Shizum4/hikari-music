@@ -28,6 +28,21 @@ object ProfileActions {
         restart(app, player)
     }
 
+    suspend fun startTestDrive(context: Context, player: MusicService?) = withContext(NonCancellable) {
+        val app = context.applicationContext
+        val active = Profiles.active() ?: return@withContext
+        if (active.testDriveFrom != null) return@withContext
+        val trial = Profiles.profiles.value.firstOrNull { it.testDriveFrom == active.id }
+            ?: Profiles.newProfile("", null).copy(testDriveFrom = active.id).also { Profiles.add(app, it) }
+        switchTo(app, trial.id, player)
+    }
+
+    suspend fun endTestDrive(context: Context, player: MusicService?) {
+        val active = Profiles.active() ?: return
+        val original = active.testDriveFrom?.let(Profiles::byId) ?: return
+        delete(context, active.id, original.id, player)
+    }
+
     /** adds someone new with nothing in it yet, and opens them; setup greets them like a fresh install */
     suspend fun createAndOpen(context: Context, name: String, photo: Uri?, passcode: String?, player: MusicService?) = withContext(NonCancellable) {
         val app = context.applicationContext

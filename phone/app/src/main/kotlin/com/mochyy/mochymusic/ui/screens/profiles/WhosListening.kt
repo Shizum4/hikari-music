@@ -106,7 +106,10 @@ object ProfileGate {
         needed ?: run {
             val picked = Profiles.takePickedBeforeRestart(context)
             // a passcode locks mochy on every start, even when it's the only profile
-            Profiles.mustPick(context) || (!picked && (Profiles.profiles.value.size >= 2 || Profiles.active()?.hasPasscode == true))
+            val active = Profiles.active()
+            val profileCount = Profiles.profiles.value.count { it.testDriveFrom == null }
+            Profiles.mustPick(context) ||
+                (!picked && active?.testDriveFrom == null && (profileCount >= 2 || active?.hasPasscode == true))
         }.also { needed = it }
     }
 
@@ -140,11 +143,12 @@ fun WhosListening(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val player = LocalPlayerConnection.current?.service
     val launchIntro = LocalLaunchIntro.current
-    val profiles by Profiles.profiles.collectAsState()
+    val allProfiles by Profiles.profiles.collectAsState()
+    val profiles = remember(allProfiles) { allProfiles.filter { it.testDriveFrom == null } }
     val activeId by Profiles.activeId.collectAsState()
     // the only profile, locked, goes straight to its passcode instead of a row of one circle
     var page by remember {
-        val only = Profiles.profiles.value.singleOrNull()?.takeIf { it.hasPasscode }
+        val only = profiles.singleOrNull()?.takeIf { it.hasPasscode }
         mutableStateOf<WhoPage>(only?.let { WhoPage.Unlock(it.id) } ?: WhoPage.Pick)
     }
     var opening by remember { mutableStateOf<String?>(null) }

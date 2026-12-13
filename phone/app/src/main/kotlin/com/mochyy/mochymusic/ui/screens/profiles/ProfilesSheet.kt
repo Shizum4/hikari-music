@@ -98,6 +98,21 @@ internal fun ProfilesSheetContent(
     val profiles by Profiles.profiles.collectAsState()
     val activeId by Profiles.activeId.collectAsState()
     var busy by remember { mutableStateOf<String?>(null) }
+    if (profiles.firstOrNull { it.id == activeId }?.testDriveFrom != null) {
+        androidx.compose.material3.Button(
+            modifier = Modifier.padding(top = sheetHandleRoom() + 12.dp, bottom = 20.dp),
+            onClick = {
+                scope.launch {
+                    com.mochyy.mochymusic.ui.screens.settings.changeTestDrive(context) {
+                        ProfileActions.endTestDrive(context, player)
+                    }
+                }
+            },
+        ) {
+            Text(stringResource(R.string.dev_end_test_drive))
+        }
+        return
+    }
 
     fun switchTo(profile: MochyProfile) {
         busy = profile.id
@@ -155,12 +170,12 @@ internal fun ProfilesSheetContent(
             ) {
                 DeletePage(
                     profile = live,
-                    isLast = currentProfiles.size == 1,
+                    isLast = currentProfiles.count { it.testDriveFrom == null } == 1,
                     onCancel = { if (!deleting) sheet?.dismiss() },
                     onConfirmed = {
                         deleting = true
                         sheet?.setLocked(true)
-                        val next = currentProfiles.firstOrNull { it.id != live.id }?.id
+                        val next = currentProfiles.firstOrNull { it.id != live.id && it.testDriveFrom == null }?.id
                         scope.launch {
                             ProfileActions.delete(context, live.id, next, player)
                             sheet?.setLocked(false)
@@ -195,7 +210,7 @@ internal fun ProfilesSheetContent(
         }
     }
 
-    val ordered = remember(profiles, activeId) { profiles.sortedByDescending { it.id == activeId } }
+    val ordered = remember(profiles, activeId) { profiles.filter { it.testDriveFrom == null }.sortedByDescending { it.id == activeId } }
 
     Column(
         Modifier

@@ -87,6 +87,7 @@ constructor(
     @DownloadCache val downloadCache: SimpleCache,
     private val sourceModules: SourceModules,
     private val lyricsHelper: LyricsHelper,
+    legacyDownloads: HikariLegacyDownloads,
 ) {
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val appContext = context.applicationContext
@@ -113,6 +114,8 @@ constructor(
     private val downloadItags = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    internal val legacyDownloadIds = legacyDownloads.ids
 
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
 
@@ -320,6 +323,7 @@ constructor(
         }
 
     init {
+        scope.launch { legacyDownloads.refresh() }
         val result = mutableMapOf<String, Download>()
         // close the sqlite cursor once the initial download map is loaded
         downloadManager.downloadIndex.getDownloads().use { cursor ->

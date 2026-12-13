@@ -3,7 +3,11 @@
     <!-- About Sheet -->
     <string name="about_app">About app</string>
     <string name="about_mochy_music_version">Hikari Music | %1$s</string>
-    <string name="about_app_description">Hikari Music is a music app but\nkinda cool.</string>
+    <string name="about_app_description">Hikari Music is a fork of Mochy but a bit cooler ;3</string>
+    <string name="about_hikari_section">Hikari Music</string>
+    <string name="about_hikari_dev_role">Dev</string>
+    <string name="about_hikari_top_contributor_role">Most appreciated contributor</string>
+    <string name="about_mochy_section">Mochy</string>
     <string name="about_actions">Actions</string>
     <string name="about_support_me">Support me please :3 \u2192</string>
     <string name="about_github">Hikari Music github \u2192</string>

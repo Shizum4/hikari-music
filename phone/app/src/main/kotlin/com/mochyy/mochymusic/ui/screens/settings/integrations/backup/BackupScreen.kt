@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.ui.screens.settings.integrations.backup
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +55,7 @@ import kotlinx.coroutines.launch
 const val BackupRoute = "integrations_settings/backup"
 
 // onedrive stays off the page until its microsoft app is registered, the code behind it is ready
-private val ShownClouds = listOf(CloudKind.Dropbox, CloudKind.WebDav)
+private val ShownClouds = listOf(CloudKind.Dropbox)
 
 @Composable
 fun BackupScreen(
@@ -99,27 +103,9 @@ fun BackupScreen(
         }
     }
 
-    fun openWebDav() {
-        var sheet: PopupSheetHandle? = null
-        sheet = overlay.showWithHandle {
-            WebDavSignInContent(
-                viewModel = viewModel,
-                current = account?.takeIf { it.kind == CloudKind.WebDav },
-                onConnected = { host ->
-                    sheet?.dismiss()
-                    Toast.makeText(context, context.getString(R.string.backup_connected_toast, host), Toast.LENGTH_LONG).show()
-                },
-            )
-        }
-    }
-
     fun signIn(kind: CloudKind) {
         if (kind == CloudKind.GoogleDrive) {
             signInToDrive()
-            return
-        }
-        if (kind == CloudKind.WebDav) {
-            openWebDav()
             return
         }
         scope.launch {
@@ -156,6 +142,40 @@ fun BackupScreen(
         )
         Spacer(Modifier.height(16.dp))
         BackupsGroup(account = account, step = step, onBackUp = viewModel::backUpNow, onRestore = ::openRestore)
+        Spacer(Modifier.height(16.dp))
+        LibraryFileGroup(
+            dropboxConnected = account?.kind == CloudKind.Dropbox,
+            onSave = {
+                viewModel.saveLibraryFile { ok ->
+                    Toast.makeText(
+                        context,
+                        context.getString(if (ok) R.string.library_file_saved else R.string.library_file_not_saved),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            },
+            onRestoreFromDropbox = {
+                viewModel.restoreLibraryFromCloud { songs ->
+                    val text = when {
+                        songs == null -> context.getString(R.string.library_file_none_in_dropbox)
+                        songs < 0 -> context.getString(R.string.library_file_import_busy)
+                        else -> context.getString(R.string.library_file_restoring, songs)
+                    }
+                    Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+                }
+            },
+            onAllowFiles = {
+                val intent = Intent(
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
+                    } else {
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+                    },
+                    Uri.parse("package:${context.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }
+            },
+        )
         account?.lastProblem?.takeIf { step == CloudBackupStep.Idle }?.let { problem ->
             Text(
                 stringResource(R.string.backup_last_failed, viewModel.messageOf(problem)),
@@ -190,12 +210,11 @@ private fun CloudGroup(
             descriptionText = when {
                 login is CloudLogin.InBrowser && login.kind == kind -> stringResource(R.string.backup_waiting_browser)
                 login is CloudLogin.Finishing && login.kind == kind -> stringResource(R.string.backup_finishing_sign_in)
-                connected && kind == CloudKind.WebDav -> stringResource(R.string.backup_webdav_connected, account?.name.orEmpty())
                 connected -> stringResource(R.string.backup_signed_in_as, account?.name.orEmpty())
                 !configured -> stringResource(R.string.backup_not_set_up)
                 else -> null
             },
-            icon = painterResource(if (kind == CloudKind.WebDav) R.drawable.storage else R.drawable.cloud),
+            icon = painterResource(R.drawable.cloud),
             iconShape = CircleShape,
             enabled = configured,
             // tapping the connected one signs in again, to switch accounts or fix a login that stopped working
@@ -268,6 +287,50 @@ private fun BackupsGroup(
                 iconShape = CircleShape,
                 enabled = account != null && resting,
                 onClick = onRestore,
+            ),
+        ),
+    )
+}
+
+/** the library as a csv file in Documents/Hikari Music: save it now, bring it back from Dropbox, and let it be found again after a reinstall */
+@Composable
+private fun LibraryFileGroup(
+    dropboxConnected: Boolean,
+    onSave: () -> Unit,
+    onRestoreFromDropbox: () -> Unit,
+    onAllowFiles: () -> Unit,
+) {
+    var allowed by remember { mutableStateOf(com.mochyy.mochymusic.importer.HikariLibraryFile.hasAllFilesAccess()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = com.mochyy.mochymusic.importer.HikariLibraryFile.hasAllFilesAccess() }
+    SettingsGroup(
+        title = stringResource(R.string.library_file_group),
+        style = SettingsGroupStyle.Grouped,
+        items = listOf(
+            SettingsItem(
+                title = { Text(stringResource(R.string.library_file_save)) },
+                highlightKey = "Save library file",
+                descriptionText = stringResource(R.string.library_file_where),
+                icon = painterResource(R.drawable.backup),
+                iconShape = CircleShape,
+                onClick = onSave,
+            ),
+            SettingsItem(
+                title = { Text(stringResource(R.string.library_file_restore_dropbox)) },
+                highlightKey = "Restore library from Dropbox",
+                descriptionText = stringResource(if (dropboxConnected) R.string.library_file_dropbox_on else R.string.library_file_dropbox_off),
+                icon = painterResource(R.drawable.restore),
+                iconShape = CircleShape,
+                enabled = dropboxConnected,
+                onClick = onRestoreFromDropbox,
+            ),
+            SettingsItem(
+                title = { Text(stringResource(R.string.library_file_allow_files)) },
+                highlightKey = "Allow all files access",
+                descriptionText = stringResource(R.string.library_file_allow_files_why),
+                icon = painterResource(R.drawable.storage),
+                iconShape = CircleShape,
+                isVisible = !allowed,
+                onClick = onAllowFiles,
             ),
         ),
     )

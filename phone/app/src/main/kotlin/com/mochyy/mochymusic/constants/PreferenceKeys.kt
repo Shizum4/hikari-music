@@ -180,6 +180,8 @@ val NavidromeSyncHistoryKey = booleanPreferencesKey("navidromeSyncHistory")
 val NavidromeSyncLikesKey = booleanPreferencesKey("navidromeSyncLikes")
 val NavidromeSyncPlaylistsKey = booleanPreferencesKey("navidromeSyncPlaylists")
 val LastNavidromeSyncKey = longPreferencesKey("lastNavidromeSync")
+// asked once, at the first sign in to a service that syncs the library: true keeps songs other platforms brought in from going to it, missing means it hasn't asked yet
+fun keepOtherImportsOutKey(serviceId: String) = booleanPreferencesKey("keepOtherImportsOut_$serviceId")
 
 /** The profile ID card's "USR#" number and join date (epoch day), fixed when onboarding finishes. */
 val ProfileCardNumberKey = stringPreferencesKey("profileCardNumber")
@@ -1148,6 +1150,8 @@ val DataSyncIdKey = stringPreferencesKey("dataSyncId")
 val AuthUserKey = stringPreferencesKey("authUser")
 val PageIdKey = stringPreferencesKey("pageId")
 val YouTubeConnectedLibraryKey = booleanPreferencesKey("youtubeConnectedLibrary")
+// chosen on the "Choose your library" page: the library is brought in from Spotify, and Spotify is the playback source
+val SpotifyConnectedLibraryKey = booleanPreferencesKey("spotifyConnectedLibrary")
 val InnerTubeCookieKey = stringPreferencesKey("innerTubeCookie")
 val AccountNameKey = stringPreferencesKey("accountName")
 val AccountEmailKey = stringPreferencesKey("accountEmail")

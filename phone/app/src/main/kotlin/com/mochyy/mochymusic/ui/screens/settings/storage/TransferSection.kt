@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -38,10 +39,20 @@ internal fun TransferSection(viewModel: TransferViewModel = hiltViewModel()) {
     val menuState = LocalMenuState.current
     val scope = rememberCoroutineScope()
     var checkError by remember { mutableStateOf<String?>(null) }
+    var libraryBackup by rememberSaveable { mutableStateOf(false) }
     var waitingForPermission by remember { mutableStateOf<Uri?>(null) }
 
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) viewModel.exportTo(uri)
+        if (uri != null) {
+            libraryBackup = false
+            viewModel.exportTo(uri)
+        }
+    }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) {
+            libraryBackup = true
+            viewModel.exportTo(uri, withSongs = false)
+        }
     }
     // local songs come back through the phone's music library, a no still imports everything else
     val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -68,6 +79,14 @@ internal fun TransferSection(viewModel: TransferViewModel = hiltViewModel()) {
     val importTitle = stringResource(R.string.storage_import_title)
     val importMessage = stringResource(R.string.storage_import_message)
     val importAction = stringResource(R.string.storage_import_action)
+    val exportDetail = when (val step = export) {
+        is TransferStep.Working -> step.progress?.let {
+            stringResource(R.string.storage_transfer_exporting_percent, (it * 100).toInt())
+        } ?: stringResource(R.string.storage_transfer_exporting)
+        TransferStep.Done -> stringResource(R.string.storage_transfer_exported)
+        is TransferStep.Failed -> step.message
+        TransferStep.Idle -> null
+    }
     Text(
         stringResource(R.string.storage_transfer_title),
         style = storageText(17f, FontWeight.SemiBold),
@@ -75,15 +94,15 @@ internal fun TransferSection(viewModel: TransferViewModel = hiltViewModel()) {
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 14.dp)) {
         StorageActionButton(
+            label = stringResource(R.string.storage_export_library_backup),
+            detail = (if (libraryBackup) exportDetail else null)
+                ?: stringResource(R.string.storage_library_backup_detail),
+            enabled = export !is TransferStep.Working && import !is TransferStep.Working,
+            onClick = { backupPicker.launch("hikari-library-${java.time.LocalDate.now()}.zip") },
+        )
+        StorageActionButton(
             label = stringResource(R.string.storage_export_user_data),
-            // quiet until it's running, then it says how far along it is
-            detail = when (val step = export) {
-                is TransferStep.Working -> step.progress?.let { stringResource(R.string.storage_transfer_exporting_percent, (it * 100).toInt()) }
-                    ?: stringResource(R.string.storage_transfer_exporting)
-                TransferStep.Done -> stringResource(R.string.storage_transfer_exported)
-                is TransferStep.Failed -> step.message
-                TransferStep.Idle -> null
-            },
+            detail = if (libraryBackup) null else exportDetail,
             enabled = export !is TransferStep.Working && import !is TransferStep.Working,
             onClick = { exportPicker.launch(viewModel.exportFileName()) },
         )

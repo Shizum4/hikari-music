@@ -112,6 +112,6 @@
     <string name="storage_transfer_importing_percent">Importing… %1$d%%, Hikari Music restarts when it\'s done</string>
     <string name="storage_transfer_restarting">Done, restarting…</string>
     <string name="storage_import_title">Replace your library?</string>
-    <string name="storage_import_message">Everything in Hikari Music right now is replaced by what\'s in the export, including your library, history, downloads and settings. Your logins stay as they are. Hikari Music restarts once to finish.</string>
+    <string name="storage_import_message">Restoring replaces your current library and history and applies the saved settings. It also restores any audio included in the ZIP. Hikari Music restarts to finish.</string>
     <string name="storage_import_action">Pick the .zip</string>
 </resources>

@@ -41,10 +41,13 @@ fun rememberOnDevice(songId: String?): Boolean {
     if (songId == null) return false
     if (isImportedFile(songId)) return true
     val downloadUtil = LocalDownloadUtil.current
+    val legacy by remember(downloadUtil, songId) {
+        downloadUtil.legacyDownloadIds.map { songId in it }
+    }.collectAsState(initial = songId in downloadUtil.legacyDownloadIds.value)
     val downloaded by remember(songId) {
         downloadUtil.downloads.map { it[songId]?.state == Download.STATE_COMPLETED }
     }.collectAsState(initial = downloadUtil.downloads.value[songId]?.state == Download.STATE_COMPLETED)
-    return downloaded
+    return downloaded || legacy
 }
 
 /** An imported file's format, as the player's badge names it: "FLAC", "MP3", "AAC"... */

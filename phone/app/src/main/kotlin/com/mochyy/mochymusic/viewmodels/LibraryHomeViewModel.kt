@@ -57,6 +57,7 @@ constructor(
     private val database: MusicDatabase,
     private val importService: MusicImportService,
     private val cachedSongs: CachedSongs,
+    downloadUtil: com.mochyy.mochymusic.playback.DownloadUtil,
 ) : ViewModel() {
 
     val pinnedItems = database.pinnedItems()
@@ -86,9 +87,7 @@ constructor(
     val playlists = database.playlists(PlaylistSortType.CREATE_DATE, true)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val legacyDownloadIds = kotlinx.coroutines.flow.flow {
-        emit(com.mochyy.mochymusic.playback.HikariLegacyDownloads(context).availableIds())
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+    val legacyDownloadIds = downloadUtil.legacyDownloadIds
 
     val legacyDownloadSongs = legacyDownloadIds.map { ids ->
         ids.chunked(500).flatMap { database.getSongsByIds(it) }

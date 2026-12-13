@@ -92,6 +92,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
         }
     }
     val selected = pane?.selectedRoute
+    val developerMode by rememberPreference(DeveloperModeKey, false)
     val scrollState = rememberScrollState()
     val glassState = remember { GlassState() }
 
@@ -402,6 +403,15 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                             selected = false,
                             onClick = { open(com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute) }
                         )
+
+                        if (developerMode || com.mochyy.mochymusic.profiles.Profiles.active()?.testDriveFrom != null) {
+                            CategoryBubble(
+                                title = stringResource(R.string.dev_mode),
+                                iconRes = R.drawable.settings,
+                                selected = selected == DeveloperModeRoute,
+                                onClick = { open(DeveloperModeRoute) },
+                            )
+                        }
 
                         if (com.mochyy.mochymusic.ui.screens.settings.modules.ModuleManagementVisible) {
                             CategoryBubble(

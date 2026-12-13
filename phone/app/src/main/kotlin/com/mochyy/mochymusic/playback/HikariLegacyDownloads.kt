@@ -8,9 +8,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Resolves existing Hikari downloads at their original location. */
-internal class HikariLegacyDownloads(private val context: Context) {
+@Singleton
+class HikariLegacyDownloads @Inject constructor(@ApplicationContext private val context: Context) {
+    private val available = MutableStateFlow<Set<String>>(emptySet())
+    internal val ids = available.asStateFlow()
+
     private data class Download(val path: String, val size: Long)
 
     private val downloads: Map<String, Download> by lazy {
@@ -42,22 +52,41 @@ internal class HikariLegacyDownloads(private val context: Context) {
             .getOrDefault(emptyMap())
     }
 
-    suspend fun availableIds(): Set<String> = withContext(Dispatchers.IO) {
-        downloads.keys.filterTo(mutableSetOf()) { uri(it) != null }
+    internal suspend fun refresh() = withContext(Dispatchers.IO) {
+        available.value = downloads.keys.filterTo(mutableSetOf()) { resolve(it) != null }
     }
 
-    suspend fun uri(songId: String): Uri? = withContext(Dispatchers.IO) {
-        val entry = downloads[songId] ?: return@withContext null
-        if (entry.path.startsWith("content://")) {
+    internal suspend fun uri(songId: String): Uri? = withContext(Dispatchers.IO) {
+        resolve(songId).also { uri ->
+            available.update { ids ->
+                when {
+                    uri == null && songId in ids -> ids - songId
+                    uri != null && songId !in ids -> ids + songId
+                    else -> ids
+                }
+            }
+        }
+    }
+
+    // The playback data-source resolver already runs on a loader thread.
+    internal fun validatedUri(songId: String): Uri? =
+        if (songId in ids.value) resolve(songId) else null
+
+    private fun resolve(songId: String): Uri? {
+        val entry = downloads[songId] ?: return null
+        return if (entry.path.startsWith("content://")) {
             val uri = entry.path.toUri()
             runCatching {
-                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { file ->
-                    uri.takeIf { file.length == -1L || file.length == entry.size }
+                // Checking a removable drive should fail independently if its provider restarts.
+                context.contentResolver.acquireUnstableContentProviderClient(uri)?.use { client ->
+                    client.openAssetFile(uri, "r")?.use { file ->
+                        uri.takeIf { file.length == -1L || file.length == entry.size }
+                    }
                 }
             }.getOrNull()
         } else {
             val file = File(entry.path)
-            if (!file.isAbsolute || !file.isFile || !file.canRead()) return@withContext null
+            if (!file.isAbsolute || !file.isFile || !file.canRead()) return null
             if (file.extension == "legacy") {
                 runCatching {
                     val audio = HikariLegacyAudio.open(context.filesDir, file)

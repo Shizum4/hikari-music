@@ -284,10 +284,21 @@ private fun ColumnScope.UpdateSheetContent(
                     }
                 }
                 if (channel == UpdateChannel.Release) {
+                    val developerMode =
+                        com.mochyy.mochymusic.utils.rememberPreference(
+                            com.mochyy.mochymusic.ui.screens.settings.DeveloperModeKey, false,
+                        )
+                    val unlockedToast = stringResource(R.string.dev_mode_unlocked)
                     ActionRow(
                         icon = R.drawable.bedtime,
-                        label = stringResource(R.string.channel_switch_to_nightly),
-                        onClick = { popup.showPathChangeSheet(toNightly = true) { switchTo(UpdateChannel.Nightly) } },
+                        label = stringResource(R.string.update_enter_dev_mode),
+                        hint = if (developerMode.value) stringResource(R.string.update_dev_mode_on) else null,
+                        onClick = {
+                            if (!developerMode.value) {
+                                developerMode.value = true
+                                com.mochyy.mochymusic.ui.component.TopToaster.show(unlockedToast)
+                            }
+                        },
                     )
                 } else {
                     val canLeave = canLeaveNightly(latestRelease)

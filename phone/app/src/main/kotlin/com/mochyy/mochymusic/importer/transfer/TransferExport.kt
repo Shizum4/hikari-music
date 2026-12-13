@@ -66,11 +66,11 @@ class TransferExporter @Inject constructor(
     val status: StateFlow<TransferExportStatus> = _status.asStateFlow()
 
     /** runs the export on the application scope so navigating away from Storage Settings never cancels it or leaves a 0-byte zip */
-    fun startExport(target: Uri) {
+    fun startExport(target: Uri, withSongs: Boolean = true) {
         if (_status.value is TransferExportStatus.Working) return
         _status.value = TransferExportStatus.Working(0f)
         applicationScope.launch {
-            export(target) { _status.value = TransferExportStatus.Working(it) }
+            export(target, withSongs) { _status.value = TransferExportStatus.Working(it) }
                 .onSuccess { _status.value = TransferExportStatus.Done }
                 .onFailure {
                     Timber.e(it, "User data export failed")
@@ -80,8 +80,14 @@ class TransferExporter @Inject constructor(
     }
 
     /** writes the zip to target, onProgress goes from 0 to 1, the failure message is ready to show */
-    suspend fun export(target: Uri, onProgress: (Float) -> Unit): Result<TransferManifest> =
-        exclusive { work -> withDownloadsPaused { pack(work, withSongs = true, onProgress) { openTarget(target) } } }
+    suspend fun export(target: Uri, withSongs: Boolean = true, onProgress: (Float) -> Unit): Result<TransferManifest> =
+        exclusive { work ->
+            if (withSongs) {
+                withDownloadsPaused { pack(work, withSongs = true, onProgress) { openTarget(target) } }
+            } else {
+                pack(work, withSongs = false, onProgress) { openTarget(target) }
+            }
+        }
             .onSuccess { markExported(context) }
             .onFailure {
                 // remove the empty 0-byte placeholder file that ACTION_CREATE_DOCUMENT created so users aren't left with a 0 MB zip
@@ -98,7 +104,17 @@ class TransferExporter @Inject constructor(
         val work = File(context.cacheDir, "transfer_export").apply { deleteRecursively(); mkdirs() }
         try {
             runCatching { block(work) }
-                .recoverCatching { throw if (it is TransferException) it else TransferException("Couldn't export. Make sure there's free space and try again.", it) }
+                .recoverCatching { error ->
+                    val noSpace = generateSequence(error) { it.cause }.any {
+                        it.message?.contains("ENOSPC", ignoreCase = true) == true ||
+                            it.message?.contains("No space left", ignoreCase = true) == true
+                    }
+                    throw when {
+                        error is TransferException -> error
+                        noSpace -> TransferException("Not enough free space to export. Free up some space and try again.", error)
+                        else -> TransferException("Couldn't export. Try picking another folder and try again.", error)
+                    }
+                }
         } finally {
             work.deleteRecursively()
             running.unlock()
@@ -129,8 +145,8 @@ class TransferExporter @Inject constructor(
 
         // media3's database is the list of downloads, which only means something with the songs beside it
         val media = File(work, "media.db")
-        val liveMedia = databaseProvider.writableDatabase
         val hasMedia = withSongs && runCatching {
+            val liveMedia = databaseProvider.writableDatabase
             snapshotDatabase(
                 source = File(liveMedia.path),
                 target = media,

@@ -14,6 +14,8 @@ class LocalBypassDataSource(
     private val local: DataSource,
     private val cached: DataSource,
     private val legacy: DataSource? = null,
+    // spotify's decoded audio, never put through the song caches (they hold the compressed streams, not this)
+    private val spotify: DataSource? = null,
 ) : DataSource {
 
     private var opened: DataSource? = null
@@ -22,11 +24,13 @@ class LocalBypassDataSource(
         local.addTransferListener(transferListener)
         cached.addTransferListener(transferListener)
         legacy?.addTransferListener(transferListener)
+        spotify?.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
         val source = when {
             dataSpec.uri.scheme == HikariLegacyAudio.Scheme && legacy != null -> legacy
+            dataSpec.uri.scheme == com.mochyy.mochymusic.spotify.SpotifyPlayback.Scheme && spotify != null -> spotify
             isOnPhone(dataSpec.uri) -> local
             else -> cached
         }
@@ -53,9 +57,10 @@ class LocalBypassDataSource(
         private val local: DataSource.Factory,
         private val cached: DataSource.Factory,
         private val legacy: DataSource.Factory? = null,
+        private val spotify: DataSource.Factory? = null,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource = LocalBypassDataSource(
-            local.createDataSource(), cached.createDataSource(), legacy?.createDataSource(),
+            local.createDataSource(), cached.createDataSource(), legacy?.createDataSource(), spotify?.createDataSource(),
         )
     }
 

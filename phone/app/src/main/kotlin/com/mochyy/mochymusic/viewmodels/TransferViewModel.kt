@@ -67,8 +67,8 @@ class TransferViewModel @Inject constructor(
     /** the name the export suggests, so it's easy to spot in downloads later */
     fun exportFileName(): String = "hikari-music-export-${LocalDate.now()}.zip"
 
-    fun exportTo(target: Uri) {
-        exporter.startExport(target)
+    fun exportTo(target: Uri, withSongs: Boolean = true) {
+        exporter.startExport(target, withSongs)
     }
 
     /** checks a picked zip before anything is unpacked, the failure message is ready to show */

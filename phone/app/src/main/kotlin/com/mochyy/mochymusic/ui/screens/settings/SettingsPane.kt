@@ -58,6 +58,7 @@ val SettingsPaneRoutes = setOf(
     DiscordRoute,
     ScrobbleServiceRoute,
     BackupRoute,
+    DeveloperModeRoute,
     ProxySettingsRoute,
     ModulesRoute,
     "module/{id}",

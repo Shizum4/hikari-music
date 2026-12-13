@@ -89,4 +89,20 @@
     <string name="cloud_problem_busy">The cloud is having a moment. Try again in a bit.</string>
     <string name="cloud_problem_denied">You said no on the sign-in page, so nothing\'s connected.</string>
     <string name="cloud_problem_expired">That sign-in link had expired. Try signing in again.</string>
+    <string name="storage_export_library_backup">Save library backup</string>
+    <string name="storage_library_backup_detail">Save playlists, likes, dates, history and settings without audio. Keep the ZIP in Downloads or a cloud folder to restore after reinstalling.</string>
+    <!-- Hikari library file -->
+    <string name="library_file_group">Library file</string>
+    <string name="library_file_save">Save the library file now</string>
+    <string name="library_file_where">Likes and playlists as one csv in Documents/Hikari Music. It updates on its own, and is picked up again after a reinstall.</string>
+    <string name="library_file_saved">Library file saved</string>
+    <string name="library_file_not_saved">Couldn\'t save the library file. Allow all files access and try again.</string>
+    <string name="library_file_restore_dropbox">Restore the library from Dropbox</string>
+    <string name="library_file_dropbox_on">Brings back the library file kept in your Dropbox</string>
+    <string name="library_file_dropbox_off">Connect Dropbox above to keep a copy there</string>
+    <string name="library_file_none_in_dropbox">No library file in Dropbox yet</string>
+    <string name="library_file_import_busy">Another import is still running</string>
+    <string name="library_file_restoring">Bringing back %1$d songs in the background</string>
+    <string name="library_file_allow_files">Allow all files access</string>
+    <string name="library_file_allow_files_why">Lets Hikari find the library file again after a reinstall</string>
 </resources>

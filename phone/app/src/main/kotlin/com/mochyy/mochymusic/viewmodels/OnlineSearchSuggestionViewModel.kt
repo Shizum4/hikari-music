@@ -184,3 +184,8 @@ data class SearchSuggestionViewState(
 
 /** how many of each kind offline search shows */
 private const val OfflinePreviewSize = 8
+
+// while typing the top is the songs that match and the suggestions; recommendations are a short extra at the bottom
+private const val TopMatchCount = 3
+private const val TypingRecommendations = 3
+private const val EmptyRecommendations = 5

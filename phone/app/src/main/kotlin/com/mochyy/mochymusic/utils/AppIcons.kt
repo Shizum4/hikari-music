@@ -118,6 +118,11 @@ object AppIcons {
 
     /** switches the launcher to [icon]; the launcher redraws it on its own time, a few seconds on some phones */
     fun apply(context: Context, icon: AppIcon) {
+        // The launcher alias belongs to the installed package, outside the temporary profile.
+        if (com.mochyy.mochymusic.profiles.Profiles.active()?.testDriveFrom != null) {
+            prefs(context).edit { putString(Key, icon.name) }
+            return
+        }
         val pm = context.packageManager
         // the new one first, so for a moment there are two icons rather than none
         pm.setComponentEnabledSetting(componentOf(context, icon), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)

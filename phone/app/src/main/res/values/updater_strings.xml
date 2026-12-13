@@ -83,6 +83,8 @@
 
     <!-- update channels: release, or the nightly prereleases -->
     <string name="channel_switch_to_nightly">Switch to nightly</string>
+    <string name="update_enter_dev_mode">Enter developer mode</string>
+    <string name="update_dev_mode_on">Developer mode is on, find it in Settings</string>
     <string name="channel_switch_to_release">Switch to release</string>
     <string name="channel_release_waits">Needs a newer release</string>
     <string name="channel_nightly_title">Path\nChange</string>

@@ -192,7 +192,9 @@ private fun NavGraphBuilder.composable(
     // a module's page can stand in for any page here, every route at once (ModuleTakeover)
     content = { entry ->
         val scope = this
-        com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTakeover(route, entry) { scope.content(entry) }
+        com.mochyy.mochymusic.ui.theme.DetailAccentHost(entry, scope) {
+            com.mochyy.mochymusic.ui.screens.settings.modules.ModuleTakeover(route, entry) { scope.content(entry) }
+        }
     },
 )
 
@@ -201,7 +203,8 @@ fun NavGraphBuilder.navigationBuilder(
     navController: NavHostController,
     scrollBehavior: TopAppBarScrollBehavior,
     activity: Activity,
-    snackbarHostState: SnackbarHostState
+    snackbarHostState: SnackbarHostState,
+    onOnboardingPreview: (com.mochyy.mochymusic.ui.screens.settings.OnboardingPreview) -> Unit = {},
 ) {
     composable(
         route = Screens.Home.route,
@@ -447,6 +450,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable(com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute) {
         com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordScreen(navController = navController)
+    }
+
+    composable(com.mochyy.mochymusic.ui.screens.settings.DeveloperModeRoute) {
+        com.mochyy.mochymusic.ui.screens.settings.DeveloperModeScreen(navController, onOnboardingPreview)
     }
 
     composable(com.mochyy.mochymusic.ui.screens.settings.integrations.backup.BackupRoute) {

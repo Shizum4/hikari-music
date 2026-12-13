@@ -47,6 +47,7 @@ class CloudBackupViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val manager: CloudBackupManager,
     private val signIn: CloudSignIn,
+    private val librarySaver: com.mochyy.mochymusic.importer.HikariLibrarySaver,
 ) : ViewModel() {
     val account: StateFlow<CloudAccount?> = manager.account
     val step: StateFlow<CloudBackupStep> = manager.step
@@ -70,7 +71,17 @@ class CloudBackupViewModel @Inject constructor(
         }
     }
 
-    fun isConfigured(kind: CloudKind): Boolean = kind == CloudKind.WebDav || signIn.isConfigured(kind)
+    /** writes the library file now, and the Dropbox copy when it's connected; true when the file was written */
+    fun saveLibraryFile(onDone: (Boolean) -> Unit) {
+        viewModelScope.launch { onDone(librarySaver.saveNow(force = true)) }
+    }
+
+    /** the Dropbox copy of the library, imported; the song count, -1 while another import runs, null when there is none */
+    fun restoreLibraryFromCloud(onDone: (Int?) -> Unit) {
+        viewModelScope.launch { onDone(librarySaver.restoreFromCloud()) }
+    }
+
+    fun isConfigured(kind: CloudKind): Boolean = signIn.isConfigured(kind)
 
     suspend fun loginUri(kind: CloudKind): Uri = signIn.loginUri(kind)
 
