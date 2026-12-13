@@ -1,6 +1,7 @@
 package com.mochyy.mochymusic.ui.screens.setup
 
 import android.net.Uri
+import com.mochyy.mochymusic.ui.screens.settings.OnboardingPreview
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,7 +57,9 @@ import com.mochyy.mochymusic.ui.screens.settings.importsync.clearWebSession
 import com.mochyy.mochymusic.ui.screens.settings.importsync.onSignInTick
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.AppTermsVersion
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BeforeThatPage
+import com.mochyy.mochymusic.backup.CloudKind
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.LibraryModePage
+import com.mochyy.mochymusic.ui.screens.setup.onboarding.LibraryStoragePage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.LibraryUpgradePage
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BehindScale
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.BlurCapability
@@ -99,7 +102,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Step {
-    Welcome, Terms, BeforeThat, LibraryMode, LibraryUpgrade,
+    Welcome, Terms, BeforeThat, LibraryMode, LibraryStorage, LibraryUpgrade,
     ImportAsk, Providers, ProviderSetup, WhatToSync, SyncOptions,
     WelcomeBack, Restoring,
     Profile, Hello, BlurWarning,
@@ -126,8 +129,10 @@ fun SetupWizardScreen(
     onDragRelease: () -> Unit,
     modulePackOnly: Boolean = false,
     onModulePackDone: () -> Unit = {},
+    preview: OnboardingPreview? = null,
 ) {
-    val vm: OnboardingViewModel = hiltViewModel()
+    val scenario = remember { preview }
+    val vm: OnboardingViewModel = hiltViewModel(key = if (scenario == null) null else "onboarding-preview")
     val essentials: EssentialsViewModel = hiltViewModel()
     val scope = rememberCoroutineScope()
     // locked for this sheet presentation so closing the sheet never flips the mode mid-slide
@@ -156,10 +161,20 @@ fun SetupWizardScreen(
     var isLeavingWelcome by remember { mutableStateOf(false) }
     // after a restore the profile came back with the backup, and the card at the end shows it as it was
     var resumed by remember { mutableStateOf(false) }
+    // a reinstall found the library file Hikari keeps in Documents, so everything but the name and the photo is already known
+    var fromSavedLibrary by remember { mutableStateOf(false) }
     var restoredCard by remember { mutableStateOf<CardInfo?>(null) }
 
     LaunchedEffect(Unit) {
         vm.reset()
+        if (scenario != null) {
+            history.add(when (scenario) {
+                OnboardingPreview.NewUser -> Step.Welcome
+                OnboardingPreview.ReturningUser -> Step.WelcomeBack
+                OnboardingPreview.LibraryUpgrade -> Step.LibraryUpgrade
+            })
+            return@LaunchedEffect
+        }
         if (packOnly) {
             history.add(Step.ModulePack)
             return@LaunchedEffect
@@ -169,7 +184,14 @@ fun SetupWizardScreen(
             return@LaunchedEffect
         }
         if (!vm.resumingAfterRestore()) {
-            history.add(Step.Welcome)
+            val saved = vm.savedLibrary()
+            if (saved != null) {
+                vm.restoreSavedLibrary(saved)
+                fromSavedLibrary = true
+                history.add(Step.Profile)
+            } else {
+                history.add(Step.Welcome)
+            }
             return@LaunchedEffect
         }
         resumed = true
@@ -246,6 +268,7 @@ fun SetupWizardScreen(
     }
     // a failed import goes back to the choices and says why there
     LaunchedEffect(importStep) {
+        if (scenario != null) return@LaunchedEffect
         when (val now = importStep) {
             // unpacked, and mochy restarts in a moment: setup carries on after it instead of starting over
             TransferStep.Done -> vm.markResumeAfterRestore()
@@ -260,7 +283,7 @@ fun SetupWizardScreen(
             else -> Unit
         }
     }
-    val cloud = rememberOnboardingCloud(onRestored = vm::markResumeAfterRestore)
+    val cloud = if (scenario == null) rememberOnboardingCloud(onRestored = vm::markResumeAfterRestore) else null
 
     val session = vm.session
     val stateFlow: StateFlow<AccountImportState?> = remember(session) { session?.state ?: MutableStateFlow(null) }
@@ -291,7 +314,11 @@ fun SetupWizardScreen(
     }
 
     fun back() {
-        if (history.size <= 1 || step == null || step in AutoSteps) return
+        if (history.size <= 1) {
+            if (scenario != null) onComplete("", null)
+            return
+        }
+        if (step == null || step in AutoSteps) return
         forward = false
         val leaving = history.removeAt(history.lastIndex)
         // leaving the sign-in or its playlists returns to choosing a provider, signed out of this one
@@ -361,7 +388,7 @@ fun SetupWizardScreen(
 
     // the account's own name and picture start the profile, once
     LaunchedEffect(step) {
-        if (step != Step.Profile || prefilled) return@LaunchedEffect
+        if (scenario != null || step != Step.Profile || prefilled) return@LaunchedEffect
         prefilled = true
         // a profile made from "Create new profile" already has a name and maybe a picture
         com.mochyy.mochymusic.profiles.Profiles.active()?.let { made ->
@@ -376,7 +403,9 @@ fun SetupWizardScreen(
     }
 
     // ---- settings the last pages flip ----
-    val (disableBlur, onDisableBlurChange) = rememberPreference(DisableBlurKey, defaultValue = false)
+    val blurPref = rememberPreference(DisableBlurKey, defaultValue = false)
+    var previewBlurDisabled by remember { mutableStateOf(false) }
+    val disableBlur = if (scenario == null) blurPref.value else previewBlurDisabled
 
     val card = restoredCard ?: CardInfo(username = username, photo = profilePicUri, cardNumber = vm.cardNumber, joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText))
 
@@ -449,7 +478,7 @@ fun SetupWizardScreen(
                             Step.Terms -> TermsPage(
                                 entrance = { if (wiping) (wipe.value - CurtainSpan).coerceIn(0f, 1f) else 1f },
                                 onAgree = {
-                                    vm.acceptTerms(AppTermsVersion)
+                                    if (scenario == null) vm.acceptTerms(AppTermsVersion)
                                     go(Step.BeforeThat)
                                 },
                             )
@@ -465,7 +494,7 @@ fun SetupWizardScreen(
                             Step.LibraryUpgrade -> LibraryUpgradePage(
                                 onContinue = {
                                     scope.launch {
-                                        vm.chooseLibraryMode(connectYouTube = false)
+                                        if (scenario == null) vm.chooseLibraryMode(connectYouTube = false)
                                         go(Step.Profile)
                                     }
                                 },
@@ -474,19 +503,41 @@ fun SetupWizardScreen(
                             Step.LibraryMode -> LibraryModePage(
                                 onHikari = {
                                     scope.launch {
-                                        vm.chooseLibraryMode(connectYouTube = false)
+                                        if (scenario == null) vm.chooseLibraryMode(connectYouTube = false)
                                         connectedLibrary = false
-                                        go(Step.ImportAsk)
+                                        go(Step.LibraryStorage)
                                     }
                                 },
                                 onYouTube = {
-                                    scope.launch {
+                                    if (scenario != null) go(Step.Profile) else scope.launch {
                                         vm.chooseLibraryMode(connectYouTube = true)
                                         connectedLibrary = true
                                         vm.startProvider(AccountService.YOUTUBE_MUSIC)
                                         go(Step.ProviderSetup)
                                     }
                                 },
+                                onSpotify = {
+                                    if (scenario != null) go(Step.Profile) else scope.launch {
+                                        vm.chooseSpotifyLibrary()
+                                        // spotify's own sign-in first, for playing from there; the import below signs in again inside the app
+                                        vm.connectSpotifyPlayback()
+                                        // the library comes in like any other import: sign in, pick what to bring over
+                                        connectedLibrary = false
+                                        vm.startProvider(AccountService.SPOTIFY)
+                                        go(Step.ProviderSetup)
+                                    }
+                                },
+                            )
+
+                            Step.LibraryStorage -> LibraryStoragePage(
+                                waiting = cloud?.waiting,
+                                linked = cloud?.linked,
+                                message = cloud?.message,
+                                isProblem = cloud?.isProblem == true,
+                                onLocal = { go(Step.ImportAsk) },
+                                onDropbox = { if (scenario != null) go(Step.ImportAsk) else cloud?.pick?.invoke(CloudKind.Dropbox) },
+                                onContinue = { go(Step.ImportAsk) },
+                                onBack = ::back,
                             )
 
                             Step.ImportAsk -> ImportAskPage(
@@ -501,29 +552,31 @@ fun SetupWizardScreen(
                                 title = stringResource(R.string.onb_import_title),
                                 subtitle = stringResource(R.string.onb_import_music_subtitle),
                                 onPick = { service ->
-                                    vm.startProvider(service)
-                                    go(Step.ProviderSetup)
+                                    if (scenario != null) go(Step.Profile) else {
+                                        vm.startProvider(service)
+                                        go(Step.ProviderSetup)
+                                    }
                                 },
                                 onCsv = {
                                     importError = null
-                                    csvPicker.launch(CsvTypes)
+                                    if (scenario != null) go(Step.Profile) else csvPicker.launch(CsvTypes)
                                 },
                                 error = importError,
                                 onBack = ::back,
                             )
 
                             Step.WelcomeBack -> WelcomeBackPage(
-                                driveAvailable = cloud.driveAvailable,
-                                waiting = cloud.waiting,
-                                message = importError ?: cloud.message,
-                                isProblem = importError != null || cloud.isProblem,
+                                driveAvailable = cloud?.driveAvailable ?: true,
+                                waiting = cloud?.waiting,
+                                message = importError ?: cloud?.message,
+                                isProblem = importError != null || cloud?.isProblem == true,
                                 onCloud = { kind ->
                                     importError = null
-                                    cloud.pick(kind)
+                                    if (scenario != null) go(Step.Profile) else cloud?.pick?.invoke(kind)
                                 },
                                 onLocal = {
                                     importError = null
-                                    localPicker.launch(ZipTypes + CsvTypes)
+                                    if (scenario != null) go(Step.Profile) else localPicker.launch(ZipTypes + CsvTypes)
                                 },
                                 onBack = ::back,
                             )
@@ -580,7 +633,8 @@ fun SetupWizardScreen(
                                 username = username,
                                 onUsernameChange = { username = it },
                                 photo = profilePicUri,
-                                onPhotoClick = {
+                                onPhotoClick = photo@{
+                                    if (scenario != null) return@photo
                                     val existing = lastPickedUri
                                     if (existing != null) selectedUncroppedUri = existing else openPhotoPicker()
                                 },
@@ -588,7 +642,10 @@ fun SetupWizardScreen(
                                 joinedText = stringResource(R.string.profile_joined_at, vm.joinedDateText),
                                 onNext = {
                                     if (username.isNotBlank()) {
-                                        if (history.contains(Step.LibraryUpgrade)) onComplete(username.trim(), profilePicUri)
+                                        if (fromSavedLibrary) {
+                                            vm.saveCard()
+                                            onComplete(username.trim(), profilePicUri)
+                                        } else if (history.contains(Step.LibraryUpgrade)) onComplete(username.trim(), profilePicUri)
                                         else go(Step.Hello)
                                     }
                                 },
@@ -602,7 +659,9 @@ fun SetupWizardScreen(
 
                             Step.BlurWarning -> BlurWarningPage(
                                 disableBlur = disableBlur,
-                                onDisableBlurChange = onDisableBlurChange,
+                                onDisableBlurChange = {
+                                    if (scenario == null) blurPref.value = it else previewBlurDisabled = it
+                                },
                                 detected = vm.blur?.summary,
                                 onContinue = { afterSettings() },
                             )
@@ -640,7 +699,9 @@ fun SetupWizardScreen(
                             Step.Done -> DoneStep(
                                 card = card,
                                 onFinished = {
-                                    if (resumed) {
+                                    if (scenario != null) {
+                                        onComplete("", null)
+                                    } else if (resumed) {
                                         // the card, the name and the photo came back with the backup and stay as they were
                                         vm.acceptTerms(AppTermsVersion)
                                         vm.finishResume()

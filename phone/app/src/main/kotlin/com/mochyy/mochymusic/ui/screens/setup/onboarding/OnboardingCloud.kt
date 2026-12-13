@@ -25,7 +25,6 @@ import com.mochyy.mochymusic.backup.GoogleDriveSignIn
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.screens.settings.integrations.backup.RestoreBackupContent
-import com.mochyy.mochymusic.ui.screens.settings.integrations.backup.WebDavSignInContent
 import com.mochyy.mochymusic.ui.screens.settings.integrations.backup.rememberGoogleDriveLogin
 import com.mochyy.mochymusic.viewmodels.CloudBackupViewModel
 import kotlinx.coroutines.delay
@@ -38,6 +37,8 @@ internal class OnboardingCloud(
     val message: String?,
     val isProblem: Boolean,
     val pick: (CloudKind) -> Unit,
+    /** the cloud that is linked right now, if any */
+    val linked: CloudKind? = null,
 )
 
 /** [onRestored] runs once a backup is unpacked, a moment before mochy restarts to swap it in */
@@ -115,20 +116,6 @@ internal fun rememberOnboardingCloud(onRestored: () -> Unit): OnboardingCloud {
             openRestore()
             return
         }
-        if (kind == CloudKind.WebDav) {
-            var sheet: PopupSheetHandle? = null
-            sheet = overlay.showWithHandle {
-                WebDavSignInContent(
-                    viewModel = cloud,
-                    current = null,
-                    onConnected = {
-                        sheet?.dismiss()
-                        openRestore()
-                    },
-                )
-            }
-            return
-        }
         wanted = kind
         scope.launch {
             val uri = cloud.loginUri(kind)
@@ -150,5 +137,6 @@ internal fun rememberOnboardingCloud(onRestored: () -> Unit): OnboardingCloud {
         message = inBrowser?.let { context.getString(R.string.onb_cloud_in_browser, it.label) } ?: problem,
         isProblem = inBrowser == null && problem != null,
         pick = ::pick,
+        linked = account?.kind,
     )
 }

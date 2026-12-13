@@ -1,6 +1,12 @@
 package com.mochyy.mochymusic.ui.screens.setup
 
 import android.net.Uri
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.ui.screens.settings.OnboardingPreview
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -46,6 +52,8 @@ fun SetupWizardContainer(
     modulePackOnly: Boolean = false,
     onModulePackDone: () -> Unit = {},
     onSetupCompleted: (String, Uri?) -> Unit,
+    preview: OnboardingPreview? = null,
+    onEndTestDrive: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -121,6 +129,7 @@ fun SetupWizardContainer(
             ) {
                 SetupWizardScreen(
                     modulePackOnly = modulePackOnly,
+                    preview = preview,
                     onModulePackDone = onModulePackDone,
                     onComplete = onSetupCompleted,
                     onDrag = { delta ->
@@ -142,6 +151,14 @@ fun SetupWizardContainer(
                         }
                     }
                 )
+            }
+            if (onEndTestDrive != null || preview != null) {
+                Button(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = topInset, end = 12.dp),
+                    onClick = onEndTestDrive ?: { onSetupCompleted("", null) },
+                ) {
+                    Text(stringResource(if (preview != null) R.string.dev_close_preview else R.string.dev_end_test_drive))
+                }
             }
         }
     }

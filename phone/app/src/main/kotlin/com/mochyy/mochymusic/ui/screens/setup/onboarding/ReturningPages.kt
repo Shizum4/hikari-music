@@ -39,7 +39,7 @@ import com.mochyy.mochymusic.ui.component.rememberRevealSeenState
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 
 // the clouds a backup can come back from, the same ones the backup page offers
-internal val OnboardingClouds = listOf(CloudKind.Dropbox, CloudKind.WebDav)
+internal val OnboardingClouds = listOf(CloudKind.Dropbox)
 
 // each card lands a beat after the one above it
 private const val CardStaggerMillis = 70
@@ -72,7 +72,7 @@ internal fun BeforeThatPage(onNew: () -> Unit, onReturning: () -> Unit) {
 
 // a tall card: its glyph up top, then what it means
 @Composable
-internal fun LibraryModePage(onHikari: () -> Unit, onYouTube: () -> Unit) {
+internal fun LibraryModePage(onHikari: () -> Unit, onYouTube: () -> Unit, onSpotify: () -> Unit) {
     OnboardingPage(
         badge = { PageBadge(painterResource(R.drawable.library_music)) },
         title = stringResource(R.string.hikari_library_mode_title),
@@ -90,6 +90,74 @@ internal fun LibraryModePage(onHikari: () -> Unit, onYouTube: () -> Unit) {
                 description = stringResource(R.string.hikari_library_mode_youtube_description),
                 onClick = onYouTube,
             )
+            PathCard(
+                icon = painterResource(R.drawable.library_music),
+                title = stringResource(R.string.hikari_library_mode_spotify),
+                description = stringResource(R.string.hikari_library_mode_spotify_description),
+                onClick = onSpotify,
+            )
+        }
+    }
+}
+
+/** where the Hikari library lives: only on the devices (kept in step directly between them), or with a copy in Dropbox as well */
+@Composable
+internal fun LibraryStoragePage(
+    waiting: CloudKind?,
+    linked: CloudKind?,
+    message: String?,
+    isProblem: Boolean,
+    onLocal: () -> Unit,
+    onDropbox: () -> Unit,
+    onContinue: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val seen = rememberRevealSeenState()
+    val dropboxLinked = linked == CloudKind.Dropbox
+    OnboardingPage(
+        badge = { PageBadge(painterResource(R.drawable.library_music)) },
+        title = stringResource(R.string.hikari_storage_title),
+        subtitle = stringResource(R.string.hikari_storage_subtitle),
+        footer = {
+            if (dropboxLinked) OnbButton(stringResource(R.string.onb_next), onClick = onContinue)
+            OnbButton(stringResource(R.string.onb_go_back), onClick = onBack, style = OnbButtonStyle.Secondary)
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BackRow(
+                icon = painterResource(R.drawable.library_music),
+                label = stringResource(R.string.hikari_storage_local_label),
+                title = stringResource(R.string.hikari_storage_local_title),
+                description = stringResource(R.string.hikari_storage_local_desc),
+                busy = false,
+                onClick = onLocal,
+                modifier = Modifier.revealOnAppear("storage_local", seen),
+            )
+            BackRow(
+                icon = painterResource(R.drawable.cloud),
+                label = null,
+                title = CloudKind.Dropbox.label,
+                description = stringResource(if (dropboxLinked) R.string.hikari_storage_dropbox_linked else R.string.hikari_storage_dropbox_desc),
+                busy = waiting == CloudKind.Dropbox,
+                onClick = onDropbox,
+                modifier = Modifier.revealOnAppear("storage_dropbox", seen, delayMillis = CardStaggerMillis),
+            )
+            AnimatedContent(
+                targetState = message,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                label = "storageMessage",
+            ) { shown ->
+                if (shown != null) {
+                    Text(
+                        shown,
+                        color = if (isProblem) OnbError else Onb.Subtitle,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -146,7 +214,7 @@ internal fun WelcomeBackPage(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             clouds.forEachIndexed { index, kind ->
                 BackRow(
-                    icon = painterResource(if (kind == CloudKind.WebDav) R.drawable.storage else R.drawable.cloud),
+                    icon = painterResource(R.drawable.cloud),
                     label = stringResource(R.string.onb_log_in_to),
                     title = kind.label,
                     busy = waiting == kind,

@@ -46,7 +46,7 @@ import com.mochyy.mochymusic.LocalAppContentObscured
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.OnbTitleTracking
-import com.mochyy.mochymusic.ui.screens.setup.welcome.GirlArt
+import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeArt
 import com.mochyy.mochymusic.ui.screens.setup.welcome.GirlMotion
 import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeColors
 import com.mochyy.mochymusic.ui.screens.setup.welcome.WelcomeDots
@@ -232,7 +232,7 @@ private class WelcomeLayout(
 private fun welcomeLayout(width: Dp, height: Dp): WelcomeLayout {
     val w = width.value
     val h = height.value
-    val shape = GirlArt.FrameWidth / GirlArt.FrameHeight
+    val shape = WelcomeArt.FrameWidth / WelcomeArt.FrameHeight
     if (w / h < 0.9f) {
         val u = min(w / 393f, h / 820f).coerceIn(0.8f, 1.9f)
         val titleTop = max(64f, 76f * u)
@@ -244,7 +244,7 @@ private fun welcomeLayout(width: Dp, height: Dp): WelcomeLayout {
             unit = u,
             titleStart = max(24f, 36f * u).dp,
             titleTop = titleTop.dp,
-            girlLeft = (w * 0.985f - girlWidth * GirlArt.FingertipsAcross).dp,
+            girlLeft = (w * 0.985f - girlWidth * WelcomeArt.FingertipsAcross).dp,
             girlTop = girlTop.dp,
             girlWidth = girlWidth.dp,
             girlHeight = girlHeight.dp,
@@ -260,7 +260,7 @@ private fun welcomeLayout(width: Dp, height: Dp): WelcomeLayout {
         unit = u,
         titleStart = (48f * u).dp,
         titleTop = max(56f, h * 0.16f).dp,
-        girlLeft = (w * 0.975f - girlWidth * GirlArt.FingertipsAcross).coerceAtLeast(w * 0.4f).dp,
+        girlLeft = (w * 0.975f - girlWidth * WelcomeArt.FingertipsAcross).coerceAtLeast(w * 0.4f).dp,
         girlTop = max(8f, h * 0.02f).dp,
         girlWidth = girlWidth.dp,
         girlHeight = (girlWidth / shape).dp,

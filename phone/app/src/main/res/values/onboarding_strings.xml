@@ -229,4 +229,11 @@
     <string name="tutorial_song_verity" translatable="false">It\'s me, It\'s Verity</string>
     <string name="tutorial_artist_verity" translatable="false">Horror Skunx</string>
     <string name="tutorial_lyric_verity" translatable="false">It\'s me, it\'s Verity</string>
+    <string name="hikari_storage_title">Where should your library live?</string>
+    <string name="hikari_storage_subtitle">Your likes and playlists always stay on this phone. Choose how a copy of them follows you.</string>
+    <string name="hikari_storage_local_label">For power users</string>
+    <string name="hikari_storage_local_title">Real local</string>
+    <string name="hikari_storage_local_desc">Your library stays on your own devices and syncs directly between them. It only works while they can reach each other, on the same local network or over Tailscale, so it suits power users best.</string>
+    <string name="hikari_storage_dropbox_desc">Link your Dropbox account and a copy of your library is kept there, ready for any reinstall.</string>
+    <string name="hikari_storage_dropbox_linked">Dropbox is linked. Your library will be kept there.</string>
 </resources>

@@ -1,4 +1,5 @@
-// the module browser's side of mochy's module feed: signing in with discord through it, the list of modules from mochy's bar, and their zips
+// the module browser's side of the module feed. Hikari Music reads its own module repo (a static index.json on GitHub, no sign-in);
+// the older path through mochy's discord feed is kept below for builds that have its key and signature
 
 package com.mochyy.mochymusic.modules.browser
 
@@ -156,7 +157,7 @@ class ModuleFeed @Inject constructor(
         return opened
     }
 
-    val isSetUp: Boolean get() = FeedUrl.isNotBlank()
+    val isSetUp: Boolean get() = HikariStoreBase.isNotBlank() || FeedUrl.isNotBlank()
 
     private fun isAllowed(): Boolean = StoreSignature.isOfficial(context) && !context.dataStore.get(SimulateForkKey, false)
 
@@ -212,9 +213,12 @@ class ModuleFeed @Inject constructor(
 
     @Volatile private var lastModules: Cached? = null
 
+    // the zip of each module in the Hikari store by its id, filled whenever the index is read
+    @Volatile private var hikariZips: Map<String, String> = emptyMap()
+
     /** the feed's list; one from the last minute for the same sign-in is handed back as it is unless [fresh] */
     suspend fun load(fresh: Boolean = false): FeedResult {
-        val session = _session.value
+        val session = if (HikariStoreBase.isNotBlank()) HikariSession else _session.value
         val last = lastModules
         if (!fresh && last != null && last.session == session && android.os.SystemClock.elapsedRealtime() - last.at < CacheMs) return last.page
         return fetch().also { result ->
@@ -224,7 +228,7 @@ class ModuleFeed @Inject constructor(
 
     /** tells the feed a linked or web module was added from the store, once per module on this phone, since those never download a zip it could count */
     suspend fun reportAdded(postId: String) = withContext(Dispatchers.IO) {
-        if (!isSetUp || !isAllowed() || !PostIdPattern.matches(postId)) return@withContext
+        if (HikariStoreBase.isNotBlank() || !isSetUp || !isAllowed() || !PostIdPattern.matches(postId)) return@withContext
         val reported = prefs.getStringSet(ReportedKey, emptySet()).orEmpty()
         if (postId in reported) return@withContext
         val session = _session.value ?: return@withContext
@@ -236,6 +240,7 @@ class ModuleFeed @Inject constructor(
     }
 
     private suspend fun fetch(): FeedResult = withContext(Dispatchers.IO) {
+        if (HikariStoreBase.isNotBlank()) return@withContext fetchHikari()
         if (!isSetUp) return@withContext FeedResult.NotSetUp
         // a build without the official key and signature would only be turned away, so it doesn't ask; experimental can pretend to be one, to see what a fork gets
         if (!isAllowed()) return@withContext FeedResult.Unofficial
@@ -264,6 +269,7 @@ class ModuleFeed @Inject constructor(
 
     /** the module's zip, or one of a pack's by its [item] id, into the cache, ready to be checked like a zip picked from the phone; null when it couldn't be fetched */
     suspend fun download(postId: String, item: String? = null): File? = withContext(Dispatchers.IO) {
+        if (HikariStoreBase.isNotBlank()) return@withContext downloadHikari(postId)
         if (!isSetUp || !isAllowed()) return@withContext null
         if (!PostIdPattern.matches(postId) || (item != null && !ItemIdPattern.matches(item))) return@withContext null
         val session = _session.value ?: return@withContext null
@@ -280,6 +286,124 @@ class ModuleFeed @Inject constructor(
                 }
                 if (!res.isSuccessful) return@use null
                 // cap zip downloads so a busted or shady response can't nuke storage
+                val buffer = ByteArray(16 * 1024)
+                var written = 0L
+                val ok = file.outputStream().use { out ->
+                    val input = res.body.byteStream()
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) return@use true
+                        written += n
+                        if (written > MaxZipBytes) return@use false
+                        out.write(buffer, 0, n)
+                    }
+                    @Suppress("UNREACHABLE_CODE")
+                    false
+                }
+                if (!ok) {
+                    file.delete()
+                    return@use null
+                }
+                file
+            }
+        }.getOrNull()
+    }
+
+    // ---- the Hikari store: a public index.json and plain files, nothing to sign in to
+
+    private val plainClient by lazy {
+        OkHttpClient.Builder()
+            .dispatcher(com.mochyy.mochymusic.utils.AppProxy.dispatcher)
+            .connectionPool(com.mochyy.mochymusic.utils.AppProxy.connectionPool)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun fetchHikari(): FeedResult {
+        val body = try {
+            plainClient.newCall(Request.Builder().url(HikariStoreBase + "index.json").header("Cache-Control", "no-cache").build()).execute().use { res ->
+                if (!res.isSuccessful) return FeedResult.Offline
+                res.body.string()
+            }
+        } catch (e: IOException) {
+            return FeedResult.Offline
+        }
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return FeedResult.Offline
+        return hikariPage(json)
+    }
+
+    // a path from the index made into a full address, only ever inside the repo's own folder
+    private fun hikariUrl(path: String?): String? = path?.takeIf { it.isNotBlank() && !it.startsWith("/") && ".." !in it && "://" !in it }?.let { HikariStoreBase + it }
+
+    private fun hikariPage(root: JSONObject): FeedResult.Modules {
+        val list = root.optJSONArray("modules") ?: org.json.JSONArray()
+        val zips = HashMap<String, String>()
+        val modules = (0 until list.length()).mapNotNull { index ->
+            val item = list.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val zip = hikariUrl(item.optString("zip")) ?: return@mapNotNull null
+            zips[id] = zip
+            val slug = item.optString("slug")
+            FeedModule(
+                id = id,
+                name = item.optString("name").ifBlank { id },
+                moduleId = item.optString("moduleId").takeIf { it.isNotBlank() },
+                version = item.optString("version").takeIf { it.isNotBlank() },
+                author = item.optString("author").takeIf { it.isNotBlank() },
+                description = item.optString("description"),
+                blurb = DiscordMarkdown.plain(item.optString("description")),
+                kind = when (item.optString("kind")) {
+                    "look" -> FeedKind.Look
+                    "player" -> FeedKind.Player
+                    "source" -> FeedKind.Source
+                    else -> FeedKind.Other
+                },
+                tags = item.optJSONArray("tags")?.let { tags -> (0 until tags.length()).map { tags.optString(it) } }.orEmpty(),
+                paid = false,
+                locked = false,
+                icon = hikariUrl(item.optString("icon")),
+                banner = hikariUrl(item.optString("banner")),
+                previews = item.optJSONArray("previews")?.let { shots -> (0 until shots.length()).mapNotNull { hikariUrl(shots.optString(it)) } }.orEmpty(),
+                install = FeedInstall.Zip,
+                pack = emptyList(),
+                size = item.optLong("size", -1).takeIf { it >= 0 },
+                updated = item.optLong("updated", -1).takeIf { it > 0 },
+                link = null,
+                postUrl = if (slug.matches(SlugPattern)) "$HikariRepoPage/tree/main/modules/$slug" else HikariRepoPage,
+                downloads = 0,
+                category = item.optString("category").takeIf { it.isNotBlank() },
+                subcategory = item.optString("subcategory").takeIf { it.isNotBlank() },
+            )
+        }
+        hikariZips = zips
+        val byId = modules.associateBy { it.id }
+        fun idsOf(array: org.json.JSONArray?) = array?.let { ids -> (0 until ids.length()).mapNotNull { byId[ids.optString(it)] } }.orEmpty()
+        val lists = root.optJSONObject("collections")
+        return FeedResult.Modules(
+            person = FeedPerson("", null, member = true, invite = null),
+            modules = modules,
+            chart = idsOf(root.optJSONArray("chart")),
+            categories = root.optJSONArray("categories")?.let { names -> (0 until names.length()).map { names.optString(it) } }.orEmpty().filter { it.isNotBlank() },
+            popular = idsOf(root.optJSONArray("popular")),
+            collections = StoreChart.entries
+                .filter { it != StoreChart.TopPicks && it != StoreChart.Popular }
+                .associateWith { idsOf(lists?.optJSONArray(it.wire)) },
+        )
+    }
+
+    private fun downloadHikari(postId: String): File? {
+        // a zip is only fetched for a module the index listed, so nothing else on the host can be asked for
+        val zip = hikariZips[postId] ?: run {
+            (fetchHikari() as? FeedResult.Modules) ?: return null
+            hikariZips[postId] ?: return null
+        }
+        if (!PostIdPattern.matches(postId)) return null
+        val folder = File(context.cacheDir, "module_browser").apply { mkdirs() }
+        val file = File(folder, "$postId.zip")
+        return runCatching {
+            plainClient.newCall(Request.Builder().url(zip).build()).execute().use { res ->
+                if (!res.isSuccessful) return@use null
                 val buffer = ByteArray(16 * 1024)
                 var written = 0L
                 val ok = file.outputStream().use { out ->
@@ -410,6 +534,12 @@ class ModuleFeed @Inject constructor(
         // public r2 host for store icons and pictures so image loads skip the worker
         const val AssetsUrl = "https://cdn.mochy.fun"
 
+        // the Hikari module repo: index.json, every module's zip and its pictures live under this folder; blank falls back to mochy's feed
+        const val HikariStoreBase = "https://raw.githubusercontent.com/Shizum4/hikari-modules/main/"
+        const val HikariRepoPage = "https://github.com/Shizum4/hikari-modules"
+        private const val HikariSession = "hikari"
+        private val SlugPattern = Regex("^[a-z0-9-]{1,80}$")
+
         private const val SessionKey = "session"
         // the store's list is kept this long before it's asked for again
         private const val CacheMs = 60_000L
@@ -426,6 +556,9 @@ class ModuleFeed @Inject constructor(
         private val OwnPicturePattern = Regex("^(" + Regex.escape(FeedUrl) + "|" + Regex.escape(AssetsUrl) + ")/(icons/\\d+|pictures/\\d+/\\w+)$")
 
         /** true for a store icon, banner or preview the feed serves itself; modules stay locked out of the feed, but the store still shows these */
-        fun isOwnPicture(url: String?): Boolean = url != null && FeedUrl.isNotBlank() && OwnPicturePattern.matches(url)
+        fun isOwnPicture(url: String?): Boolean = url != null && ((FeedUrl.isNotBlank() && OwnPicturePattern.matches(url)) || HikariPicturePattern.matches(url))
+
+        // the repo's own pictures, one folder per module
+        private val HikariPicturePattern = Regex("^" + Regex.escape(HikariStoreBase) + "media/[a-z0-9-]{1,80}/[\\w-]+\\.webp$")
     }
 }
