@@ -199,3 +199,53 @@ Island and Classic, two miniature windows with the player drawn where it would s
 - The name goes under the picture in one short word. Any description goes above, never inside.
 - A setting that only changes behaviour (a switch, a number) stays a plain row. Pictures are for looks.
 - Add this to the checklist: if I added an option that changes how something looks, is it shown?
+
+---
+
+## 11. Settings, in full (read from `SettingsGroup.kt`, `SettingsRows.kt`, `Preference.kt`, `AppSwitch.kt`)
+
+The settings are the place where people check whether an app is "the same app", so they follow exact rules.
+
+- **Page** is pure black. The onboarding greys (`#1C1C1C` page, `#2C2C2C` cards) belong to onboarding only.
+- **Home of settings**: the app mark top left (never a photo), a 34 bold title, a search pill (`#141416`, `#1E1E21`
+  while focused), then a *Recommended for you* card (muted label, two shortcut rows, each a 48 dark circle, a bold
+  title and a muted `Settings › Page` path), then one card per category. Category cards are `#1C1C1E`, 26 corners,
+  a 44 dark circle (`#2C2C2E`) with a white glyph, a bold 17 title and **no subtitle**. Cards are 5 apart.
+- **A settings page**: a 40 round back bubble, the 34 bold title, the search pill, then sections. A section title is
+  bold 15 white, 4 from the left edge, 10 above its card.
+- **Grouped card**: `#1C1C1E`, 28 corners, 6 of padding at the top and bottom, rows 20 wide by 14 tall.
+  A row is a 32 circle (`#E5E5EA`, glyph `#1C1C1E` at 16), 16 gap, the title, then the switch or a 20 grey chevron.
+  A description sits 1 under the title in the small muted style, one line.
+- **Sub options** sit inside their parent row's group on a `#282830` pill, 22 corners, inset 6, and expand with a
+  300 ms fade and height change. A switch that is off disables its children, it does not hide them.
+- **Search**: arriving at a row from a search result scrolls it in after 320 ms and flashes it at 22% for 450 ms in,
+  2.4 s on screen.
+- **Switch**: 52 by 32, thumb 24, inset 4, track grey `#8E8E93` when on, outlined at 45% when off, thumb white on and
+  grey off, every colour 150 ms. Disabled is 38%.
+- **Lists inside a dialog** use radio rows, 16 wide by 12 tall. Sliders open in a dialog with Cancel, Reset and OK.
+
+## 12. Onboarding, step by step
+
+Welcome (Nova full art, the idle loop from section 5, "Welcome to Hikari Music!"), Profile (a round photo picker and a
+pill name field), Import (cards for each source, a link option, a backup option), Library storage, All set, and for
+a restore a single restart. Every step has a pill primary at the bottom and `hell nah, go back` as the quiet secondary.
+Steps slide 1/8 of the width with a 260 ms fade, and the heading and subtitle reveal as in section 5.
+
+## 13. Changing the app icon
+
+Icons are `activity-alias` entries in the manifest, exactly one enabled. There are two families (the mark, and Nova)
+and a row of backgrounds (dark, white, black, see-through, then twelve colours). The picker is a bottom sheet with a
+chip per family and a grid of 64 previews. The selected one is outlined white and springs up to 1.08
+(damping 0.55). Previews are drawn by the app, never a launcher screenshot. Applying one keeps the app open where the
+launcher allows it and says so when it does not.
+
+## 14. Pairing devices
+
+A code is six digits, shown in six `#2A2A2E` boxes with 16 corners and a 26 bold digit. Entering one auto submits on
+the sixth digit, a wrong code clears the boxes, success shows a 64 circle in `#5BD68A` at 18% with a check and
+"Paired with {name}". The long secret is never shown to anyone.
+
+## 15. What a screen is allowed to forget
+
+Nothing here is optional. If a screen skips the reveal, the press dip, the round shapes, the black page or the grey
+switch, it will read as a different app, and that is the one thing both apps must never do.
