@@ -153,7 +153,8 @@ class PhoneLinkHost @Inject constructor(
     private val library = PhoneLibraryRoutes(context, database, internalDatabase, downloadUtil)
     private val verifier = LinkAuth.Verifier()
     private val control = LinkControlRoutes(context)
-    private val peers = PhonePeers(context, this, scope)
+    private val peerLikes = PhonePeerLikes(context, database)
+    private val peers = PhonePeers(context, this, scope, peerLikes)
     private val streamLocks = StreamLocks(context, scope)
 
     // where the link server listens, -1 while it's down
@@ -471,6 +472,8 @@ class PhoneLinkHost @Inject constructor(
             request.path == "/changes" && request.method == "POST" -> {
                 if (device.mirrorLibrary) {
                     library.applyChanges(JSONObject(request.bodyText()), device.id)
+                    // a phone, tablet or computer that sent these already has them, so they aren't sent back
+                    if (!device.kind.isTv) runCatching { peerLikes.rebase(device.id) }
                     revision.incrementAndGet()
                 }
                 LinkResponse.json("{}")

@@ -128,6 +128,15 @@ private fun ColumnScope.DeviceSheetContent(link: DevicesLink, deviceId: String, 
                 checked = device.autoControl && device.remoteControl,
                 enabled = device.remoteControl,
             ) { on -> link.host.update(deviceId) { it.copy(autoControl = on) } }
+            // any other device keeps its own library, only likes and library songs are shared with it
+            if (!device.kind.isTv) {
+                ToggleRow(
+                    icon = Icons.Rounded.LibraryMusic,
+                    title = stringResource(R.string.devices_share_likes),
+                    detail = stringResource(R.string.devices_share_likes_detail),
+                    checked = device.mirrorLibrary,
+                ) { on -> link.host.update(deviceId) { it.copy(mirrorLibrary = on) } }
+            }
             // a phone keeps its own library and plays its own files, these only mean something for a tv
             if (device.kind.isTv) {
                 ToggleRow(

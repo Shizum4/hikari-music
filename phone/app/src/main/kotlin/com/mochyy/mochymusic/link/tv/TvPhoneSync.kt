@@ -279,7 +279,7 @@ class TvPhoneSync @Inject constructor(
         val songIds = (playedIds + newlyLiked + added).toSet()
         if (plays.length() == 0 && newlyLiked.isEmpty() && unliked.isEmpty() && added.isEmpty() && removed.isEmpty()) return
         val body = JSONObject()
-            .put("rows", rowsFor(db, songIds))
+            .put("rows", LinkRows.songRows(db, songIds))
             .put("plays", plays)
             .put("liked", JSONArray(newlyLiked))
             .put("unliked", JSONArray(unliked))
@@ -290,27 +290,6 @@ class TvPhoneSync @Inject constructor(
         }
         // the phone has them now; if the pull after this fails, the next sync mustn't send the same plays twice
         saveBaseline(profileId)
-    }
-
-    // the song rows a change points at, with their artists and albums, so the phone can show them properly
-    private fun rowsFor(db: androidx.sqlite.db.SupportSQLiteDatabase, songIds: Set<String>): JSONObject {
-        val rows = JSONObject()
-        val tables = mapOf(
-            "song" to "SELECT * FROM song WHERE id IN (%s)",
-            "song_artist_map" to "SELECT * FROM song_artist_map WHERE songId IN (%s)",
-            "artist" to "SELECT * FROM artist WHERE id IN (SELECT artistId FROM song_artist_map WHERE songId IN (%s))",
-            "song_album_map" to "SELECT * FROM song_album_map WHERE songId IN (%s)",
-            "album" to "SELECT * FROM album WHERE id IN (SELECT albumId FROM song_album_map WHERE songId IN (%s))",
-        )
-        tables.forEach { (table, sql) ->
-            val out = JSONArray()
-            songIds.chunked(400).forEach { chunk ->
-                val found = LinkRows.read(db, sql.format(LinkRows.placeholders(chunk.size)), chunk.toTypedArray())
-                for (i in 0 until found.length()) out.put(found.get(i))
-            }
-            rows.put(table, out)
-        }
-        return rows
     }
 
     private fun pullLibrary(base: String, auth: LinkCredentials): File {

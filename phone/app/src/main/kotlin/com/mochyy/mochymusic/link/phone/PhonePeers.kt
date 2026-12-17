@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import timber.log.Timber
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -27,6 +29,7 @@ internal class PhonePeers(
     private val context: Context,
     private val host: PhoneLinkHost,
     private val scope: CoroutineScope,
+    private val likes: PhonePeerLikes,
 ) {
     private var loop: Job? = null
 
@@ -85,6 +88,12 @@ internal class PhonePeers(
                 200 -> {
                     strikes.remove(peer.id)
                     host.markLive(peer, address, port)
+                    // whatever kind of device it is, likes and library songs made here go over to it, unless either side switched that off
+                    val theirs = runCatching { JSONObject(response.body.string()).optBoolean("mirror", true) }.getOrDefault(true)
+                    if (peer.mirrorLibrary && theirs) {
+                        runCatching { likes.push(peer, address, port) }
+                            .onFailure { Timber.tag("Link").w(it, "couldn't send likes to ${peer.name}") }
+                    }
                     true
                 }
                 401 -> when (refused(peer, response)) {

@@ -96,4 +96,25 @@ internal object LinkRows {
 
     // a list of ids as "?, ?, ?" for an IN (...) clause
     fun placeholders(count: Int) = List(count) { "?" }.joinToString(", ")
+
+    // the song rows a change points at, with their artists and albums, so the other side can show them properly
+    fun songRows(db: SupportSQLiteDatabase, songIds: Set<String>): JSONObject {
+        val rows = JSONObject()
+        val tables = mapOf(
+            "song" to "SELECT * FROM song WHERE id IN (%s)",
+            "song_artist_map" to "SELECT * FROM song_artist_map WHERE songId IN (%s)",
+            "artist" to "SELECT * FROM artist WHERE id IN (SELECT artistId FROM song_artist_map WHERE songId IN (%s))",
+            "song_album_map" to "SELECT * FROM song_album_map WHERE songId IN (%s)",
+            "album" to "SELECT * FROM album WHERE id IN (SELECT albumId FROM song_album_map WHERE songId IN (%s))",
+        )
+        tables.forEach { (table, sql) ->
+            val out = JSONArray()
+            songIds.chunked(400).forEach { chunk ->
+                val found = read(db, sql.format(placeholders(chunk.size)), chunk.toTypedArray())
+                for (i in 0 until found.length()) out.put(found.get(i))
+            }
+            rows.put(table, out)
+        }
+        return rows
+    }
 }

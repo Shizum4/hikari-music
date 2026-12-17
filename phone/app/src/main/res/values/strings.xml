@@ -534,4 +534,6 @@
     <string name="hikari_upgrade_description">Your existing library will open in Hikari mode. You can still search and stream music.</string>
     <string name="hikari_library_songs_downloads">Songs / Downloads</string>
     <string name="hikari_saved_likes_playlists">Saved likes playlists</string>
+    <string name="devices_share_likes">Share likes and library songs</string>
+    <string name="devices_share_likes_detail">Songs you like or add on this device show up on the other one, and the other way round</string>
 </resources>
