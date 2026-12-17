@@ -35,8 +35,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "io.github.shizum4.hikarimusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 3000
-        versionName = "0.3.0"
+        versionCode = 3002
+        versionName = "0.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
