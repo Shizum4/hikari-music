@@ -340,7 +340,10 @@ fun AccountImportScreen(
                 if (pageAlive.get() && viewModel.state.value == AccountImportState.SigningIn) navController.navigateUp()
             },
         ) { onUrlChange, close, modifier ->
-            CaptureWebContent(
+            val spotifyLogin = viewModel.spotifyLogin
+            if (spotifyLogin != null) {
+                SpotifySignInContent(login = spotifyLogin, modifier = modifier)
+            } else CaptureWebContent(
                 startUrl = service.loginUrl.orEmpty(),
                 playerOrigins = service.playerOrigins,
                 apiHosts = service.apiHosts,

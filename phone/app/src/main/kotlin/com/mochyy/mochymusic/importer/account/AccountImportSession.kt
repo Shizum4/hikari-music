@@ -83,6 +83,15 @@ class AccountImportSession(
     private val _resyncReads = MutableStateFlow<ResyncReads?>(null)
     val resyncReads: StateFlow<ResyncReads?> = _resyncReads.asStateFlow()
 
+    /** Spotify signs in inside the app: the sign-in sheet shows this instead of a web page. */
+    val spotifyLogin: com.mochyy.mochymusic.spotify.account.SpotifyLoginFlow? =
+        if (service == AccountService.SPOTIFY) {
+            com.mochyy.mochymusic.spotify.account.SpotifyLoginFlow(context, scope) { handle ->
+                library = NativeSpotifyLibrary(handle)
+                scope.launch(Dispatchers.IO) { afterConnect() }
+            }
+        } else null
+
     private val credentials = CapturedCredentials()
     private val connectSignal = Channel<Unit>(Channel.CONFLATED)
 
@@ -109,6 +118,19 @@ class AccountImportSession(
         lastChoosing = null
         connectJob?.cancel()
         connectJob = scope.launch(Dispatchers.IO) {
+            if (allowReuseModule && service == AccountService.SPOTIFY) {
+                val saved = com.mochyy.mochymusic.spotify.account.SpotifyAccounts.restore(context)
+                if (saved != null) {
+                    library = NativeSpotifyLibrary(com.mochyy.mochymusic.spotify.account.SpotifySessionHandle(saved))
+                    afterConnect()
+                    return@launch
+                }
+            }
+            if (service == AccountService.SPOTIFY) {
+                // the in-app sign-in form is what shows now, nothing is captured from a web page
+                _state.value = AccountImportState.SigningIn
+                return@launch
+            }
             if (allowReuseModule) {
                 val existing = when (service) {
                     AccountService.APPLE_MUSIC -> AppleMusicConnector.fromExistingModule()
@@ -191,6 +213,10 @@ class AccountImportSession(
         workJob?.cancel()
         credentials.clear()
         library = null
+        if (service == AccountService.SPOTIFY) {
+            com.mochyy.mochymusic.spotify.account.SpotifyAccounts.signOut(context)
+            spotifyLogin?.reset()
+        }
         if (service == AccountService.YOUTUBE_MUSIC) refreshYouTube() else startSignIn(allowReuseModule = false)
     }
 

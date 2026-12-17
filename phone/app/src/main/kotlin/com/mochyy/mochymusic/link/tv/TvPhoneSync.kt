@@ -150,10 +150,12 @@ class TvPhoneSync @Inject constructor(
         // a like or a playlist edit comes over within a heartbeat; plays alone wait for the longer gap
         val libraryChanged = mirror && library.isNotEmpty() && library != lastLibrary && sinceSync > MinSyncGapMs
         val stale = sinceSync > AutoSyncGapMs
-        val due = forceSync || libraryChanged || (revision != lastRevision && stale)
+        // a like or a library change made on the tv itself goes up within a heartbeat too, it used to wait for the phone to change something first and so could sit here for hours
+        val madeOnTv = mirror && sinceSync > MinSyncGapMs && changedOnTv(profile.id)
+        val due = forceSync || libraryChanged || madeOnTv || (revision != lastRevision && stale)
         // only opening the app or pressing sync skips the wait after a failure, otherwise a broken sync ran every heartbeat
         if (due && (forceSync || now >= retryAt)) {
-            if (sync(profile.id, mirror, stream, quiet = !forceSync && !libraryChanged)) lastLibrary = library
+            if (sync(profile.id, mirror, stream, quiet = !forceSync && !libraryChanged && !madeOnTv)) lastLibrary = library
             lastRevision = revision
         } else if (_state.value.phase == PhoneSyncState.Phase.Looking || _state.value.phase == PhoneSyncState.Phase.Away) {
             val settled = if (failedSyncs > 0) PhoneSyncState.Phase.Failed else PhoneSyncState.Phase.Synced
@@ -440,6 +442,14 @@ class TvPhoneSync @Inject constructor(
 
     private fun downloadedOnTv(): Set<String> =
         downloadUtil.downloads.value.values.filter { it.state == Download.STATE_COMPLETED }.map { it.request.id }.toSet()
+
+    // true when a like or a library song differs from the last sync, plays alone don't count since they have the longer gap
+    private fun changedOnTv(profileId: String): Boolean = runCatching {
+        val db = database.openHelper.readableDatabase
+        val baseline = readBaseline(profileId)
+        idSet(db, "SELECT id FROM song WHERE liked = 1") != baseline.liked ||
+            idSet(db, "SELECT id FROM song WHERE inLibrary IS NOT NULL") != baseline.library
+    }.getOrDefault(false)
 
     private class Baseline(val lastEventId: Long, val liked: Set<String>, val library: Set<String>)
 

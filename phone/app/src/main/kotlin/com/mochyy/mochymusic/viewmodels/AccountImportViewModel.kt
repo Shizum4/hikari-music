@@ -82,6 +82,9 @@ class AccountImportViewModel @Inject constructor(
         }
     }
 
+    /** Spotify signs in inside the app, so its sheet shows this form rather than a web page. */
+    val spotifyLogin get() = session.spotifyLogin
+
     fun onHeader(name: String, value: String, url: String) = session.onHeader(name, value, url)
     fun onApplePageProbe(raw: String?) = session.onApplePageProbe(raw)
     fun onCookies(cookieHeader: String?) = session.onCookies(cookieHeader)

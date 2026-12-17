@@ -131,6 +131,8 @@ private val SearchCategories = listOf(
     R.string.search_category_soundcloud to com.mochyy.mochymusic.backend.CatalogBackend.soundCloudFilter,
 )
 
+private val SpotifySearchCategory = R.string.search_category_spotify to com.mochyy.mochymusic.backend.CatalogBackend.spotifyFilter
+
 private val ServiceSearchCategories = listOf(
     R.string.search_category_all to null,
     R.string.search_category_music to FILTER_SONG,
@@ -161,7 +163,7 @@ fun OnlineSearchResult(
     val activeServiceName = viewModel.activeServiceName
     val summary = viewModel.summaryPage
     val serviceResult = viewModel.serviceResult
-    val activeCategories = if (activeServiceName != null) ServiceSearchCategories else SearchCategories
+    val activeCategories = if (activeServiceName != null) ServiceSearchCategories else if (com.mochyy.mochymusic.backend.CatalogBackend.spotifySignedIn()) SearchCategories + SpotifySearchCategory else SearchCategories
     val summaryFailed = viewModel.summaryFailed
     val itemsPage by remember(searchFilter) {
         derivedStateOf { searchFilter?.value?.let { viewModel.viewStateMap[it] } }

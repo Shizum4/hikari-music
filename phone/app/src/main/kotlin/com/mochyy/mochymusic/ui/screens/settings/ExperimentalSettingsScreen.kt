@@ -79,10 +79,10 @@ fun ExperimentalSettingsScreen(navController: NavController) {
         defaultValue = com.mochyy.mochymusic.constants.StreamBackend.INNERTUBEX,
     )
     val streamBackendTitle = stringResource(R.string.experimental_stream_backend)
-    // off by default: the whole app stays upright until the wide layout is ready
+    // off by default on a phone, on by default on a tablet or a headset, where an upright window is a phone-shaped box in the middle of the screen
     val (landscapeUnlocked, onLandscapeUnlockedChange) = rememberPreference(
         com.mochyy.mochymusic.constants.LandscapeUnlockedKey,
-        defaultValue = false,
+        defaultValue = com.mochyy.mochymusic.ui.utils.WindowTurning.unlockedByDefault(LocalContext.current),
     )
     val unlockLandscapeTitle = stringResource(R.string.experimental_unlock_landscape)
 

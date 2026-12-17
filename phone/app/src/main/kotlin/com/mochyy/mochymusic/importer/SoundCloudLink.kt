@@ -7,14 +7,9 @@ import com.mochyy.mochymusic.module.catalog.ArtistItem
 import com.mochyy.mochymusic.module.catalog.CatalogArtistRef
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
-import com.music.innertube.NewPipeExtractor
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.linkhandler.LinkHandler
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import java.io.IOException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -219,26 +214,37 @@ internal object SoundCloudLink {
         )
     }
 
-    suspend fun resolveAudio(mediaId: String, progressiveOnly: Boolean = false): AudioStream = withContext(Dispatchers.IO) {
+    /** where a soundcloud track plays from, [hls] telling the player which kind of address [content] is */
+    class ResolvedAudio(val content: String, val hls: Boolean)
+
+    // read straight from soundcloud's own api, the way its website plays a song: newpipe's copy of this went blind when soundcloud changed its pages and left every song silent
+    suspend fun resolveAudio(mediaId: String, progressiveOnly: Boolean = false): ResolvedAudio = withContext(Dispatchers.IO) {
         val id = mediaId.removePrefix(TRACK_PREFIX).toLongOrNull()
             ?: throw IOException("Invalid SoundCloud track ID")
         val track = api("$API/tracks/$id").obj()?.takeIf { it.isPlayableTrack() }
             ?: throw IOException("This SoundCloud track is unavailable")
-        val url = track.string("permalink_url")?.takeIf { it.startsWith("https://soundcloud.com/") }
-            ?: throw IOException("SoundCloud did not provide a track link")
-        NewPipeExtractor.init()
-        val extractor = ServiceList.SoundCloud.getStreamExtractor(LinkHandler(url, url, id.toString()))
-        extractor.fetchPage()
-        extractor.audioStreams.asSequence()
-            .filter { stream ->
-                stream.isUrl && (stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP ||
-                    (!progressiveOnly && stream.deliveryMethod == DeliveryMethod.HLS))
+        val authorization = track.string("track_authorization")
+        val formats = track["media"].obj()?.get("transcodings").array().mapNotNull { it.obj() }
+            .filter { (it["snipped"] as? JsonPrimitive)?.booleanOrNull != true }
+            .mapNotNull { format ->
+                val protocol = format["format"].obj()?.string("protocol") ?: return@mapNotNull null
+                val url = format.string("url") ?: return@mapNotNull null
+                val mime = format["format"].obj()?.string("mime_type").orEmpty()
+                Triple(protocol, url, mime)
             }
-            .sortedWith(compareBy<AudioStream> { it.deliveryMethod != DeliveryMethod.PROGRESSIVE_HTTP }
-                .thenByDescending { it.averageBitrate })
-            .firstOrNull() ?: throw IOException(
-                if (progressiveOnly) "This SoundCloud track can only be streamed" else "SoundCloud did not provide an audio stream",
-            )
+            .filter { (protocol, _, _) -> protocol == "progressive" || (!progressiveOnly && protocol == "hls") }
+            // a file first, then a stream; the plain mp3 or aac before the opus one a few phones can't decode
+            .sortedWith(compareBy({ it.first != "progressive" }, { "opus" in it.third }))
+        for ((protocol, url, _) in formats) {
+            val separator = if ('?' in url) "&" else "?"
+            val answer = runCatching {
+                api("$url${separator}track_authorization=${authorization.orEmpty()}").obj()?.string("url")
+            }.getOrNull()?.takeIf { it.startsWith("http") } ?: continue
+            return@withContext ResolvedAudio(answer, hls = protocol == "hls")
+        }
+        throw IOException(
+            if (progressiveOnly) "This SoundCloud track can only be streamed" else "SoundCloud did not provide an audio stream",
+        )
     }
 
     private fun JsonObject.isPlayableTrack(): Boolean =

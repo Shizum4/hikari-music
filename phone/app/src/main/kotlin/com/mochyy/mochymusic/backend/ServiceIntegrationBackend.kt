@@ -9,6 +9,7 @@ import com.mochyy.mochymusic.module.IntegrationShelf
 import com.mochyy.mochymusic.module.IntegrationTopStats
 import com.mochyy.mochymusic.module.IntegrationTrack
 import com.mochyy.mochymusic.module.ResolvedLinkResult
+import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,6 +54,29 @@ object ServiceIntegrationBackend {
     }
 
     suspend fun search(serviceId: String, query: String, limit: Int = 20): IntegrationSearchResult {
+        // the Spotify account signed in inside the app searches Spotify's own catalogue, the old module has no search of its own
+        if (serviceId == ServiceIds.SPOTIFY) {
+            val session = runCatching { com.mochyy.mochymusic.spotify.account.SpotifyAccounts.session() }.getOrNull()
+            if (session != null) {
+                val found = runCatching { com.mochyy.mochymusic.spotify.account.SpotifyCatalogClient(session).searchTracks(query) }.getOrNull()
+                if (found != null) {
+                    return IntegrationSearchResult(
+                        tracks = found.take(limit).map { track ->
+                            IntegrationTrack(
+                                id = track.uri,
+                                title = track.title,
+                                artist = track.artist,
+                                album = track.album,
+                                durationMs = track.durationMs.takeIf { it > 0 },
+                                artworkUrl = track.imageUrl,
+                                shareUrl = "https://open.spotify.com/track/${track.uri.substringAfterLast(':')}",
+                                sourceId = track.uri,
+                            )
+                        },
+                    )
+                }
+            }
+        }
         val module = byId[serviceId] ?: return IntegrationSearchResult()
         return runCatching { module.search(query, limit) }.getOrDefault(IntegrationSearchResult())
     }

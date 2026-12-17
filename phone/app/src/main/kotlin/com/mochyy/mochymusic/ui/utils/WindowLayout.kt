@@ -38,6 +38,20 @@ fun isLandscapeLayout(): Boolean = isWideLayout() && isLandscapeWindow() && !isT
 
 // which way the window may turn: upright unless landscape is unlocked in Experimental, with any holds on top, the newest winning
 object WindowTurning {
+    /**
+     * a tablet or a headset such as the Quest has a wide window of its own, so there landscape is on until someone turns it off:
+     * held upright it drew a phone-shaped window with empty walls either side and the video player turned itself sideways inside it
+     */
+    fun unlockedByDefault(context: android.content.Context): Boolean {
+        val model = android.os.Build.MODEL.orEmpty()
+        val maker = android.os.Build.MANUFACTURER.orEmpty()
+        val headset = model.contains("quest", ignoreCase = true) || maker.equals("oculus", ignoreCase = true) ||
+            (maker.equals("meta", ignoreCase = true) && !model.contains("phone", ignoreCase = true))
+        val metrics = context.resources.displayMetrics
+        val shortSideDp = minOf(metrics.widthPixels, metrics.heightPixels) / metrics.density
+        return headset || shortSideDp >= WideMinWidthDp
+    }
+
     private class Hold(val orientation: Int)
 
     private var base = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

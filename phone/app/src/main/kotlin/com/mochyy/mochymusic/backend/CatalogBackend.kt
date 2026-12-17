@@ -2,6 +2,7 @@ package com.mochyy.mochymusic.backend
 
 import com.mochyy.mochymusic.importer.SoundCloudLink
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withPermit
 import com.mochyy.mochymusic.module.CatalogModule
 import com.mochyy.mochymusic.module.CatalogSessionConfig
 import com.mochyy.mochymusic.module.catalog.AccountInfo
@@ -256,6 +257,38 @@ object CatalogBackend {
 
     val soundCloudFilter = SearchFilter("hikari:soundcloud")
 
+    val spotifyFilter = SearchFilter("hikari:spotify")
+
+    /** whether a Spotify account is signed in to search with */
+    fun spotifySignedIn(): Boolean = com.mochyy.mochymusic.spotify.account.SpotifyAccounts.signedIn
+
+    /** Spotify's catalogue for a search, each song swapped for its playable match so a tap plays it, in Spotify's order */
+    suspend fun searchSpotify(query: String): List<SongItem> {
+        if (offline) throw OfflineModeException()
+        val session = com.mochyy.mochymusic.spotify.account.SpotifyAccounts.session()
+            ?: throw java.io.IOException("Sign in to Spotify first")
+        val found = com.mochyy.mochymusic.spotify.account.SpotifyCatalogClient(session).searchTracks(query).take(20)
+        val matcher = com.mochyy.mochymusic.importer.TrackMatcher()
+        val gate = kotlinx.coroutines.sync.Semaphore(4)
+        return kotlinx.coroutines.coroutineScope {
+            found.map { track ->
+                async {
+                    gate.withPermit {
+                        matcher.match(
+                            com.mochyy.mochymusic.importer.ImportedTrack(
+                                title = track.title,
+                                artist = track.artist,
+                                album = track.album,
+                                durationMs = track.durationMs.takeIf { it > 0 },
+                                sourceId = track.uri,
+                            ),
+                        )
+                    }
+                }
+            }.mapNotNull { it.await() }.distinctBy { it.id }
+        }
+    }
+
     suspend fun searchSoundCloud(query: String): Result<List<SongItem>> {
         if (offline) return Result.failure(OfflineModeException())
         return try {
@@ -304,6 +337,7 @@ object CatalogBackend {
 
     suspend fun search(query: String, filter: SearchFilter): Result<SearchResult> =
         if (filter == soundCloudFilter) runCatching { searchSoundCloudAll(query).asItems() }.map { SearchResult(it, null) }
+        else if (filter == spotifyFilter) runCatching { searchSpotify(query) }.map { SearchResult(it, null) }
         else withPublicCatalog { it.search(query, filter) }
 
     suspend fun searchContinuation(continuation: String): Result<SearchResult> =

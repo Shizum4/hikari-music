@@ -519,6 +519,7 @@
     <string name="mixit_need_two_songs">Add at least 2 songs to customize transitions</string>
     <string name="settings_section_streaming">Streaming Link Resolver</string>
     <string name="search_category_soundcloud">SoundCloud</string>
+    <string name="search_category_spotify">Spotify</string>
     <string name="soundcloud_save">Save to library</string>
     <string name="soundcloud_saved">Saving to your library</string>
     <string name="hikari_library_mode_title">Choose your library</string>

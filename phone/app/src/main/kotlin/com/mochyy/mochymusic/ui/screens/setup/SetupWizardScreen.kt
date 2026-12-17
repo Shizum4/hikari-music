@@ -747,7 +747,10 @@ fun SetupWizardScreen(
                             modifier = modifier,
                         )
                     } else {
-                        CaptureWebContent(
+                        val spotifyLogin = session.spotifyLogin
+                        if (spotifyLogin != null) {
+                            com.mochyy.mochymusic.ui.screens.settings.importsync.SpotifySignInContent(login = spotifyLogin, modifier = modifier)
+                        } else CaptureWebContent(
                             startUrl = session.service.loginUrl.orEmpty(),
                             playerOrigins = session.service.playerOrigins,
                             apiHosts = session.service.apiHosts,

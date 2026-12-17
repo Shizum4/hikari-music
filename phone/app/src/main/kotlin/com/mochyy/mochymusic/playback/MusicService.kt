@@ -5998,7 +5998,7 @@ class MusicService :
             scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
             return com.mochyy.mochymusic.playback.custom.CustomStreamResult(
                 streamUrl = stream.content,
-                isHls = stream.deliveryMethod == org.schabi.newpipe.extractor.stream.DeliveryMethod.HLS,
+                isHls = stream.hls,
                 source = SoundCloudLink.PROVIDER_NAME,
                 cacheKey = cacheKey,
             )

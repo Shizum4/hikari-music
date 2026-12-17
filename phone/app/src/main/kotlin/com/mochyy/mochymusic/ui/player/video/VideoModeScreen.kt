@@ -188,7 +188,10 @@ private fun VideoModeScreen(actions: StyleActions, modifier: Modifier) {
         }
     }
     // with landscape still locked (Experimental) the window stays upright and the turned frame does it all, as it used to
-    val (landscapeUnlocked) = rememberPreference(com.mochyy.mochymusic.constants.LandscapeUnlockedKey, defaultValue = false)
+    val (landscapeUnlocked) = rememberPreference(
+        com.mochyy.mochymusic.constants.LandscapeUnlockedKey,
+        defaultValue = com.mochyy.mochymusic.ui.utils.WindowTurning.unlockedByDefault(androidx.compose.ui.platform.LocalContext.current),
+    )
     com.mochyy.mochymusic.ui.utils.HoldOrientation(
         orientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
         active = holdSideways && landscapeUnlocked,
