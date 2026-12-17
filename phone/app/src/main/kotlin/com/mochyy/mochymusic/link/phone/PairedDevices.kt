@@ -41,7 +41,7 @@ data class PairedDevice(
 ) {
     // a paired tv or computer syncing or streaming from this phone needs it reachable while the app is away, or the computer says the phone can't be found as soon as the screen turns off
     val needsBackgroundLink: Boolean
-        get() = (kind.isTv || kind == DeviceKind.Desktop) && (mirrorLibrary || streamLocal)
+        get() = if (kind.isTv || kind == DeviceKind.Desktop) mirrorLibrary || streamLocal else mirrorLibrary
 
     // a phone, tablet or computer allowed to play, skip and change things on this phone
     val steersThis: Boolean
@@ -143,7 +143,7 @@ internal object PairedDeviceStore {
             val kind = DeviceKind.fromWire(kindWire, DeviceKind.Tv)
             val mirrorLibrary = json["mirrorLibrary"]?.jsonPrimitive?.booleanOrNull ?: true
             val streamLocal = json["streamLocal"]?.jsonPrimitive?.booleanOrNull ?: true
-            if (kind.isTv && (mirrorLibrary || streamLocal)) {
+            if (if (kind.isTv) mirrorLibrary || streamLocal else mirrorLibrary) {
                 return true
             }
         }

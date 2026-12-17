@@ -146,6 +146,7 @@ class PhoneLinkHost @Inject constructor(
     private val revision = AtomicLong(System.currentTimeMillis())
     private var libraryObserver: androidx.room.InvalidationTracker.Observer? = null
     @Volatile private var mark: Pair<Long, String>? = null
+    @Volatile private var pushJob: kotlinx.coroutines.Job? = null
 
     // the library sum each tv was last told "in step" about, so the notice only shows when it got something new
     private val toldLibrary = ConcurrentHashMap<String, String>()
@@ -174,7 +175,7 @@ class PhoneLinkHost @Inject constructor(
         watchLibrary()
         val port = server.start(LinkWire.PhonePort)
         // a phone paired while mochy is on screen is checked on straight away, not from the next launch
-        if (_foreground.value) peers.start()
+        if (_foreground.value || shouldRunBackgroundService()) peers.start()
         // pairing opens the server before anything is saved, so the advert can't hang on the server being down
         if (advert != null && advertPort == port) return
         advert?.close()
@@ -238,7 +239,8 @@ class PhoneLinkHost @Inject constructor(
 
     fun appHidden() {
         _foreground.value = false
-        peers.stop()
+        // likes and playlists keep going over to a paired device while the app is away, as long as the background link is on
+        if (!shouldRunBackgroundService()) peers.stop()
         surfaceGone()
     }
 
@@ -565,6 +567,14 @@ class PhoneLinkHost @Inject constructor(
         ) {
             override fun onInvalidated(tables: Set<String>) {
                 revision.incrementAndGet()
+                // a like or a playlist edit goes to the other devices within seconds, a burst of them as one push
+                if (_foreground.value || shouldRunBackgroundService()) {
+                    pushJob?.cancel()
+                    pushJob = scope.launch {
+                        delay(PushDelayMs)
+                        peers.poke()
+                    }
+                }
             }
         }
         libraryObserver = observer
@@ -608,6 +618,7 @@ class PhoneLinkHost @Inject constructor(
         // a device that hasn't said hello for this long is closed or gone
         const val LiveForMs = 70_000L
         private const val MaxAvatarBytes = 10L * 1024 * 1024
+        private const val PushDelayMs = 3_000L
 
         // read without hilt by the boot receiver and App.onCreate
         fun hasPairedDevices(context: Context): Boolean =
